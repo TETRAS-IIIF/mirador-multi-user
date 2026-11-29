@@ -24,7 +24,15 @@
     "saveSuccess": "Annotation enregistrée avec succès",
     "search": "Rechercher...",
     "tags": "Tags",
-    "unknown": "Inconnu"
+    "unknown": "Inconnu",
+    "regionPreview": {
+      "loading": "Chargement de l'aperçu",
+      "notFound": "Canvas introuvable dans les manifestes du projet",
+      "alt": "Canvas annoté",
+      "noImage": "Pas d'image pour ce canvas",
+      "noImageVideo": "Vidéo ou audio : pas d'image fixe",
+      "time": "Temps :"
+    }
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copier le code de l'Iframe",
