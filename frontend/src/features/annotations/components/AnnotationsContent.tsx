@@ -25,6 +25,11 @@ import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
 import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
 import { isDraft, useDraftActions } from '../hooks/useDraftActions';
+import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
+import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
+import { Annotation } from '../types';
+import { AnnotationDetailPanel } from './AnnotationDetailPanel';
+import { AnnotationEditDialog } from './AnnotationEditDialog';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -33,6 +38,7 @@ import { MMUModal } from '../../../components/elements/modal';
 import { ModalProjectAlreadyOpenByUser } from '../../projects/components/ModalProjectAlreadyOpenByUser';
 import {
   downloadAnnotationsAsZip,
+  getAnnotationCanvasId,
   getAnnotationId,
   toContent,
 } from '../annotationUtils.ts';
@@ -193,6 +199,45 @@ export function AnnotationsContent({
     await downloadAnnotationsAsZip(selectedAnnotations.map(toContent));
   };
 
+  const focus = useFocusedAnnotation(annotations, {
+    page: search.page,
+    pageSize: search.pageSize,
+    total: search.total,
+    setPage: search.setPage,
+  });
+  const [editing, setEditing] = useState<Annotation | null>(null);
+  const focused = focus.focused;
+  const focusedCanEdit = Boolean(
+    focused && writable.has(String(focused.projectId)),
+  );
+
+  const acceptFocused = async () => {
+    if (!focused || !focusedCanEdit || !isDraft(focused)) return;
+    focus.moveOnAfterChange();
+    await draftActions.accept([focused]);
+  };
+  const rejectFocused = async () => {
+    if (!focused || !focusedCanEdit || !isDraft(focused)) return;
+    focus.moveOnAfterChange();
+    await draftActions.reject([focused]);
+  };
+  const openFocused = () => {
+    if (focused) {
+      handleProjectClick(focused.projectId, getAnnotationCanvasId(focused));
+    }
+  };
+
+  useReviewKeyboard(Boolean(focused) && !editing && !draftActions.busy, {
+    next: focus.next,
+    previous: focus.previous,
+    accept: acceptFocused,
+    reject: rejectFocused,
+    edit: () => focused && focusedCanEdit && setEditing(focused),
+    open: openFocused,
+    toggleSelect: () => focus.focusedId && toggleSelect(focus.focusedId),
+    close: focus.close,
+  });
+
   const speedDialActions = [
     {
       icon: <WorkIcon />,
@@ -265,29 +310,61 @@ export function AnnotationsContent({
         onReject={() => setConfirmReject(true)}
       />
 
-      <AnnotationTable
-        annotations={annotations}
-        total={search.total}
-        page={search.page}
-        pageSize={search.pageSize}
-        onPageChange={search.setPage}
-        onPageSizeChange={search.setPageSize}
-        sort={search.sort}
-        onSort={search.setSort}
-        loading={loading}
-        fetching={search.fetching}
-        selected={selected}
-        searchQuery={search.filters.q}
-        isAllSelected={isAllSelected}
-        isIndeterminate={isIndeterminate}
-        onToggleSelectAll={toggleSelectAll}
-        onToggleSelect={toggleSelect}
-        onProjectClick={handleProjectClick}
-        userProjects={userProjects}
+      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <AnnotationTable
+            annotations={annotations}
+            total={search.total}
+            page={search.page}
+            pageSize={search.pageSize}
+            onPageChange={search.setPage}
+            onPageSizeChange={search.setPageSize}
+            sort={search.sort}
+            onSort={search.setSort}
+            loading={loading}
+            fetching={search.fetching}
+            selected={selected}
+            searchQuery={search.filters.q}
+            isAllSelected={isAllSelected}
+            isIndeterminate={isIndeterminate}
+            onToggleSelectAll={toggleSelectAll}
+            onToggleSelect={toggleSelect}
+            onProjectClick={handleProjectClick}
+            userProjects={userProjects}
+            onEdit={setEditing}
+            focusedId={focus.focusedId}
+            onFocusRow={focus.focus}
+            onAccept={(anno) => draftActions.accept([anno])}
+            onReject={(anno) => draftActions.reject([anno])}
+            actionsDisabled={draftActions.busy}
+          />
+        </Box>
+        {focused && (
+          <AnnotationDetailPanel
+            anno={focused}
+            project={userProjects.find(
+              (p) => String(p.id) === String(focused.projectId),
+            )}
+            canEdit={focusedCanEdit}
+            position={focus.position}
+            busy={draftActions.busy}
+            searchQuery={search.filters.q}
+            onClose={focus.close}
+            onPrevious={focus.previous}
+            onNext={focus.next}
+            onAccept={acceptFocused}
+            onReject={rejectFocused}
+            onEdit={() => setEditing(focused)}
+            onOpen={openFocused}
+          />
+        )}
+      </Box>
+
+      <AnnotationEditDialog
+        annotation={editing}
+        onClose={() => setEditing(null)}
+        // Stay on the edited annotation: accepting it is often next.
         onChanged={refresh}
-        onAccept={(anno) => draftActions.accept([anno])}
-        onReject={(anno) => draftActions.reject([anno])}
-        actionsDisabled={draftActions.busy}
       />
 
       <Dialog open={confirmReject} onClose={() => setConfirmReject(false)}>

@@ -1,0 +1,251 @@
+import {
+  Alert,
+  Box,
+  Button,
+  Divider,
+  IconButton,
+  Paper,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
+import EditIcon from '@mui/icons-material/Edit';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import { useTranslation } from 'react-i18next';
+import { uncertainty } from '../../assistant/uncertainty';
+import { Project } from '../../projects/types/types';
+import {
+  formatAnnotationDate,
+  getCanvasIdFromTarget,
+} from '../annotationUtils';
+import { Annotation } from '../types';
+import { AnnotationBodyContent } from './AnnotationBodyContent';
+import { AnnotationBodyTags } from './AnnotationBodyTags';
+import { AnnotationOriginCell } from './AnnotationOriginCell';
+import { AnnotationRegionPreview } from './AnnotationRegionPreview';
+
+/** Width of the panel: the two preview panes plus padding. */
+export const DETAIL_PANEL_WIDTH = 580;
+
+interface AnnotationDetailPanelProps {
+  anno: Annotation;
+  project?: Project;
+  canEdit: boolean;
+  position: { index: number; total: number };
+  busy?: boolean;
+  searchQuery: string;
+  onClose: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  onAccept: () => void;
+  onReject: () => void;
+  onEdit: () => void;
+  onOpen: () => void;
+}
+
+const Shortcut = ({ children }: { children: string }) => (
+  <Box
+    component="kbd"
+    sx={{
+      px: 0.5,
+      border: 1,
+      borderColor: 'divider',
+      borderRadius: 0.5,
+      fontSize: '0.75em',
+      fontFamily: 'monospace',
+    }}
+  >
+    {children}
+  </Box>
+);
+
+/**
+ * The annotation shown on the right of the table: canvas and zoom on the
+ * region, full text, tags, the assistant's note, and the review actions.
+ */
+export const AnnotationDetailPanel = ({
+  anno,
+  project,
+  canEdit,
+  position,
+  busy = false,
+  searchQuery,
+  onClose,
+  onPrevious,
+  onNext,
+  onAccept,
+  onReject,
+  onEdit,
+  onOpen,
+}: AnnotationDetailPanelProps) => {
+  const { t } = useTranslation();
+  const draft = anno.mmu?.status === 'draft';
+  const note = uncertainty(anno as unknown as Record<string, unknown>);
+  const target = Array.isArray(anno.target) ? anno.target[0] : anno.target;
+  const canvasId = getCanvasIdFromTarget(target);
+
+  return (
+    <Paper
+      data-testid="annotation-detail-panel"
+      aria-label={t('annotations.panel.title')}
+      sx={{
+        width: DETAIL_PANEL_WIDTH,
+        flexShrink: 0,
+        position: 'sticky',
+        top: 8,
+        alignSelf: 'flex-start',
+        maxHeight: 'calc(100vh - 16px)',
+        overflowY: 'auto',
+        p: 1.5,
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Typography variant="subtitle1" sx={{ flexGrow: 1 }} noWrap>
+          {anno.projectName ?? `#${anno.projectId}`}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {t('annotations.panel.position', {
+            index: position.index + 1,
+            total: position.total,
+          })}
+        </Typography>
+        <Tooltip title={`${t('annotations.panel.previous')} (K)`}>
+          <span>
+            <IconButton
+              size="small"
+              onClick={onPrevious}
+              disabled={position.index === 0}
+              aria-label={t('annotations.panel.previous')}
+            >
+              <KeyboardArrowUpIcon />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={`${t('annotations.panel.next')} (J)`}>
+          <span>
+            <IconButton
+              size="small"
+              onClick={onNext}
+              disabled={position.index >= position.total - 1}
+              aria-label={t('annotations.panel.next')}
+            >
+              <KeyboardArrowDownIcon />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={`${t('annotations.panel.close')} (Esc)`}>
+          <IconButton
+            size="small"
+            onClick={onClose}
+            aria-label={t('annotations.panel.close')}
+          >
+            <CloseIcon />
+          </IconButton>
+        </Tooltip>
+      </Box>
+
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          flexWrap: 'wrap',
+          mb: 1,
+        }}
+      >
+        <AnnotationOriginCell anno={anno} />
+        <Typography variant="caption" color="text.secondary">
+          {[anno.creator, formatAnnotationDate(anno)]
+            .filter(Boolean)
+            .join(' · ')}
+        </Typography>
+      </Box>
+
+      <AnnotationRegionPreview anno={anno} project={project} />
+
+      {canvasId && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          component="p"
+          sx={{ mt: 0.5, wordBreak: 'break-all' }}
+        >
+          {canvasId}
+        </Typography>
+      )}
+
+      <Divider sx={{ my: 1 }} />
+
+      {note && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 1 }}
+          data-testid="panel-uncertainty"
+        >
+          {note}
+        </Alert>
+      )}
+
+      <AnnotationBodyContent body={anno.body} searchQuery={searchQuery} />
+      <Box sx={{ mt: 1 }}>
+        <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
+      </Box>
+
+      <Divider sx={{ my: 1 }} />
+
+      <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        {canEdit && draft && (
+          <>
+            <Button
+              size="small"
+              variant="contained"
+              color="success"
+              startIcon={<CheckIcon />}
+              onClick={onAccept}
+              disabled={busy}
+            >
+              {t('annotations.review.accept')} <Shortcut>A</Shortcut>
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              startIcon={<CloseIcon />}
+              onClick={onReject}
+              disabled={busy}
+            >
+              {t('annotations.review.reject')} <Shortcut>R</Shortcut>
+            </Button>
+          </>
+        )}
+        {canEdit && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<EditIcon />}
+            onClick={onEdit}
+            disabled={busy}
+          >
+            {t('annotations.editAnnotation')} <Shortcut>E</Shortcut>
+          </Button>
+        )}
+        <Button size="small" startIcon={<OpenInNewIcon />} onClick={onOpen}>
+          {t('annotations.panel.open')} <Shortcut>O</Shortcut>
+        </Button>
+      </Stack>
+
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        component="p"
+        sx={{ mt: 1 }}
+      >
+        {t('annotations.panel.shortcuts')}
+      </Typography>
+    </Paper>
+  );
+};

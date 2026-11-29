@@ -86,6 +86,15 @@
       "rejectConfirmText": "Rejected drafts are deleted. This cannot be undone.",
       "allTab": "All annotations",
       "reviewTab": "To review"
+    },
+    "panel": {
+      "title": "Annotation details",
+      "position": "{{index}} / {{total}}",
+      "previous": "Previous",
+      "next": "Next",
+      "close": "Close",
+      "open": "Open in project",
+      "shortcuts": "Keyboard: J / K next and previous, A accept, R reject, E edit, O open, X select, Esc close."
     }
   },
   "annotTitle": "Annotations",
