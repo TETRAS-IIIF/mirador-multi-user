@@ -3,12 +3,14 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   MenuItem,
   Stack,
   TextField,
@@ -50,8 +52,10 @@ const showAll = {
 
 /**
  * Every draft of the project in one list, with filters (canvas, batch, tag),
- * Accept / Reject / Show, bulk actions on the filtered list, and keyboard
- * shortcuts: J / K to move, A to accept, R to reject, S to show.
+ * Accept / Reject / Show, a checkbox per draft for bulk actions on the
+ * selection (on the whole filtered list when nothing is selected), and
+ * keyboard shortcuts: J / K to move, X to select, A to accept, R to reject,
+ * S to show.
  */
 export function DraftReviewDialog({
   open,
@@ -70,6 +74,7 @@ export function DraftReviewDialog({
   const [batch, setBatch] = useState(ALL);
   const [tag, setTag] = useState(ALL);
   const [current, setCurrent] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState<'accept' | 'reject' | null>(
     null,
   );
@@ -95,6 +100,7 @@ export function DraftReviewDialog({
     if (!open) return;
     setDrafts(null);
     setConfirming(null);
+    setSelected(new Set());
     load();
   }, [open, load]);
 
@@ -119,6 +125,34 @@ export function DraftReviewDialog({
       ),
     [drafts, canvas, batch, tag],
   );
+
+  /** Selected drafts still in the filtered list: hidden ones are left alone. */
+  const selectedVisible = useMemo(
+    () => visible.filter((d) => selected.has(d.id)),
+    [visible, selected],
+  );
+  /** Bulk actions apply to the selection, or to the whole filtered list. */
+  const bulkTargets = selectedVisible.length > 0 ? selectedVisible : visible;
+  const allSelected =
+    visible.length > 0 && selectedVisible.length === visible.length;
+
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const d of visible) {
+        if (allSelected) next.delete(d.id);
+        else next.add(d.id);
+      }
+      return next;
+    });
 
   useEffect(() => {
     if (current >= visible.length) setCurrent(Math.max(0, visible.length - 1));
@@ -154,13 +188,13 @@ export function DraftReviewDialog({
     }
   };
 
-  /** Accepts or rejects the whole filtered list. */
+  /** Accepts or rejects the selection, or the whole filtered list. */
   const decideAll = async (accept: boolean) => {
     setConfirming(null);
     setBusy(true);
-    const targets = visible;
+    const targets = bulkTargets;
     try {
-      if (tag === ALL) {
+      if (tag === ALL && targets.length === visible.length) {
         // One request: same filter on the server.
         const filter: AnnotationFilter = { projectId, status: 'draft' };
         if (canvas !== ALL)
@@ -174,6 +208,7 @@ export function DraftReviewDialog({
           else await deleteAnnotation(projectId, draft.id);
         }
       }
+      setSelected(new Set());
       await afterChange(targets.map((d) => d.annotationPageId));
       await load();
     } catch (e) {
@@ -202,6 +237,8 @@ export function DraftReviewDialog({
       setCurrent((i) => Math.min(i + 1, visible.length - 1));
     } else if (key === 'k' || event.key === 'ArrowUp') {
       setCurrent((i) => Math.max(i - 1, 0));
+    } else if (key === 'x' && draft) {
+      toggle(draft.id);
     } else if (key === 'a' && draft) {
       decide(draft, true);
     } else if (key === 'r' && draft) {
@@ -300,6 +337,25 @@ export function DraftReviewDialog({
           <Typography variant="caption" color="text.secondary">
             {t('reviewQueue.shortcuts')}
           </Typography>
+          {visible.length > 0 && (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={allSelected}
+                  indeterminate={selectedVisible.length > 0 && !allSelected}
+                  onChange={toggleAll}
+                />
+              }
+              label={
+                selectedVisible.length > 0
+                  ? t('reviewQueue.selected', {
+                      count: selectedVisible.length,
+                    })
+                  : t('reviewQueue.selectAll', { count: visible.length })
+              }
+            />
+          )}
           {drafts === null ? (
             <CircularProgress size={24} />
           ) : visible.length === 0 ? (
@@ -314,57 +370,76 @@ export function DraftReviewDialog({
                   data-index={index}
                   data-testid="review-item"
                   aria-current={index === current}
+                  aria-selected={selected.has(draft.id)}
                   onClick={() => setCurrent(index)}
                   sx={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 1,
                     border: 1,
                     borderColor: index === current ? 'primary.main' : 'divider',
                     borderRadius: 1,
                     p: 1,
                     outline: index === current ? '1px solid' : 'none',
                     outlineColor: 'primary.main',
+                    bgcolor: selected.has(draft.id)
+                      ? 'action.selected'
+                      : 'transparent',
                   }}
                 >
-                  <Typography variant="body2">
-                    {draftText(draft.content) || t('reviewQueue.noText')}
-                  </Typography>
-                  <Stack
-                    direction="row"
-                    spacing={0.5}
-                    useFlexGap
-                    sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}
-                  >
-                    {draftTags(draft.content).map((value) => (
-                      <Chip key={value} size="small" label={value} />
-                    ))}
-                    <Typography variant="caption" color="text.secondary">
-                      {canvasLabel(
-                        viewer,
-                        canvasOfPage(draft.annotationPageId),
-                      )}
-                      {' · '}
-                      {batchLabel(draft.batchId)}
+                  <Checkbox
+                    size="small"
+                    checked={selected.has(draft.id)}
+                    onChange={() => toggle(draft.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    slotProps={{
+                      input: { 'aria-label': t('reviewQueue.select') },
+                    }}
+                    sx={{ p: 0.5 }}
+                  />
+                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Typography variant="body2">
+                      {draftText(draft.content) || t('reviewQueue.noText')}
                     </Typography>
-                    <Box sx={{ flexGrow: 1 }} />
-                    <Button size="small" onClick={() => show(draft)}>
-                      {t('reviewQueue.show')}
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={busy}
-                      onClick={() => decide(draft, false)}
+                    <Stack
+                      direction="row"
+                      spacing={0.5}
+                      useFlexGap
+                      sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}
                     >
-                      {t('assistant.reject')}
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      disabled={busy}
-                      onClick={() => decide(draft, true)}
-                    >
-                      {t('assistant.accept')}
-                    </Button>
-                  </Stack>
+                      {draftTags(draft.content).map((value) => (
+                        <Chip key={value} size="small" label={value} />
+                      ))}
+                      <Typography variant="caption" color="text.secondary">
+                        {canvasLabel(
+                          viewer,
+                          canvasOfPage(draft.annotationPageId),
+                        )}
+                        {' · '}
+                        {batchLabel(draft.batchId)}
+                      </Typography>
+                      <Box sx={{ flexGrow: 1 }} />
+                      <Button size="small" onClick={() => show(draft)}>
+                        {t('reviewQueue.show')}
+                      </Button>
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={busy}
+                        onClick={() => decide(draft, false)}
+                      >
+                        {t('assistant.reject')}
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        disabled={busy}
+                        onClick={() => decide(draft, true)}
+                      >
+                        {t('assistant.accept')}
+                      </Button>
+                    </Stack>
+                  </Box>
                 </Box>
               ))}
             </Stack>
@@ -379,7 +454,7 @@ export function DraftReviewDialog({
                 confirming === 'accept'
                   ? 'reviewQueue.confirmAccept'
                   : 'reviewQueue.confirmReject',
-                { count: visible.length },
+                { count: bulkTargets.length },
               )}
             </Typography>
             <Button onClick={() => setConfirming(null)}>
@@ -400,13 +475,21 @@ export function DraftReviewDialog({
               disabled={busy || visible.length === 0}
               onClick={() => setConfirming('reject')}
             >
-              {t('reviewQueue.rejectAll', { count: visible.length })}
+              {selectedVisible.length > 0
+                ? t('reviewQueue.rejectSelected', {
+                    count: selectedVisible.length,
+                  })
+                : t('reviewQueue.rejectAll', { count: visible.length })}
             </Button>
             <Button
               disabled={busy || visible.length === 0}
               onClick={() => setConfirming('accept')}
             >
-              {t('reviewQueue.acceptAll', { count: visible.length })}
+              {selectedVisible.length > 0
+                ? t('reviewQueue.acceptSelected', {
+                    count: selectedVisible.length,
+                  })
+                : t('reviewQueue.acceptAll', { count: visible.length })}
             </Button>
             <Box sx={{ flexGrow: 1 }} />
             <Button onClick={onClose}>{t('assistant.close')}</Button>
