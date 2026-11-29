@@ -153,6 +153,9 @@ export function AssistantPanel({
     return () => {
       abortRef.current?.abort();
       stopSelectingRef.current?.();
+      // The outline lives in the viewer, not in the panel: closing the panel
+      // would otherwise leave it on the image with no way to remove it.
+      clearRegionOverlay();
     };
   }, [projectId]);
 
@@ -305,6 +308,11 @@ export function AssistantPanel({
       setSelectingRegion(false);
       return;
     }
+    // A region is selected: the button removes it.
+    if (regionSelection) {
+      clearRegion();
+      return;
+    }
     setSelectingRegion(true);
     stopSelectingRef.current = selectRegion(
       viewer,
@@ -321,7 +329,7 @@ export function AssistantPanel({
   };
 
   const clearRegion = () => {
-    clearRegionOverlay(viewer);
+    clearRegionOverlay();
     setRegionSelection(null);
   };
 
@@ -1108,10 +1116,20 @@ export function AssistantPanel({
         spacing={1}
         sx={{ alignItems: 'flex-end', p: 1.5 }}
       >
-        <Tooltip title={t('assistant.selectRegion')}>
+        <Tooltip
+          title={t(
+            regionSelection
+              ? 'assistant.removeRegion'
+              : 'assistant.selectRegion',
+          )}
+        >
           <span>
             <IconButton
-              aria-label={t('assistant.selectRegion')}
+              aria-label={t(
+                regionSelection
+                  ? 'assistant.removeRegion'
+                  : 'assistant.selectRegion',
+              )}
               aria-pressed={selectingRegion}
               color={selectingRegion || regionSelection ? 'primary' : 'default'}
               disabled={running}
