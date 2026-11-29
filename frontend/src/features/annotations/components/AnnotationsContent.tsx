@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, SpeedDial, SpeedDialAction, SpeedDialIcon } from '@mui/material';
 import WorkIcon from '@mui/icons-material/Work';
 import { useNavigate } from 'react-router-dom';
@@ -6,16 +6,11 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 
 import { Project } from '../../projects/types/types';
-import { User } from '../../auth/types/types';
 import IState from '../../mirador/interface/IState';
 import { deleteAnnotation } from '../../mirador/api/annotationApi.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
-import { useAnnotations } from '../hooks/useAnnotations';
-import {
-  Annotation,
-  useAnnotationFilters,
-} from '../hooks/useAnnotationFilters';
+import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -25,28 +20,25 @@ import { ModalProjectAlreadyOpenByUser } from '../../projects/components/ModalPr
 import {
   downloadAnnotationsAsZip,
   getAnnotationId,
+  toContent,
 } from '../annotationUtils.ts';
 
 interface AnnotationsContentProps {
   userProjects: Project[];
-  user: User | null;
   setSelectedProjectId: (id: number) => void;
   handleSetMiradorState: (state: IState | undefined) => void;
 }
 
 export function AnnotationsContent({
   userProjects,
-  user,
   setSelectedProjectId,
   handleSetMiradorState,
 }: AnnotationsContentProps) {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  const { annotations, setAnnotations, loading } = useAnnotations(
-    userProjects,
-    user,
-  );
+  const search = useAnnotationSearch(userProjects);
+  const { annotations, loading, refresh } = search;
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -61,33 +53,12 @@ export function AnnotationsContent({
     handleSetMiradorState,
   });
 
-  const {
-    searchQuery,
-    setSearchQuery,
-    selectedProjects,
-    setSelectedProjects,
-    selectedCreators,
-    setSelectedCreators,
-    selectedTags,
-    setSelectedTags,
-    selectedCanvasIds,
-    setSelectedCanvasIds,
-    dateFrom,
-    setDateFrom,
-    dateTo,
-    setDateTo,
-    activeFilterCount,
-    filteredAnnotations,
-    resetFilters,
-    creatorOptions,
-    projectOptions,
-    tagOptions,
-    canvasIdOptions,
-  } = useAnnotationFilters(annotations);
+  // A new page of results starts with nothing selected.
+  useEffect(() => setSelected(new Set()), [annotations]);
 
   const allFilteredIds = useMemo(
-    () => filteredAnnotations.map((a, i) => getAnnotationId(a, i)),
-    [filteredAnnotations],
+    () => annotations.map((a, i) => getAnnotationId(a, i)),
+    [annotations],
   );
 
   const isAllSelected =
@@ -127,7 +98,7 @@ export function AnnotationsContent({
   );
 
   const handleBulkDelete = async () => {
-    const selectedAnnotations = filteredAnnotations.filter((a, i) =>
+    const selectedAnnotations = annotations.filter((a, i) =>
       selected.has(getAnnotationId(a, i)),
     );
 
@@ -157,7 +128,6 @@ export function AnnotationsContent({
 
         // Deletes this annotation only, not the whole canvas page.
         await deleteAnnotation(Number(anno.projectId), String(anno.id));
-        setAnnotations((prev) => prev.filter((a) => a.id !== anno.id));
       } catch (error) {
         toast.error(t('annotations.errors.deleteFailed'));
         console.error(error);
@@ -165,19 +135,14 @@ export function AnnotationsContent({
     }
 
     setSelected(new Set());
+    await refresh();
   };
 
   const handleBulkDownload = async () => {
-    const selectedAnnotations = filteredAnnotations.filter((a, i) =>
+    const selectedAnnotations = annotations.filter((a, i) =>
       selected.has(getAnnotationId(a, i)),
     );
-    await downloadAnnotationsAsZip(selectedAnnotations);
-  };
-
-  const handleAnnotationUpdated = (id: string, updated: Annotation) => {
-    setAnnotations((prev) =>
-      prev.map((a, i) => (getAnnotationId(a, i) === id ? updated : a)),
-    );
+    await downloadAnnotationsAsZip(selectedAnnotations.map(toContent));
   };
 
   const speedDialActions = [
@@ -209,26 +174,12 @@ export function AnnotationsContent({
         }}
       >
         <AnnotationFilters
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeFilterCount={activeFilterCount}
-          onResetFilters={resetFilters}
-          projectOptions={projectOptions}
-          selectedProjects={selectedProjects}
-          onProjectsChange={setSelectedProjects}
-          creatorOptions={creatorOptions}
-          selectedCreators={selectedCreators}
-          onCreatorsChange={setSelectedCreators}
-          tagOptions={tagOptions}
-          selectedTags={selectedTags}
-          onTagsChange={setSelectedTags}
-          canvasIdOptions={canvasIdOptions}
-          selectedCanvasIds={selectedCanvasIds}
-          onCanvasIdsChange={setSelectedCanvasIds}
-          dateFrom={dateFrom}
-          onDateFromChange={setDateFrom}
-          dateTo={dateTo}
-          onDateToChange={setDateTo}
+          filters={search.filters}
+          onChange={search.setFilters}
+          activeFilterCount={search.activeFilterCount}
+          onResetFilters={search.resetFilters}
+          facets={search.facets}
+          userProjects={userProjects}
         />
       </Box>
 
@@ -239,17 +190,25 @@ export function AnnotationsContent({
       />
 
       <AnnotationTable
-        annotations={filteredAnnotations}
+        annotations={annotations}
+        total={search.total}
+        page={search.page}
+        pageSize={search.pageSize}
+        onPageChange={search.setPage}
+        onPageSizeChange={search.setPageSize}
+        sort={search.sort}
+        onSort={search.setSort}
         loading={loading}
+        fetching={search.fetching}
         selected={selected}
-        searchQuery={searchQuery}
+        searchQuery={search.filters.q}
         isAllSelected={isAllSelected}
         isIndeterminate={isIndeterminate}
         onToggleSelectAll={toggleSelectAll}
         onToggleSelect={toggleSelect}
         onProjectClick={handleProjectClick}
         userProjects={userProjects}
-        onAnnotationUpdated={handleAnnotationUpdated}
+        onChanged={refresh}
       />
 
       <SpeedDial

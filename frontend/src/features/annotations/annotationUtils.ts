@@ -121,3 +121,17 @@ export const downloadAnnotationsAsZip = async (
     URL.revokeObjectURL(url);
   }, 150);
 };
+
+/**
+ * The W3C annotation of a table row, without the fields the page adds
+ * (project, row status…), as it is edited and saved.
+ */
+export const toContent = (anno: Record<string, any>): Record<string, any> => {
+  const content: Record<string, any> = {};
+  for (const [key, value] of Object.entries(anno)) {
+    if (['projectId', 'projectName', 'mmu'].includes(key)) continue;
+    if (key.startsWith('mmu:')) continue;
+    content[key] = value;
+  }
+  return content;
+};

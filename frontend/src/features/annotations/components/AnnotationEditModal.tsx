@@ -10,13 +10,13 @@ import {
 import Editor from '@monaco-editor/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Annotation } from '../hooks/useAnnotationFilters.ts';
 
 interface AnnotationEditModalProps {
   open: boolean;
-  annotation: Annotation | null;
+  /** The W3C annotation, as edited and saved. */
+  annotation: Record<string, unknown> | null;
   onClose: () => void;
-  onSave: (updated: Annotation) => Promise<void>;
+  onSave: (updated: Record<string, any>) => Promise<void>;
   annotationId: string | null;
 }
 

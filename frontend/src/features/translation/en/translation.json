@@ -17,7 +17,8 @@
       "noAnnotationPageId": "Could not find annotation page ID",
       "noPermission": "You don't have permission to delete annotations in project \"{{projectName}}\"",
       "projectNotFound": "Project not found for this annotation",
-      "saveFailed": "Failed to save annotation"
+      "saveFailed": "Failed to save annotation",
+      "changedMeanwhile": "Someone else saved this annotation meanwhile: reloaded, check and edit again"
     },
     "filterByCanvasId": "By Canvas ID",
     "filterByCreator": "By creator",
@@ -46,7 +47,27 @@
       "time": "Time:",
       "canvas": "Canvas",
       "region": "Annotated region"
-    }
+    },
+    "filterByStatus": "Status",
+    "all": "All",
+    "statusDraft": "Draft",
+    "statusPublished": "Published",
+    "filterByOrigin": "Origin",
+    "originHuman": "Person",
+    "originAi": "Assistant",
+    "uncertainOnly": "Uncertain only",
+    "filterByBatch": "Assistant run",
+    "origin": "Origin",
+    "rowsPerPage": "Rows per page",
+    "selectPage": "Select this page",
+    "unknownModel": "unknown model",
+    "draftTooltip": "Draft written by the assistant ({{model}}), waiting for review",
+    "aiAccepted": "Assistant",
+    "aiEdited": "Assistant, edited",
+    "aiAcceptedTooltip": "Written by the assistant ({{model}}), accepted by a person",
+    "aiEditedTooltip": "Written by the assistant ({{model}}), then edited by a person",
+    "uncertain": "Uncertain",
+    "uncertainTooltip": "The assistant is unsure: {{note}}"
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copy Iframe Code",

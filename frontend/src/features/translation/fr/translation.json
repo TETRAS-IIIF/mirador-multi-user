@@ -8,7 +8,8 @@
     "creator": "Créateur",
     "date": "Date",
     "errors": {
-      "saveFailed": "Échec de l'enregistrement de l'annotation"
+      "saveFailed": "Échec de l'enregistrement de l'annotation",
+      "changedMeanwhile": "Quelqu'un d'autre a enregistré cette annotation entre-temps : rechargée, vérifiez et modifiez à nouveau"
     },
     "filterByCanvasId": "Par Canvas ID",
     "filterByCreator": "Par créateur",
@@ -34,7 +35,27 @@
       "time": "Temps :",
       "canvas": "Canvas",
       "region": "Zone annotée"
-    }
+    },
+    "filterByStatus": "Statut",
+    "all": "Tous",
+    "statusDraft": "Brouillon",
+    "statusPublished": "Publiée",
+    "filterByOrigin": "Origine",
+    "originHuman": "Personne",
+    "originAi": "Assistant",
+    "uncertainOnly": "Incertaines seulement",
+    "filterByBatch": "Exécution de l'assistant",
+    "origin": "Origine",
+    "rowsPerPage": "Lignes par page",
+    "selectPage": "Sélectionner cette page",
+    "unknownModel": "modèle inconnu",
+    "draftTooltip": "Brouillon écrit par l'assistant ({{model}}), à relire",
+    "aiAccepted": "Assistant",
+    "aiEdited": "Assistant, modifiée",
+    "aiAcceptedTooltip": "Écrite par l'assistant ({{model}}), acceptée par une personne",
+    "aiEditedTooltip": "Écrite par l'assistant ({{model}}), puis modifiée par une personne",
+    "uncertain": "Incertaine",
+    "uncertainTooltip": "L'assistant n'est pas sûr : {{note}}"
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copier le code de l'Iframe",

@@ -133,3 +133,108 @@ export const listBatches = (projectId: number) =>
   call<AnnotationBatch[]>(
     `${import.meta.env.VITE_BACKEND_URL}/annotation-batch?projectId=${projectId}`,
   );
+
+// ─── Annotations page: search across the user's projects ──────────────────
+
+export type AnnotationSortKey =
+  'date' | 'updated' | 'creator' | 'project' | 'status';
+
+export type AnnotationSearchParams = {
+  projectIds?: number[];
+  status?: 'draft' | 'published';
+  origin?: 'human' | 'ai';
+  batchIds?: number[];
+  models?: string[];
+  creators?: string[];
+  tags?: string[];
+  canvases?: string[];
+  q?: string;
+  uncertain?: boolean;
+  editedByHuman?: boolean;
+  /** ISO dates, inclusive. */
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: AnnotationSortKey;
+  order?: 'asc' | 'desc';
+  page?: number;
+  pageSize?: number;
+};
+
+export type AnnotationSearchRow = AnnotationRow & {
+  uncertain: boolean;
+  createdById: number | null;
+  acceptedById: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AnnotationSearchResult = {
+  items: AnnotationSearchRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type AnnotationFacets = {
+  creators: string[];
+  tags: string[];
+  canvases: string[];
+  models: string[];
+  batches: {
+    id: number;
+    projectId: number;
+    kind: string;
+    model: string;
+    status: string;
+    createdAt: string;
+  }[];
+  drafts: number;
+  uncertainDrafts: number;
+};
+
+const LIST_PARAMS: [keyof AnnotationSearchParams, string][] = [
+  ['projectIds', 'projectId'],
+  ['batchIds', 'batchId'],
+  ['models', 'model'],
+  ['creators', 'creator'],
+  ['tags', 'tag'],
+  ['canvases', 'canvas'],
+];
+
+/** Query string of a search; lists are repeated (`?tag=a&tag=b`). */
+export const searchQueryString = (params: AnnotationSearchParams) => {
+  const search = new URLSearchParams();
+  for (const [key, name] of LIST_PARAMS) {
+    ((params[key] as (string | number)[] | undefined) ?? []).forEach((v) =>
+      search.append(name, String(v)),
+    );
+  }
+  const scalars: (keyof AnnotationSearchParams)[] = [
+    'status',
+    'origin',
+    'q',
+    'dateFrom',
+    'dateTo',
+    'sort',
+    'order',
+    'page',
+    'pageSize',
+  ];
+  for (const key of scalars) {
+    const value = params[key];
+    if (value !== undefined && value !== null && value !== '') {
+      search.set(key, String(value));
+    }
+  }
+  if (params.uncertain) search.set('uncertain', 'true');
+  if (params.editedByHuman) search.set('editedByHuman', 'true');
+  return search.toString();
+};
+
+/** One page of annotations; drafts only where the user can write. */
+export const searchAnnotations = (params: AnnotationSearchParams) =>
+  call<AnnotationSearchResult>(`${base()}/search?${searchQueryString(params)}`);
+
+/** Values offered by the annotations page filters. */
+export const getAnnotationFacets = () =>
+  call<AnnotationFacets>(`${base()}/search/facets`);
