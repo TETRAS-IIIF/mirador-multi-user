@@ -250,3 +250,41 @@ export const getAnnotationOriginal = (
     original: Record<string, unknown> | null;
     current: Record<string, unknown>;
   }>(`${one(projectId, annotationId)}/original`);
+
+/** An assistant run with what became of its drafts. */
+export type AssistantRun = AnnotationBatch & {
+  createdById: number;
+  scope: unknown;
+  proposedCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  updatedAt: string;
+  counts: {
+    draft: number;
+    published: number;
+    editedByHuman: number;
+    rejected: number;
+  };
+};
+
+const batchBase = () => `${import.meta.env.VITE_BACKEND_URL}/annotation-batch`;
+
+/** Runs of every project where the user can write, newest first. */
+export const listMyRuns = () => call<AssistantRun[]>(`${batchBase()}/mine`);
+
+/** Publishes every draft still waiting in a run. */
+export const acceptRun = (id: number) =>
+  call<{ accepted: number }>(`${batchBase()}/${id}/accept`, { method: 'POST' });
+
+/**
+ * Deletes what a run wrote. Annotations a person edited are kept unless
+ * `force`; `dryRun` only counts.
+ */
+export const revertRun = (
+  id: number,
+  { force = false, dryRun = false }: { force?: boolean; dryRun?: boolean } = {},
+) =>
+  call<{ deleted: number; wouldDelete?: number; keptHumanEdited: number }>(
+    `${batchBase()}/${id}/revert?force=${force}&dryRun=${dryRun}`,
+    { method: 'POST' },
+  );
