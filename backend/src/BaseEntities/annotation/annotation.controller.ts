@@ -191,6 +191,36 @@ export class AnnotationController {
     return this.annotationService.bulkDelete(filter, callerFrom(request));
   }
 
+  @ApiOperation({
+    summary:
+      "The assistant's version of an annotation a person changed (null when unchanged), and the current one",
+  })
+  @Get(':projectId/:annotationId/original')
+  async original(
+    @Param('projectId') projectId: string,
+    @Param('annotationId') annotationId: string,
+    @Req() request,
+  ) {
+    const right = await assertProjectRight(
+      this.links,
+      request.user.sub,
+      Number(projectId),
+      READ_RIGHTS,
+    );
+    const result = await this.annotationService.getOriginal(
+      Number(projectId),
+      annotationId,
+    );
+    if (
+      result.status === AnnotationStatus.DRAFT &&
+      !WRITE_RIGHTS.includes(right)
+    ) {
+      // Readers never see drafts, not even their existence.
+      throw new NotFoundException(`Annotation ${annotationId} not found`);
+    }
+    return { original: result.original, current: result.current };
+  }
+
   @ApiOperation({ summary: 'Get one annotation' })
   @Get(':projectId/:annotationId')
   async findOne(

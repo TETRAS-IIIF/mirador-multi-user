@@ -67,6 +67,15 @@ export interface Caller extends RequestUser {
   assistant?: boolean;
 }
 
+/**
+ * A person changes an AI annotation: remember the assistant's version the
+ * first time. Call before replacing `content`.
+ */
+export function markHumanEdit(row: Annotation) {
+  if (row.originalContent == null) row.originalContent = row.content;
+  row.editedByHuman = true;
+}
+
 const emptyPage = (annotationPageId: string) => ({
   id: annotationPageId,
   type: 'AnnotationPage',
@@ -395,8 +404,8 @@ export class AnnotationService implements OnApplicationBootstrap {
           row.annotationPageId = annotationPageId;
         }
         if (JSON.stringify(row.content) !== JSON.stringify(next)) {
+          if (row.origin === AnnotationOrigin.AI) markHumanEdit(row);
           row.content = next;
-          if (row.origin === AnnotationOrigin.AI) row.editedByHuman = true;
         }
         await m.save(row);
       }
@@ -550,10 +559,10 @@ export class AnnotationService implements OnApplicationBootstrap {
             id: fresh.annotationId,
           };
           if (JSON.stringify(next) !== JSON.stringify(fresh.content)) {
-            fresh.content = next;
             if (!caller.assistant && fresh.origin === AnnotationOrigin.AI) {
-              fresh.editedByHuman = true;
+              markHumanEdit(fresh);
             }
+            fresh.content = next;
           }
         }
         if (
@@ -587,6 +596,18 @@ export class AnnotationService implements OnApplicationBootstrap {
       m.delete(Annotation, { id: found.id }),
     );
     return { deleted: 1 };
+  }
+
+  /** The assistant's version of an annotation a person changed, and now. */
+  async getOriginal(projectId: number, annotationId: string) {
+    const row = await this.findRow(projectId, annotationId);
+    return {
+      status: row.status,
+      original: row.originalContent
+        ? stripMmuFields(row.originalContent)
+        : null,
+      current: toClientAnnotation(row),
+    };
   }
 
   async accept(projectId: number, annotationId: string, caller: Caller) {
@@ -1048,6 +1069,7 @@ export class AnnotationService implements OnApplicationBootstrap {
       batchId: row.batchId ?? null,
       model: row.model ?? null,
       editedByHuman: row.editedByHuman,
+      hasOriginal: row.originalContent != null,
       createdById: row.createdById ?? null,
       acceptedById: row.acceptedById ?? null,
       createdAt: row.createdAt,

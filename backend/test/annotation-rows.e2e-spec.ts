@@ -765,4 +765,85 @@ describeDb('annotation rows (e2e, real DB)', () => {
       expect(reader).toMatchObject({ models: [], drafts: 0, batches: [] });
     });
   });
+
+  describe("the assistant's version, kept when a person edits", () => {
+    const original = (user: number, id: string) =>
+      as(
+        user,
+        http().get(`/annotation/${PROJECT}/${encodeURIComponent(id)}/original`),
+      );
+
+    it('keeps it on save-and-accept, once, and hides drafts from readers', async () => {
+      await createDraft('e1');
+      expect((await original(EDITOR, 'e1').expect(200)).body.original).toBe(
+        null,
+      );
+      await original(READER, 'e1').expect(404);
+
+      const saved = await as(
+        EDITOR,
+        http()
+          .patch(`/annotation/${PROJECT}/e1`)
+          .send({ content: anno('e1', 'fixed'), status: 'published' }),
+      ).expect(200);
+      expect(saved.body).toMatchObject({
+        status: 'published',
+        editedByHuman: true,
+        hasOriginal: true,
+      });
+
+      await as(
+        EDITOR,
+        http()
+          .patch(`/annotation/${PROJECT}/e1`)
+          .send({ content: anno('e1', 'fixed again') }),
+      ).expect(200);
+      const res = (await original(READER, 'e1').expect(200)).body;
+      expect(res.original.body[0].value).toBe('e1');
+      expect(res.current.body[0].value).toBe('fixed again');
+    });
+
+    it('keeps it when the page is saved from the editor', async () => {
+      await createDraft('e2');
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation-page')
+          .send({
+            projectId: PROJECT,
+            annotationPageId: PAGE,
+            content: {
+              id: PAGE,
+              type: 'AnnotationPage',
+              items: [anno('e2', 'from the editor')],
+            },
+          }),
+      ).expect(201);
+      const res = (await original(EDITOR, 'e2').expect(200)).body;
+      expect(res.original.body[0].value).toBe('e2');
+      expect(res.current.body[0].value).toBe('from the editor');
+    });
+
+    it("keeps nothing for a person's own annotation", async () => {
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation')
+          .send({
+            projectId: PROJECT,
+            annotationPageId: PAGE,
+            content: anno('h1'),
+          }),
+      ).expect(201);
+      await as(
+        EDITOR,
+        http()
+          .patch(`/annotation/${PROJECT}/h1`)
+          .send({ content: anno('h1', 'changed') }),
+      ).expect(200);
+      expect((await original(EDITOR, 'h1').expect(200)).body.original).toBe(
+        null,
+      );
+    });
+  });
 });
