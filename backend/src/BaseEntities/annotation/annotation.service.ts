@@ -7,7 +7,14 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import {
+  Brackets,
+  DataSource,
+  EntityManager,
+  In,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import {
   Annotation,
@@ -26,7 +33,19 @@ import {
   annotationVersion,
   toClientAnnotation,
   withAcceptProvenance,
+  withCreatedDate,
 } from './annotation.utils';
+import {
+  canvasOfPage,
+  deriveSearchFields,
+  escapeLike,
+  pageOfCanvas,
+  SEARCH_FIELDS_VERSION,
+} from './annotation-search.utils';
+import {
+  AnnotationSearchDto,
+  AnnotationSearchScope,
+} from './dto/annotation-search.dto';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import {
   AnnotationFilterDto,
@@ -77,6 +96,10 @@ export class AnnotationService implements OnApplicationBootstrap {
       if (migrated > 0) {
         this.logger.log(`Split ${migrated} annotation page(s) into rows`);
       }
+      const refreshed = await this.refreshSearchFields();
+      if (refreshed > 0) {
+        this.logger.log(`Search fields filled for ${refreshed} annotation(s)`);
+      }
     } catch (error) {
       // Expected on the first start, before `just migration run`.
       this.logger.warn(
@@ -102,6 +125,41 @@ export class AnnotationService implements OnApplicationBootstrap {
     return pending.length;
   }
 
+  /**
+   * Fills the search columns of rows saved before they existed (or before
+   * the derivation changed). Raw SQL: neither `version` nor `updatedAt`
+   * moves, so open pages don't see a conflict.
+   */
+  async refreshSearchFields(chunk = 500): Promise<number> {
+    let total = 0;
+    for (;;) {
+      const rows: { id: number; content: any }[] = await this.annotations
+        .createQueryBuilder('a')
+        .select(['a.id', 'a.content'])
+        .where('a.searchFieldsVersion < :v', { v: SEARCH_FIELDS_VERSION })
+        .orderBy('a.id', 'ASC')
+        .limit(chunk)
+        .getMany();
+      if (rows.length === 0) return total;
+      for (const row of rows) {
+        const f = deriveSearchFields(row.content);
+        await this.dataSource.query(
+          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
+          [
+            f.searchText,
+            f.creatorName,
+            JSON.stringify(f.tags),
+            f.uncertain ? 1 : 0,
+            f.annotatedAt,
+            f.searchFieldsVersion,
+            row.id,
+          ],
+        );
+      }
+      total += rows.length;
+    }
+  }
+
   private async splitLegacyPage(m: EntityManager, page: AnnotationPage) {
     const skipped: string[] = [];
     for (const item of pageItems(page.content)) {
@@ -120,6 +178,8 @@ export class AnnotationService implements OnApplicationBootstrap {
           content: { ...stripMmuFields(item), id: annotationId },
           status: AnnotationStatus.PUBLISHED,
           origin: AnnotationOrigin.HUMAN,
+          // A raw insert skips the entity hooks.
+          ...deriveSearchFields(item),
         })
         .orIgnore()
         .execute();
@@ -802,6 +862,179 @@ export class AnnotationService implements OnApplicationBootstrap {
     return { ...batch, counts };
   }
 
+  // ─── Annotations page: search across projects ─────────────────────────────
+
+  /**
+   * Rows the scope lets the user see: published ones of readable projects,
+   * drafts only where the user can write.
+   */
+  private visibleRows(scope: AnnotationSearchScope, projectIds?: number[]) {
+    const readable = projectIds
+      ? scope.readable.filter((id) => projectIds.includes(id))
+      : scope.readable;
+    const writable = scope.writable.filter((id) => readable.includes(id));
+    const qb = this.annotations.createQueryBuilder('a');
+    if (readable.length === 0) return qb.where('1 = 0');
+    qb.where('a.projectId IN (:...readable)', { readable });
+    qb.andWhere(
+      new Brackets((w) => {
+        w.where('a.status = :published', {
+          published: AnnotationStatus.PUBLISHED,
+        });
+        if (writable.length) {
+          w.orWhere('a.projectId IN (:...writable)', { writable });
+        }
+      }),
+    );
+    return qb;
+  }
+
+  private applySearchFilters(
+    qb: SelectQueryBuilder<Annotation>,
+    dto: AnnotationSearchDto,
+  ) {
+    const dateExpr = 'COALESCE(a.annotatedAt, a.createdAt)';
+    if (dto.status) qb.andWhere('a.status = :status', { status: dto.status });
+    if (dto.origin) qb.andWhere('a.origin = :origin', { origin: dto.origin });
+    if (dto.batchIds?.length) {
+      qb.andWhere('a.batchId IN (:...batchIds)', { batchIds: dto.batchIds });
+    }
+    if (dto.models?.length) {
+      qb.andWhere('a.model IN (:...models)', { models: dto.models });
+    }
+    if (dto.creators?.length) {
+      qb.andWhere('a.creatorName IN (:...creators)', {
+        creators: dto.creators,
+      });
+    }
+    if (dto.canvases?.length) {
+      qb.andWhere('a.annotationPageId IN (:...pages)', {
+        pages: dto.canvases.map(pageOfCanvas),
+      });
+    }
+    if (dto.tags?.length) {
+      qb.andWhere(
+        new Brackets((w) => {
+          dto.tags.forEach((tag, i) =>
+            w.orWhere(`JSON_CONTAINS(a.tags, JSON_QUOTE(:tag${i}))`, {
+              [`tag${i}`]: tag,
+            }),
+          );
+        }),
+      );
+    }
+    if (dto.uncertain) qb.andWhere('a.uncertain = 1');
+    if (dto.editedByHuman) qb.andWhere('a.editedByHuman = 1');
+    if (dto.dateFrom) {
+      qb.andWhere(`${dateExpr} >= :dateFrom`, { dateFrom: dto.dateFrom });
+    }
+    if (dto.dateTo) {
+      qb.andWhere(`${dateExpr} <= :dateTo`, { dateTo: dto.dateTo });
+    }
+    // Every word must appear, in any order (case-insensitive collation).
+    const words = (dto.q ?? '').split(/\s+/).filter(Boolean).slice(0, 10);
+    words.forEach((word, i) =>
+      qb.andWhere(`a.searchText LIKE :w${i}`, {
+        [`w${i}`]: `%${escapeLike(word)}%`,
+      }),
+    );
+    return qb;
+  }
+
+  private static readonly SORTS: Record<string, string> = {
+    date: 'COALESCE(a.annotatedAt, a.createdAt)',
+    updated: 'a.updatedAt',
+    creator: 'a.creatorName',
+    project: 'a.projectId',
+    status: 'a.status',
+  };
+
+  async search(scope: AnnotationSearchScope, dto: AnnotationSearchDto) {
+    const qb = this.applySearchFilters(
+      this.visibleRows(scope, dto.projectIds),
+      dto,
+    );
+    const total = await qb.getCount();
+    const sort = AnnotationService.SORTS[dto.sort ?? 'date'];
+    const order = dto.order === 'asc' ? 'ASC' : 'DESC';
+    const rows = await qb
+      .addSelect(sort, 'sort_key')
+      .orderBy('sort_key', order)
+      .addOrderBy('a.id', order)
+      .offset(dto.page * dto.pageSize)
+      .limit(dto.pageSize)
+      .getMany();
+    return {
+      items: rows.map((row) => {
+        const summary = this.toSummary(row);
+        return { ...summary, content: withCreatedDate(summary.content, row) };
+      }),
+      total,
+      page: dto.page,
+      pageSize: dto.pageSize,
+    };
+  }
+
+  /** Values offered by the filters, over everything the user can see. */
+  async searchFacets(scope: AnnotationSearchScope) {
+    const base = () => this.visibleRows(scope);
+    const distinct = async (column: string) =>
+      (
+        await base()
+          .select(`DISTINCT a.${column}`, 'value')
+          .andWhere(`a.${column} IS NOT NULL`)
+          .getRawMany()
+      )
+        .map((r) => r.value)
+        .filter((v) => v !== null && v !== '');
+
+    const [creators, pages, models, tagRows, counts] = await Promise.all([
+      distinct('creatorName'),
+      distinct('annotationPageId'),
+      distinct('model'),
+      base()
+        .select('DISTINCT a.tags', 'tags')
+        .andWhere('a.tags IS NOT NULL')
+        .getRawMany(),
+      base()
+        .select('SUM(a.status = :draft)', 'drafts')
+        .addSelect('SUM(a.status = :draft AND a.uncertain = 1)', 'uncertain')
+        .setParameter('draft', AnnotationStatus.DRAFT)
+        .getRawOne(),
+    ]);
+    const tags = new Set<string>();
+    for (const row of tagRows) {
+      const list =
+        typeof row.tags === 'string' ? JSON.parse(row.tags) : row.tags;
+      if (Array.isArray(list)) list.forEach((t) => tags.add(String(t)));
+    }
+    const batches = scope.writable.length
+      ? await this.batches.find({
+          where: { projectId: In(scope.writable) },
+          order: { id: 'DESC' },
+          take: 200,
+        })
+      : [];
+    const sortText = (values: string[]) =>
+      [...values].sort((x, y) => x.localeCompare(y));
+    return {
+      creators: sortText(creators),
+      tags: sortText([...tags]),
+      canvases: sortText([...new Set(pages.map(canvasOfPage))]),
+      models: sortText(models),
+      batches: batches.map((b) => ({
+        id: b.id,
+        projectId: b.projectId,
+        kind: b.kind,
+        model: b.model,
+        status: b.status,
+        createdAt: b.createdAt,
+      })),
+      drafts: Number(counts?.drafts ?? 0),
+      uncertainDrafts: Number(counts?.uncertain ?? 0),
+    };
+  }
+
   // ─── Shapes returned to clients ───────────────────────────────────────────
 
   toSummary(row: Annotation) {
@@ -819,6 +1052,7 @@ export class AnnotationService implements OnApplicationBootstrap {
       acceptedById: row.acceptedById ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      uncertain: row.uncertain ?? false,
       content: toClientAnnotation(row),
     };
   }

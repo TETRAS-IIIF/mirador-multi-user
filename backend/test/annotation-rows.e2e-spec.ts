@@ -30,6 +30,7 @@ const describeDb = DATABASE ? describe : describe.skip;
 describeDb('annotation rows (e2e, real DB)', () => {
   const SECRET = 'e2e-annotation-secret';
   const PROJECT = 1;
+  const OTHER_PROJECT = 2;
   const EDITOR = 10;
   const READER = 11;
   const OUTSIDER = 12;
@@ -59,12 +60,16 @@ describeDb('annotation rows (e2e, real DB)', () => {
   });
 
   const http = () => request(app.getHttpServer());
-  /** A served page without the `mmu:version` of each annotation. */
+  /**
+   * A served page without the `mmu:version` of each annotation, nor the
+   * `created` date the backend adds from the row (it changes every run).
+   */
   const withoutVersions = (page: any) => ({
     ...page,
     items: page.items.map((item: any) => {
       const copy = { ...item };
       delete copy['mmu:version'];
+      delete copy.created;
       return copy;
     }),
   });
@@ -128,6 +133,16 @@ describeDb('annotation rows (e2e, real DB)', () => {
           useValue: {
             getHighestRightForProject: async (userId: number) =>
               rights[userId] ? { rights: rights[userId] } : null,
+            // Search scope: project 1 as above; on project 2 the editor
+            // only reads.
+            findAllUserProjects: async (userId: number) => [
+              ...(rights[userId]
+                ? [{ id: PROJECT, rights: rights[userId] }]
+                : []),
+              ...(userId === EDITOR
+                ? [{ id: OTHER_PROJECT, rights: GroupProjectRights.READER }]
+                : []),
+            ],
           },
         },
       ],
@@ -184,7 +199,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
     const stored = await db
       .getRepository(AnnotationPage)
       .findOneBy({ annotationPageId: PAGE });
-    expect(stored.content).toEqual(legacy);
+    expect(withoutVersions(stored.content)).toEqual(legacy);
     expect(stored.migratedToRows).toBe(true);
   });
 
@@ -584,5 +599,170 @@ describeDb('annotation rows (e2e, real DB)', () => {
       ).expect(403);
     }
     await http().get(`/annotation?projectId=${PROJECT}`).expect(401);
+  });
+
+  describe('search across projects (annotations page)', () => {
+    const CANVAS1 = 'https://example.org/iiif/canvas/1';
+    const CANVAS2 = 'https://example.org/iiif/canvas/2';
+    const search = async (user: number, query = '') =>
+      (await as(user, http().get(`/annotation/search?${query}`)).expect(200))
+        .body;
+    const ids = (body: any) => body.items.map((i: any) => i.id).sort();
+
+    const rich = (
+      id: string,
+      { text = id, tags = [] as string[], creator = 'alice', extra = [] } = {},
+    ) => ({
+      ...anno(id, `<p>${text}</p>`),
+      creator,
+      body: [
+        { type: 'TextualBody', value: `<p>${text}</p>` },
+        ...tags.map((value) => ({
+          type: 'TextualBody',
+          purpose: 'tagging',
+          value,
+        })),
+        ...extra,
+      ],
+    });
+
+    const publish = (content: any, page = PAGE, projectId = PROJECT) =>
+      service.create(
+        { projectId, annotationPageId: page, content },
+        { id: EDITOR, name: 'editor' },
+      );
+
+    beforeEach(async () => {
+      await publish(rich('p1', { text: 'A red boat', tags: ['boat'] }));
+      await publish(
+        rich('p2', { text: 'Blue sky', tags: ['sky'], creator: 'bob' }),
+        PAGE2,
+      );
+      const batch = await service.createBatch(
+        { projectId: PROJECT, kind: 'describe', model: 'claude-opus-5-5' },
+        { id: EDITOR, name: 'editor', assistant: true },
+      );
+      await service.create(
+        {
+          projectId: PROJECT,
+          annotationPageId: PAGE,
+          content: rich('d1', {
+            text: 'Maybe a red ship',
+            extra: [{ purpose: 'assessing', value: 'Uncertain: ship or boat' }],
+          }),
+          batchId: batch.id,
+          model: 'claude-opus-5-5',
+        },
+        { id: EDITOR, name: 'editor', assistant: true },
+      );
+      // Project 2: the editor only reads there.
+      await publish(
+        rich('o1', { text: 'Other red thing' }),
+        PAGE,
+        OTHER_PROJECT,
+      );
+      await service.create(
+        {
+          projectId: OTHER_PROJECT,
+          annotationPageId: PAGE,
+          content: rich('o-draft'),
+          model: 'claude-opus-5-5',
+        },
+        { id: EDITOR, name: 'editor', assistant: true },
+      );
+    });
+
+    it('shows drafts only where the user can write', async () => {
+      expect(ids(await search(EDITOR))).toEqual(['d1', 'o1', 'p1', 'p2']);
+      expect(ids(await search(READER))).toEqual(['p1', 'p2']);
+      expect((await search(OUTSIDER)).total).toBe(0);
+      expect(ids(await search(EDITOR, 'status=draft'))).toEqual(['d1']);
+    });
+
+    it('filters on text, tags, creator, canvas, uncertainty and batch', async () => {
+      expect(ids(await search(EDITOR, 'q=red'))).toEqual(['d1', 'o1', 'p1']);
+      // d1 says "boat" in its uncertainty note: notes are searched too.
+      expect(ids(await search(EDITOR, 'q=RED%20boat'))).toEqual(['d1', 'p1']);
+      expect(ids(await search(EDITOR, 'q=red%20sky'))).toEqual([]);
+      expect(ids(await search(EDITOR, 'q=%25'))).toEqual([]);
+      expect(ids(await search(EDITOR, 'tag=sky&tag=boat'))).toEqual([
+        'p1',
+        'p2',
+      ]);
+      expect(ids(await search(EDITOR, 'creator=bob'))).toEqual(['p2']);
+      expect(
+        ids(await search(EDITOR, `canvas=${encodeURIComponent(CANVAS2)}`)),
+      ).toEqual(['p2']);
+      expect(ids(await search(EDITOR, 'uncertain=true'))).toEqual(['d1']);
+      expect(ids(await search(EDITOR, 'origin=ai'))).toEqual(['d1']);
+      expect(ids(await search(EDITOR, `projectId=${OTHER_PROJECT}`))).toEqual([
+        'o1',
+      ]);
+      const [batch] = await service.listBatches(PROJECT);
+      expect(ids(await search(EDITOR, `batchId=${batch.id}`))).toEqual(['d1']);
+    });
+
+    it('pages and sorts, and serves origin fields', async () => {
+      const first = await search(EDITOR, 'pageSize=2&sort=creator&order=asc');
+      expect(first.total).toBe(4);
+      expect(first.items).toHaveLength(2);
+      const second = await search(
+        EDITOR,
+        'pageSize=2&page=1&sort=creator&order=asc',
+      );
+      expect(second.items).toHaveLength(2);
+      expect(
+        [...first.items, ...second.items].map((i: any) => i.id).sort(),
+      ).toEqual(['d1', 'o1', 'p1', 'p2']);
+      const draft = (await search(EDITOR, 'status=draft')).items[0];
+      expect(draft).toMatchObject({
+        status: 'draft',
+        origin: 'ai',
+        model: 'claude-opus-5-5',
+        uncertain: true,
+        projectId: PROJECT,
+      });
+      expect(draft.content.created).toBeDefined();
+      expect(draft.content['mmu:status']).toBe('draft');
+      await as(EDITOR, http().get('/annotation/search?pageSize=999')).expect(
+        400,
+      );
+    });
+
+    it('fills the search fields of older rows without changing versions', async () => {
+      await db.query(
+        'UPDATE annotation SET searchText = NULL, tags = NULL, creatorName = NULL, searchFieldsVersion = 0',
+      );
+      const before = await db.query(
+        'SELECT annotationId, version, updatedAt FROM annotation ORDER BY id',
+      );
+      expect((await search(EDITOR, 'q=boat')).total).toBe(0);
+      expect(await service.refreshSearchFields(2)).toBe(5);
+      const after = await db.query(
+        'SELECT annotationId, version, updatedAt FROM annotation ORDER BY id',
+      );
+      expect(after).toEqual(before);
+      expect(ids(await search(EDITOR, 'q=boat'))).toEqual(['d1', 'p1']);
+      expect(ids(await search(EDITOR, 'tag=boat'))).toEqual(['p1']);
+    });
+
+    it('lists the filter values the user may see', async () => {
+      const facets = await (
+        await as(EDITOR, http().get('/annotation/search/facets')).expect(200)
+      ).body;
+      expect(facets).toMatchObject({
+        creators: ['alice', 'bob'],
+        tags: ['boat', 'sky'],
+        canvases: [CANVAS1, CANVAS2],
+        models: ['claude-opus-5-5'],
+        drafts: 1,
+        uncertainDrafts: 1,
+      });
+      expect(facets.batches).toHaveLength(1);
+      const reader = await (
+        await as(READER, http().get('/annotation/search/facets')).expect(200)
+      ).body;
+      expect(reader).toMatchObject({ models: [], drafts: 0, batches: [] });
+    });
   });
 });
