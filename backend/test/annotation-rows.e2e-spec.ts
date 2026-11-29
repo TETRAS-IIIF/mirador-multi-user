@@ -846,4 +846,41 @@ describeDb('annotation rows (e2e, real DB)', () => {
       );
     });
   });
+
+  it('lists the runs of writable projects with what became of their drafts', async () => {
+    const batch = await service.createBatch(
+      { projectId: PROJECT, kind: 'describe', model: 'claude-opus-5-5' },
+      { id: EDITOR, name: 'editor', assistant: true },
+    );
+    for (const id of ['r1', 'r2', 'r3', 'r4']) await createDraft(id, batch.id);
+    await as(EDITOR, http().post(`/annotation/${PROJECT}/r1/accept`)).expect(
+      201,
+    );
+    await as(
+      EDITOR,
+      http()
+        .patch(`/annotation/${PROJECT}/r2`)
+        .send({ content: anno('r2', 'fixed'), status: 'published' }),
+    ).expect(200);
+    await as(EDITOR, http().delete(`/annotation/${PROJECT}/r3`)).expect(200);
+    // Another project's run, where the editor only reads: not listed.
+    await service.createBatch(
+      { projectId: OTHER_PROJECT, kind: 'tag', model: 'claude-opus-5-5' },
+      { id: EDITOR, name: 'editor', assistant: true },
+    );
+
+    const mine = (
+      await as(EDITOR, http().get('/annotation-batch/mine')).expect(200)
+    ).body;
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({
+      id: batch.id,
+      kind: 'describe',
+      proposedCount: 4,
+      counts: { draft: 1, published: 2, editedByHuman: 1, rejected: 1 },
+    });
+    expect(
+      (await as(READER, http().get('/annotation-batch/mine')).expect(200)).body,
+    ).toEqual([]);
+  });
 });

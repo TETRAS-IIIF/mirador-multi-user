@@ -76,6 +76,25 @@ export function parseFilter(query: Record<string, any>): AnnotationFilterDto {
   return filter;
 }
 
+/** Projects the user can read, and those where they can see drafts. */
+export async function searchScopeFor(
+  links: LinkGroupProjectService,
+  userId: number,
+): Promise<AnnotationSearchScope> {
+  const projects: { id: number; rights: string }[] =
+    (await links.findAllUserProjects(userId)) ?? [];
+  const readable: number[] = [];
+  const writable: number[] = [];
+  for (const project of projects) {
+    if (!READ_RIGHTS.includes(project.rights as any)) continue;
+    readable.push(Number(project.id));
+    if (WRITE_RIGHTS.includes(project.rights as any)) {
+      writable.push(Number(project.id));
+    }
+  }
+  return { readable, writable };
+}
+
 /**
  * Per-annotation routes. Reading published annotations needs read rights on
  * the project; drafts and every write need editor or admin rights.
@@ -100,22 +119,6 @@ export class AnnotationController {
     );
   }
 
-  /** Projects the user can read, and those where they can see drafts. */
-  private async searchScope(request: any): Promise<AnnotationSearchScope> {
-    const projects: { id: number; rights: string }[] =
-      (await this.links.findAllUserProjects(request.user.sub)) ?? [];
-    const readable: number[] = [];
-    const writable: number[] = [];
-    for (const project of projects) {
-      if (!READ_RIGHTS.includes(project.rights as any)) continue;
-      readable.push(Number(project.id));
-      if (WRITE_RIGHTS.includes(project.rights as any)) {
-        writable.push(Number(project.id));
-      }
-    }
-    return { readable, writable };
-  }
-
   @ApiOperation({
     summary:
       'Search annotations across the projects of the user (annotations page): filters, sort and pages in query; drafts only where the user can write',
@@ -123,7 +126,10 @@ export class AnnotationController {
   @Get('search')
   async search(@Query() query: Record<string, any>, @Req() request) {
     const dto = parseSearchQuery(query);
-    return this.annotationService.search(await this.searchScope(request), dto);
+    return this.annotationService.search(
+      await searchScopeFor(this.links, request.user.sub),
+      dto,
+    );
   }
 
   @ApiOperation({
@@ -131,7 +137,9 @@ export class AnnotationController {
   })
   @Get('search/facets')
   async searchFacets(@Req() request) {
-    return this.annotationService.searchFacets(await this.searchScope(request));
+    return this.annotationService.searchFacets(
+      await searchScopeFor(this.links, request.user.sub),
+    );
   }
 
   @ApiOperation({ summary: 'List annotations of a project (filters in query)' })
