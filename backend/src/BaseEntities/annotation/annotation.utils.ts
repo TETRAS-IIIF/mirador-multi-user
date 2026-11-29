@@ -49,6 +49,19 @@ export function toClientAnnotation(row: Annotation): Record<string, any> {
   };
 }
 
+/**
+ * Adds the W3C `created` date (from the row) when the annotation has none.
+ * Annotations saved by the assistant or by other IIIF editors carry no date
+ * of their own; the annotation editor's `creationDate` is kept as is.
+ */
+export function withCreatedDate(
+  content: Record<string, any>,
+  row: Annotation,
+): Record<string, any> {
+  if (content.created || !row.createdAt) return content;
+  return { ...content, created: new Date(row.createdAt).toISOString() };
+}
+
 /** IIIF AnnotationPage rebuilt from rows, in insertion order. */
 export function buildAnnotationPage(
   annotationPageId: string,
@@ -60,9 +73,12 @@ export function buildAnnotationPage(
     id: annotationPageId,
     type: 'AnnotationPage',
     items: sorted.map((row) =>
-      forExport
-        ? { ...stripMmuFields(row.content ?? {}), id: row.annotationId }
-        : toClientAnnotation(row),
+      withCreatedDate(
+        forExport
+          ? { ...stripMmuFields(row.content ?? {}), id: row.annotationId }
+          : toClientAnnotation(row),
+        row,
+      ),
     ),
   };
 }

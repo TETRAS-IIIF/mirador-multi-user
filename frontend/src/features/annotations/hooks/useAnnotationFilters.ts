@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
 import Fuse from 'fuse.js';
-import { getCanvasIdFromTarget } from '../annotationUtils.ts';
+import {
+  getAnnotationTimestamp,
+  getCanvasIdFromTarget,
+} from '../annotationUtils.ts';
 
 export interface AnnotationBody {
   purpose?: string;
@@ -39,6 +42,8 @@ export interface Annotation {
   lastEditor?: string;
   motivation?: string;
   creationDate?: string;
+  /** W3C creation date (ISO), set by the backend when `creationDate` is missing. */
+  created?: string;
   lastSavedDate?: string;
   target?: any;
   body?: AnnotationBody | AnnotationBody[];
@@ -180,15 +185,17 @@ export const useAnnotationFilters = (
 
     if (dateFrom) {
       result = result.filter((a) => {
-        if (!a.creationDate) return false;
-        return dayjs(a.creationDate).isAfter(dateFrom.subtract(1, 'day'));
+        const time = getAnnotationTimestamp(a);
+        if (time === null) return false;
+        return !dayjs(time).isBefore(dateFrom.startOf('day'));
       });
     }
 
     if (dateTo) {
       result = result.filter((a) => {
-        if (!a.creationDate) return false;
-        return dayjs(a.creationDate).isBefore(dateTo.add(1, 'day'));
+        const time = getAnnotationTimestamp(a);
+        if (time === null) return false;
+        return !dayjs(time).isAfter(dateTo.endOf('day'));
       });
     }
 

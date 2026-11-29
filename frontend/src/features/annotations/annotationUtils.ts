@@ -21,6 +21,63 @@ export const getAnnotationPageId = (anno: any): string | null => {
   return `${canvasUri}/annotationPage`;
 };
 
+interface DatedAnnotation {
+  creationDate?: string;
+  created?: string;
+}
+
+/**
+ * Reads the annotation editor's `creationDate`, written with the browser's
+ * locale in short style: day first (`29/11/2026 14:03`, `29/11/2026, 14:03`)
+ * is assumed, as in the rest of MMU.
+ */
+const parseEditorDate = (value: string): number | null => {
+  const match = value.match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ ,]+(\d{1,2}):(\d{2}))?/,
+  );
+  if (!match) return null;
+  const [, day, month, year, hours = '0', minutes = '0'] = match;
+  const fullYear = year.length === 2 ? 2000 + Number(year) : Number(year);
+  const time = new Date(
+    fullYear,
+    Number(month) - 1,
+    Number(day),
+    Number(hours),
+    Number(minutes),
+  ).getTime();
+  return Number.isNaN(time) ? null : time;
+};
+
+/**
+ * When the annotation was created, in ms: the annotation editor's
+ * `creationDate`, else the W3C `created` date (set by MMU's backend for
+ * annotations saved by the assistant or another editor). `null` if neither.
+ */
+export const getAnnotationTimestamp = (
+  anno: DatedAnnotation,
+): number | null => {
+  if (anno.creationDate) {
+    const time = parseEditorDate(anno.creationDate);
+    if (time !== null) return time;
+  }
+  if (anno.created) {
+    const time = Date.parse(anno.created);
+    if (!Number.isNaN(time)) return time;
+  }
+  return null;
+};
+
+/** Creation date shown to the user, in the editor's short style; '' if none. */
+export const formatAnnotationDate = (anno: DatedAnnotation): string => {
+  if (anno.creationDate) return anno.creationDate;
+  const time = getAnnotationTimestamp(anno);
+  if (time === null) return '';
+  return new Date(time).toLocaleString([navigator.language], {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+};
+
 export const getAnnotationId = (anno: any, index: number): string =>
   anno.id ? String(anno.id) : String(index);
 

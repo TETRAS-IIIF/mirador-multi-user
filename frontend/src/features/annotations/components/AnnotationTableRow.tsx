@@ -1,10 +1,19 @@
-import { Checkbox, Chip, IconButton, Link, TableCell, TableRow, Tooltip, } from '@mui/material';
+import {
+  Checkbox,
+  Chip,
+  IconButton,
+  Link,
+  TableCell,
+  TableRow,
+  Tooltip,
+} from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import { useTranslation } from 'react-i18next';
 import { HighlightText } from './HighlightText';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { Annotation } from '../hooks/useAnnotationFilters.ts';
+import { formatAnnotationDate } from '../annotationUtils.ts';
 
 interface AnnotationTableRowProps {
   anno: Annotation;
@@ -76,7 +85,7 @@ export const AnnotationTableRow = ({
           />
         </Link>
       </TableCell>
-      <TableCell>{anno.creationDate || 'N/A'}</TableCell>
+      <TableCell>{formatAnnotationDate(anno) || 'N/A'}</TableCell>
       <TableCell>
         <HighlightText
           text={anno.creator || t('annotations.unknown')}
