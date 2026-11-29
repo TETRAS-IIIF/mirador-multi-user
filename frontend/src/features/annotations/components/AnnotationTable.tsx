@@ -12,7 +12,11 @@ import {
 } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getAnnotationId } from '../annotationUtils.ts';
+import {
+  formatAnnotationDate,
+  getAnnotationId,
+  getAnnotationTimestamp,
+} from '../annotationUtils.ts';
 import { AnnotationTableRow } from './AnnotationTableRow';
 import { Annotation, AnnotationBody } from '../hooks/useAnnotationFilters.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
@@ -95,20 +99,6 @@ const getRightsValue = (
   projectsMap: Map<string, Project>,
 ): string => (canEditAnnotation(anno, projectsMap) ? 'edit' : 'read');
 
-const parseDate = (dateStr: string): number => {
-  if (!dateStr) return 0;
-  const [datePart, timePart] = dateStr.split(' ');
-  const [day, month, year] = datePart.split('/');
-  const [hours, minutes] = (timePart ?? '00:00').split(':');
-  return new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hours),
-    Number(minutes),
-  ).getTime();
-};
-
 export const AnnotationTable = ({
   annotations,
   loading,
@@ -145,7 +135,7 @@ export const AnnotationTable = ({
         id: SortableColumn.Date,
         labelKey: 'annotations.date',
         sx: { minWidth: 120 },
-        getValue: (anno) => anno.creationDate ?? '',
+        getValue: (anno) => formatAnnotationDate(anno),
       },
       {
         id: SortableColumn.Creator,
@@ -203,7 +193,7 @@ export const AnnotationTable = ({
 
       if (sortState.column === SortableColumn.Date) {
         comparison =
-          parseDate(a.creationDate ?? '') - parseDate(b.creationDate ?? '');
+          (getAnnotationTimestamp(a) ?? 0) - (getAnnotationTimestamp(b) ?? 0);
       } else {
         const aVal = col.getValue(a).toLowerCase();
         const bVal = col.getValue(b).toLowerCase();

@@ -13,6 +13,7 @@ import { HighlightText } from './HighlightText';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { Annotation } from '../hooks/useAnnotationFilters.ts';
+import { formatAnnotationDate } from '../annotationUtils.ts';
 import { Project } from '../../projects/types/types';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
 
@@ -88,7 +89,7 @@ export const AnnotationTableRow = ({
           />
         </Link>
       </TableCell>
-      <TableCell>{anno.creationDate || 'N/A'}</TableCell>
+      <TableCell>{formatAnnotationDate(anno) || 'N/A'}</TableCell>
       <TableCell>
         <HighlightText
           text={anno.creator || t('annotations.unknown')}
