@@ -362,6 +362,7 @@ export function AnnotationsContent({
 
       <AnnotationEditDialog
         annotation={editing}
+        canAccept={Boolean(editing && writable.has(String(editing.projectId)))}
         onClose={() => setEditing(null)}
         // Stay on the edited annotation: accepting it is often next.
         onChanged={refresh}

@@ -73,7 +73,9 @@
       "rejectConfirmTitle_other": "Rejeter {{count}} brouillons ?",
       "rejectConfirmText": "Les brouillons rejetés sont supprimés. Impossible d'annuler.",
       "allTab": "Toutes les annotations",
-      "reviewTab": "À relire"
+      "reviewTab": "À relire",
+      "saveAndAccept": "Enregistrer et accepter",
+      "savedAndAccepted": "Enregistrée et acceptée"
     },
     "panel": {
       "title": "Détails de l'annotation",
@@ -83,6 +85,12 @@
       "close": "Fermer",
       "open": "Ouvrir dans le projet",
       "shortcuts": "Clavier : J / K suivante et précédente, A accepter, R rejeter, E modifier, O ouvrir, X sélectionner, Échap fermer."
+    },
+    "changes": {
+      "title": "Ce qu'une personne a modifié",
+      "none": "Aucun changement visible (seulement des détails du JSON).",
+      "region": "La zone a été modifiée.",
+      "unavailable": "La version de l'assistant n'est pas disponible."
     }
   },
   "annotTitle": "Annotations",

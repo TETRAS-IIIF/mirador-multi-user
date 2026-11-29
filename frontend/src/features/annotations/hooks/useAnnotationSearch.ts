@@ -69,6 +69,7 @@ export const toTableAnnotation = (
     batchId: row.batchId,
     model: row.model,
     editedByHuman: row.editedByHuman,
+    hasOriginal: Boolean(row.hasOriginal),
     uncertain: row.uncertain,
     createdById: row.createdById,
     acceptedById: row.acceptedById,

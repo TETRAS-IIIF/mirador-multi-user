@@ -27,6 +27,7 @@ import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { AnnotationOriginCell } from './AnnotationOriginCell';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
+import { AnnotationChanges } from './AnnotationChanges';
 
 /** Width of the panel: the two preview panes plus padding. */
 export const DETAIL_PANEL_WIDTH = 580;
@@ -194,6 +195,15 @@ export const AnnotationDetailPanel = ({
       <Box sx={{ mt: 1 }}>
         <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
       </Box>
+
+      {anno.mmu?.hasOriginal && (
+        <Box sx={{ mt: 1.5 }}>
+          <Typography variant="subtitle2" gutterBottom>
+            {t('annotations.changes.title')}
+          </Typography>
+          <AnnotationChanges anno={anno} />
+        </Box>
+      )}
 
       <Divider sx={{ my: 1 }} />
 
