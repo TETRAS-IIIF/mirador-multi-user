@@ -474,6 +474,7 @@
     "usageTokenQuota": "limit {{limit}} tokens",
     "usageRequestQuota": "{{used}} of {{limit}} requests today",
     "model": "Model",
+    "removeRegion": "Remove the region",
     "selectRegion": "Ask about a region: drag on the image",
     "selectingRegion": "Drag a rectangle on the image (Esc to cancel)",
     "region": "Region {{x}},{{y}} · {{w}}×{{h}}",

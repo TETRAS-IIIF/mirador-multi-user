@@ -461,6 +461,7 @@
     "usageTokenQuota": "limite {{limit}} tokens",
     "usageRequestQuota": "{{used}} requêtes sur {{limit}} aujourd'hui",
     "model": "Modèle",
+    "removeRegion": "Retirer la zone",
     "selectRegion": "Poser une question sur une zone : tracer sur l'image",
     "selectingRegion": "Tracez un rectangle sur l'image (Échap pour annuler)",
     "region": "Zone {{x}},{{y}} · {{w}}×{{h}}",

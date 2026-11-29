@@ -283,10 +283,12 @@ function removeOutline(windowId: string) {
   outlines.delete(windowId);
 }
 
-/** Removes the selected-region outline from the active window, if any. */
-export function clearRegionOverlay(viewer: Viewer | undefined) {
-  const window = activeWindow(viewer);
-  if (window) removeOutline(window.id);
+/**
+ * Removes every selected-region outline, whatever window it was drawn on: the
+ * focused window may have changed since the region was selected.
+ */
+export function clearRegionOverlay() {
+  [...outlines.keys()].forEach(removeOutline);
 }
 
 /**

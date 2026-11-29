@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { createSseParser } from './sse.ts';
 import {
   getShowDrafts,
@@ -531,11 +537,11 @@ function fakeOsd() {
 }
 
 describe('region selection', () => {
-  const useOsd = (osd: ReturnType<typeof fakeOsd> | undefined) => {
+  const setOsd = (osd: ReturnType<typeof fakeOsd> | undefined) => {
     (mirador.OSDReferences as any).get = () =>
       osd ? { current: osd } : undefined;
   };
-  afterEach(() => useOsd(undefined));
+  afterEach(() => setOsd(undefined));
 
   it('regionFromPoints: whole pixels, any drag direction, clamped at 0', () => {
     expect(regionFromPoints({ x: 30.4, y: 40.6 }, { x: 10.2, y: -5 })).toEqual({
@@ -554,7 +560,7 @@ describe('region selection', () => {
 
   it('turns a drag on the image into a canvas region, without panning', () => {
     const osd = fakeOsd();
-    useOsd(osd);
+    setOsd(osd);
     const onSelect = vi.fn();
     selectRegion(fakeViewer(), onSelect, vi.fn());
     expect(osd.element.style.cursor).toBe('crosshair');
@@ -587,7 +593,7 @@ describe('region selection', () => {
 
   it('Escape cancels and removes the outline; no image cancels at once', () => {
     const osd = fakeOsd();
-    useOsd(osd);
+    setOsd(osd);
     const onCancel = vi.fn();
     selectRegion(fakeViewer(), vi.fn(), onCancel);
     osd.fire('canvas-press', { x: 1, y: 1 });
@@ -597,7 +603,7 @@ describe('region selection', () => {
     expect(osd.handlers['canvas-press']).toHaveLength(0);
     expect(osd.handlers['update-viewport']).toHaveLength(0);
 
-    useOsd(undefined);
+    setOsd(undefined);
     const onNoImage = vi.fn();
     selectRegion(fakeViewer(), vi.fn(), onNoImage);
     expect(onNoImage).toHaveBeenCalled();
@@ -605,7 +611,7 @@ describe('region selection', () => {
 
   it('the panel sends the selected region, and drops it on another canvas', async () => {
     const osd = fakeOsd();
-    useOsd(osd);
+    setOsd(osd);
     vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
       onEvent({ type: 'done', stopReason: 'end_turn' });
     });
@@ -667,5 +673,63 @@ describe('region selection', () => {
       expect(screen.queryByTestId('assistant-region')).toBeNull(),
     );
     expect(osd.element.querySelector('#mmu-assistant-region')).toBeNull();
+  });
+
+  const renderWithRegion = async () => {
+    const osd = fakeOsd();
+    setOsd(osd);
+    const viewer = fakeViewer();
+    const view = render(
+      <AssistantPanel
+        projectId={7}
+        viewer={viewer}
+        language="en"
+        onClose={() => undefined}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'assistant.selectRegion' }),
+    );
+    osd.fire('canvas-press', { x: 10, y: 20 });
+    osd.fire('canvas-release', { x: 60, y: 80 });
+    await screen.findByTestId('assistant-region');
+    const outline = () => osd.element.querySelector('#mmu-assistant-region');
+    expect(outline()).not.toBeNull();
+    return { osd, viewer, view, outline };
+  };
+
+  it('the region button removes the selected region and its outline', async () => {
+    const { osd, outline } = await renderWithRegion();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'assistant.removeRegion' }),
+    );
+    expect(screen.queryByTestId('assistant-region')).toBeNull();
+    expect(outline()).toBeNull();
+    expect(osd.handlers['update-viewport']).toHaveLength(0);
+    // The next click selects a new region.
+    expect(
+      screen.getByRole('button', { name: 'assistant.selectRegion' }),
+    ).toBeInTheDocument();
+  });
+
+  it('removing the region works after the focused window changed', async () => {
+    const { viewer, outline } = await renderWithRegion();
+    const state = viewer.store.getState();
+    viewer.store.getState = () => ({
+      ...state,
+      workspace: { ...state.workspace, focusedWindowId: 'w2' },
+      windows: { ...state.windows, w2: { canvasId: 'other' } },
+    });
+    fireEvent.click(
+      within(screen.getByTestId('assistant-region')).getByTestId('CancelIcon'),
+    );
+    expect(screen.queryByTestId('assistant-region')).toBeNull();
+    expect(outline()).toBeNull();
+  });
+
+  it('closing the panel removes the outline from the image', async () => {
+    const { view, outline } = await renderWithRegion();
+    view.unmount();
+    expect(outline()).toBeNull();
   });
 });
