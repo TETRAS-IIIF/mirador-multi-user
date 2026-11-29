@@ -302,6 +302,7 @@ export const AnnotationTable = ({
                   anno={anno}
                   id={id}
                   canEdit={canEditAnnotation(anno, projectsMap)}
+                  project={projectsMap.get(String(anno.projectId))}
                   isSelected={selected.has(id)}
                   searchQuery={searchQuery}
                   onEdit={handleEdit}

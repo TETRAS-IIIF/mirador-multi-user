@@ -14,11 +14,14 @@ import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { Annotation } from '../hooks/useAnnotationFilters.ts';
 import { formatAnnotationDate } from '../annotationUtils.ts';
+import { Project } from '../../projects/types/types';
+import { AnnotationRegionPreview } from './AnnotationRegionPreview';
 
 interface AnnotationTableRowProps {
   anno: Annotation;
   canEdit: boolean;
   id: string;
+  project?: Project;
   isSelected: boolean;
   searchQuery: string;
   onToggleSelect: (id: string) => void;
@@ -41,6 +44,7 @@ export const AnnotationTableRow = ({
   anno,
   canEdit,
   id,
+  project,
   isSelected,
   searchQuery,
   onToggleSelect,
@@ -101,11 +105,31 @@ export const AnnotationTableRow = ({
           onProjectClick(anno.projectId, canvasId);
         }}
       >
-        <AnnotationBodyContent
-          body={anno.body}
-          searchQuery={searchQuery}
-          clickable
-        />
+        <Tooltip
+          title={<AnnotationRegionPreview anno={anno} project={project} />}
+          placement="right"
+          enterDelay={300}
+          enterNextDelay={300}
+          slotProps={{
+            tooltip: {
+              sx: {
+                maxWidth: 'none',
+                p: 0.5,
+                bgcolor: 'background.paper',
+                color: 'text.primary',
+                boxShadow: 4,
+              },
+            },
+          }}
+        >
+          <div>
+            <AnnotationBodyContent
+              body={anno.body}
+              searchQuery={searchQuery}
+              clickable
+            />
+          </div>
+        </Tooltip>
       </TableCell>
       <TableCell>
         <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />

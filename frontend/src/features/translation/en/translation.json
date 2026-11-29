@@ -36,7 +36,15 @@
     "search": "Search...",
     "selected": "selected",
     "tags": "Tags",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "regionPreview": {
+      "loading": "Loading preview",
+      "notFound": "Canvas not found in this project's manifests",
+      "alt": "Annotated canvas",
+      "noImage": "No image for this canvas",
+      "noImageVideo": "Video or audio: no still image",
+      "time": "Time:"
+    }
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copy Iframe Code",
