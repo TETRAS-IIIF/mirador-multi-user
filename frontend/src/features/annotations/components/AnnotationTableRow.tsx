@@ -106,7 +106,8 @@ export const AnnotationTableRow = ({
       >
         <Tooltip
           title={<AnnotationRegionPreview anno={anno} project={project} />}
-          placement="right"
+          placement="bottom-start"
+          followCursor
           enterDelay={300}
           enterNextDelay={300}
           slotProps={{

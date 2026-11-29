@@ -7,11 +7,13 @@ import {
   CanvasPreview,
   formatSeconds,
   getAnnotationRegion,
+  getDetailImage,
+  getRegionBounds,
   resolveCanvasPreview,
 } from '../regionPreview';
 import { Annotation } from '../hooks/useAnnotationFilters';
 
-const WIDTH = 280;
+const PANE = 260;
 const STROKE = '#ffeb3b';
 const FILL = 'rgba(255, 235, 59, 0.25)';
 
@@ -25,7 +27,15 @@ type State =
   | { status: 'notFound' }
   | { status: 'ready'; preview: CanvasPreview };
 
-const RegionOverlay = ({
+const shapeProps = {
+  fill: FILL,
+  stroke: STROKE,
+  strokeWidth: 2,
+  vectorEffect: 'non-scaling-stroke',
+};
+
+/** The region's shapes (or its xywh rectangle), in canvas coordinates. */
+const RegionShapes = ({
   region,
   width,
   height,
@@ -34,49 +44,39 @@ const RegionOverlay = ({
   width: number;
   height: number;
 }) => {
-  const shapeProps = {
-    fill: FILL,
-    stroke: STROKE,
-    strokeWidth: 2,
-    vectorEffect: 'non-scaling-stroke',
-  };
+  if (region.shapes.length > 0) {
+    return (
+      <>
+        {region.shapes.map((shape, i) =>
+          createElement(shape.tag, { key: i, ...shape.attrs, ...shapeProps }),
+        )}
+      </>
+    );
+  }
   const { xywh } = region;
-  const scale = xywh?.percent
-    ? { x: width / 100, y: height / 100 }
-    : { x: 1, y: 1 };
-
+  if (!xywh) return null;
+  const sx = xywh.percent ? width / 100 : 1;
+  const sy = xywh.percent ? height / 100 : 1;
   return (
-    <svg
-      data-testid="region-overlay"
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
-      style={{
-        position: 'absolute',
-        inset: 0,
-        width: '100%',
-        height: '100%',
-      }}
-    >
-      {region.shapes.length > 0
-        ? region.shapes.map((shape, i) =>
-            createElement(shape.tag, {
-              key: i,
-              ...shape.attrs,
-              ...shapeProps,
-            }),
-          )
-        : xywh && (
-            <rect
-              x={xywh.x * scale.x}
-              y={xywh.y * scale.y}
-              width={xywh.w * scale.x}
-              height={xywh.h * scale.y}
-              {...shapeProps}
-            />
-          )}
-    </svg>
+    <rect
+      x={xywh.x * sx}
+      y={xywh.y * sy}
+      width={xywh.w * sx}
+      height={xywh.h * sy}
+      {...shapeProps}
+    />
   );
 };
+
+const PaneTitle = ({ children }: { children: string }) => (
+  <Typography
+    variant="caption"
+    component="p"
+    sx={{ px: 0.5, pb: 0.5, color: 'text.secondary' }}
+  >
+    {children}
+  </Typography>
+);
 
 export const AnnotationRegionPreview = ({
   anno,
@@ -86,11 +86,13 @@ export const AnnotationRegionPreview = ({
   const region = useMemo(() => getAnnotationRegion(anno), [anno]);
   const [state, setState] = useState<State>({ status: 'loading' });
   const [imageFailed, setImageFailed] = useState(false);
+  const [detailFailed, setDetailFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setState({ status: 'loading' });
     setImageFailed(false);
+    setDetailFailed(false);
     resolveCanvasPreview(region, project).then((preview) => {
       if (cancelled) return;
       setState(preview ? { status: 'ready', preview } : { status: 'notFound' });
@@ -109,7 +111,7 @@ export const AnnotationRegionPreview = ({
   if (state.status === 'loading') {
     return (
       <Box
-        sx={{ width: WIDTH, display: 'flex', justifyContent: 'center', p: 2 }}
+        sx={{ width: PANE, display: 'flex', justifyContent: 'center', p: 2 }}
       >
         <CircularProgress
           size={24}
@@ -121,48 +123,94 @@ export const AnnotationRegionPreview = ({
 
   if (state.status === 'notFound') {
     return (
-      <Typography variant="body2" sx={{ p: 1, maxWidth: WIDTH }}>
+      <Typography variant="body2" sx={{ p: 1, maxWidth: PANE }}>
         {t('annotations.regionPreview.notFound')}
       </Typography>
     );
   }
 
   const { preview } = state;
-  const hasSize = preview.width !== undefined && preview.height !== undefined;
+  const { width, height } = preview;
+  const hasSize = width !== undefined && height !== undefined;
   const showImage = preview.imageUrl && !imageFailed;
-  const hasRegion = region.shapes.length > 0 || region.xywh !== undefined;
+  const bounds = hasSize ? getRegionBounds(region, width, height) : undefined;
+  const detail =
+    bounds && !detailFailed ? getDetailImage(preview, bounds) : undefined;
 
   return (
-    <Box sx={{ width: WIDTH }}>
-      {(showImage || (hasSize && hasRegion)) && (
-        <Box
-          sx={{
-            position: 'relative',
-            width: '100%',
-            aspectRatio: hasSize
-              ? `${preview.width} / ${preview.height}`
-              : undefined,
-            bgcolor: 'grey.900',
-            lineHeight: 0,
-          }}
-        >
-          {showImage && (
-            <img
-              src={preview.imageUrl}
-              alt={t('annotations.regionPreview.alt')}
-              onError={() => setImageFailed(true)}
-              style={{ width: '100%', height: '100%', objectFit: 'fill' }}
-            />
-          )}
-          {hasSize && hasRegion && (
-            <RegionOverlay
-              region={region}
-              width={preview.width!}
-              height={preview.height!}
-            />
-          )}
-        </Box>
-      )}
+    <Box>
+      <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+        {(showImage || bounds) && (
+          <Box sx={{ width: PANE }}>
+            {detail && (
+              <PaneTitle>{t('annotations.regionPreview.canvas')}</PaneTitle>
+            )}
+            <Box
+              sx={{
+                position: 'relative',
+                width: '100%',
+                aspectRatio: hasSize ? `${width} / ${height}` : undefined,
+                bgcolor: 'grey.900',
+                lineHeight: 0,
+              }}
+            >
+              {showImage && (
+                <img
+                  src={preview.imageUrl}
+                  alt={t('annotations.regionPreview.alt')}
+                  onError={() => setImageFailed(true)}
+                  style={{ width: '100%', height: '100%', objectFit: 'fill' }}
+                />
+              )}
+              {bounds && (
+                <svg
+                  data-testid="region-overlay"
+                  viewBox={`0 0 ${width} ${height}`}
+                  preserveAspectRatio="none"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                  }}
+                >
+                  <RegionShapes
+                    region={region}
+                    width={width!}
+                    height={height!}
+                  />
+                </svg>
+              )}
+            </Box>
+          </Box>
+        )}
+
+        {detail && bounds && (
+          <Box sx={{ width: PANE }}>
+            <PaneTitle>{t('annotations.regionPreview.region')}</PaneTitle>
+            <Box sx={{ width: PANE, height: PANE, bgcolor: 'grey.900' }}>
+              <svg
+                data-testid="region-detail"
+                viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
+                preserveAspectRatio="xMidYMid meet"
+                style={{ width: '100%', height: '100%', display: 'block' }}
+              >
+                <image
+                  href={detail.href}
+                  x={detail.x}
+                  y={detail.y}
+                  width={detail.w}
+                  height={detail.h}
+                  preserveAspectRatio="none"
+                  onError={() => setDetailFailed(true)}
+                />
+                <RegionShapes region={region} width={width!} height={height!} />
+              </svg>
+            </Box>
+          </Box>
+        )}
+      </Box>
+
       {!showImage && (
         <Typography variant="caption" component="p" sx={{ px: 1, pt: 0.5 }}>
           {t(

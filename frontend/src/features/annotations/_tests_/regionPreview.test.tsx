@@ -6,6 +6,8 @@ import {
   formatSeconds,
   getAnnotationRegion,
   getCanvasPreview,
+  getDetailImage,
+  getRegionBounds,
   parseSvgShapes,
   resolveCanvasPreview,
 } from '../regionPreview';
@@ -145,7 +147,8 @@ describe('parseSvgShapes', () => {
 describe('canvas preview', () => {
   it('uses the image file when there is no image service (MMU manifests)', () => {
     const canvas = findCanvas(imageManifest, CANVAS);
-    expect(getCanvasPreview(canvas)).toEqual({
+    expect(getCanvasPreview(canvas)).toMatchObject({
+      fileUrl: 'http://caddy/abc/photo.jpg',
       width: 1000,
       height: 500,
       imageUrl: 'http://caddy/abc/photo.jpg',
@@ -287,5 +290,112 @@ describe('AnnotationRegionPreview', () => {
       expect(container.querySelector('[role="progressbar"]')).toBeNull(),
     );
     expect(container.querySelector('svg')).toBeNull();
+  });
+});
+
+describe('zoomed view of the region', () => {
+  it('boxes SVG paths, relative commands included, with a margin', () => {
+    const region = getAnnotationRegion({
+      target: CANVAS,
+      maeData: {
+        target: {
+          svg: "<svg><path d='M 100 100 l 200 0 v 100 h -200 Z'/></svg>",
+        },
+      },
+    });
+    // Shape spans 100..300 x 100..200; margin = 10% of 200 = 20.
+    expect(getRegionBounds(region, 1000, 1000)).toEqual({
+      x: 80,
+      y: 80,
+      w: 240,
+      h: 140,
+    });
+  });
+
+  it('keeps the box inside the canvas and converts percent rectangles', () => {
+    const region = getAnnotationRegion({
+      target: `${CANVAS}#xywh=percent:0,0,50,50`,
+    });
+    expect(getRegionBounds(region, 200, 100)).toEqual({
+      x: 0,
+      y: 0,
+      w: 110,
+      h: 60,
+    });
+  });
+
+  it('has no box without a region', () => {
+    expect(
+      getRegionBounds(getAnnotationRegion({ target: CANVAS }), 100, 100),
+    ).toBeUndefined();
+  });
+
+  it('does not hang on a malformed path', () => {
+    const region = getAnnotationRegion({
+      target: CANVAS,
+      maeData: {
+        target: { svg: "<svg><path d='M 10 10 L 20 20 Z 5 5'/></svg>" },
+      },
+    });
+    expect(getRegionBounds(region, 100, 100)?.x).toBeLessThan(10);
+  });
+
+  it('asks the IIIF service for the region, in image pixels', () => {
+    const detail = getDetailImage(
+      {
+        width: 1000,
+        height: 500,
+        imageWidth: 2000,
+        imageHeight: 1000,
+        serviceId: 'https://iiif.example.org/img',
+        isTimeBased: false,
+      },
+      { x: 10, y: 20, w: 100, h: 50 },
+    );
+    expect(detail).toEqual({
+      href: 'https://iiif.example.org/img/20,40,200,100/!400,400/0/default.jpg',
+      x: 10,
+      y: 20,
+      w: 100,
+      h: 50,
+    });
+  });
+
+  it('places the whole image file when there is no service', () => {
+    const preview = getCanvasPreview(findCanvas(imageManifest, CANVAS));
+    expect(getDetailImage(preview, { x: 1, y: 1, w: 2, h: 2 })).toEqual({
+      href: 'http://caddy/abc/photo.jpg',
+      x: 0,
+      y: 0,
+      w: 1000,
+      h: 500,
+    });
+  });
+
+  it('shows the canvas and the zoomed region side by side', async () => {
+    render(
+      <AnnotationRegionPreview
+        anno={{ projectId: 1, target: `${CANVAS}#xywh=100,100,200,100` }}
+        project={projectWith({ [MANIFEST_URL]: { json: imageManifest } })}
+      />,
+    );
+    const detail = await screen.findByTestId('region-detail');
+    expect(detail.getAttribute('viewBox')).toBe('80 80 240 140');
+    expect(detail.querySelector('image')?.getAttribute('href')).toBe(
+      'http://caddy/abc/photo.jpg',
+    );
+    expect(detail.querySelector('rect')).not.toBeNull();
+    expect(screen.getByTestId('region-overlay')).toBeTruthy();
+  });
+
+  it('shows no zoomed view for a video', async () => {
+    render(
+      <AnnotationRegionPreview
+        anno={{ projectId: 1, target: `${CANVAS}#xywh=1,2,3,4&t=5,65` }}
+        project={projectWith({ [MANIFEST_URL]: { json: videoManifest } })}
+      />,
+    );
+    await screen.findByTestId('region-overlay');
+    expect(screen.queryByTestId('region-detail')).toBeNull();
   });
 });
