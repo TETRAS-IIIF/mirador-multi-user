@@ -14,7 +14,8 @@ import {
 } from '@mui/material';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getAnnotationId } from '../annotationUtils.ts';
+import { getAnnotationCanvasId, getAnnotationId } from '../annotationUtils.ts';
+import { canvasKey, useCanvasNames } from '../hooks/useCanvasNames.ts';
 import { AnnotationTableRow } from './AnnotationTableRow';
 import { Annotation } from '../types.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
@@ -31,14 +32,11 @@ interface ColumnDef {
 }
 
 const COLUMNS: ColumnDef[] = [
-  { id: 'project', labelKey: 'annotations.project', sortKey: 'project' },
-  { id: 'date', labelKey: 'annotations.date', sortKey: 'date' },
+  { id: 'content', labelKey: 'annotations.content', sx: { width: '45%' } },
+  { id: 'where', labelKey: 'annotations.where', sortKey: 'project' },
   { id: 'creator', labelKey: 'annotations.creator', sortKey: 'creator' },
-  { id: 'motivation', labelKey: 'annotations.motivation' },
-  { id: 'content', labelKey: 'annotations.content', sx: { width: '40%' } },
-  { id: 'tags', labelKey: 'annotations.tags', sx: { width: '20%' } },
+  { id: 'date', labelKey: 'annotations.date', sortKey: 'date' },
   { id: 'origin', labelKey: 'annotations.origin', sortKey: 'status' },
-  { id: 'rights', labelKey: 'annotations.rights', sx: { minWidth: 100 } },
 ];
 
 /** Checkbox + columns + actions. */
@@ -63,7 +61,12 @@ interface AnnotationTableProps {
   /** Row shown in the side panel. */
   focusedId?: string | null;
   onFocusRow?: (id: string) => void;
-  onProjectClick: (projectId: string | number, canvasId?: string) => void;
+  /** Opens the project; with an annotation, on that annotation. */
+  onProjectClick: (
+    projectId: string | number,
+    canvasId?: string,
+    annotation?: Annotation,
+  ) => void;
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
   searchQuery: string;
@@ -118,6 +121,7 @@ export const AnnotationTable = ({
     () => new Map(userProjects.map((p) => [String(p.id), p])),
     [userProjects],
   );
+  const canvasNames = useCanvasNames(annotations, projectsMap);
 
   return (
     <Paper>
@@ -173,6 +177,12 @@ export const AnnotationTable = ({
                     id={id}
                     canEdit={canEditAnnotation(anno, projectsMap)}
                     project={projectsMap.get(String(anno.projectId))}
+                    canvasNames={(() => {
+                      const canvasId = getAnnotationCanvasId(anno);
+                      return canvasId
+                        ? canvasNames.get(canvasKey(anno.projectId, canvasId))
+                        : undefined;
+                    })()}
                     isSelected={selected.has(id)}
                     searchQuery={searchQuery}
                     onEdit={(_, row) => onEdit(row)}

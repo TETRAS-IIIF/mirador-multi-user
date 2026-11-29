@@ -20,6 +20,8 @@ import type { User } from '../auth/types/types';
 import MMUAdapter from './adapter/MMUAdapter';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
 import { DRAFT_MARKER, getShowDrafts } from '../assistant/draftsState.ts';
+import { takePendingAnnotation } from '../annotations/pendingAnnotation';
+import { showAnnotationWhenReady } from '../assistant/viewerBridge';
 
 export type MiradorViewerHandle = {
   setViewer: () => IState;
@@ -126,6 +128,10 @@ const MiradorViewer = forwardRef<MiradorViewerHandle, MiradorViewerProps>(
         );
       }
 
+      // Opened from the annotations page on one annotation: show it.
+      const toShow = project.id ? takePendingAnnotation(project.id) : null;
+      if (toShow) showAnnotationWhenReady(viewer, toShow);
+
       setInstance(viewer);
       setViewer(viewer);
       setMiradorState(viewer.store.getState());
@@ -141,7 +147,7 @@ const MiradorViewer = forwardRef<MiradorViewerHandle, MiradorViewerProps>(
         const el = document.getElementById(containerElementId);
         if (el) el.replaceChildren();
       };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Mirador is created once per mount; later changes go through its store
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- Mirador is created once per mount; later changes go through its store
     }, []);
 
     return (

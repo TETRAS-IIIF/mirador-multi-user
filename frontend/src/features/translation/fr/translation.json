@@ -127,6 +127,20 @@
         "cancelled": "Arrêtée",
         "reverted": "Annulée"
       }
+    },
+    "where": "Où",
+    "tagEdit": {
+      "add": "Ajouter un tag",
+      "updated_one": "Tags modifiés sur {{count}} annotation",
+      "updated_other": "Tags modifiés sur {{count}} annotations",
+      "failed_one": "Impossible de modifier les tags de {{count}} annotation",
+      "failed_other": "Impossible de modifier les tags de {{count}} annotations",
+      "bulkButton": "Tags… ({{count}})",
+      "bulkTitle_one": "Tags de {{count}} annotation",
+      "bulkTitle_other": "Tags de {{count}} annotations",
+      "toAdd": "Tags à ajouter",
+      "toRemove": "Tags à retirer",
+      "apply": "Appliquer"
     }
   },
   "annotTitle": "Annotations",

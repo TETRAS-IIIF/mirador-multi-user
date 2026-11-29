@@ -28,9 +28,12 @@ import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
 import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
 import { Annotation } from '../types';
+import { setPendingAnnotation } from '../pendingAnnotation';
 import { AnnotationDetailPanel } from './AnnotationDetailPanel';
 import { AnnotationEditDialog } from './AnnotationEditDialog';
 import { AssistantRunsView } from './AssistantRunsView';
+import { BulkTagDialog } from './BulkTagDialog';
+import { useTagActions } from '../hooks/useTagActions';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -130,13 +133,25 @@ export function AnnotationsContent({
   };
 
   const handleProjectClick = useCallback(
-    (projectId: string | number, canvasId?: string) => {
+    (
+      projectId: string | number,
+      canvasId?: string,
+      annotation?: Annotation,
+    ) => {
       const project = userProjects.find(
         (p) => String(p.id) === String(projectId),
       );
       if (!project) {
         toast.error(t('annotations.errors.projectNotFound'));
         return;
+      }
+      if (annotation?.id && canvasId) {
+        // The project view zooms on it and selects it once Mirador is up.
+        setPendingAnnotation(project.id, {
+          id: String(annotation.id),
+          canvasId,
+          target: annotation.target,
+        });
       }
       openProject(project, project.userWorkspace, false, canvasId);
     },
@@ -184,6 +199,28 @@ export function AnnotationsContent({
     await refresh();
   };
 
+  const selectedEditable = useMemo(
+    () =>
+      annotations.filter(
+        (a, i) =>
+          selected.has(getAnnotationId(a, i)) &&
+          writable.has(String(a.projectId)),
+      ),
+    [annotations, selected, writable],
+  );
+  const tagActions = useTagActions(refresh);
+  const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
+  const tagSuggestions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...(search.facets?.tags ?? []),
+          ...userProjects.flatMap((p) => p.tags ?? []),
+        ]),
+      ].sort((a, b) => a.localeCompare(b)),
+    [search.facets, userProjects],
+  );
+
   const selectedDrafts = useMemo(
     () =>
       annotations.filter(
@@ -226,7 +263,11 @@ export function AnnotationsContent({
   };
   const openFocused = () => {
     if (focused) {
-      handleProjectClick(focused.projectId, getAnnotationCanvasId(focused));
+      handleProjectClick(
+        focused.projectId,
+        getAnnotationCanvasId(focused),
+        focused,
+      );
     }
   };
 
@@ -344,6 +385,20 @@ export function AnnotationsContent({
               setSelected(new Set());
             }}
             onReject={() => setConfirmReject(true)}
+            editableCount={selectedEditable.length}
+            onTags={() => setBulkTagsOpen(true)}
+          />
+          <BulkTagDialog
+            open={bulkTagsOpen}
+            annotations={selectedEditable}
+            suggestions={tagSuggestions}
+            busy={tagActions.busy}
+            onClose={() => setBulkTagsOpen(false)}
+            onApply={async (add, remove) => {
+              await tagActions.applyTags(selectedEditable, add, remove);
+              setBulkTagsOpen(false);
+              setSelected(new Set());
+            }}
           />
 
           <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
@@ -383,7 +438,7 @@ export function AnnotationsContent({
                 )}
                 canEdit={focusedCanEdit}
                 position={focus.position}
-                busy={draftActions.busy}
+                busy={draftActions.busy || tagActions.busy}
                 searchQuery={search.filters.q}
                 onClose={focus.close}
                 onPrevious={focus.previous}
@@ -392,6 +447,10 @@ export function AnnotationsContent({
                 onReject={rejectFocused}
                 onEdit={() => setEditing(focused)}
                 onOpen={openFocused}
+                tagSuggestions={tagSuggestions}
+                onTagsChange={(add, remove) =>
+                  tagActions.applyTags([focused], add, remove)
+                }
               />
             )}
           </Box>
