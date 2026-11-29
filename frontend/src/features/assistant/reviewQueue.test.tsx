@@ -188,6 +188,74 @@ describe('DraftReviewDialog', () => {
     );
   });
 
+  it('accepts only the selected drafts', async () => {
+    const { onChanged } = renderDialog();
+    await waitFor(() => expect(items()).toHaveLength(3));
+    const boxes = () => screen.getAllByLabelText('reviewQueue.select');
+    fireEvent.click(boxes()[0]);
+    fireEvent.click(boxes()[2]);
+    expect(items()[0]).toHaveAttribute('aria-selected', 'true');
+    expect(items()[1]).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByText('reviewQueue.selected')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('reviewQueue.acceptSelected'));
+    fireEvent.click(screen.getByText('reviewQueue.confirm'));
+    await waitFor(() =>
+      expect(annotationApi.acceptAnnotation).toHaveBeenCalledTimes(2),
+    );
+    expect(annotationApi.acceptAnnotation).toHaveBeenCalledWith(7, 'a');
+    expect(annotationApi.acceptAnnotation).toHaveBeenCalledWith(7, 'c');
+    expect(annotationApi.acceptAnnotations).not.toHaveBeenCalled();
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it('selects from the keyboard with X, and all shown with the header box', async () => {
+    renderDialog();
+    await waitFor(() => expect(items()).toHaveLength(3));
+    const list = screen.getByTestId('review-list');
+    fireEvent.keyDown(list, { key: 'j' });
+    fireEvent.keyDown(list, { key: 'x' });
+    expect(items()[1]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(list, { key: 'x' });
+    expect(items()[1]).toHaveAttribute('aria-selected', 'false');
+
+    choose('reviewQueue.canvas', 'folio 1r');
+    fireEvent.click(screen.getByLabelText('reviewQueue.selectAll'));
+    expect(items()).toHaveLength(2);
+    expect(
+      items().every((i) => i.getAttribute('aria-selected') === 'true'),
+    ).toBe(true);
+    // Whole filtered list selected, no tag filter: one server request.
+    fireEvent.click(screen.getByText('reviewQueue.rejectSelected'));
+    fireEvent.click(screen.getByText('reviewQueue.confirm'));
+    await waitFor(() =>
+      expect(annotationApi.deleteAnnotations).toHaveBeenCalledWith({
+        projectId: 7,
+        status: 'draft',
+        annotationPageId: `${C1}/annotationPage`,
+      }),
+    );
+    expect(annotationApi.deleteAnnotation).not.toHaveBeenCalled();
+  });
+
+  it('ignores selected drafts hidden by a filter', async () => {
+    renderDialog();
+    await waitFor(() => expect(items()).toHaveLength(3));
+    const boxes = () => screen.getAllByLabelText('reviewQueue.select');
+    fireEvent.click(boxes()[0]); // a, folio 1r
+    fireEvent.click(boxes()[2]); // c, folio 1v
+    choose('reviewQueue.canvas', 'folio 1v');
+    fireEvent.click(screen.getByText('reviewQueue.acceptSelected'));
+    fireEvent.click(screen.getByText('reviewQueue.confirm'));
+    await waitFor(() =>
+      expect(annotationApi.acceptAnnotations).toHaveBeenCalledWith({
+        projectId: 7,
+        status: 'draft',
+        annotationPageId: `${C2}/annotationPage`,
+      }),
+    );
+    expect(annotationApi.acceptAnnotation).not.toHaveBeenCalled();
+  });
+
   it('with a tag filter, rejects exactly the listed drafts', async () => {
     renderDialog();
     await waitFor(() => expect(items()).toHaveLength(3));
