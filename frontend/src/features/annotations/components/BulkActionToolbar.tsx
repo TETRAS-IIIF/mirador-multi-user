@@ -1,18 +1,36 @@
-import { Box, IconButton, Toolbar, Tooltip, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  IconButton,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
 
 interface BulkActionToolbarProps {
   selectedCount: number;
+  /** Drafts in the selection that the user may accept or reject. */
+  draftCount?: number;
+  busy?: boolean;
   onDownload: () => void;
   onDelete: () => void;
+  onAccept?: () => void;
+  onReject?: () => void;
 }
 
 export const BulkActionToolbar = ({
   selectedCount,
+  draftCount = 0,
+  busy = false,
   onDownload,
   onDelete,
+  onAccept,
+  onReject,
 }: BulkActionToolbarProps) => {
   const { t } = useTranslation();
 
@@ -32,16 +50,42 @@ export const BulkActionToolbar = ({
       <Typography variant="subtitle1">
         {selectedCount} {t('annotations.selected')}
       </Typography>
-      <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        {draftCount > 0 && onAccept && (
+          <Button
+            size="small"
+            color="success"
+            variant="contained"
+            startIcon={<CheckIcon />}
+            disabled={busy}
+            onClick={onAccept}
+          >
+            {t('annotations.review.acceptCount', { count: draftCount })}
+          </Button>
+        )}
+        {draftCount > 0 && onReject && (
+          <Button
+            size="small"
+            color="error"
+            variant="outlined"
+            startIcon={<CloseIcon />}
+            disabled={busy}
+            onClick={onReject}
+          >
+            {t('annotations.review.rejectCount', { count: draftCount })}
+          </Button>
+        )}
         <Tooltip title={t('annotations.downloadSelected')}>
           <IconButton onClick={onDownload} color="primary">
             <DownloadIcon />
           </IconButton>
         </Tooltip>
         <Tooltip title={t('annotations.deleteSelected')}>
-          <IconButton onClick={onDelete} color="error">
-            <DeleteIcon />
-          </IconButton>
+          <span>
+            <IconButton onClick={onDelete} color="error" disabled={busy}>
+              <DeleteIcon />
+            </IconButton>
+          </span>
         </Tooltip>
       </Box>
     </Toolbar>

@@ -73,6 +73,9 @@ interface AnnotationTableProps {
   searchQuery: string;
   selected: Set<string>;
   userProjects: Project[];
+  onAccept?: (anno: Annotation) => void;
+  onReject?: (anno: Annotation) => void;
+  actionsDisabled?: boolean;
 }
 
 const canEditAnnotation = (
@@ -107,6 +110,9 @@ export const AnnotationTable = ({
   onToggleSelect,
   onProjectClick,
   userProjects,
+  onAccept,
+  onReject,
+  actionsDisabled,
 }: AnnotationTableProps) => {
   const { t } = useTranslation();
 
@@ -215,6 +221,9 @@ export const AnnotationTable = ({
                     }
                     onToggleSelect={onToggleSelect}
                     onProjectClick={onProjectClick}
+                    onAccept={onAccept}
+                    onReject={onReject}
+                    actionsDisabled={actionsDisabled}
                   />
                 );
               })
