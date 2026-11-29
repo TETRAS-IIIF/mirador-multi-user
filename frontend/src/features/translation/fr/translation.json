@@ -31,7 +31,9 @@
       "alt": "Canvas annoté",
       "noImage": "Pas d'image pour ce canvas",
       "noImageVideo": "Vidéo ou audio : pas d'image fixe",
-      "time": "Temps :"
+      "time": "Temps :",
+      "canvas": "Canvas",
+      "region": "Zone annotée"
     }
   },
   "annotTitle": "Annotations",

@@ -43,7 +43,9 @@
       "alt": "Annotated canvas",
       "noImage": "No image for this canvas",
       "noImageVideo": "Video or audio: no still image",
-      "time": "Time:"
+      "time": "Time:",
+      "canvas": "Canvas",
+      "region": "Annotated region"
     }
   },
   "annotTitle": "Annotations",
