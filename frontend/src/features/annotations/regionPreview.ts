@@ -33,6 +33,26 @@ export interface CanvasPreview {
   height?: number;
   imageUrl?: string;
   isTimeBased: boolean;
+  /** IIIF Image service of the canvas image, to request a crop. */
+  serviceId?: string;
+  /** The image file itself, when there is no service. */
+  fileUrl?: string;
+  /** Image size in pixels, when it differs from the canvas size. */
+  imageWidth?: number;
+  imageHeight?: number;
+}
+
+/** A rectangle in canvas coordinates. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** An image placed in canvas coordinates, for the zoomed view. */
+export interface DetailImage extends Box {
+  href: string;
 }
 
 const SHAPE_ATTRS: Record<ShapeTag, string[]> = {
@@ -158,11 +178,15 @@ export const findCanvas = (manifest: any, canvasId: string): any => {
   });
 };
 
-const imageServiceUrl = (resource: any): string | undefined => {
+const serviceIdOf = (resource: any): string | undefined => {
   const service = asArray(resource?.service).find((s: any) => idOf(s));
-  const serviceId = idOf(service);
+  return idOf(service)?.replace(/\/$/, '');
+};
+
+const imageServiceUrl = (resource: any): string | undefined => {
+  const serviceId = serviceIdOf(resource);
   if (!serviceId) return undefined;
-  return `${serviceId.replace(/\/$/, '')}/full/!${PREVIEW_SIZE},${PREVIEW_SIZE}/0/default.jpg`;
+  return `${serviceId}/full/!${PREVIEW_SIZE},${PREVIEW_SIZE}/0/default.jpg`;
 };
 
 const TIME_BASED_TYPES = [
@@ -190,8 +214,12 @@ export const getCanvasPreview = (canvas: any): CanvasPreview => {
   const thumbnail = asArray(canvas?.thumbnail)[0];
 
   let imageUrl: string | undefined;
+  let serviceId: string | undefined;
+  let fileUrl: string | undefined;
   if (!isTimeBased) {
-    imageUrl = imageServiceUrl(body) ?? idOf(body);
+    serviceId = serviceIdOf(body);
+    fileUrl = serviceId ? undefined : idOf(body);
+    imageUrl = imageServiceUrl(body) ?? fileUrl;
   }
   imageUrl ??= imageServiceUrl(thumbnail) ?? idOf(thumbnail);
 
@@ -200,7 +228,193 @@ export const getCanvasPreview = (canvas: any): CanvasPreview => {
     height: Number(canvas?.height) || undefined,
     imageUrl,
     isTimeBased,
+    serviceId,
+    fileUrl,
+    imageWidth: Number(body?.width) || undefined,
+    imageHeight: Number(body?.height) || undefined,
   };
+};
+
+// Number of parameters taken by each SVG path command.
+const PATH_PARAMS: Record<string, number> = {
+  m: 2,
+  l: 2,
+  h: 1,
+  v: 1,
+  c: 6,
+  s: 4,
+  q: 4,
+  t: 2,
+  a: 7,
+  z: 0,
+};
+
+/** Points of an SVG path (end and control points), in absolute coordinates. */
+const pathPoints = (d: string): [number, number][] => {
+  const tokens =
+    d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) ?? [];
+  const points: [number, number][] = [];
+  let x = 0;
+  let y = 0;
+  let startX = 0;
+  let startY = 0;
+  let command = '';
+  let i = 0;
+
+  while (i < tokens.length) {
+    if (/[a-zA-Z]/.test(tokens[i])) command = tokens[i++];
+    const lower = command.toLowerCase();
+    const count = PATH_PARAMS[lower];
+    if (count === undefined) return points;
+    if (count === 0) {
+      x = startX;
+      y = startY;
+      // Numbers right after Z are invalid: the next loop stops on them.
+      command = '';
+      continue;
+    }
+    const args = tokens.slice(i, i + count).map(Number);
+    if (args.length < count || args.some((n) => !Number.isFinite(n))) break;
+    i += count;
+    const relative = command !== command.toUpperCase();
+    const ox = relative ? x : 0;
+    const oy = relative ? y : 0;
+
+    if (lower === 'h') {
+      x = ox + args[0];
+    } else if (lower === 'v') {
+      y = oy + args[0];
+    } else if (lower === 'a') {
+      x = ox + args[5];
+      y = oy + args[6];
+    } else {
+      for (let k = 0; k < count - 2; k += 2) {
+        points.push([ox + args[k], oy + args[k + 1]]);
+      }
+      x = ox + args[count - 2];
+      y = oy + args[count - 1];
+    }
+    points.push([x, y]);
+    if (lower === 'm') {
+      startX = x;
+      startY = y;
+      // Extra pairs after a moveto are linetos.
+      command = relative ? 'l' : 'L';
+    }
+  }
+  return points;
+};
+
+const shapePoints = ({ tag, attrs }: RegionShape): [number, number][] => {
+  const n = (name: string) => Number.parseFloat(attrs[name]) || 0;
+  switch (tag) {
+    case 'path':
+      return pathPoints(attrs.d ?? '');
+    case 'rect':
+      return [
+        [n('x'), n('y')],
+        [n('x') + n('width'), n('y') + n('height')],
+      ];
+    case 'circle':
+      return [
+        [n('cx') - n('r'), n('cy') - n('r')],
+        [n('cx') + n('r'), n('cy') + n('r')],
+      ];
+    case 'ellipse':
+      return [
+        [n('cx') - n('rx'), n('cy') - n('ry')],
+        [n('cx') + n('rx'), n('cy') + n('ry')],
+      ];
+    case 'line':
+      return [
+        [n('x1'), n('y1')],
+        [n('x2'), n('y2')],
+      ];
+    default: {
+      const values = (attrs.points ?? '')
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number);
+      const pairs: [number, number][] = [];
+      for (let k = 0; k + 1 < values.length; k += 2)
+        pairs.push([values[k], values[k + 1]]);
+      return pairs;
+    }
+  }
+};
+
+/**
+ * Box around the annotated region in canvas coordinates, with some margin,
+ * kept inside the canvas. Undefined when the annotation targets no region.
+ */
+export const getRegionBounds = (
+  region: AnnotationRegion,
+  width: number,
+  height: number,
+): Box | undefined => {
+  let box: Box | undefined;
+  if (region.shapes.length > 0) {
+    const points = region.shapes
+      .flatMap(shapePoints)
+      .filter(([px, py]) => Number.isFinite(px) && Number.isFinite(py));
+    if (points.length > 0) {
+      const xs = points.map(([px]) => px);
+      const ys = points.map(([, py]) => py);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      box = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    }
+  }
+  if (!box && region.xywh) {
+    const { x, y, w, h, percent } = region.xywh;
+    const sx = percent ? width / 100 : 1;
+    const sy = percent ? height / 100 : 1;
+    box = { x: x * sx, y: y * sy, w: w * sx, h: h * sy };
+  }
+  if (!box) return undefined;
+
+  // 10% margin, at least 1% of the canvas, so the region keeps some context.
+  const margin = Math.max(
+    Math.max(box.w, box.h) * 0.1,
+    Math.max(width, height) * 0.01,
+  );
+  const x0 = Math.max(0, box.x - margin);
+  const y0 = Math.max(0, box.y - margin);
+  const x1 = Math.min(width, box.x + box.w + margin);
+  const y1 = Math.min(height, box.y + box.h + margin);
+  if (x1 <= x0 || y1 <= y0) return undefined;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+};
+
+/**
+ * Image for the zoomed view, placed in canvas coordinates: a crop asked to the
+ * IIIF image service, else the whole image file (the browser crops it).
+ */
+export const getDetailImage = (
+  preview: CanvasPreview,
+  bounds: Box,
+): DetailImage | undefined => {
+  const { width, height } = preview;
+  if (!width || !height) return undefined;
+
+  if (preview.serviceId) {
+    const sx = (preview.imageWidth ?? width) / width;
+    const sy = (preview.imageHeight ?? height) / height;
+    const region = [
+      Math.round(bounds.x * sx),
+      Math.round(bounds.y * sy),
+      Math.max(1, Math.round(bounds.w * sx)),
+      Math.max(1, Math.round(bounds.h * sy)),
+    ].join(',');
+    return {
+      href: `${preview.serviceId}/${region}/!${PREVIEW_SIZE},${PREVIEW_SIZE}/0/default.jpg`,
+      ...bounds,
+    };
+  }
+  if (preview.fileUrl) {
+    return { href: preview.fileUrl, x: 0, y: 0, w: width, h: height };
+  }
+  return undefined;
 };
 
 /** Manifest URLs of a project, from its saved Mirador workspace. */
