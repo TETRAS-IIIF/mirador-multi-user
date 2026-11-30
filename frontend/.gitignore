@@ -27,3 +27,6 @@ dist-ssr
 customAssets/
 /test-results/*
 /playwright-report/*
+
+# Test coverage (npm run test:ci)
+/coverage
