@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   forwardRef,
+  HttpException,
   Inject,
   Injectable,
   InternalServerErrorException,
@@ -113,7 +114,7 @@ export class AuthService {
     } catch (error) {
       const logger = new CustomLogger();
       logger.debug('Error on auth/login ' + error.message);
-      if (error instanceof UnauthorizedException) {
+      if (error instanceof HttpException) {
         throw error;
       } else {
         this.logger.error(error.message, error.stack);
@@ -147,13 +148,10 @@ export class AuthService {
         language: user.preferredLanguage,
       });
     } catch (error) {
-      if (error instanceof NotFoundException) {
+      if (error instanceof HttpException) {
         throw error;
       }
       this.logger.error(error.message, error.stack);
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       throw new InternalServerErrorException(
         `an error occurred`,
         error.message,
@@ -186,6 +184,9 @@ export class AuthService {
 
   async resetPassword(token: string, password: string): Promise<void> {
     try {
+      if (typeof token !== 'string' || typeof password !== 'string') {
+        throw new BadRequestException('token and password are required');
+      }
       if (password.length < PASSWORD_MINIMUM_LENGTH) {
         throw new BadRequestException(
           `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
@@ -194,24 +195,22 @@ export class AuthService {
       const decodeData = await this.decodeConfirmationToken(token);
 
       const user = await this.usersService.findOneByMail(decodeData.mail);
-      if (!user) {
-        throw new NotFoundException(
-          `No user found for email: ${decodeData.mail}`,
-        );
+      // Same answer for an unknown user and a reused or replaced token, so
+      // the reset endpoint cannot be used to probe accounts.
+      if (!user || !user.resetToken || token !== user.resetToken) {
+        throw new BadRequestException('Bad confirmation token');
       }
 
-      if (token === user.resetToken) {
-        const salt = await bcrypt.genSalt();
-        const hashedPassword = await bcrypt.hash(password, salt);
-        await this.usersService.updateUser(user.id, {
-          password: hashedPassword,
-          resetToken: null,
-        });
-      } else {
-        throw new UnauthorizedException('invalid token');
-      }
+      const salt = await bcrypt.genSalt();
+      const hashedPassword = await bcrypt.hash(password, salt);
+      await this.usersService.updateUser(user.id, {
+        password: hashedPassword,
+        resetToken: null,
+      });
     } catch (error) {
-      if (error instanceof BadRequestException) {
+      // Client errors (bad token, short password) keep their 4xx status:
+      // turned into 500s they were mailed to the admin with the request body.
+      if (error instanceof HttpException) {
         throw error;
       }
       this.logger.error(error.message, error.stack);
