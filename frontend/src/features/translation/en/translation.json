@@ -200,7 +200,8 @@
   "actionsDial": {
     "link": "Link",
     "upload": "Upload",
-    "create": "Create"
+    "create": "Create",
+    "uploadFolder": "Upload a folder"
   },
   "account_management": "Account Management",
   "add": "ADD",
@@ -761,5 +762,15 @@
     "date": "Date",
     "rating": "Rating"
   },
-  "annotationConflict": "Not saved: someone else changed this annotation since you opened it. Copy your text, close the editor and open the annotation again."
+  "annotationConflict": "Not saved: someone else changed this annotation since you opened it. Copy your text, close the editor and open the annotation again.",
+  "dropFilesToUpload": "Drop files or folders to upload",
+  "noFileToUpload": "No file to upload",
+  "uploadInProgress": "An upload is already in progress",
+  "uploadProgress": "Uploading {{done}}/{{total}}…",
+  "uploadReasonServer": "server error",
+  "uploadReasonUnsupported": "unsupported type (use a link for video or audio)",
+  "uploadSummaryFailed_one": "{{count}} file not uploaded:",
+  "uploadSummaryFailed_other": "{{count}} files not uploaded:",
+  "uploadSummarySuccess_one": "{{count}} media uploaded",
+  "uploadSummarySuccess_other": "{{count}} media uploaded"
 }

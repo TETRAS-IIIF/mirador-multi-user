@@ -1,0 +1,183 @@
+import { ChangeEvent, useCallback, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
+import { createMedia } from '../api/createMedia.ts';
+import { UserGroup } from '../../user-group/types/types.ts';
+import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
+import { getSettingValue, SettingKeys } from '../../../utils/utils.ts';
+import {
+  splitFilesForUpload,
+  UploadRejection,
+  uploadFilesSequentially,
+} from '../utils/uploadMedias.ts';
+
+interface UseUploadMediasParams {
+  userId: number;
+  userPersonalGroup: UserGroup;
+  /** Called once, after the whole batch. */
+  onUploaded: () => void;
+}
+
+/**
+ * Uploads several files as media, one after the other, with one progress
+ * toast and one summary. Shared by the Media page and the project side panel.
+ */
+export const useUploadMedias = ({
+  userId,
+  userPersonalGroup,
+  onUploaded,
+}: UseUploadMediasParams) => {
+  const { t } = useTranslation();
+  const { data: settings } = useAdminSettings();
+  const [isUploading, setIsUploading] = useState(false);
+  // A ref as well as state: two drops in the same tick must not both start.
+  const uploadingRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+
+  const maxSizeMb = Number(
+    getSettingValue(SettingKeys.MAX_UPLOAD_SIZE, settings),
+  );
+
+  const reasonLabel = useCallback(
+    (rejection: UploadRejection) => {
+      switch (rejection.reason) {
+        case 'unsupported':
+          return t('uploadReasonUnsupported');
+        case 'tooLarge':
+          return Number.isFinite(maxSizeMb) && maxSizeMb > 0
+            ? t('fileTooLarge', { maxSize: maxSizeMb })
+            : t('mediaTooLarge');
+        default:
+          return t('uploadReasonServer');
+      }
+    },
+    [maxSizeMb, t],
+  );
+
+  const uploadFiles = useCallback(
+    async (files: File[]) => {
+      if (uploadingRef.current) {
+        toast.error(t('uploadInProgress'));
+        return;
+      }
+      const { accepted, rejected: rejectedBefore } = splitFilesForUpload(
+        files,
+        maxSizeMb,
+      );
+      if (accepted.length === 0 && rejectedBefore.length === 0) {
+        toast.error(t('noFileToUpload'));
+        return;
+      }
+
+      uploadingRef.current = true;
+      setIsUploading(true);
+      const toastId = toast.loading(
+        t('uploadProgress', { done: 0, total: accepted.length }),
+      );
+      try {
+        const { uploaded, rejected: rejectedByServer } =
+          await uploadFilesSequentially(
+            accepted,
+            (file) =>
+              createMedia({
+                idCreator: userId,
+                user_group: userPersonalGroup,
+                file,
+              }),
+            (done, total) =>
+              toast.loading(
+                t('uploadProgress', {
+                  done: Math.min(done + 1, total),
+                  total,
+                }),
+                { id: toastId },
+              ),
+          );
+        const rejected = [...rejectedBefore, ...rejectedByServer];
+
+        if (rejected.length === 0) {
+          toast.success(t('uploadSummarySuccess', { count: uploaded }), {
+            id: toastId,
+          });
+        } else {
+          toast.error(
+            <div>
+              {uploaded > 0 && (
+                <div>{t('uploadSummarySuccess', { count: uploaded })}</div>
+              )}
+              <div>{t('uploadSummaryFailed', { count: rejected.length })}</div>
+              <ul style={{ margin: 0, paddingLeft: 16 }}>
+                {rejected.map((rejection, index) => (
+                  <li key={`${rejection.name}-${index}`}>
+                    {rejection.name}: {reasonLabel(rejection)}
+                  </li>
+                ))}
+              </ul>
+            </div>,
+            { id: toastId, duration: 10_000 },
+          );
+        }
+        if (uploaded > 0) onUploaded();
+      } finally {
+        uploadingRef.current = false;
+        setIsUploading(false);
+      }
+    },
+    [maxSizeMb, onUploaded, reasonLabel, t, userId, userPersonalGroup],
+  );
+
+  /** onChange handler for both hidden inputs (files and folder). */
+  const handleInputChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files ?? []);
+      // Reset so that picking the same files again fires onChange again.
+      event.target.value = '';
+      if (files.length > 0) void uploadFiles(files);
+    },
+    [uploadFiles],
+  );
+
+  /** Ref for the folder input: turns on the browser's folder picker. */
+  const setFolderInput = useCallback((input: HTMLInputElement | null) => {
+    folderInputRef.current = input;
+    input?.setAttribute('webkitdirectory', '');
+  }, []);
+
+  const openFilePicker = useCallback(() => {
+    if (uploadingRef.current) {
+      toast.error(t('uploadInProgress'));
+      return;
+    }
+    fileInputRef.current?.click();
+  }, [t]);
+
+  const openFolderPicker = useCallback(() => {
+    if (uploadingRef.current) {
+      toast.error(t('uploadInProgress'));
+      return;
+    }
+    folderInputRef.current?.click();
+  }, [t]);
+
+  return {
+    uploadFiles,
+    isUploading,
+    openFilePicker,
+    openFolderPicker,
+    fileInputProps: {
+      ref: fileInputRef,
+      type: 'file',
+      multiple: true,
+      onChange: handleInputChange,
+      'data-testid': 'media-file-input',
+    },
+    folderInputProps: {
+      ref: setFolderInput,
+      type: 'file',
+      multiple: true,
+      onChange: handleInputChange,
+      'data-testid': 'media-folder-input',
+    },
+  };
+};

@@ -1,10 +1,10 @@
 import { Button, Grid, ImageList, Tab, Tabs, Tooltip, Typography, } from '@mui/material';
-import { ChangeEvent, SyntheticEvent, useCallback, useEffect, useState, } from 'react';
+import { SyntheticEvent, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Media } from '../types/types.ts';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
-import { createMedia } from '../api/createMedia.ts';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import DriveFolderUploadIcon from '@mui/icons-material/DriveFolderUpload';
 import AddLinkIcon from '@mui/icons-material/AddLink';
 import { createMediaLink } from '../api/createMediaWithLink.ts';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
@@ -19,6 +19,8 @@ import { User } from '../../auth/types/types.ts';
 import { caddyUrl } from '../../../utils/utils.ts';
 import { useItemsPerPage } from '../../../utils/customHooks/useItemsPerPage.ts';
 import { MEDIA_TYPES, MEDIA_TYPES_TABS } from '../../../utils/mmu_types.ts';
+import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
+import { MediaDropZone } from './MediaDropZone.tsx';
 
 interface PopUpMediaProps {
   medias: Media[];
@@ -89,22 +91,18 @@ export const ContentSidePanelMedia = ({
     setCurrentPage(1);
   };
 
-  const handleCreateMedia = useCallback(
-    async (event: ChangeEvent<HTMLInputElement>) => {
-      if (event.target.files) {
-        await createMedia(
-          {
-            idCreator: user.id,
-            user_group: userPersonalGroup!,
-            file: event.target.files[0],
-          },
-          t,
-        );
-        fetchMediaForUser();
-      }
-    },
-    [fetchMediaForUser, user.id, userPersonalGroup, t],
-  );
+  const {
+    uploadFiles,
+    isUploading,
+    openFilePicker,
+    openFolderPicker,
+    fileInputProps,
+    folderInputProps,
+  } = useUploadMedias({
+    userId: user.id,
+    userPersonalGroup,
+    onUploaded: fetchMediaForUser,
+  });
 
   const createMediaWithLink = async (link: string) => {
     try {
@@ -119,9 +117,6 @@ export const ContentSidePanelMedia = ({
     }
   };
 
-  const handleButtonClick = () => {
-    document.getElementById('file-upload')!.click();
-  };
   let mediaContent;
 
   if (medias.length === 0) {
@@ -185,9 +180,32 @@ export const ContentSidePanelMedia = ({
                 placement="left"
                 slotProps={{ popper: { sx: { zIndex: 9999 } } }}
               >
-                <Button onClick={handleButtonClick} variant="contained">
-                  <UploadFileIcon />
-                </Button>
+                <span>
+                  <Button
+                    onClick={openFilePicker}
+                    variant="contained"
+                    disabled={isUploading}
+                  >
+                    <UploadFileIcon />
+                  </Button>
+                </span>
+              </Tooltip>
+            </Grid>
+            <Grid>
+              <Tooltip
+                title={t('actionsDial.uploadFolder')}
+                placement="left"
+                slotProps={{ popper: { sx: { zIndex: 9999 } } }}
+              >
+                <span>
+                  <Button
+                    onClick={openFolderPicker}
+                    variant="contained"
+                    disabled={isUploading}
+                  >
+                    <DriveFolderUploadIcon />
+                  </Button>
+                </span>
               </Tooltip>
             </Grid>
             <Grid>
@@ -213,20 +231,19 @@ export const ContentSidePanelMedia = ({
         <Tab label={t('Images')} {...a11yProps(2)} />
         <Tab label={t('other')} {...a11yProps(3)} />
       </Tabs>
-      <Grid sx={{ height: '100%' }}>{mediaContent}</Grid>
-      <Grid sx={{ margin: 1 }}>
-        <PaginationControls
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-        />
-      </Grid>
+      <MediaDropZone onFilesDropped={uploadFiles}>
+        <Grid sx={{ height: '100%' }}>{mediaContent}</Grid>
+        <Grid sx={{ margin: 1 }}>
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        </Grid>
+      </MediaDropZone>
       <Grid>
-        <VisuallyHiddenInput
-          id="file-upload"
-          type="file"
-          onChange={handleCreateMedia}
-        />
+        <VisuallyHiddenInput {...fileInputProps} />
+        <VisuallyHiddenInput {...folderInputProps} />
       </Grid>
       <Grid>
         <DrawerLinkMedia
