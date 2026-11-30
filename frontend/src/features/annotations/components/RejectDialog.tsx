@@ -111,7 +111,7 @@ export const RejectDialog = ({
           fullWidth
           multiline
           maxRows={4}
-          inputProps={{ maxLength: 500 }}
+          slotProps={{ htmlInput: { maxLength: 500 } }}
           sx={{ mt: 1 }}
         />
         <Typography
