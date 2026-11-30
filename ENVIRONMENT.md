@@ -57,6 +57,7 @@ These variables control how the project is launched and what ports are used in l
 | Key | Description | Default / Example |
 |---|---:|---|
 | `LOG_LEVEL` | 0=ERROR, 1=WARN, 2=DEBUG, 3=LOG, 4=VERBOSE | `2` (dev), `0` (prod) |
+| `LOG_FOLDER` | Backend log folder on the host: the backend writes `app.log` there (mounted at `/app/logs`); the admin "download logs" button serves that file. Absolute, or relative starting with `./`. Outside Docker, the folder the backend writes to | `./backend/logs` (dev), `./logs` (prod sample) |
 | `MAX_API_PAYLOAD_SIZE` | Max JSON payload size (in MB) | `50` |
 | `SALT` | Bcrypt salt rounds for password hashing | `10` |
 | `MAX_UPLOAD_SIZE` | Max file upload size (in MB) | `5` |
@@ -164,7 +165,6 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 | Key | Description | Default / Example |
 |---|---:|---|
 | `HTTP_FOLDER` | Upload folder on the host: the backend writes it (mounted at `/app/upload`), Caddy serves it (mounted at `/srv`). Absolute, or relative starting with `./` | `./backend/upload` (dev), `./upload` (prod sample) |
-| `LOG_FOLDER` | Path to Caddy logs | `./logs` |
 | `CORS_ALLOWED_HOSTS` | Whitelisted origins for static file access | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
 
