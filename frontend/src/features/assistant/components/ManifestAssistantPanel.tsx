@@ -21,7 +21,9 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useTranslation } from 'react-i18next';
 import {
   addNote,
+  answerConfirm,
   type AssistantEvent,
+  type FieldChange,
   type AssistantModel,
   getHistory,
   getModels,
@@ -34,6 +36,7 @@ import { useFitToWindow } from '../useFitToWindow.ts';
 import { AssistantMarkdown } from './AssistantMarkdown.tsx';
 import { AnswerFeedback } from './AnswerFeedback.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
+import { ConfirmCard } from './ConfirmCard.tsx';
 import type { ManifestDiff } from '../manifestProposal.ts';
 
 /** Conversations of the Manifests page are kept under this project id. */
@@ -46,6 +49,15 @@ type Item =
   | { kind: 'feedback'; runId: string }
   | { kind: 'step'; id: string; label: string; status: string }
   | { kind: 'manifest'; diff: ManifestDiff; applied: boolean }
+  | {
+      kind: 'confirm';
+      callId: string;
+      message: string;
+      costUsd: number;
+      changes?: FieldChange[];
+      answer?: boolean;
+    }
+  | { kind: 'saved'; changes: FieldChange[] }
   | { kind: 'error'; message: string };
 
 interface ManifestAssistantPanelProps {
@@ -60,6 +72,8 @@ interface ManifestAssistantPanelProps {
   layout?: 'viewport' | 'fill';
   /** Sent once when the panel opens (e.g. from "Review and create"). */
   initialProposal?: ManifestDiff | null;
+  /** The assistant saved a manifest (after the user approved). */
+  onSaved?: (mmuManifestId: number) => void;
 }
 
 /** The assistant on the Manifests page: no project, no viewer. */
@@ -71,6 +85,7 @@ export function ManifestAssistantPanel({
   onClose,
   layout = 'viewport',
   initialProposal,
+  onSaved,
 }: ManifestAssistantPanelProps) {
   const { t } = useTranslation();
   const [items, setItems] = useState<Item[]>(() =>
@@ -88,6 +103,9 @@ export function ManifestAssistantPanel({
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
+  // Latest callback, for events handled by the stable onEvent.
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
   const panelRef = useRef<HTMLDivElement | null>(null);
   // Beside the creation form: end at the bottom of the window.
   const fitHeight = useFitToWindow(panelRef, layout === 'viewport');
@@ -164,6 +182,22 @@ export function ManifestAssistantPanel({
           ...prev,
           { kind: 'manifest', diff: event, applied: false },
         ]);
+        break;
+      case 'confirm':
+        setItems((prev) => [
+          ...prev,
+          {
+            kind: 'confirm',
+            callId: event.callId,
+            message: event.message,
+            costUsd: event.estimate.costUsd,
+            changes: event.changes,
+          },
+        ]);
+        break;
+      case 'manifest_saved':
+        setItems((prev) => [...prev, { kind: 'saved', changes: event.changes }]);
+        onSavedRef.current?.(event.mmuManifestId);
         break;
       case 'suggestions':
         setSuggestions(event.actions);
@@ -400,6 +434,33 @@ export function ManifestAssistantPanel({
                       onClick: () => apply(index, item.diff),
                     }}
                   />
+                );
+              case 'confirm':
+                return (
+                  <ConfirmCard
+                    key={index}
+                    message={item.message}
+                    costUsd={item.costUsd}
+                    changes={item.changes}
+                    answer={item.answer}
+                    onAnswer={(approved) => {
+                      if (runId)
+                        answerConfirm(runId, item.callId, approved).catch(
+                          console.error,
+                        );
+                      setItems((prev) =>
+                        prev.map((i, j) =>
+                          j === index ? { ...item, answer: approved } : i,
+                        ),
+                      );
+                    }}
+                  />
+                );
+              case 'saved':
+                return (
+                  <Alert key={index} severity="success">
+                    {t('assistant.savedInMmu', { count: item.changes.length })}
+                  </Alert>
                 );
               case 'error':
                 return (

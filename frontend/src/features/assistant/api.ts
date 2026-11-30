@@ -24,6 +24,13 @@ export type ChatContext = {
   language?: string;
 };
 
+/** One field of a manifest save (mmu-agents-backend). */
+export type FieldChange = {
+  field: string;
+  before: string | null;
+  after: string | null;
+};
+
 /** Events streamed by the assistant (mmu-agents-backend src/assistant/events.ts). */
 export type AssistantEvent =
   | { type: 'run'; runId: string; conversationId: number; model: string }
@@ -55,7 +62,11 @@ export type AssistantEvent =
       callId: string;
       message: string;
       estimate: { drafts: number; costUsd: number };
+      /** What a manifest save will write; `after: null` = removed. */
+      changes?: FieldChange[];
     }
+  /** The assistant saved a manifest after the user approved it. */
+  | { type: 'manifest_saved'; mmuManifestId: number; changes: FieldChange[] }
   | {
       type: 'manifest_diff';
       manifestId: string | null;

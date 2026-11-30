@@ -36,6 +36,7 @@ import {
   type AssistantEvent,
   type Region,
   type AssistantModel,
+  type FieldChange,
   followRun,
   getHistory,
   getModels,
@@ -65,6 +66,7 @@ import { AssistantMarkdown } from './AssistantMarkdown.tsx';
 import { initialModel, saveModel } from '../modelChoice.ts';
 import { useFitToWindow } from '../useFitToWindow.ts';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
+import { ConfirmCard } from './ConfirmCard.tsx';
 import { stashManifestProposal } from '../manifestProposal.ts';
 import {
   activeWindow,
@@ -95,8 +97,10 @@ type Item =
       callId: string;
       message: string;
       costUsd: number;
-      answered?: boolean;
+      changes?: FieldChange[];
+      answer?: boolean;
     }
+  | { kind: 'saved'; changes: FieldChange[] }
   | {
       kind: 'manifest';
       diff: Extract<AssistantEvent, { type: 'manifest_diff' }>;
@@ -274,11 +278,18 @@ export function AssistantPanel({
               callId: event.callId,
               message: event.message,
               costUsd: event.estimate.costUsd,
+              changes: event.changes,
             },
           ]);
           break;
         case 'manifest_diff':
           setItems((prev) => [...prev, { kind: 'manifest', diff: event }]);
+          break;
+        case 'manifest_saved':
+          setItems((prev) => [
+            ...prev,
+            { kind: 'saved', changes: event.changes },
+          ]);
           break;
         case 'suggestions':
           setSuggestions(event.actions);
@@ -972,44 +983,29 @@ export function AssistantPanel({
               }
               case 'confirm':
                 return (
-                  <Alert
+                  <ConfirmCard
                     key={index}
-                    severity="info"
-                    action={
-                      item.answered ? undefined : (
-                        <Stack direction="row" spacing={1}>
-                          {[false, true].map((approved) => (
-                            <Button
-                              key={String(approved)}
-                              size="small"
-                              color="inherit"
-                              onClick={() => {
-                                if (runId)
-                                  answerConfirm(
-                                    runId,
-                                    item.callId,
-                                    approved,
-                                  ).catch(console.error);
-                                setItems((prev) =>
-                                  prev.map((i, j) =>
-                                    j === index
-                                      ? { ...item, answered: true }
-                                      : i,
-                                  ),
-                                );
-                              }}
-                            >
-                              {approved
-                                ? t('assistant.yes')
-                                : t('assistant.no')}
-                            </Button>
-                          ))}
-                        </Stack>
-                      )
-                    }
-                  >
-                    {item.message}{' '}
-                    {t('assistant.estimate', { cost: item.costUsd.toFixed(2) })}
+                    message={item.message}
+                    costUsd={item.costUsd}
+                    changes={item.changes}
+                    answer={item.answer}
+                    onAnswer={(approved) => {
+                      if (runId)
+                        answerConfirm(runId, item.callId, approved).catch(
+                          console.error,
+                        );
+                      setItems((prev) =>
+                        prev.map((i, j) =>
+                          j === index ? { ...item, answer: approved } : i,
+                        ),
+                      );
+                    }}
+                  />
+                );
+              case 'saved':
+                return (
+                  <Alert key={index} severity="success">
+                    {t('assistant.savedInMmu', { count: item.changes.length })}
                   </Alert>
                 );
               case 'manifest':

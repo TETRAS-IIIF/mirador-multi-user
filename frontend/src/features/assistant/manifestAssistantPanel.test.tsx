@@ -10,6 +10,7 @@ vi.mock('./api.ts', async () => {
     resetHistory: vi.fn(async () => ({})),
     stopRun: vi.fn(async () => ({})),
     addNote: vi.fn(async () => ({})),
+    answerConfirm: vi.fn(async () => ({})),
     getModels: vi.fn(async () => null),
   };
 });
@@ -133,5 +134,90 @@ describe('ManifestAssistantPanel', () => {
       />,
     );
     expect(screen.getByText('assistant.applied')).toBeTruthy();
+  });
+
+  it('asks before saving, with each change, and reports the save', async () => {
+    const changes = [
+      { field: 'title', before: 'Codex', after: 'Codex Xolotl' },
+      { field: 'metadata.identifier', before: 'en', after: null },
+    ];
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r9', conversationId: 1, model: 'm' });
+      onEvent({
+        type: 'confirm',
+        callId: 'c1',
+        message: 'Save 2 change(s) to the manifest "Codex"?',
+        estimate: { drafts: 0, costUsd: 0 },
+        changes,
+      });
+      // The answer waits for the user, then the save is reported.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      onEvent({ type: 'manifest_saved', mmuManifestId: 12, changes });
+    });
+    const onSaved = vi.fn();
+    render(
+      <ManifestAssistantPanel
+        page="manifest-edit"
+        mmuManifestId={12}
+        language="en"
+        onProposal={vi.fn()}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'assistant.placeholder' }),
+      { target: { value: 'Save it' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+
+    const confirm = await screen.findByTestId('assistant-confirm');
+    expect(confirm.textContent).toContain('Codex Xolotl');
+    // A removed value is shown struck, with "removed".
+    expect(confirm.textContent).toContain('en');
+    expect(confirm.textContent).toContain('assistant.removedValue');
+    // No cost line for a save.
+    expect(confirm.textContent).not.toContain('assistant.estimate');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'assistant.saveChanges' }),
+    );
+    expect(api.answerConfirm).toHaveBeenCalledWith('r9', 'c1', true);
+    expect(screen.getByText('assistant.approved')).toBeTruthy();
+
+    await screen.findByText('assistant.savedInMmu');
+    expect(onSaved).toHaveBeenCalledWith(12);
+  });
+
+  it('declines a save', async () => {
+    vi.mocked(api.answerConfirm).mockClear();
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r10', conversationId: 1, model: 'm' });
+      onEvent({
+        type: 'confirm',
+        callId: 'c2',
+        message: 'Save 1 change(s)?',
+        estimate: { drafts: 0, costUsd: 0 },
+        changes: [{ field: 'title', before: 'A', after: 'B' }],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    render(
+      <ManifestAssistantPanel
+        page="manifest-create"
+        language="en"
+        onProposal={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'assistant.placeholder' }),
+      { target: { value: 'Save it' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    await screen.findByTestId('assistant-confirm');
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.no' }));
+    expect(api.answerConfirm).toHaveBeenCalledWith('r10', 'c2', false);
+    expect(screen.getByText('assistant.declined')).toBeTruthy();
   });
 });

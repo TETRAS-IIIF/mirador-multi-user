@@ -642,7 +642,13 @@
     "editWithAssistant": "Modifier avec l'assistant",
     "suggestedByAssistant": "Suggéré par l'assistant",
     "filledByAssistant": "Rempli par l'assistant : vérifiez avant d'enregistrer",
-    "metadataSuggestionsHelp": "Suggéré par l'assistant : copiez chaque valeur dans son champ ci-dessous."
+    "metadataSuggestionsHelp": "Suggéré par l'assistant : copiez chaque valeur dans son champ ci-dessous.",
+    "removedValue": "(supprimé)",
+    "saveChanges": "Enregistrer ces modifications",
+    "approved": "Approuvé",
+    "declined": "Refusé : rien n'a été enregistré",
+    "savedInMmu_one": "Enregistré dans MMU : {{count}} modification",
+    "savedInMmu_other": "Enregistré dans MMU : {{count}} modifications"
   },
   "assistantUsage": {
     "title": "Utilisation de l'assistant",

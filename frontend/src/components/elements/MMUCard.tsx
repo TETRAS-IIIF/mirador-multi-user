@@ -89,6 +89,8 @@ interface IMMUCardProps<T, X> {
   assistantPanel?: ReactNode;
   /** Values suggested by the assistant for the edit form. */
   assistantSuggestions?: EditSuggestions;
+  /** Changing it rebuilds the edit form (values saved elsewhere). */
+  editFormKey?: number;
 }
 
 const MMUCard = <
@@ -112,6 +114,7 @@ const MMUCard = <
   AddAccessListItemFunction,
   assistantPanel,
   assistantSuggestions,
+  editFormKey,
   DefaultButton,
   EditorButton,
   HandleOpenModal,
@@ -392,6 +395,7 @@ const MMUCard = <
           >
             <WithAssistantPanel panel={assistantPanel}>
               <MMUModalEdit
+                key={editFormKey}
                 assistantSuggestions={assistantSuggestions}
                 HandleOpenModalEdit={HandleOpenModal}
                 deleteItem={deleteItem}
