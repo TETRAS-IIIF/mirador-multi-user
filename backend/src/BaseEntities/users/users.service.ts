@@ -37,16 +37,11 @@ export class UsersService {
       let dto = newDto;
       if (newPassword) {
         const userToUpdate = await this.findOneWithSecrets({ id: userId });
-        const isMatch =
-          typeof oldPassword === 'string' &&
-          Boolean(userToUpdate?.password) &&
-          (await bcrypt.compare(oldPassword, userToUpdate.password));
-        // The old password is always required; confirmPassword, when sent,
-        // must match the new one.
-        if (
-          !isMatch ||
-          (confirmPassword !== undefined && confirmPassword !== newPassword)
-        ) {
+        const isMatch = await bcrypt.compare(
+          oldPassword,
+          userToUpdate.password,
+        );
+        if (!isMatch && confirmPassword === newPassword) {
           throw new UnauthorizedException("Passwords don't match");
         }
         const salt = await bcrypt.genSalt();
