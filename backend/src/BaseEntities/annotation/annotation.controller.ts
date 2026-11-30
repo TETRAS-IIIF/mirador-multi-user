@@ -33,6 +33,7 @@ import {
   AnnotationStatus,
 } from './entities/annotation.entity';
 import { isAssistantRequest } from './annotation.utils';
+import { RejectionReason } from './entities/annotation-rejection.entity';
 import {
   AnnotationSearchScope,
   parseSearchQuery,
@@ -140,6 +141,16 @@ export class AnnotationController {
     return this.annotationService.searchFacets(
       await searchScopeFor(this.links, request.user.sub),
     );
+  }
+
+  @ApiOperation({
+    summary:
+      'Quality of the assistant per model on the projects where the user can write: accepted, edited, waiting, rejected and why',
+  })
+  @Get('review-stats')
+  async reviewStats(@Req() request) {
+    const { writable } = await searchScopeFor(this.links, request.user.sub);
+    return this.annotationService.reviewStats(writable);
   }
 
   @ApiOperation({ summary: 'List annotations of a project (filters in query)' })
@@ -300,13 +311,28 @@ export class AnnotationController {
     );
   }
 
-  @ApiOperation({ summary: 'Delete (or reject) one annotation' })
+  @ApiOperation({
+    summary:
+      'Delete (or reject) one annotation; for an assistant draft, reason and comment in query say what was wrong',
+  })
   @Delete(':projectId/:annotationId')
   async remove(
     @Param('projectId') projectId: string,
     @Param('annotationId') annotationId: string,
+    @Query() query: Record<string, any>,
     @Req() request,
   ) {
+    const reason = query.reason ? String(query.reason) : undefined;
+    if (
+      reason &&
+      !Object.values(RejectionReason).includes(reason as RejectionReason)
+    ) {
+      throw new BadRequestException(`Unknown reason ${reason}`);
+    }
+    const comment =
+      typeof query.comment === 'string'
+        ? query.comment.slice(0, 500)
+        : undefined;
     await assertProjectRight(
       this.links,
       request.user.sub,
@@ -317,6 +343,7 @@ export class AnnotationController {
       Number(projectId),
       annotationId,
       callerFrom(request),
+      { reason: reason as RejectionReason | undefined, comment },
     );
   }
 }

@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Annotation } from './entities/annotation.entity';
 import { AnnotationBatch } from './entities/annotation-batch.entity';
+import { AnnotationRejection } from './entities/annotation-rejection.entity';
 import { AnnotationPage } from '../annotation-page/entities/annotation-page.entity';
 import { AnnotationService } from './annotation.service';
 import { AnnotationController } from './annotation.controller';
@@ -10,7 +11,12 @@ import { LinkGroupProjectModule } from '../../LinkModules/link-group-project/lin
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Annotation, AnnotationBatch, AnnotationPage]),
+    TypeOrmModule.forFeature([
+      Annotation,
+      AnnotationBatch,
+      AnnotationPage,
+      AnnotationRejection,
+    ]),
     // Rights checks; LinkGroupProjectModule reaches back here through
     // AnnotationPageModule for snapshots.
     forwardRef(() => LinkGroupProjectModule),

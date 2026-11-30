@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 import { Annotation } from '../src/BaseEntities/annotation/entities/annotation.entity';
 import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotation-batch.entity';
+import { AnnotationRejection } from '../src/BaseEntities/annotation/entities/annotation-rejection.entity';
 import { AnnotationPage } from '../src/BaseEntities/annotation-page/entities/annotation-page.entity';
 import { AnnotationService } from '../src/BaseEntities/annotation/annotation.service';
 import { AnnotationController } from '../src/BaseEntities/annotation/annotation.controller';
@@ -114,11 +115,21 @@ describeDb('annotation rows (e2e, real DB)', () => {
           username: process.env.DB_USER,
           password: process.env.DB_PASS,
           database: DATABASE,
-          entities: [Annotation, AnnotationBatch, AnnotationPage],
+          entities: [
+            Annotation,
+            AnnotationBatch,
+            AnnotationPage,
+            AnnotationRejection,
+          ],
           synchronize: true,
           dropSchema: true,
         }),
-        TypeOrmModule.forFeature([Annotation, AnnotationBatch, AnnotationPage]),
+        TypeOrmModule.forFeature([
+          Annotation,
+          AnnotationBatch,
+          AnnotationPage,
+          AnnotationRejection,
+        ]),
       ],
       controllers: [
         AnnotationController,
@@ -172,6 +183,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
 
   beforeEach(async () => {
     await db.query('DELETE FROM annotation');
+    await db.query('DELETE FROM annotation_rejection');
     await db.query('DELETE FROM annotation_batch');
     await db.query('DELETE FROM annotation_page');
   });
@@ -882,5 +894,109 @@ describeDb('annotation rows (e2e, real DB)', () => {
     expect(
       (await as(READER, http().get('/annotation-batch/mine')).expect(200)).body,
     ).toEqual([]);
+  });
+
+  describe('rejecting drafts', () => {
+    const rejections = () =>
+      db.getRepository(AnnotationRejection).find({ order: { id: 'ASC' } });
+
+    it('records why a person rejected a draft, not the draft', async () => {
+      const batch = await service.createBatch(
+        { projectId: PROJECT, kind: 'transcribe', model: 'claude-opus-5-5' },
+        { id: EDITOR, name: 'editor', assistant: true },
+      );
+      await createDraft('x1', batch.id);
+      const res = await as(
+        EDITOR,
+        http().delete(
+          `/annotation/${PROJECT}/x1?reason=wrong_text&comment=${encodeURIComponent('  misread date  ')}`,
+        ),
+      ).expect(200);
+      expect(res.body).toEqual({ deleted: 1, rejected: true });
+      const [row] = await rejections();
+      expect(row).toMatchObject({
+        projectId: PROJECT,
+        annotationId: 'x1',
+        batchId: batch.id,
+        model: 'claude-opus-5-5',
+        kind: 'transcribe',
+        reason: 'wrong_text',
+        comment: 'misread date',
+        rejectedById: EDITOR,
+      });
+      expect(row).not.toHaveProperty('content');
+    });
+
+    it('records a rejection without reason, and nothing for other deletes', async () => {
+      await createDraft('x2');
+      await as(EDITOR, http().delete(`/annotation/${PROJECT}/x2`)).expect(200);
+      await createDraft('x3');
+      // The assistant withdrawing its own draft is not a rejection.
+      await as(EDITOR, http().delete(`/annotation/${PROJECT}/x3`), true).expect(
+        200,
+      );
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation')
+          .send({
+            projectId: PROJECT,
+            annotationPageId: PAGE,
+            content: anno('h9'),
+          }),
+      ).expect(201);
+      const res = await as(
+        EDITOR,
+        http().delete(`/annotation/${PROJECT}/h9?reason=other`),
+      ).expect(200);
+      expect(res.body.rejected).toBe(false);
+      const rows = await rejections();
+      expect(rows.map((r) => [r.annotationId, r.reason])).toEqual([
+        ['x2', null],
+      ]);
+      await createDraft('x4');
+      await as(
+        EDITOR,
+        http().delete(`/annotation/${PROJECT}/x4?reason=bad`),
+      ).expect(400);
+    });
+
+    it('gives the quality per model', async () => {
+      for (const id of ['q1', 'q2', 'q3', 'q4', 'q5']) await createDraft(id);
+      await as(EDITOR, http().post(`/annotation/${PROJECT}/q1/accept`)).expect(
+        201,
+      );
+      await as(
+        EDITOR,
+        http()
+          .patch(`/annotation/${PROJECT}/q2`)
+          .send({ content: anno('q2', 'fixed'), status: 'published' }),
+      ).expect(200);
+      await as(
+        EDITOR,
+        http().delete(`/annotation/${PROJECT}/q3?reason=wrong_region`),
+      ).expect(200);
+      await as(
+        EDITOR,
+        http().delete(`/annotation/${PROJECT}/q4?reason=wrong_region`),
+      ).expect(200);
+      const stats = (
+        await as(EDITOR, http().get('/annotation/review-stats')).expect(200)
+      ).body;
+      expect(stats).toEqual([
+        {
+          model: 'claude-opus-5-5',
+          accepted: 1,
+          edited: 1,
+          waiting: 1,
+          rejected: 2,
+          reasons: { wrong_region: 2 },
+        },
+      ]);
+      expect(
+        (await as(READER, http().get('/annotation/review-stats')).expect(200))
+          .body,
+      ).toEqual([]);
+    });
   });
 });
