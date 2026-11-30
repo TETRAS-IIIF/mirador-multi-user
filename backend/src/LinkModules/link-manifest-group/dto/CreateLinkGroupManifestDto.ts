@@ -10,6 +10,14 @@ export class CreateLinkGroupManifestDto {
   @IsOptional()
   manifest: Manifest;
 
+  /** URL of the manifest. */
+  url?: string;
+
+  /** The frontend sends the URL here too. */
+  path?: string;
+
+  title?: string;
+
   /** Ignored: the creator is the caller. */
   @IsOptional()
   idCreator?: number;

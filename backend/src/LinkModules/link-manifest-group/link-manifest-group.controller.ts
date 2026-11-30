@@ -23,6 +23,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
 import * as fs from 'fs';
+import * as path from 'path';
 import { ManifestGroupRights } from '../../enum/rights';
 import { manifestOrigin } from '../../enum/origins';
 import { MediaInterceptor } from '../../utils/Custom_pipes/manifest-creation.pipe';
@@ -129,8 +130,14 @@ export class LinkManifestGroupController {
   @UseGuards(AuthGuard)
   @Post('/manifest/link')
   linkManifest(@Body() createLinkDto: CreateLinkGroupManifestDto, @Req() req) {
+    // Picked fields: a linked manifest has no folder in MMU, so `hash` and
+    // the other stored fields are never taken from the body.
+    const { url, path: linkPath, title, rights } = createLinkDto;
     const manifestToCreate = {
-      ...createLinkDto,
+      url,
+      path: linkPath,
+      title,
+      rights,
       idCreator: req.user.sub,
       description: 'your manifest description',
       origin: manifestOrigin.LINK,
@@ -158,13 +165,23 @@ export class LinkManifestGroupController {
     }
     const serializeLabel = serializeToValidUrl(label);
 
-    const hash = createManifestDto.hash;
-    const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+    // Set by MediaInterceptor (a new random folder); the body's hash is
+    // ignored.
+    const hash: string | undefined = req.generatedManifestHash;
+    const root = path.resolve(UPLOAD_FOLDER);
+    const uploadPath = path.resolve(root, hash ?? '');
+    const filePath = path.resolve(uploadPath, `${serializeLabel}.json`);
+    if (
+      !hash ||
+      path.dirname(uploadPath) !== root ||
+      path.dirname(filePath) !== uploadPath
+    ) {
+      throw new BadRequestException('Invalid manifest location.');
+    }
     fs.mkdirSync(uploadPath, { recursive: true });
 
     try {
       const manifestJson = JSON.stringify(createManifestDto.processedManifest);
-      const filePath = `${uploadPath}/${serializeLabel}.json`;
       await fs.promises.writeFile(filePath, manifestJson);
 
       const manifestToCreate = {
@@ -190,8 +207,8 @@ export class LinkManifestGroupController {
   }
 
   /**
-   * Runs `callback` when the user has `action` on the manifest; a real 403
-   * otherwise (checkPolicies returns its ForbiddenException, not throws it).
+   * Runs `callback` when the user has `action` on the manifest; a 403
+   * otherwise.
    */
   private async withRight<T>(
     action: ActionType,
@@ -365,16 +382,11 @@ export class LinkManifestGroupController {
     @Param('groupId') groupId: number,
     @Req() request,
   ) {
-    return await this.linkManifestGroupService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    // Checks the caller's rights against the link being removed (403).
+    return this.linkManifestGroupService.removeAccessAs(
       manifestId,
-      async () => {
-        return await this.linkManifestGroupService.removeAccessToManifest(
-          manifestId,
-          groupId,
-        );
-      },
+      groupId,
+      request.user.sub,
     );
   }
 
