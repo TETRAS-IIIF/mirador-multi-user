@@ -65,7 +65,7 @@ export class AuthService {
         };
       }
 
-      const user = await this.usersService.findOneByMail(mail);
+      const user = await this.usersService.findOneByMailWithSecrets(mail);
 
       if (!user) {
         throw new UnauthorizedException();
@@ -193,7 +193,9 @@ export class AuthService {
       }
       const decodeData = await this.decodeConfirmationToken(token);
 
-      const user = await this.usersService.findOneByMail(decodeData.mail);
+      const user = await this.usersService.findOneByMailWithSecrets(
+        decodeData.mail,
+      );
       if (!user) {
         throw new NotFoundException(
           `No user found for email: ${decodeData.mail}`,

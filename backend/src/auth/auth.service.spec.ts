@@ -13,6 +13,7 @@ describe('AuthService', () => {
   // simple Jest mocks for all deps
   const usersServiceMock = {
     findOneByMail: jest.fn(),
+    findOneByMailWithSecrets: jest.fn(),
     findOne: jest.fn(),
     updateUser: jest.fn(),
   } as any;
@@ -83,7 +84,7 @@ describe('AuthService', () => {
       const bcrypt = require('bcrypt');
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true);
 
-      usersServiceMock.findOneByMail.mockResolvedValue(mockUser);
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(mockUser);
       usersServiceMock.updateUser.mockResolvedValue(undefined);
       jwtServiceMock.signAsync.mockResolvedValue('mock-jwt-token');
 
@@ -94,7 +95,7 @@ describe('AuthService', () => {
       );
 
       expect(result).toEqual({ access_token: 'mock-jwt-token' });
-      expect(usersServiceMock.findOneByMail).toHaveBeenCalledWith(
+      expect(usersServiceMock.findOneByMailWithSecrets).toHaveBeenCalledWith(
         'test@example.com',
       );
       expect(usersServiceMock.updateUser).toHaveBeenCalledWith('1', {
@@ -110,7 +111,7 @@ describe('AuthService', () => {
     });
 
     it('should throw UnauthorizedException if user is not found', async () => {
-      usersServiceMock.findOneByMail.mockResolvedValue(null);
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(null);
 
       await expect(
         service.signIn('nonexistent@example.com', 'password123', undefined),
@@ -128,7 +129,7 @@ describe('AuthService', () => {
       const bcrypt = require('bcrypt');
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false);
 
-      usersServiceMock.findOneByMail.mockResolvedValue(mockUser);
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(mockUser);
 
       await expect(
         service.signIn('test@example.com', 'wrongpassword', undefined),
