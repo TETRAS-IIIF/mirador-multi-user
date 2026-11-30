@@ -16,6 +16,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  HttpException,
 } from '@nestjs/common';
 import { LinkManifestGroupService } from './link-manifest-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
@@ -178,6 +179,9 @@ export class LinkManifestGroupController {
       );
     } catch (error) {
       console.error(`Error occurred while creating manifest: ${error.message}`);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred: ${error.message}`,
       );

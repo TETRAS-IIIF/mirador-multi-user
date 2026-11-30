@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateLinkGroupProjectDto } from './dto/create-link-group-project.dto';
 import { UpdateLinkGroupProjectDto } from './dto/update-link-group-project.dto';
@@ -67,6 +68,9 @@ export class LinkGroupProjectService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the linkGroupProject',
         error,
@@ -79,6 +83,9 @@ export class LinkGroupProjectService {
       return await this.linkGroupProjectRepository.findOneBy({ id });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while finding the linkGroupProject',
         error,
@@ -93,6 +100,9 @@ export class LinkGroupProjectService {
         relations: ['project', 'project.snapshots', 'user_group'],
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding Group for this project id : ${userId}`,
         error,
@@ -113,6 +123,9 @@ export class LinkGroupProjectService {
       return this.findOne(linkGroupId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while updating the linkGroupProject',
         error,
@@ -160,6 +173,9 @@ export class LinkGroupProjectService {
       return duplicatedProject;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -183,6 +199,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -197,6 +216,9 @@ export class LinkGroupProjectService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -227,6 +249,9 @@ export class LinkGroupProjectService {
       return updatedData;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -241,6 +266,9 @@ export class LinkGroupProjectService {
       return done;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while removing the linkGroupProject',
         error,
@@ -264,6 +292,9 @@ export class LinkGroupProjectService {
       return projectToReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -312,6 +343,9 @@ export class LinkGroupProjectService {
           'You cannot modify a user with higher privileges.',
         );
       }
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to update access to project with id ${updateAccessToProjectDto.projectId} to group with id: ${updateAccessToProjectDto.groupId}`,
         error,
@@ -342,6 +376,9 @@ export class LinkGroupProjectService {
       return await this.findAllGroupProjectByUserGroupId(projectId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to add project id ${dto.projectId} to group id: ${dto.groupId}`,
         error,
@@ -361,6 +398,9 @@ export class LinkGroupProjectService {
       return await this.projectService.remove(project_id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -387,6 +427,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing project id : ${dto.projectId} from group id ${dto.groupId}`,
         error,
@@ -403,6 +446,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -428,6 +474,9 @@ export class LinkGroupProjectService {
       return userProjects;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -456,6 +505,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while creating project',
         error,
@@ -515,6 +567,9 @@ export class LinkGroupProjectService {
       return Array.from(projectsMap.values());
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while finding project for userId: ${userId}`,
         error,
@@ -602,6 +657,9 @@ export class LinkGroupProjectService {
       return new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -684,6 +742,9 @@ export class LinkGroupProjectService {
         error.stack,
       );
 
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An unexpected error occurred while creating snapshot. Please try again later.',
       );
@@ -717,6 +778,9 @@ export class LinkGroupProjectService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while updating snapshot`,
         error,
@@ -749,6 +813,9 @@ export class LinkGroupProjectService {
       return await this.snapshotService.deleteSnapshot(snapshot.id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while deleting snapshot`,
         error,
@@ -761,6 +828,9 @@ export class LinkGroupProjectService {
       return await this.projectService.lockProject(projectId, lock, userId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -794,6 +864,9 @@ export class LinkGroupProjectService {
         `Error checking project lock: ${error.message}`,
         error.stack,
       );
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while checking project lock',
         error,

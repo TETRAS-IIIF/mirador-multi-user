@@ -237,6 +237,9 @@ export class AuthService {
         throw error;
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error.message);
     }
   }

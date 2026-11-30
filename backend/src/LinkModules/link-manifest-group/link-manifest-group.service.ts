@@ -93,6 +93,9 @@ export class LinkManifestGroupService {
       if (error instanceof BadRequestException) {
         throw error;
       }
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while creating linkGroupManifest, ${error.message}`,
       );
@@ -112,6 +115,9 @@ export class LinkManifestGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while creating linkGroupManifest, ${error.message}`,
       );
@@ -146,6 +152,9 @@ export class LinkManifestGroupService {
       if (error instanceof NotFoundException) {
         return error;
       }
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An Error occurred while adding manifests to userGroup with id ${userGroupId} : ${error.message}`,
       );
@@ -157,6 +166,9 @@ export class LinkManifestGroupService {
       return await this.findAllUserGroupByManifestId(manifestId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting all manifests group',
         error.message,
@@ -172,6 +184,9 @@ export class LinkManifestGroupService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while updating manifest with id ${updateManifestDto.id}`,
         error.message,
@@ -216,6 +231,9 @@ export class LinkManifestGroupService {
       return { message: 'JSON file replaced successfully' };
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while updating manifest with ID ${manifestId}`,
       );
@@ -265,6 +283,9 @@ export class LinkManifestGroupService {
       };
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing manifest with id ${manifestId}`,
         error.message,
@@ -304,6 +325,9 @@ export class LinkManifestGroupService {
           'You cannot modify a user with higher privileges.',
         );
       }
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while updating access to manifest with id ${updateManifestGroupRelation.manifestId}, for the group with id ${updateManifestGroupRelation.userGroupId}`,
         error.message,
@@ -329,6 +353,9 @@ export class LinkManifestGroupService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing link between manifest and group : ${error.message}`,
       );
@@ -344,6 +371,9 @@ export class LinkManifestGroupService {
       return request.map((linkGroup: LinkManifestGroup) => linkGroup);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while finding all User Group for Manifest with id ${manifestId}, ${error.message}`,
       );
@@ -360,6 +390,9 @@ export class LinkManifestGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while finding all Manife for Manifest with id ${userGroupId}, ${error.message}`,
       );
@@ -411,6 +444,9 @@ export class LinkManifestGroupService {
       return Array.from(manifestsMap.values());
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while finding manifest for userGroup with id ${userId}`,
         error.message,
@@ -449,6 +485,9 @@ export class LinkManifestGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while updating the linkManifestGroup',
         error.message,
@@ -466,6 +505,9 @@ export class LinkManifestGroupService {
       return done;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while removing the linkManifestGroup',
         error.message,
@@ -559,6 +601,9 @@ export class LinkManifestGroupService {
       return new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -570,6 +615,9 @@ export class LinkManifestGroupService {
       return await this.removeAccessToManifest(manifestId, personalGroup.id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }

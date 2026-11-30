@@ -6,6 +6,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
+  HttpException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LinkUserGroup } from './entities/link-user-group.entity';
@@ -64,6 +65,9 @@ export class LinkUserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the linkUserGroup',
         error,
@@ -78,6 +82,9 @@ export class LinkUserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `error while looking for linkUserGroupRepository ${LinkUserGroupId}`,
         error,
@@ -91,6 +98,9 @@ export class LinkUserGroupService {
       return user.name;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `error while looking for user with id : ${userId}`,
         error,
@@ -108,6 +118,9 @@ export class LinkUserGroupService {
     } catch (error) {
       this.logger.error(error.message, error.stack);
 
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -175,6 +188,8 @@ export class LinkUserGroupService {
       if (error.status === 409) {
         this.logger.warn(error.message);
         throw new ConflictException('User creation failed', error.message);
+      } else if (error instanceof HttpException) {
+        throw error;
       } else {
         this.logger.error(error.message, error.stack);
         throw new InternalServerErrorException(
@@ -198,6 +213,9 @@ export class LinkUserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while resending the user mail',
       );
@@ -221,6 +239,9 @@ export class LinkUserGroupService {
       return userGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating userGroup',
         error,
@@ -248,6 +269,9 @@ export class LinkUserGroupService {
       return userPersonalGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating userGroup',
         error,
@@ -262,6 +286,9 @@ export class LinkUserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred when trying to get Access for user id : ${userId} to group id : ${groupId}`,
         error,
@@ -290,6 +317,9 @@ export class LinkUserGroupService {
       return linkUserToUserGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `Granting access to userId : ${createUserGroupDto.user_groupId} to group with id ${createUserGroupDto.user_groupId} failed`,
         error,
@@ -305,6 +335,9 @@ export class LinkUserGroupService {
         `Error updating group with id : ${updateUserGroupDto.id}`,
         error,
       );
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `Error updating group with id : ${updateUserGroupDto.id}.`,
         error,
@@ -366,6 +399,9 @@ export class LinkUserGroupService {
           'You cannot modify a user with higher privileges.',
         );
       }
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `Updating access for userId ${userId} to group ${groupId} failed.`,
         error,
@@ -388,6 +424,9 @@ export class LinkUserGroupService {
       return await this.linkUserGroupRepository.delete(linkGroupToDelete.id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `Error while removing link between user id: ${userId} and group id: ${groupId}`,
       );
@@ -409,6 +448,9 @@ export class LinkUserGroupService {
         }),
       );
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to find users for this group ${groupId}`,
         error,
@@ -435,6 +477,9 @@ export class LinkUserGroupService {
       return groupsToReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to find groups for this user id : ${userId}`,
         error,
@@ -469,6 +514,9 @@ export class LinkUserGroupService {
       return toReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while trying to search for user group with partial title',
         error,
@@ -496,6 +544,9 @@ export class LinkUserGroupService {
       return await query.getMany();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while searching for : ${partialGroupName}`,
         error,
@@ -518,6 +569,9 @@ export class LinkUserGroupService {
 
       return personnalLinkUserGroup.user_group;
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while trying to find the personal group for user id: ${userId}. Error: ${error.message}`,
       );
@@ -529,6 +583,9 @@ export class LinkUserGroupService {
       return await this.linkUserGroupRepository.delete(linkUserGroupId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing linkUserGroup with id ${linkUserGroupId}`,
         error,
@@ -561,6 +618,9 @@ export class LinkUserGroupService {
       return await this.userService.findAllUsers();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while retrieving all users',
       );
@@ -617,6 +677,9 @@ export class LinkUserGroupService {
       return new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -629,6 +692,9 @@ export class LinkUserGroupService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException();
     }
   }
@@ -649,6 +715,9 @@ export class LinkUserGroupService {
         throw new UnauthorizedException('You are not allowed to do this.');
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException();
     }
   }

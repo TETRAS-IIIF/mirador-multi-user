@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  HttpException,
+} from '@nestjs/common';
 import { MailerService as MailerMain } from '@nestjs-modules/mailer';
 import { MailService } from './IMailService';
 import { CustomLogger } from '../Logger/CustomLogger.service';
@@ -91,6 +95,9 @@ If you're seeing this, then your mail service is working properly ✅
       });
     } catch (error) {
       this.logger.error('An error occured', error);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error.message);
     }
   }
@@ -258,6 +265,9 @@ If you're seeing this, then your mail service is working properly ✅
       return url;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException('an error occurred', error);
     }
   }
@@ -280,6 +290,9 @@ If you're seeing this, then your mail service is working properly ✅
       );
     } catch (error) {
       this.logger.error('Error sending email', error);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException('Failed to send email', error);
     }
   }

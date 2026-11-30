@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   UnauthorizedException,
+  HttpException,
 } from '@nestjs/common';
 import { Impersonation } from './entities/impersonation.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -79,6 +80,9 @@ export class ImpersonationService {
       return { oidcLogoutUrl };
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating impersonation',
       );
@@ -128,6 +132,9 @@ export class ImpersonationService {
       };
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while impersonating the user',
       );
