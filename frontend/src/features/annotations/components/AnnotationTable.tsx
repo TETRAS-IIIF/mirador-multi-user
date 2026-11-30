@@ -12,20 +12,14 @@ import {
   TableRow,
   TableSortLabel,
 } from '@mui/material';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import toast from 'react-hot-toast';
-import { getAnnotationId, toContent } from '../annotationUtils.ts';
+import { getAnnotationId } from '../annotationUtils.ts';
 import { AnnotationTableRow } from './AnnotationTableRow';
 import { Annotation } from '../types.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
 import { Project } from '../../projects/types/types.ts';
-import { AnnotationEditModal } from './AnnotationEditModal.tsx';
-import {
-  AnnotationApiError,
-  AnnotationSortKey,
-  updateAnnotation,
-} from '../../mirador/api/annotationApi.ts';
+import { AnnotationSortKey } from '../../mirador/api/annotationApi.ts';
 import { AnnotationSort } from '../hooks/useAnnotationSearch.ts';
 
 interface ColumnDef {
@@ -65,8 +59,10 @@ interface AnnotationTableProps {
   isIndeterminate: boolean;
   loading: boolean;
   fetching?: boolean;
-  /** Something was saved: reload the page of results. */
-  onChanged?: () => void;
+  onEdit: (anno: Annotation) => void;
+  /** Row shown in the side panel. */
+  focusedId?: string | null;
+  onFocusRow?: (id: string) => void;
   onProjectClick: (projectId: string | number, canvasId?: string) => void;
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
@@ -105,7 +101,9 @@ export const AnnotationTable = ({
   searchQuery,
   isAllSelected,
   isIndeterminate,
-  onChanged,
+  onEdit,
+  focusedId = null,
+  onFocusRow,
   onToggleSelectAll,
   onToggleSelect,
   onProjectClick,
@@ -120,47 +118,6 @@ export const AnnotationTable = ({
     () => new Map(userProjects.map((p) => [String(p.id), p])),
     [userProjects],
   );
-
-  const [editTarget, setEditTarget] = useState<{
-    id: string;
-    anno: Annotation;
-  } | null>(null);
-
-  const handleSave = async (edited: Record<string, any>) => {
-    if (!editTarget) return;
-    const { anno } = editTarget;
-    if (!anno.id) {
-      toast.error(t('annotations.errors.noAnnotationPageId'));
-      return;
-    }
-
-    // Only this annotation is updated; its id cannot change.
-    const content = {
-      ...toContent(edited),
-      id: anno.id,
-      motivation: edited.motivation ?? anno.motivation ?? 'commenting',
-    };
-
-    try {
-      await updateAnnotation(Number(anno.projectId), String(anno.id), {
-        content,
-        expectedVersion: anno['mmu:version'],
-      });
-      toast.success(t('annotations.saveSuccess'));
-      setEditTarget(null);
-      onChanged?.();
-    } catch (e) {
-      console.error(e);
-      toast.error(
-        t(
-          e instanceof AnnotationApiError && e.status === 409
-            ? 'annotations.errors.changedMeanwhile'
-            : 'annotations.errors.saveFailed',
-        ),
-      );
-      if (e instanceof AnnotationApiError && e.status === 409) onChanged?.();
-    }
-  };
 
   return (
     <Paper>
@@ -218,9 +175,9 @@ export const AnnotationTable = ({
                     project={projectsMap.get(String(anno.projectId))}
                     isSelected={selected.has(id)}
                     searchQuery={searchQuery}
-                    onEdit={(rowId, row) =>
-                      setEditTarget({ id: rowId, anno: row })
-                    }
+                    onEdit={(_, row) => onEdit(row)}
+                    focused={focusedId === id}
+                    onFocusRow={onFocusRow}
                     onToggleSelect={onToggleSelect}
                     onProjectClick={onProjectClick}
                     onAccept={onAccept}
@@ -248,13 +205,6 @@ export const AnnotationTable = ({
         onPageChange={(_, next) => onPageChange(next)}
         onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value))}
         labelRowsPerPage={t('annotations.rowsPerPage')}
-      />
-      <AnnotationEditModal
-        open={editTarget !== null}
-        annotation={editTarget ? toContent(editTarget.anno) : null}
-        annotationId={editTarget?.id ?? null}
-        onClose={() => setEditTarget(null)}
-        onSave={handleSave}
       />
     </Paper>
   );

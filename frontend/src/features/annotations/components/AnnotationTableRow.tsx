@@ -10,13 +10,17 @@ import {
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HighlightText } from './HighlightText';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { Annotation } from '../types.ts';
 import { AnnotationOriginCell } from './AnnotationOriginCell';
-import { formatAnnotationDate } from '../annotationUtils.ts';
+import {
+  formatAnnotationDate,
+  getAnnotationCanvasId,
+} from '../annotationUtils.ts';
 import { Project } from '../../projects/types/types';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
 
@@ -34,18 +38,11 @@ interface AnnotationTableRowProps {
   onAccept?: (anno: Annotation) => void;
   onReject?: (anno: Annotation) => void;
   actionsDisabled?: boolean;
+  /** Shown in the side panel. */
+  focused?: boolean;
+  /** Click on the row: show it in the side panel (else: toggle selection). */
+  onFocusRow?: (id: string) => void;
 }
-
-const extractCanvasId = (anno: Annotation): string | undefined => {
-  const target: any = (anno as any).target;
-  if (!target) return (anno as any).canvasId;
-  if (typeof target === 'string') return target.split('#')[0];
-  if (target.source) {
-    return typeof target.source === 'string' ? target.source : target.source.id;
-  }
-  if (target.id) return target.id.split('#')[0];
-  return (anno as any).canvasId;
-};
 
 export const AnnotationTableRow = ({
   anno,
@@ -60,15 +57,31 @@ export const AnnotationTableRow = ({
   onAccept,
   onReject,
   actionsDisabled = false,
+  focused = false,
+  onFocusRow,
 }: AnnotationTableRowProps) => {
+  const rowRef = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    // Keyboard navigation: keep the row in view.
+    if (focused) rowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [focused]);
   const { t } = useTranslation();
-  const canvasId = extractCanvasId(anno);
+  const canvasId = getAnnotationCanvasId(anno);
 
   return (
     <TableRow
+      ref={rowRef}
       selected={isSelected}
-      onClick={() => onToggleSelect(id)}
-      sx={{ cursor: 'pointer' }}
+      onClick={() => (onFocusRow ? onFocusRow(id) : onToggleSelect(id))}
+      aria-current={focused ? 'true' : undefined}
+      data-testid="annotation-row"
+      sx={{
+        cursor: 'pointer',
+        ...(focused && {
+          outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+          outlineOffset: -2,
+        }),
+      }}
     >
       <TableCell padding="checkbox">
         <Checkbox

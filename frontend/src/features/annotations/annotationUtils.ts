@@ -135,3 +135,20 @@ export const toContent = (anno: Record<string, any>): Record<string, any> => {
   }
   return content;
 };
+
+/** Canvas an annotation targets (string target, `source`, or `id`). */
+export const getAnnotationCanvasId = (anno: {
+  target?: any;
+  canvasId?: string;
+}): string | undefined => {
+  const target = Array.isArray(anno.target) ? anno.target[0] : anno.target;
+  if (!target) return anno.canvasId;
+  if (typeof target === 'string') return target.split('#')[0];
+  if (target.source) {
+    const source =
+      typeof target.source === 'string' ? target.source : target.source.id;
+    return source?.split('#')[0];
+  }
+  if (target.id) return String(target.id).split('#')[0];
+  return anno.canvasId;
+};

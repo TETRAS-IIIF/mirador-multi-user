@@ -74,6 +74,15 @@
       "rejectConfirmText": "Les brouillons rejetés sont supprimés. Impossible d'annuler.",
       "allTab": "Toutes les annotations",
       "reviewTab": "À relire"
+    },
+    "panel": {
+      "title": "Détails de l'annotation",
+      "position": "{{index}} / {{total}}",
+      "previous": "Précédente",
+      "next": "Suivante",
+      "close": "Fermer",
+      "open": "Ouvrir dans le projet",
+      "shortcuts": "Clavier : J / K suivante et précédente, A accepter, R rejeter, E modifier, O ouvrir, X sélectionner, Échap fermer."
     }
   },
   "annotTitle": "Annotations",

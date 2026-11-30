@@ -1,0 +1,82 @@
+import { useEffect, useRef } from 'react';
+
+export interface ReviewKeyHandlers {
+  next: () => void;
+  previous: () => void;
+  accept: () => void;
+  reject: () => void;
+  edit: () => void;
+  open: () => void;
+  toggleSelect: () => void;
+  close: () => void;
+}
+
+/** Keys where typing must not trigger a shortcut. */
+const EDITABLE =
+  'input, textarea, select, [contenteditable="true"], [role="dialog"], .monaco-editor';
+
+export const isTyping = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(EDITABLE) !== null;
+
+/** Shortcut of a key, or null. Modifier keys disable shortcuts. */
+export const reviewAction = (
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+): keyof ReviewKeyHandlers | null => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  switch (event.key) {
+    case 'j':
+    case 'J':
+    case 'ArrowDown':
+      return 'next';
+    case 'k':
+    case 'K':
+    case 'ArrowUp':
+      return 'previous';
+    case 'a':
+    case 'A':
+      return 'accept';
+    case 'r':
+    case 'R':
+      return 'reject';
+    case 'e':
+    case 'E':
+      return 'edit';
+    case 'o':
+    case 'O':
+      return 'open';
+    case 'x':
+    case 'X':
+      return 'toggleSelect';
+    case 'Escape':
+      return 'close';
+    default:
+      return null;
+  }
+};
+
+/**
+ * Review shortcuts while an annotation is shown in the side panel.
+ * Ignored while typing (search box, editor) or when a dialog is open.
+ */
+export const useReviewKeyboard = (
+  active: boolean,
+  handlers: ReviewKeyHandlers,
+) => {
+  const ref = useRef(handlers);
+  ref.current = handlers;
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isTyping(event.target)) return;
+      // A dialog, menu or select list is open: its keys come first.
+      if (document.querySelector('.MuiModal-root')) return;
+      const action = reviewAction(event);
+      if (!action) return;
+      event.preventDefault();
+      ref.current[action]();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [active]);
+};
