@@ -201,16 +201,11 @@ export class LinkGroupProjectController {
     @Param('groupId') groupId: number,
     @Req() request,
   ) {
-    return await this.linkGroupProjectService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    // Checks the caller's rights against the link being removed (403).
+    return this.linkGroupProjectService.removeAccessAs(
       projectId,
-      async () => {
-        return this.linkGroupProjectService.RemoveProjectToGroup({
-          projectId,
-          groupId,
-        });
-      },
+      groupId,
+      request.user.sub,
     );
   }
 

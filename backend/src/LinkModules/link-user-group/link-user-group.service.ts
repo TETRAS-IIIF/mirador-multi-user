@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -590,7 +591,7 @@ export class LinkUserGroupService {
     try {
       const linkEntity = await this.getHighestRightForGroup(groupId, userId);
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this userGroup or the userGroup does not exist',
         );
       }
@@ -628,8 +629,11 @@ export class LinkUserGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(`an error occurred`, error);
     }

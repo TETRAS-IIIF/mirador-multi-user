@@ -131,20 +131,15 @@ describe('LinkGroupProjectService', () => {
   });
 
   describe('checkPolicies', () => {
-    it('returns ForbiddenException when user has no linkEntity', async () => {
+    it('throws ForbiddenException when user has no linkEntity', async () => {
       jest.spyOn(service, 'getHighestRightForProject').mockResolvedValue(null);
 
       const callback = jest.fn();
 
-      const result = await service.checkPolicies(
-        ActionType.READ,
-        1,
-        1,
-        callback,
-      );
-
+      await expect(
+        service.checkPolicies(ActionType.READ, 1, 1, callback),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(callback).not.toHaveBeenCalled();
-      expect(result).toBeInstanceOf(ForbiddenException);
     });
 
     it('executes callback when READ and rights >= READER', async () => {
@@ -169,7 +164,7 @@ describe('LinkGroupProjectService', () => {
       expect(result).toBe('ok');
     });
 
-    it('returns ForbiddenException when UPDATE and rights are only READER', async () => {
+    it('throws ForbiddenException when UPDATE and rights are only READER', async () => {
       const linkEntity = {
         rights: GroupProjectRights.READER,
       } as LinkGroupProject;
@@ -180,15 +175,10 @@ describe('LinkGroupProjectService', () => {
 
       const callback = jest.fn();
 
-      const result = await service.checkPolicies(
-        ActionType.UPDATE,
-        1,
-        1,
-        callback,
-      );
-
+      await expect(
+        service.checkPolicies(ActionType.UPDATE, 1, 1, callback),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(callback).not.toHaveBeenCalled();
-      expect(result).toBeInstanceOf(ForbiddenException);
     });
   });
 

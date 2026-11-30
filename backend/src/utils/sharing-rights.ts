@@ -64,3 +64,30 @@ export function assertCanChangeLink(
     );
   }
 }
+
+/**
+ * Checks that a user holding `callerRight` on an item may remove a group's
+ * access to it, the link giving `linkRight`. Removing your own access is
+ * always allowed (`ownLink`). Otherwise the caller needs editor or admin
+ * rights and cannot remove a link above their own rights (an editor cannot
+ * remove an admin). Throws a 403 otherwise.
+ */
+export function assertCanRemoveLink(
+  callerRight: string | null | undefined,
+  linkRight: string | null | undefined,
+  ownLink = false,
+): void {
+  if (ownLink) {
+    return;
+  }
+  if (priority(callerRight) < ITEM_RIGHTS_PRIORITY.editor) {
+    throw new ForbiddenException(
+      'You need editor or admin rights on this item to remove its access.',
+    );
+  }
+  if (priority(linkRight) > priority(callerRight)) {
+    throw new ForbiddenException(
+      'You cannot remove the access of a user with higher privileges.',
+    );
+  }
+}

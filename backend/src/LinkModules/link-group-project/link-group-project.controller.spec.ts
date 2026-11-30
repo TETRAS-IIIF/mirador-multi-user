@@ -18,6 +18,7 @@ const mockLinkGroupProjectService = {
   updateAccessToProject: jest.fn(),
   deleteProject: jest.fn(),
   RemoveProjectToGroup: jest.fn(),
+  removeAccessAs: jest.fn(),
   removeProjectFromUser: jest.fn(),
   searchForUserGroupProjectWithPartialProjectName: jest.fn(),
   createProject: jest.fn(),
@@ -266,16 +267,14 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe('deleted');
   });
 
-  it('deleteGroupProjectLink should call RemoveProjectToGroup via checkPolicies', async () => {
+  it('deleteGroupProjectLink removes the link on behalf of the caller', async () => {
     const projectId = 11;
     const groupId = 2;
     const request = {
       metadata: { action: ActionType.UPDATE },
       user: { sub: 42 },
     };
-    mockLinkGroupProjectService.RemoveProjectToGroup.mockResolvedValue(
-      'removed',
-    );
+    mockLinkGroupProjectService.removeAccessAs.mockResolvedValue('removed');
 
     const resp = await controller.deleteGroupProjectLink(
       projectId,
@@ -283,15 +282,11 @@ describe('LinkGroupProjectController', () => {
       request,
     );
 
-    expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      42,
+    expect(mockLinkGroupProjectService.removeAccessAs).toHaveBeenCalledWith(
       projectId,
-      expect.any(Function),
+      groupId,
+      42,
     );
-    expect(
-      mockLinkGroupProjectService.RemoveProjectToGroup,
-    ).toHaveBeenCalledWith({ projectId, groupId });
     expect(resp).toBe('removed');
   });
 

@@ -13,7 +13,10 @@ import { LinkGroupProject } from './entities/link-group-project.entity';
 import { Repository } from 'typeorm';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { GroupProjectRights, ITEM_RIGHTS_PRIORITY } from '../../enum/rights';
-import { assertCanChangeLink } from '../../utils/sharing-rights';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { ProjectService } from '../../BaseEntities/project/project.service';
@@ -544,6 +547,31 @@ export class LinkGroupProjectService {
     }, linkEntities[0]);
   }
 
+  /**
+   * Removes the access of a group to a project on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the project gives a 404.
+   */
+  async removeAccessAs(projectId: number, groupId: number, userId: number) {
+    const id = Number(projectId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForProject(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkGroupProjectRepository.findOne({
+      where: { project: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to project ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeProjectGroupRelation(id, { id: groupId } as UserGroup);
+  }
+
   async checkPolicies(
     action: string,
     userId: number,
@@ -557,7 +585,7 @@ export class LinkGroupProjectService {
       );
 
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this project or the project does not exist',
         );
       }
@@ -591,8 +619,11 @@ export class LinkGroupProjectService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(`an error occurred`, error);
     }

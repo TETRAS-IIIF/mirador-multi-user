@@ -16,7 +16,10 @@ import { UserGroupService } from '../../BaseEntities/user-group/user-group.servi
 import { MediaService } from '../../BaseEntities/media/media.service';
 import { ITEM_RIGHTS_PRIORITY, MediaGroupRights } from '../../enum/rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
-import { assertCanChangeLink } from '../../utils/sharing-rights';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { CreateMediaDto } from '../../BaseEntities/media/dto/create-media.dto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
 import { join } from 'path';
@@ -421,6 +424,31 @@ export class LinkMediaGroupService {
     }, linkEntities[0]);
   }
 
+  /**
+   * Removes the access of a group to a media on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the media gives a 404.
+   */
+  async removeAccessAs(mediaId: number, groupId: number, userId: number) {
+    const id = Number(mediaId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForMedia(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkMediaGroupRepository.findOne({
+      where: { media: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to media ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeMediaGroupRelation(id, groupId);
+  }
+
   async checkPolicies(
     action: string,
     userId: number,
@@ -465,8 +493,11 @@ export class LinkMediaGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(`an error occurred`, error);
     }

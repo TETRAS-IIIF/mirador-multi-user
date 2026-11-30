@@ -291,6 +291,13 @@ describe('LinkUserGroupController', () => {
     };
     const returned = { ok: true } as any;
 
+    service.checkPolicies.mockImplementationOnce(
+      async (_action, _userId, _groupId, cb: (link: any) => Promise<any>) =>
+        cb({ rights: User_UserGroupRights.ADMIN }),
+    );
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.EDITOR,
+    } as any);
     service.RemoveAccessToUserGroup.mockResolvedValue(returned);
 
     const result = await controller.removeAccess(7 as any, 2 as any, req);
@@ -303,6 +310,25 @@ describe('LinkUserGroupController', () => {
     );
     expect(service.RemoveAccessToUserGroup).toHaveBeenCalledWith(7, 2);
     expect(result).toBe(returned);
+  });
+
+  it('removeAccess() refuses an editor removing an admin (403)', async () => {
+    const req: any = {
+      user: { sub: 1 },
+      metadata: { action: ActionType.UPDATE },
+    };
+    service.checkPolicies.mockImplementationOnce(
+      async (_action, _userId, _groupId, cb: (link: any) => Promise<any>) =>
+        cb({ rights: User_UserGroupRights.EDITOR }),
+    );
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.ADMIN,
+    } as any);
+
+    await expect(
+      controller.removeAccess(7 as any, 2 as any, req),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.RemoveAccessToUserGroup).not.toHaveBeenCalled();
   });
 
   it('remove() calls checkPolicies then removeGroupFromLinkEntity', async () => {

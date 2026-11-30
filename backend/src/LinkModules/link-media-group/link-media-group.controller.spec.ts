@@ -17,6 +17,7 @@ jest.mock('./link-media-group.service', () => {
     updateMediaGroupRelation = jest.fn();
     addMediaToGroup = jest.fn();
     removeAccessToMedia = jest.fn();
+    removeAccessAs = jest.fn();
     removeMediaFromUser = jest.fn();
   }
 
@@ -85,6 +86,7 @@ describe('LinkMediaGroupController', () => {
       addMediaToGroup: jest.fn(),
       getHighestRightForMedia: jest.fn(),
       removeAccessToMedia: jest.fn(),
+      removeAccessAs: jest.fn(),
       removeMediaFromUser: jest.fn(),
     };
 
@@ -388,7 +390,7 @@ describe('LinkMediaGroupController', () => {
     expect(service.addMediaToGroup).not.toHaveBeenCalled();
   });
 
-  it('deleteMediaById() passes through checkPolicies and removeAccessToMedia', async () => {
+  it('deleteMediaById() removes the link on behalf of the caller', async () => {
     const mediaId = 8;
     const groupId = 4;
     const req = {
@@ -396,7 +398,7 @@ describe('LinkMediaGroupController', () => {
       metadata: { action: ActionType.UPDATE },
     } as any;
     const removed = { done: true };
-    service.removeAccessToMedia.mockResolvedValue(removed as any);
+    service.removeAccessAs.mockResolvedValue(removed as any);
 
     const result = await controller.deleteMediaById(
       mediaId as any,
@@ -404,13 +406,7 @@ describe('LinkMediaGroupController', () => {
       req,
     );
 
-    expect(service.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      5,
-      mediaId,
-      expect.any(Function),
-    );
-    expect(service.removeAccessToMedia).toHaveBeenCalledWith(mediaId, groupId);
+    expect(service.removeAccessAs).toHaveBeenCalledWith(mediaId, groupId, 5);
     expect(result).toBe(removed);
   });
 

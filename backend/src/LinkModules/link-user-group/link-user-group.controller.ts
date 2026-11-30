@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  NotFoundException,
   Get,
   HttpCode,
   Param,
@@ -21,7 +22,10 @@ import { CreateUserGroupDto } from '../../BaseEntities/user-group/dto/create-use
 import { CreateUserDto } from '../../BaseEntities/users/dto/create-user.dto';
 import { ActionType } from '../../enum/actions';
 import { User_UserGroupRights } from '../../enum/rights';
-import { assertCanShare } from '../../utils/sharing-rights';
+import {
+  assertCanRemoveLink,
+  assertCanShare,
+} from '../../utils/sharing-rights';
 import { assertGroupRight } from '../../utils/group-rights';
 import { User } from '../../BaseEntities/users/entities/user.entity';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
@@ -244,7 +248,18 @@ export class LinkUserGroupController {
       request.user.sub,
       updateGroupDto.id,
       async () => {
-        return this.linkUserGroupService.updateGroup(updateGroupDto);
+        // Only the descriptive fields: owner, type and rights are not
+        // editable here (no ownership transfer through this route).
+        const { id, title, description, thumbnailUrl } = updateGroupDto;
+        const changes = Object.fromEntries(
+          Object.entries({ title, description, thumbnailUrl }).filter(
+            ([, value]) => value !== undefined,
+          ),
+        );
+        return this.linkUserGroupService.updateGroup({
+          ...changes,
+          id,
+        } as UpdateUserGroupDto);
       },
     );
   }
@@ -266,7 +281,22 @@ export class LinkUserGroupController {
       request.metadata.action,
       request.user.sub,
       groupId,
-      async () => {
+      async (callerLink) => {
+        // An editor cannot remove an admin; removing yourself is leaving.
+        const member = await this.linkUserGroupService.getHighestRightForGroup(
+          groupId,
+          userId,
+        );
+        if (!member) {
+          throw new NotFoundException(
+            `User ${userId} is not a member of group ${groupId}`,
+          );
+        }
+        assertCanRemoveLink(
+          callerLink.rights,
+          member.rights,
+          Number(userId) === Number(request.user.sub),
+        );
         return this.linkUserGroupService.RemoveAccessToUserGroup(
           groupId,
           userId,

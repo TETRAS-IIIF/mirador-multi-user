@@ -362,16 +362,11 @@ export class LinkMediaGroupController {
     @Param('groupId') groupId: number,
     @Req() request,
   ) {
-    return await this.linkMediaGroupService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    // Checks the caller's rights against the link being removed (403).
+    return this.linkMediaGroupService.removeAccessAs(
       mediaId,
-      async () => {
-        return await this.linkMediaGroupService.removeAccessToMedia(
-          mediaId,
-          groupId,
-        );
-      },
+      groupId,
+      request.user.sub,
     );
   }
 

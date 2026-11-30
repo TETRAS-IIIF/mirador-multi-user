@@ -13,7 +13,10 @@ import { LinkManifestGroup } from './entities/link-manifest-group.entity';
 import { Repository } from 'typeorm';
 import { ITEM_RIGHTS_PRIORITY, ManifestGroupRights } from '../../enum/rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
-import { assertCanChangeLink } from '../../utils/sharing-rights';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { Manifest } from '../../BaseEntities/manifest/entities/manifest.entity';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { ManifestService } from '../../BaseEntities/manifest/manifest.service';
@@ -514,6 +517,31 @@ export class LinkManifestGroupService {
     }, linkEntities[0]);
   }
 
+  /**
+   * Removes the access of a group to a manifest on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the manifest gives a 404.
+   */
+  async removeAccessAs(manifestId: number, groupId: number, userId: number) {
+    const id = Number(manifestId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForManifest(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkManifestGroupRepository.findOne({
+      where: { manifest: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to manifest ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeManifestGroupRelation(id, groupId);
+  }
+
   async checkPolicies(
     action: string,
     userId: number,
@@ -527,7 +555,7 @@ export class LinkManifestGroupService {
       );
 
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this manifest or the manifest does not exist',
         );
       }
@@ -561,8 +589,11 @@ export class LinkManifestGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(`an error occurred`, error);
     }
