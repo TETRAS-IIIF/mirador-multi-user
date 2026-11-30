@@ -33,6 +33,8 @@ import { generateSnapshot } from '../../features/projects/api/snapshot/generateP
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
 import { getUserManifests } from '../../features/manifest/api/getUserGroupManifests.ts';
+import { isAssistantEnabled } from '../../features/assistant/api.ts';
+import { hasStashedManifestProposal } from '../../features/assistant/manifestProposal.ts';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -56,7 +58,13 @@ export const SideDrawer = ({
   setViewer,
   viewer,
 }: ISideDrawerProps) => {
-  const [selectedContent, setSelectedContent] = useState(MENU_ELEMENT.PROJECTS);
+  // Opens on the Manifests page when a project's assistant handed over a
+  // manifest proposal ("Review and create", in a new tab).
+  const [selectedContent, setSelectedContent] = useState(() =>
+    isAssistantEnabled() && hasStashedManifestProposal()
+      ? MENU_ELEMENT.MANIFEST
+      : MENU_ELEMENT.PROJECTS,
+  );
   const [userProjects, setUserProjects] = useState<Project[]>([]);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [miradorState, setMiradorState] = useState<IState | undefined>();
