@@ -74,6 +74,24 @@ Security / auth-related variables (secrets) — do NOT commit these:
 
 ---
 
+### HTTP hardening (backend)
+
+Security headers (helmet), CORS, rate limits and proxy trust of the API. All optional: the defaults suit the provided Compose files (Traefik in production).
+
+| Key | Description | Default |
+|---|---:|---|
+| `API_CORS_ORIGINS` | Extra origins allowed to call the API from a browser, comma-separated. The frontend (`FRONTEND_URL`, i.e. `HTTP_PROTOCOL://HOST`) is always allowed. `*` accepts any origin (the behaviour before this setting existed). Calls without an `Origin` header (server to server, e.g. the assistant backend) are not affected | empty |
+| `TRUST_PROXY` | Express `trust proxy`: how many reverse proxies sit in front of the backend, so that `req.ip` is the client's address (taken from `X-Forwarded-For`). `1` = Traefik, `false` = none, or a list of addresses/subnets (`loopback, 172.16.0.0/12`). Wrong value: every client is counted as the proxy and shares one rate limit | `1` |
+| `THROTTLE_ENABLED` | `false` turns every rate limit off (load tests, local end-to-end runs) | `true` |
+| `THROTTLE_TTL` / `THROTTLE_LIMIT` | Every route: at most `LIMIT` requests per route per `TTL` seconds, per signed-in user (per address when anonymous). Well above what a page load sends | `60` / `300` |
+| `AUTH_THROTTLE_TTL` / `AUTH_THROTTLE_LIMIT` | Authentication routes (login, sign-up, forgot/reset password, resend/confirm e-mail, OpenID code exchange, impersonation callback): at most `LIMIT` requests per route per `TTL` seconds, per client address. Then `429 Too Many Requests` | `60` / `20` |
+
+`CORS_ALLOWED_HOSTS` (Caddy, below) only concerns the uploaded files; it does not open the API.
+
+Security headers are helmet's defaults (`X-Content-Type-Options`, `X-Frame-Options`, a same-origin `Content-Security-Policy`, no `X-Powered-By`, ...), except `Cross-Origin-Resource-Policy`, left out because the frontend is usually served from another host than the API (CORS decides who may read responses).
+
+---
+
 ### SMTP (Email) configuration — used for account confirmation and password reset
 
 These settings are required if you want email verification / password reset to work. 
@@ -102,6 +120,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | `SWAGGER_TITLE` | Title of the API docs | `Mirador MultiUsers API` |
 | `SWAGGER_DESCRIPTION` | Description shown in Swagger | `API Documentation for Mirador MultiUsers (MMU)` |
 | `SWAGGER_VERSION` | API version | `0.1` |
+| `SWAGGER_ENABLED` | Serve Swagger UI and the OpenAPI document. Empty: on, except when `NODE_ENV=production` (set for the backend by `prod.yml`). `true`/`false` forces it | empty |
 
 ---
 
