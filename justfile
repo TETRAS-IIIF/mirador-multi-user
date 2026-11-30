@@ -144,6 +144,11 @@ update_prod:
       log "WARNING: the database schema differs from the code. See 'just migration check'."
     fi
 
+# Back up the database and the upload folder with rotation (see docs/BACKUP.md)
+[group('deploy')]
+backup:
+    @./backup.sh
+
 # ─── Shell access and logs ───────────────────────────────────────────────────
 
 # Open a shell in the frontend container
@@ -228,13 +233,16 @@ migration action name="":
 mysql:
     @{{ compose }} exec {{ db_service }} {{ mariadb }}
 
-# Dump the database (gzip) into dumps/
+# Dump the database (gzip) into dumps/, or into the given file
 [group('db')]
-mysql_dump:
+mysql_dump out="":
     #!/usr/bin/env bash
     set -euo pipefail
-    mkdir -p {{ dump_path }}
-    out="{{ dump_path }}/{{ database }}_$(date +%Y%m%d_%H%M%S).sql.gz"
+    out="{{ out }}"
+    if [[ -z "$out" ]]; then
+      mkdir -p {{ dump_path }}
+      out="{{ dump_path }}/{{ database }}_$(date +%Y%m%d_%H%M%S).sql.gz"
+    fi
     if ! {{ compose }} exec -T {{ db_service }} {{ mariadb_dump }} | gzip > "$out"; then
       rm -f "$out"
       echo "Database dump failed" >&2
