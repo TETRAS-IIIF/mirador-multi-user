@@ -188,7 +188,8 @@
   "actionsDial": {
     "link": "Lien",
     "upload": "Téléverser",
-    "create": "Créer"
+    "create": "Créer",
+    "uploadFolder": "Téléverser un dossier"
   },
   "account_management": "Gestion du compte",
   "add": "AJOUTER",
@@ -755,5 +756,15 @@
     "date": "Date",
     "rating": "Note"
   },
-  "annotationConflict": "Non enregistré : quelqu'un d'autre a modifié cette annotation depuis que vous l'avez ouverte. Copiez votre texte, fermez l'éditeur et rouvrez l'annotation."
+  "annotationConflict": "Non enregistré : quelqu'un d'autre a modifié cette annotation depuis que vous l'avez ouverte. Copiez votre texte, fermez l'éditeur et rouvrez l'annotation.",
+  "dropFilesToUpload": "Déposez des fichiers ou des dossiers à téléverser",
+  "noFileToUpload": "Aucun fichier à téléverser",
+  "uploadInProgress": "Un téléversement est déjà en cours",
+  "uploadProgress": "Téléversement {{done}}/{{total}}…",
+  "uploadReasonServer": "erreur du serveur",
+  "uploadReasonUnsupported": "type non pris en charge (utilisez un lien pour la vidéo ou l'audio)",
+  "uploadSummaryFailed_one": "{{count}} fichier non téléversé :",
+  "uploadSummaryFailed_other": "{{count}} fichiers non téléversés :",
+  "uploadSummarySuccess_one": "{{count}} média téléversé",
+  "uploadSummarySuccess_other": "{{count}} médias téléversés"
 }

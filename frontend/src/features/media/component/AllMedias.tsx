@@ -8,7 +8,6 @@ import {
   Typography,
 } from '@mui/material';
 import {
-  ChangeEvent,
   Dispatch,
   ReactNode,
   SetStateAction,
@@ -18,7 +17,6 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { createMedia } from '../api/createMedia.ts';
 import { User } from '../../auth/types/types.ts';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import { Media } from '../types/types.ts';
@@ -34,6 +32,7 @@ import { updateAccessToMedia } from '../api/updateAccessToMedia.ts';
 import SpeedDialTooltipOpen from '../../../components/elements/SpeedDial.tsx';
 import AddLinkIcon from '@mui/icons-material/AddLink';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import DriveFolderUploadIcon from '@mui/icons-material/DriveFolderUpload';
 import { DrawerLinkMedia } from './DrawerLinkMedia.tsx';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import { a11yProps } from '../../../components/elements/SideBar/allyProps.tsx';
@@ -44,20 +43,13 @@ import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeMediaFromList } from '../api/removeManifestFromList.ts';
 import { MediaFooter } from '../../../../customAssets/MediaFooter.tsx';
-import {
-  caddyUrl,
-  getSettingValue,
-  isFileSizeOverLimit,
-  isValidFileForUpload,
-  SettingKeys,
-} from '../../../utils/utils.ts';
+import { caddyUrl } from '../../../utils/utils.ts';
 import {
   TITLE,
   UPDATED_AT,
   useCurrentPageData,
 } from '../../../utils/customHooks/filterHook.ts';
 import { useCreateMediaLink } from '../hooks/useCreateMediaLink.ts';
-import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
 import { getAccessToMedia } from '../api/getAccessToMedia.ts';
 import { VisuallyHiddenInput } from './VisuallyHiddenInput.tsx';
 import {
@@ -68,6 +60,8 @@ import {
 } from '../../../utils/mmu_types.ts';
 import { reuploadMedia } from '../api/reuploadMedia.ts';
 import { updateMedia } from '../api/updateMedia.ts';
+import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
+import { MediaDropZone } from './MediaDropZone.tsx';
 
 interface IAllMediasProps {
   user: User;
@@ -94,12 +88,7 @@ export const AllMedias = ({
   const [sortField, setSortField] = useState<keyof Media>(UPDATED_AT);
   const [sortOrder, setSortOrder] = useState('desc');
   const { mutateAsync, isPending } = useCreateMediaLink();
-  const { data: settings } = useAdminSettings();
   const [thumbRefreshKey, setThumbRefreshKey] = useState(0);
-
-  const [MAX_UPLOAD_SIZE] = useState<number | undefined>(
-    Number(getSettingValue(SettingKeys.MAX_UPLOAD_SIZE, settings)),
-  );
 
   const { t } = useTranslation();
 
@@ -145,37 +134,17 @@ export const AllMedias = ({
     customFilterFunction,
   });
 
-  const handleCreateMedia = useCallback(
-    async (event: ChangeEvent<HTMLInputElement>) => {
-      if (!event.target.files || event.target.files.length === 0) return;
-
-      const file = event.target.files[0];
-      if (!isValidFileForUpload(file)) {
-        toast.error(t('unsupportedMedia'));
-        return;
-      }
-      if (isFileSizeOverLimit(file, MAX_UPLOAD_SIZE!)) {
-        toast.error(
-          t('fileTooLarge', {
-            maxSize: MAX_UPLOAD_SIZE,
-          }),
-        );
-        return;
-      }
-      // Proceed with media creation
-      await createMedia(
-        {
-          idCreator: user.id,
-          user_group: userPersonalGroup!,
-          file: file,
-        },
-        t,
-      );
-
-      fetchMediaForUser();
-    },
-    [fetchMediaForUser, MAX_UPLOAD_SIZE, t, user.id, userPersonalGroup],
-  );
+  const {
+    uploadFiles,
+    openFilePicker,
+    openFolderPicker,
+    fileInputProps,
+    folderInputProps,
+  } = useUploadMedias({
+    userId: user.id,
+    userPersonalGroup,
+    onUploaded: fetchMediaForUser,
+  });
 
   const HandleCopyToClipBoard = async (path: string) => {
     await navigator.clipboard.writeText(path);
@@ -279,17 +248,16 @@ export const AllMedias = ({
     }
   };
 
-  const handleButtonClick = () => {
-    document.getElementById('file-upload')!.click();
-  };
-
   const actions = [
     {
       icon: (<UploadFileIcon />) as ReactNode,
       name: t('actionsDial.upload'),
-      onClick: () => {
-        handleButtonClick();
-      },
+      onClick: openFilePicker,
+    },
+    {
+      icon: (<DriveFolderUploadIcon />) as ReactNode,
+      name: t('actionsDial.uploadFolder'),
+      onClick: openFolderPicker,
     },
     {
       icon: (<AddLinkIcon />) as ReactNode,
@@ -369,6 +337,7 @@ export const AllMedias = ({
 
   return (
     <Box sx={{ padding: 2 }}>
+      <MediaDropZone onFilesDropped={uploadFiles}>
       <Grid container sx={{ flexDirection: 'column' }} spacing={1}>
         <Grid
           container
@@ -397,11 +366,8 @@ export const AllMedias = ({
             </Box>
           </Grid>
           <Grid>
-            <VisuallyHiddenInput
-              id="file-upload"
-              type="file"
-              onChange={handleCreateMedia}
-            />
+            <VisuallyHiddenInput {...fileInputProps} />
+            <VisuallyHiddenInput {...folderInputProps} />
           </Grid>
           <Grid
             container
@@ -519,6 +485,7 @@ export const AllMedias = ({
           <SpeedDialTooltipOpen actions={actions} />
         </Grid>
       </Grid>
+      </MediaDropZone>
       <Grid sx={{ width: '100%', height: '100%' }}>
         <MediaFooter />
       </Grid>
