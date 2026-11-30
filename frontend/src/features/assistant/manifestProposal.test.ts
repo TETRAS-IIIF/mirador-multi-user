@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   hasCreationContent,
   hasStashedManifestProposal,
@@ -45,8 +45,27 @@ const diff: ManifestDiff = {
   thumbnail: { mediaId: 1, url: `${FILES}/h1/thumbnail.webp` },
 };
 
+/**
+ * In-memory localStorage: Node 25+ has its own global localStorage, which
+ * hides the test environment's and is undefined without a storage file.
+ */
+function memoryStorage(): Storage {
+  const data = new Map<string, string>();
+  return {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (key) => data.get(key) ?? null,
+    key: (index) => [...data.keys()][index] ?? null,
+    removeItem: (key) => void data.delete(key),
+    setItem: (key, value) => void data.set(key, String(value)),
+  };
+}
+
 describe('manifestProposal', () => {
-  afterEach(() => localStorage.clear());
+  beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
+  afterEach(() => vi.unstubAllGlobals());
 
   it('turns a diff into creation form values', () => {
     const proposal = toCreationProposal(diff, 42);
