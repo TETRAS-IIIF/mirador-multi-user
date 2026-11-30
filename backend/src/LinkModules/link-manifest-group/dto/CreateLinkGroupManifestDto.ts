@@ -12,4 +12,13 @@ export class CreateLinkGroupManifestDto {
 
   @IsNotEmpty()
   idCreator: number;
+
+  @IsOptional()
+  url?: string;
+
+  @IsOptional()
+  path?: string;
+
+  @IsOptional()
+  title?: string;
 }

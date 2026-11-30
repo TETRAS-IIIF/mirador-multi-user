@@ -34,6 +34,7 @@ import { UPLOAD_FOLDER } from '../../utils/constants';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
 
 @ApiBearerAuth()
 @Controller('link-media-group')
@@ -69,7 +70,7 @@ export class LinkMediaGroupController {
   )
   async uploadSingleFile(
     @UploadedFile() file,
-    @Body() CreateMediaDto,
+    @Body() uploadMediaDto: UploadMediaDto,
     @Req() req,
   ) {
     // We fetch MAX_UPLOAD_SIZE there to handle the potential updates of this value.
@@ -86,13 +87,14 @@ export class LinkMediaGroupController {
     if (file.size > maxUploadSize) {
       throw new BadRequestException('File size exceeds the maximum allowed.');
     }
-    const userGroup = JSON.parse(CreateMediaDto.user_group);
+    const userGroup = JSON.parse(uploadMediaDto.user_group);
     // TODO TRAD 'your media description'
     const mediaToCreate = {
-      ...CreateMediaDto,
+      ...uploadMediaDto,
+      idCreator: uploadMediaDto.idCreator as unknown as number,
       title: file.originalname,
-      description: CreateMediaDto.description
-        ? CreateMediaDto.description
+      description: uploadMediaDto.description
+        ? uploadMediaDto.description
         : 'your media description',
       user_group: userGroup,
       path: `${file.filename}`,
@@ -161,7 +163,7 @@ export class LinkMediaGroupController {
   @Post('/media/link')
   @UseInterceptors(MediaLinkInterceptor)
   @HttpCode(201)
-  async linkMedia(@Body() createMediaDto, @Req() req) {
+  async linkMedia(@Body() createMediaDto: LinkMediaDto, @Req() req) {
     const mediaToCreate = {
       ...createMediaDto,
       title: `${req.body.url}`,
