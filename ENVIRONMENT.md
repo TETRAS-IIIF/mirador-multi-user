@@ -72,6 +72,23 @@ Security / auth-related variables (secrets) — do NOT commit these:
 | `JWT_EMAIL_VERIFICATION_TOKEN_SECRET` | Secret used to sign email verification tokens | REQUIRED for production |
 | `SESSION_SECRET` | Session secret (used for OIDC/session security) | Set when using sessions / OIDC |
 
+### Login tokens
+
+Login tokens (JWT) are sent by the frontend as `Authorization: Bearer`, and by the assistant backend (mmu-agents-backend) with the user's token for the length of a conversation. Read by the backend at runtime: restart the backend after changing them, no frontend rebuild.
+
+| Key | Description | Default |
+|---|---:|---|
+| `JWT_EXPIRES_IN` | Lifetime of login tokens: a number of seconds (`3600`) or a number with a unit `s`, `m`, `h`, `d`, `w` (`8h`, `7d`). Empty or invalid: `24h` (the backend warns at startup) | `24h` |
+| `TOKEN_VERSION_CACHE_SECONDS` | How long each backend process reuses the result of the revocation check below before reading the user again. `0`: read on every request | `30` |
+
+How revocation works:
+
+- Every user has a `tokenVersion` (database column, `0` at first). Tokens carry it in the `tv` claim; tokens without it (issued before this feature) count as version `0`, so upgrading logs nobody out.
+- A password change (profile page or reset link), an email change and the "Log out of all devices" button of the profile page (`POST /auth/logout-all`) raise the version: every token issued before stops working, copied API tokens included. After a password or email change from the profile page, the browser that made the change receives a new token and stays logged in.
+- Each authenticated request checks the token's version, and that the user still exists and has a confirmed email. Revocations made by the same backend process apply at once; with several backend processes, within `TOKEN_VERSION_CACHE_SECONDS`.
+- The admin flag cannot be changed through the API (it is set in the database). After changing it by hand, raise the user's version too: `UPDATE user SET _isAdmin = …, tokenVersion = tokenVersion + 1 WHERE id = …`.
+- Recommendation: since revocation now covers the cases above, `JWT_EXPIRES_IN` can stay at `24h`. A shorter lifetime (e.g. `8h`) narrows the window for a stolen token, but logs users out sooner and ends long assistant runs that started with an older token; there is no refresh token yet.
+
 ---
 
 ### SMTP (Email) configuration — used for account confirmation and password reset
