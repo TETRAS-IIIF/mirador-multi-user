@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction } from 'react';
+import { Dispatch, SetStateAction, useEffect, useRef } from 'react';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
 import {
@@ -22,6 +22,7 @@ import {
   setCanvasLabel,
   setMedia,
 } from '../utils/canvasLayers.ts';
+import { readImageSize } from '../utils/imageSize.ts';
 
 interface ManifestCreationFormCanvasesProps {
   canvases: IIIFCanvases[];
@@ -82,6 +83,39 @@ export const ManifestCreationFormCanvases = ({
   t,
   setCanvases,
 }: ManifestCreationFormCanvasesProps) => {
+  // Image sizes are read here, in the browser, and sent with the form.
+  const sizeRequested = useRef(new Set<string>());
+  useEffect(() => {
+    const missing = canvases
+      .flatMap((canvas) => canvas.media)
+      .filter(
+        (m) =>
+          m.type === MEDIA_TYPES.IMAGE &&
+          m.value &&
+          !(m.width && m.height) &&
+          !sizeRequested.current.has(m.value),
+      );
+    for (const media of missing) {
+      const url = media.value;
+      sizeRequested.current.add(url);
+      readImageSize(url).then((size) => {
+        if (!size) return;
+        setCanvases((prev) =>
+          prev.map((canvas) => ({
+            ...canvas,
+            media: canvas.media.map((m) =>
+              m.value === url &&
+              m.type === MEDIA_TYPES.IMAGE &&
+              !(m.width && m.height)
+                ? { ...m, ...size }
+                : m,
+            ),
+          })),
+        );
+      });
+    }
+  }, [canvases, setCanvases]);
+
   const handleMediaURLChange = async (
     canvasIndex: number,
     mediaIndex: number,

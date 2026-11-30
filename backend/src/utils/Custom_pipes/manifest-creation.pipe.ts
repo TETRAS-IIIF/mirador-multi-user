@@ -113,12 +113,78 @@ export function buildCanvas(
   };
 }
 
+/**
+ * Path of a file on MMU's own file server (Caddy), or null for any other
+ * URL. Such files are read through the backend's internal address.
+ */
+export function mmuFilePath(value: string): string | null {
+  const local = value.match(/^https?:\/\/localhost:\d+\/(.*)$/);
+  if (local) return local[1];
+  const caddyUrl = (process.env.CADDY_URL ?? '').replace(/\/+$/, '');
+  if (caddyUrl && value.startsWith(`${caddyUrl}/`)) {
+    return value.slice(caddyUrl.length + 1);
+  }
+  return null;
+}
+
+/** Image MIME type from a file name (the browser does not send one). */
+function imageTypeFromName(value: string) {
+  const extension = value.split(/[?#]/)[0].split('.').pop()?.toLowerCase();
+  const types: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    tif: 'image/tiff',
+    tiff: 'image/tiff',
+    avif: 'image/avif',
+  };
+  return types[extension ?? ''] ?? 'image/jpeg';
+}
+
+const MAX_SIDE = 100_000;
+const validSize = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
+
+/**
+ * Size of an image. The browser reads it when it shows the preview and
+ * sends it; MMU's own files are read through the internal file server.
+ * Other URLs are never fetched here (server-side request forgery).
+ */
+async function imageSize(
+  media: CreationMedia,
+  filePath: string | null,
+): Promise<{ width: number; height: number; contentType: string }> {
+  const fromName = imageTypeFromName(media.value);
+  if (validSize(media.width) && validSize(media.height)) {
+    return { width: media.width, height: media.height, contentType: fromName };
+  }
+  if (filePath === null) {
+    throw new BadRequestException(
+      `The size of ${media.value} is unknown: wait for its preview to load in the form, then create again.`,
+    );
+  }
+  // Constant host: only MMU's own file server is read.
+  const response = await fetch(`http://caddy/${filePath}`, { method: 'GET' });
+  if (!response.ok) {
+    throw new BadRequestException(`${media.value} -> ${response.status}`);
+  }
+  const { width, height } = await sharp(
+    Buffer.from(await response.arrayBuffer()),
+  ).metadata();
+  return {
+    width,
+    height,
+    contentType: response.headers.get('Content-Type') ?? fromName,
+  };
+}
+
 /** Finds the type and size of a media from its URL. */
 async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
-  const url = media.value.replace(
-    /^(http|https):\/\/localhost:\d+\//,
-    '$1://caddy/',
-  );
+  const filePath = mmuFilePath(media.value);
+  // Type checks of MMU's own files go to the internal file server.
+  const url = filePath === null ? media.value : `http://caddy/${filePath}`;
   if (await isVideo(url)) {
     const { width, height } = media;
     const duration = Math.round(media.duration);
@@ -190,10 +256,7 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
     };
   }
   if (await isImage(url)) {
-    const response = await fetch(`${url}`, { method: 'GET' });
-    const mediaBuffer = Buffer.from(await response.arrayBuffer());
-    const contentType = response.headers.get('Content-Type');
-    const { width, height } = await sharp(mediaBuffer).metadata();
+    const { width, height, contentType } = await imageSize(media, filePath);
     return {
       kind: 'image',
       width,

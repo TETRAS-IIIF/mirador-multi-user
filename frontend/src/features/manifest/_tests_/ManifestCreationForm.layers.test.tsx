@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../../test/test-utils';
 import { ManifestCreationForm } from '../component/ManifestCreationForm.tsx';
@@ -85,5 +85,42 @@ describe('ManifestCreationForm layers', () => {
     await user.click(screen.getByRole('button', { name: 'addNewCanvas' }));
     expect(screen.queryByRole('radio', { name: 'defaultLayer' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'layerLabel' })).toBeNull();
+  });
+
+  it('sends the image size read by the browser', async () => {
+    class FakeImage {
+      naturalWidth = 0;
+      naturalHeight = 0;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_url: string) {
+        setTimeout(() => {
+          this.naturalWidth = 4000;
+          this.naturalHeight = 3000;
+          this.onload?.();
+        });
+      }
+    }
+    vi.stubGlobal('Image', FakeImage);
+    const user = userEvent.setup();
+    const handleSubmit = vi.fn();
+    renderWithProviders(
+      <ManifestCreationForm handleSubmit={handleSubmit} t={t} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'addNewCanvas' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'mediaLink' }), {
+      target: { value: 'https://images.example.org/p.jpg' },
+    });
+    await waitFor(async () => {
+      await user.click(
+        screen.getByRole('button', { name: 'actionsDial.create' }),
+      );
+      const canvases = handleSubmit.mock.calls.at(-1)?.[2];
+      expect(canvases?.[0].media[0]).toMatchObject({
+        width: 4000,
+        height: 3000,
+      });
+    });
+    vi.unstubAllGlobals();
   });
 });
