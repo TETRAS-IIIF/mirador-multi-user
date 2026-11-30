@@ -8,6 +8,9 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import * as sharp from 'sharp';
+import { promises as fsp } from 'fs';
+import { resolve, sep } from 'path';
+import { UPLOAD_FOLDER } from '../constants';
 import {
   computeCanvasSize,
   fetchYouTubeMeta,
@@ -148,9 +151,28 @@ const validSize = (n: unknown): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
 
 /**
+ * Reads a file of MMU's file server from the upload folder it serves
+ * (shared volume), never over the network. Refuses paths leaving it.
+ */
+async function readUploadedFile(filePath: string): Promise<Buffer> {
+  let relative: string;
+  try {
+    relative = decodeURIComponent(filePath.split(/[?#]/)[0]);
+  } catch {
+    throw new BadRequestException('Invalid media path.');
+  }
+  const root = resolve(UPLOAD_FOLDER);
+  const target = resolve(root, relative);
+  if (!target.startsWith(root + sep)) {
+    throw new BadRequestException('Invalid media path.');
+  }
+  return fsp.readFile(target);
+}
+
+/**
  * Size of an image. The browser reads it when it shows the preview and
- * sends it; MMU's own files are read through the internal file server.
- * Other URLs are never fetched here (server-side request forgery).
+ * sends it; MMU's own files are read from the upload folder. The server
+ * never downloads an image (server-side request forgery).
  */
 async function imageSize(
   media: CreationMedia,
@@ -165,19 +187,10 @@ async function imageSize(
       `The size of ${media.value} is unknown: wait for its preview to load in the form, then create again.`,
     );
   }
-  // Constant host: only MMU's own file server is read.
-  const response = await fetch(`http://caddy/${filePath}`, { method: 'GET' });
-  if (!response.ok) {
-    throw new BadRequestException(`${media.value} -> ${response.status}`);
-  }
   const { width, height } = await sharp(
-    Buffer.from(await response.arrayBuffer()),
+    await readUploadedFile(filePath),
   ).metadata();
-  return {
-    width,
-    height,
-    contentType: response.headers.get('Content-Type') ?? fromName,
-  };
+  return { width, height, contentType: fromName };
 }
 
 /** Finds the type and size of a media from its URL. */
