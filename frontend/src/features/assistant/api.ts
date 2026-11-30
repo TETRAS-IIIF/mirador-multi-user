@@ -326,6 +326,8 @@ export type AssistantModel = {
 
 export async function getModels(): Promise<{
   default: string;
+  /** The last model the user picked, in any browser (newer assistants). */
+  lastUsed?: string | null;
   models: AssistantModel[];
 } | null> {
   const response = await fetch(`${ASSISTANT_URL}/assistant/models`, {

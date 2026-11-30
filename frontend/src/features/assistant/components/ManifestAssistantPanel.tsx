@@ -29,7 +29,7 @@ import {
   stopRun,
   streamChat,
 } from '../api.ts';
-import { pickModel, saveModel, savedModel } from '../modelChoice.ts';
+import { initialModel, saveModel } from '../modelChoice.ts';
 import { AssistantMarkdown } from './AssistantMarkdown.tsx';
 import { AnswerFeedback } from './AnswerFeedback.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
@@ -106,7 +106,7 @@ export function ManifestAssistantPanel({
       .then((list) => {
         if (cancelled || !list || !Array.isArray(list.models)) return;
         setModels(list.models);
-        setModel(pickModel(savedModel(), list.models, list.default));
+        setModel(initialModel(list));
       })
       .catch(() => undefined);
     return () => {

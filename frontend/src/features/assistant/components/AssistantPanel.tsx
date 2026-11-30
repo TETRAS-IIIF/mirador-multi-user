@@ -62,7 +62,7 @@ import { JobDialog } from './JobDialog.tsx';
 import { draftTags, draftText } from '../draftContent.ts';
 import { uncertainty } from '../uncertainty.ts';
 import { AssistantMarkdown } from './AssistantMarkdown.tsx';
-import { pickModel, saveModel, savedModel } from '../modelChoice.ts';
+import { initialModel, saveModel } from '../modelChoice.ts';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
 import { stashManifestProposal } from '../manifestProposal.ts';
 import {
@@ -169,7 +169,7 @@ export function AssistantPanel({
         // An unexpected answer (older or misconfigured assistant) must not break the panel.
         if (cancelled || !list || !Array.isArray(list.models)) return;
         setModels(list.models);
-        setModel(pickModel(savedModel(), list.models, list.default));
+        setModel(initialModel(list));
       })
       .catch(() => undefined);
     return () => {
