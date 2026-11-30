@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   forwardRef,
+  HttpException,
   Inject,
   Injectable,
   InternalServerErrorException,
@@ -14,10 +15,11 @@ import * as bcrypt from 'bcrypt';
 import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
-import { PASSWORD_MINIMUM_LENGTH } from './utils';
+import { allowedOidcRedirectUris, PASSWORD_MINIMUM_LENGTH } from './utils';
 import { Language } from '../utils/email/utils';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
-import { Issuer, TokenSet } from 'openid-client';
+import { Issuer, TokenSet, UserinfoResponse } from 'openid-client';
+import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 
@@ -65,6 +67,12 @@ export class AuthService {
         };
       }
 
+      // Accounts created by OIDC login store the hash of an empty password:
+      // an empty password must never open them.
+      if (typeof pass !== 'string' || pass.length === 0) {
+        throw new UnauthorizedException();
+      }
+
       const user = await this.usersService.findOneByMail(mail);
 
       if (!user) {
@@ -75,6 +83,15 @@ export class AuthService {
 
       if (!isMatch) {
         throw new UnauthorizedException();
+      }
+
+      // When password login is turned off, only admins may still use it, so
+      // that a misconfigured identity provider cannot lock them out.
+      const classicAuthentication = await this.settingsService.get(
+        SettingKeys.CLASSIC_AUTHENTICATION,
+      );
+      if (classicAuthentication !== 'true' && !user._isAdmin) {
+        throw new ForbiddenException('Password login is disabled');
       }
       await this.usersService.updateUser(user.id, {
         lastConnectedAt: new Date(),
@@ -113,7 +130,10 @@ export class AuthService {
     } catch (error) {
       const logger = new CustomLogger();
       logger.debug('Error on auth/login ' + error.message);
-      if (error instanceof UnauthorizedException) {
+      if (
+        error instanceof UnauthorizedException ||
+        error instanceof ForbiddenException
+      ) {
         throw error;
       } else {
         this.logger.error(error.message, error.stack);
@@ -242,7 +262,51 @@ export class AuthService {
     }
   }
 
+  /** OIDC login is offered only when enabled in settings and configured. */
+  async isOidcEnabled(): Promise<boolean> {
+    if (!process.env.OIDC_ISSUER || !process.env.OIDC_CLIENT_ID) {
+      return false;
+    }
+    return (
+      (await this.settingsService.get(SettingKeys.OPENID_CONNECTION)) === 'true'
+    );
+  }
+
+  /** True for an account created by OIDC login (its password is empty). */
+  private async isOidcCreatedAccount(user: User): Promise<boolean> {
+    try {
+      return (
+        Boolean(user.password) && (await bcrypt.compare('', user.password))
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Exchanges an OIDC authorization code for an MMU access token.
+   *
+   * - 404 when OIDC login is disabled or not configured.
+   * - 400 when `redirectUri` is not one of `allowedOidcRedirectUris()`.
+   * - 401 when the provider refuses the code or returns no email.
+   * - 403 when the email matches an existing password account but the
+   *   provider does not say the email is verified (`email_verified`).
+   *   Accounts created by OIDC login, and new accounts, are not affected.
+   */
   async exchangeOidcCode(code: string, redirectUri: string): Promise<string> {
+    if (!(await this.isOidcEnabled())) {
+      throw new NotFoundException();
+    }
+    if (typeof code !== 'string' || code.length === 0) {
+      throw new BadRequestException('code is required');
+    }
+    if (
+      typeof redirectUri !== 'string' ||
+      !allowedOidcRedirectUris().includes(redirectUri)
+    ) {
+      throw new BadRequestException('redirectUri is not allowed');
+    }
+
     try {
       const issuer = await Issuer.discover(process.env.OIDC_ISSUER);
       const client = new issuer.Client({
@@ -257,10 +321,32 @@ export class AuthService {
         iss: process.env.OIDC_ISSUER,
       };
 
-      const tokenSet: TokenSet = await client.callback(redirectUri, params);
-      const userinfo = await client.userinfo(tokenSet.access_token);
+      let tokenSet: TokenSet;
+      let userinfo: UserinfoResponse;
+      try {
+        tokenSet = await client.callback(redirectUri, params);
+        userinfo = await client.userinfo(tokenSet.access_token);
+      } catch (error) {
+        this.logger.warn(`OIDC code exchange refused: ${error.message}`);
+        throw new UnauthorizedException('OpenID Connect login failed');
+      }
+
+      if (typeof userinfo.email !== 'string' || !userinfo.email) {
+        throw new UnauthorizedException('The identity provider sent no email');
+      }
+      const idTokenClaims = tokenSet.id_token ? tokenSet.claims() : undefined;
+      const emailVerified =
+        (userinfo.email_verified ?? idTokenClaims?.email_verified) === true;
 
       let user = await this.usersService.findOneByMail(userinfo.email);
+      if (user && !emailVerified && !(await this.isOidcCreatedAccount(user))) {
+        this.logger.warn(
+          `OIDC login refused for existing account ${user.id}: email not verified by the provider`,
+        );
+        throw new ForbiddenException(
+          'Your email address is not verified by the identity provider',
+        );
+      }
       if (!user) {
         user = await this.linkUserGroupService.createUser({
           mail: userinfo.email,
@@ -304,17 +390,25 @@ export class AuthService {
         termsValidatedAt: user.termsValidatedAt,
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
-      await this.emailService.sendInternalServerErrorNotification({
-        body: undefined,
-        method: '',
-        stack: '',
-        timestamp: new Date().toISOString(),
-        url: '',
-        user: { email: '', id: 0, name: '' },
-        message: `an error occured while creating or login user with openIdConnect protocol with OIDC_CLIENT_ID : ${process.env.OIDC_CLIENT_ID}, redirectUri : ${redirectUri}
+      await this.emailService
+        .sendInternalServerErrorNotification({
+          body: undefined,
+          method: '',
+          stack: '',
+          timestamp: new Date().toISOString(),
+          url: '',
+          user: { email: '', id: 0, name: '' },
+          message: `an error occured while creating or login user with openIdConnect protocol with OIDC_CLIENT_ID : ${process.env.OIDC_CLIENT_ID}, redirectUri : ${redirectUri}
 , error : ${error}`,
-      });
+        })
+        .catch((mailError) =>
+          this.logger.error(mailError.message, mailError.stack),
+        );
+      throw new UnauthorizedException('OpenID Connect login failed');
     }
   }
 
