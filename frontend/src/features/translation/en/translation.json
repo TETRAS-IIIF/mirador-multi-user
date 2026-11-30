@@ -655,7 +655,13 @@
     "editWithAssistant": "Edit with the assistant",
     "suggestedByAssistant": "Suggested by the assistant",
     "filledByAssistant": "Filled in by the assistant: check it before saving",
-    "metadataSuggestionsHelp": "Suggested by the assistant: copy each value into its field below."
+    "metadataSuggestionsHelp": "Suggested by the assistant: copy each value into its field below.",
+    "removedValue": "(removed)",
+    "saveChanges": "Save these changes",
+    "approved": "Approved",
+    "declined": "Declined: nothing saved",
+    "savedInMmu_one": "Saved in MMU: {{count}} change",
+    "savedInMmu_other": "Saved in MMU: {{count}} changes"
   },
   "assistantUsage": {
     "title": "Assistant usage",

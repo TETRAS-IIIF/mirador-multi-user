@@ -132,6 +132,16 @@ export const AllManifests = ({
   // Assistant in the edit modal of one manifest, and its suggestions.
   const [assistantEditId, setAssistantEditId] = useState<number | null>(null);
   const [editSuggestions, setEditSuggestions] = useState<EditSuggestions>();
+  // Bumped when the assistant saved the manifest being edited: the edit
+  // form is rebuilt with the saved values.
+  const [editFormVersion, setEditFormVersion] = useState(0);
+  const handleAssistantSaved = (mmuManifestId: number) => {
+    fetchManifestForUser();
+    if (mmuManifestId === assistantEditId) {
+      setEditSuggestions(undefined);
+      setEditFormVersion((version) => version + 1);
+    }
+  };
 
   const itemsPerPage = 10;
 
@@ -622,8 +632,14 @@ export const AllManifests = ({
                               setAssistantEditId(null);
                               setEditSuggestions(undefined);
                             }}
+                            onSaved={handleAssistantSaved}
                           />
                         ) : undefined
+                      }
+                      editFormKey={
+                        assistantEditId === manifest.id
+                          ? editFormVersion
+                          : undefined
                       }
                       assistantSuggestions={
                         assistantEditId === manifest.id
@@ -702,6 +718,7 @@ export const AllManifests = ({
                         setCreationProposal(toCreationProposal(diff))
                       }
                       onClose={() => setCreationAssistantOpen(false)}
+                      onSaved={handleAssistantSaved}
                     />
                   )}
                 </Grid>
