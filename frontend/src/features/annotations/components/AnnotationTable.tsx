@@ -174,7 +174,9 @@ export const AnnotationTable = ({
                   checked={isAllSelected}
                   indeterminate={isIndeterminate}
                   onChange={onToggleSelectAll}
-                  inputProps={{ 'aria-label': t('annotations.selectPage') }}
+                  slotProps={{
+                    input: { 'aria-label': t('annotations.selectPage') },
+                  }}
                 />
               </TableCell>
               {COLUMNS.map(({ id, labelKey, sx, sortKey }) => (
