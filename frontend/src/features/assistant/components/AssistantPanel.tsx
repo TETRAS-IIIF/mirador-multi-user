@@ -62,7 +62,8 @@ import { JobDialog } from './JobDialog.tsx';
 import { draftTags, draftText } from '../draftContent.ts';
 import { uncertainty } from '../uncertainty.ts';
 import { AssistantMarkdown } from './AssistantMarkdown.tsx';
-import { pickModel, saveModel, savedModel } from '../modelChoice.ts';
+import { initialModel, saveModel } from '../modelChoice.ts';
+import { useFitToWindow } from '../useFitToWindow.ts';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
 import { stashManifestProposal } from '../manifestProposal.ts';
 import {
@@ -141,6 +142,8 @@ export function AssistantPanel({
   const jobFollowers = useRef(new Map<string, AbortController>());
   const runIdRef = useRef<string | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const fitHeight = useFitToWindow(panelRef);
 
   useEffect(() => {
     getHistory(projectId)
@@ -169,7 +172,7 @@ export function AssistantPanel({
         // An unexpected answer (older or misconfigured assistant) must not break the panel.
         if (cancelled || !list || !Array.isArray(list.models)) return;
         setModels(list.models);
-        setModel(pickModel(savedModel(), list.models, list.default));
+        setModel(initialModel(list));
       })
       .catch(() => undefined);
     return () => {
@@ -595,15 +598,16 @@ export function AssistantPanel({
 
   return (
     <Paper
+      ref={panelRef}
       square
       elevation={3}
       data-testid="assistant-panel"
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        // Fixed to the window height: only the message list scrolls, so a
-        // long conversation never makes the page taller.
-        height: '100vh',
+        // Ends at the bottom of the window: only the message list scrolls,
+        // so a long conversation never makes the page taller.
+        height: fitHeight ?? '100vh',
         maxHeight: '100vh',
         position: 'sticky',
         top: 0,

@@ -29,7 +29,8 @@ import {
   stopRun,
   streamChat,
 } from '../api.ts';
-import { pickModel, saveModel, savedModel } from '../modelChoice.ts';
+import { initialModel, saveModel } from '../modelChoice.ts';
+import { useFitToWindow } from '../useFitToWindow.ts';
 import { AssistantMarkdown } from './AssistantMarkdown.tsx';
 import { AnswerFeedback } from './AnswerFeedback.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
@@ -87,6 +88,9 @@ export function ManifestAssistantPanel({
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  // Beside the creation form: end at the bottom of the window.
+  const fitHeight = useFitToWindow(panelRef, layout === 'viewport');
 
   useEffect(() => {
     getHistory(MANIFESTS_PAGE_ID)
@@ -106,7 +110,7 @@ export function ManifestAssistantPanel({
       .then((list) => {
         if (cancelled || !list || !Array.isArray(list.models)) return;
         setModels(list.models);
-        setModel(pickModel(savedModel(), list.models, list.default));
+        setModel(initialModel(list));
       })
       .catch(() => undefined);
     return () => {
@@ -259,6 +263,7 @@ export function ManifestAssistantPanel({
 
   return (
     <Paper
+      ref={panelRef}
       square
       elevation={3}
       data-testid="manifest-assistant-panel"
@@ -270,7 +275,8 @@ export function ManifestAssistantPanel({
         flexShrink: 0,
         ...(layout === 'viewport'
           ? {
-              height: '100vh',
+              height: fitHeight ?? '100vh',
+              maxHeight: '100vh',
               position: 'sticky',
               top: 0,
               alignSelf: 'flex-start',
