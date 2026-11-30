@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, SpeedDial, SpeedDialAction, SpeedDialIcon } from '@mui/material';
+import {
+  Badge,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  SpeedDial,
+  SpeedDialAction,
+  SpeedDialIcon,
+  Tab,
+  Tabs,
+} from '@mui/material';
 import WorkIcon from '@mui/icons-material/Work';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +24,7 @@ import { deleteAnnotation } from '../../mirador/api/annotationApi.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
 import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
+import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -52,6 +66,29 @@ export function AnnotationsContent({
     setSelectedProjectId,
     handleSetMiradorState,
   });
+
+  const draftActions = useDraftActions(refresh);
+  const [confirmReject, setConfirmReject] = useState(false);
+
+  const writable = useMemo(
+    () =>
+      new Set(
+        userProjects
+          .filter(
+            (p) =>
+              p.rights === ITEM_RIGHTS.ADMIN || p.rights === ITEM_RIGHTS.EDITOR,
+          )
+          .map((p) => String(p.id)),
+      ),
+    [userProjects],
+  );
+
+  const reviewing = search.filters.status === 'draft';
+  const showReview = (review: boolean) => {
+    search.setFilters({ status: review ? 'draft' : '' });
+    // Oldest drafts first: review in the order the assistant wrote them.
+    search.setSort('date', review ? 'asc' : 'desc');
+  };
 
   // A new page of results starts with nothing selected.
   useEffect(() => setSelected(new Set()), [annotations]);
@@ -138,6 +175,17 @@ export function AnnotationsContent({
     await refresh();
   };
 
+  const selectedDrafts = useMemo(
+    () =>
+      annotations.filter(
+        (a, i) =>
+          selected.has(getAnnotationId(a, i)) &&
+          isDraft(a) &&
+          writable.has(String(a.projectId)),
+      ),
+    [annotations, selected, writable],
+  );
+
   const handleBulkDownload = async () => {
     const selectedAnnotations = annotations.filter((a, i) =>
       selected.has(getAnnotationId(a, i)),
@@ -173,6 +221,27 @@ export function AnnotationsContent({
           pb: 1,
         }}
       >
+        <Tabs
+          value={reviewing ? 'review' : 'all'}
+          onChange={(_, value) => showReview(value === 'review')}
+          sx={{ mb: 1 }}
+        >
+          <Tab value="all" label={t('annotations.review.allTab')} />
+          <Tab
+            value="review"
+            data-testid="review-tab"
+            label={
+              <Badge
+                color="warning"
+                badgeContent={search.facets?.drafts ?? 0}
+                max={999}
+                sx={{ pr: 1.5 }}
+              >
+                {t('annotations.review.reviewTab')}
+              </Badge>
+            }
+          />
+        </Tabs>
         <AnnotationFilters
           filters={search.filters}
           onChange={search.setFilters}
@@ -185,8 +254,15 @@ export function AnnotationsContent({
 
       <BulkActionToolbar
         selectedCount={selected.size}
+        draftCount={selectedDrafts.length}
+        busy={draftActions.busy}
         onDownload={handleBulkDownload}
         onDelete={handleBulkDelete}
+        onAccept={async () => {
+          await draftActions.accept(selectedDrafts);
+          setSelected(new Set());
+        }}
+        onReject={() => setConfirmReject(true)}
       />
 
       <AnnotationTable
@@ -209,7 +285,39 @@ export function AnnotationsContent({
         onProjectClick={handleProjectClick}
         userProjects={userProjects}
         onChanged={refresh}
+        onAccept={(anno) => draftActions.accept([anno])}
+        onReject={(anno) => draftActions.reject([anno])}
+        actionsDisabled={draftActions.busy}
       />
+
+      <Dialog open={confirmReject} onClose={() => setConfirmReject(false)}>
+        <DialogTitle>
+          {t('annotations.review.rejectConfirmTitle', {
+            count: selectedDrafts.length,
+          })}
+        </DialogTitle>
+        <DialogContent>
+          {t('annotations.review.rejectConfirmText')}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmReject(false)}>
+            {t('annotations.cancel')}
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={async () => {
+              setConfirmReject(false);
+              await draftActions.reject(selectedDrafts);
+              setSelected(new Set());
+            }}
+          >
+            {t('annotations.review.rejectCount', {
+              count: selectedDrafts.length,
+            })}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <SpeedDial
         ariaLabel="Actions"

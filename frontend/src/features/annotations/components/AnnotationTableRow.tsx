@@ -8,6 +8,8 @@ import {
   Tooltip,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { HighlightText } from './HighlightText';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
@@ -28,6 +30,10 @@ interface AnnotationTableRowProps {
   onToggleSelect: (id: string) => void;
   onProjectClick: (projectId: string | number, canvasId?: string) => void;
   onEdit: (id: string, anno: Annotation) => void;
+  /** Drafts only: publish it / delete it. */
+  onAccept?: (anno: Annotation) => void;
+  onReject?: (anno: Annotation) => void;
+  actionsDisabled?: boolean;
 }
 
 const extractCanvasId = (anno: Annotation): string | undefined => {
@@ -51,6 +57,9 @@ export const AnnotationTableRow = ({
   onToggleSelect,
   onProjectClick,
   onEdit,
+  onAccept,
+  onReject,
+  actionsDisabled = false,
 }: AnnotationTableRowProps) => {
   const { t } = useTranslation();
   const canvasId = extractCanvasId(anno);
@@ -147,7 +156,43 @@ export const AnnotationTableRow = ({
           variant="outlined"
         />
       </TableCell>
-      <TableCell padding="checkbox">
+      <TableCell sx={{ whiteSpace: 'nowrap', px: 0.5 }}>
+        {canEdit && anno.mmu?.status === 'draft' && onAccept && (
+          <Tooltip title={t('annotations.review.accept')}>
+            <span>
+              <IconButton
+                size="small"
+                color="success"
+                disabled={actionsDisabled}
+                aria-label={t('annotations.review.accept')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAccept(anno);
+                }}
+              >
+                <CheckIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
+        {canEdit && anno.mmu?.status === 'draft' && onReject && (
+          <Tooltip title={t('annotations.review.reject')}>
+            <span>
+              <IconButton
+                size="small"
+                color="error"
+                disabled={actionsDisabled}
+                aria-label={t('annotations.review.reject')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReject(anno);
+                }}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
         {canEdit && (
           <Tooltip title={t('annotations.editAnnotation')}>
             <IconButton

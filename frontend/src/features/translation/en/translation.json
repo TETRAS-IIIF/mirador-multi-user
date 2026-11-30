@@ -67,7 +67,26 @@
     "aiAcceptedTooltip": "Written by the assistant ({{model}}), accepted by a person",
     "aiEditedTooltip": "Written by the assistant ({{model}}), then edited by a person",
     "uncertain": "Uncertain",
-    "uncertainTooltip": "The assistant is unsure: {{note}}"
+    "uncertainTooltip": "The assistant is unsure: {{note}}",
+    "review": {
+      "accept": "Accept",
+      "reject": "Reject (delete)",
+      "accepted_one": "{{count}} draft accepted",
+      "accepted_other": "{{count}} drafts accepted",
+      "acceptFailed_one": "{{count}} draft could not be accepted",
+      "acceptFailed_other": "{{count}} drafts could not be accepted",
+      "rejected_one": "{{count}} draft rejected",
+      "rejected_other": "{{count}} drafts rejected",
+      "rejectFailed_one": "{{count}} draft could not be rejected",
+      "rejectFailed_other": "{{count}} drafts could not be rejected",
+      "acceptCount": "Accept ({{count}})",
+      "rejectCount": "Reject ({{count}})",
+      "rejectConfirmTitle_one": "Reject {{count}} draft?",
+      "rejectConfirmTitle_other": "Reject {{count}} drafts?",
+      "rejectConfirmText": "Rejected drafts are deleted. This cannot be undone.",
+      "allTab": "All annotations",
+      "reviewTab": "To review"
+    }
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copy Iframe Code",

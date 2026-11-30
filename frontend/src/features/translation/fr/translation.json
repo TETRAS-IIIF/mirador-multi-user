@@ -55,7 +55,26 @@
     "aiAcceptedTooltip": "Écrite par l'assistant ({{model}}), acceptée par une personne",
     "aiEditedTooltip": "Écrite par l'assistant ({{model}}), puis modifiée par une personne",
     "uncertain": "Incertaine",
-    "uncertainTooltip": "L'assistant n'est pas sûr : {{note}}"
+    "uncertainTooltip": "L'assistant n'est pas sûr : {{note}}",
+    "review": {
+      "accept": "Accepter",
+      "reject": "Rejeter (supprimer)",
+      "accepted_one": "{{count}} brouillon accepté",
+      "accepted_other": "{{count}} brouillons acceptés",
+      "acceptFailed_one": "{{count}} brouillon n'a pas pu être accepté",
+      "acceptFailed_other": "{{count}} brouillons n'ont pas pu être acceptés",
+      "rejected_one": "{{count}} brouillon rejeté",
+      "rejected_other": "{{count}} brouillons rejetés",
+      "rejectFailed_one": "{{count}} brouillon n'a pas pu être rejeté",
+      "rejectFailed_other": "{{count}} brouillons n'ont pas pu être rejetés",
+      "acceptCount": "Accepter ({{count}})",
+      "rejectCount": "Rejeter ({{count}})",
+      "rejectConfirmTitle_one": "Rejeter {{count}} brouillon ?",
+      "rejectConfirmTitle_other": "Rejeter {{count}} brouillons ?",
+      "rejectConfirmText": "Les brouillons rejetés sont supprimés. Impossible d'annuler.",
+      "allTab": "Toutes les annotations",
+      "reviewTab": "À relire"
+    }
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copier le code de l'Iframe",

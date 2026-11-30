@@ -143,14 +143,21 @@ export const useAnnotationSearch = (userProjects: Project[]) => {
     setPage(0);
   }, []);
 
-  const setSort = useCallback((column: AnnotationSortKey) => {
-    setSortState((prev) => ({
-      column,
-      direction:
-        prev.column === column && prev.direction === 'desc' ? 'asc' : 'desc',
-    }));
-    setPage(0);
-  }, []);
+  /** Sorts by a column; same column again flips the direction. */
+  const setSort = useCallback(
+    (column: AnnotationSortKey, direction?: 'asc' | 'desc') => {
+      setSortState((prev) => ({
+        column,
+        direction:
+          direction ??
+          (prev.column === column && prev.direction === 'desc'
+            ? 'asc'
+            : 'desc'),
+      }));
+      setPage(0);
+    },
+    [],
+  );
 
   const setPageSize = useCallback((size: number) => {
     setPageSizeState(size);
