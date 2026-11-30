@@ -72,6 +72,7 @@ import {
   toCreationProposal,
   toEditSuggestions,
 } from '../../assistant/manifestProposal.ts';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -93,8 +94,6 @@ interface IAllManifests {
   medias: Media[];
   fetchMediaForUser: () => void;
 }
-
-const caddyUrl = import.meta.env.VITE_CADDY_URL;
 
 export const AllManifests = ({
   manifests,
@@ -567,7 +566,7 @@ export const AllManifests = ({
                                 manifest.hash
                                   ? () =>
                                       HandleCopyToClipBoard(
-                                        `${caddyUrl}/${manifest.hash}/${manifest.path}`,
+                                        hostedFileUrl(manifest),
                                       )
                                   : () => HandleCopyToClipBoard(manifest.path)
                               }

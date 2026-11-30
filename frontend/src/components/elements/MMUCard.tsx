@@ -16,6 +16,7 @@ import { MMUCardIcon } from './MMUCardIcon.tsx';
 import { ListItem } from 'components/types.ts';
 import DownloadIcon from '@mui/icons-material/Download';
 import type { EditSuggestions } from '../../features/assistant/manifestProposal.ts';
+import { fileServerUrl, hostedFileUrl } from '../../utils/mediaUrls.ts';
 
 /** The edit form, with the assistant panel on its right when given. */
 const WithAssistantPanel = ({
@@ -154,7 +155,6 @@ const MMUCard = <
     refreshKey: thumbnailRefreshKey,
   });
   const { t, i18n } = useTranslation();
-  const caddyUrl = import.meta.env.VITE_CADDY_URL as string | undefined;
 
   const fetchData = useCallback(async () => {
     if (getAccessToItem && setItemList) {
@@ -194,10 +194,10 @@ const MMUCard = <
   };
 
   const getDownloadUrl = (): string | undefined => {
-    if (item.path && caddyUrl) {
-      return `${caddyUrl}/${item.hash}/${item.path}`;
+    if (item.path && fileServerUrl()) {
+      return hostedFileUrl(item);
     }
-    if (item.path && !caddyUrl) {
+    if (item.path && !fileServerUrl()) {
       return item.path;
     }
     return item.url;

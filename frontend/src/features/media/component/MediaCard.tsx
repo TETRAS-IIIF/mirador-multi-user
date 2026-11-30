@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Grid } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import placeholder from 'assets/Placeholder.svg';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 
 interface IMediaCardProps {
   media: Media;
@@ -30,7 +31,6 @@ interface IMediaCardProps {
   handleLookingForUserGroups: (partialString: string) => Promise<any[]> | any[];
   setGroupList: Dispatch<SetStateAction<ProjectGroup[]>>;
   setUserToAdd: Dispatch<SetStateAction<LinkUserGroup | null>>;
-  caddyUrl: string;
   HandleUpdateMedia: (item: Media) => void;
   handleChangeRights: (
     itemList: ListItem,
@@ -54,7 +54,6 @@ interface IMediaCardProps {
 }
 
 export const MediaCard = ({
-  caddyUrl,
   getGroupByOption,
   getAccessToMedia,
   getOptionLabel,
@@ -90,7 +89,7 @@ export const MediaCard = ({
                 media.path
                   ? () =>
                       HandleCopyToClipBoard(
-                        `${caddyUrl}/${media.hash}/${media.path}`,
+                        hostedFileUrl(media),
                       )
                   : () => HandleCopyToClipBoard(media.url)
               }
@@ -105,7 +104,7 @@ export const MediaCard = ({
                 media.path
                   ? () =>
                       window.open(
-                        `${caddyUrl}/${media.hash}/${media.path}`,
+                        hostedFileUrl(media),
                         '_blank',
                       )
                   : () => window.open(media.url, '_blank')

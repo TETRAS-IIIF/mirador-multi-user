@@ -71,5 +71,3 @@ export function isValidUrl(string: string) {
     return false;
   }
 }
-
-export const caddyUrl = import.meta.env.VITE_CADDY_URL;

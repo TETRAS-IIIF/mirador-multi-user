@@ -43,7 +43,6 @@ import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeMediaFromList } from '../api/removeManifestFromList.ts';
 import { MediaFooter } from '../../../../customAssets/MediaFooter.tsx';
-import { caddyUrl } from '../../../utils/utils.ts';
 import {
   TITLE,
   UPDATED_AT,
@@ -62,6 +61,7 @@ import { reuploadMedia } from '../api/reuploadMedia.ts';
 import { updateMedia } from '../api/updateMedia.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { MediaDropZone } from './MediaDropZone.tsx';
+import { mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
 
 interface IAllMediasProps {
   user: User;
@@ -429,7 +429,7 @@ export const AllMedias = ({
                         thumbnailUrl: media.thumbnailUrl
                           ? media.thumbnailUrl
                           : media.hash && media.mediaTypes === MEDIA_TYPES.IMAGE
-                            ? `${caddyUrl}/${media.hash}/thumbnail.webp`
+                            ? mediaThumbnailUrl(media)
                             : undefined,
                       }}
                       thumbnailRefreshKey={thumbRefreshKey}
@@ -443,7 +443,6 @@ export const AllMedias = ({
                       HandleCopyToClipBoard={HandleCopyToClipBoard}
                       handleReplaceItem={handleReplaceItem}
                       HandleUpdateMedia={HandleUpdateMedia}
-                      caddyUrl={caddyUrl}
                       handleChangeRights={handleChangeRights}
                       handleLookingForUserGroups={handleLookingForUserGroups}
                       handleRemoveAccessToMedia={handleRemoveAccessToMedia}

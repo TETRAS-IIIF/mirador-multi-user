@@ -25,6 +25,7 @@ import placeholder from '../../../assets/Placeholder.svg';
 import { useLinkManifest } from '../hooks/useLinkManifest.ts';
 import { useItemsPerPage } from '../../../utils/customHooks/useItemsPerPage.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 
 const CustomButton = styled(Button)({
   position: 'absolute',
@@ -49,8 +50,6 @@ interface PopUpManifestProps {
   user: User;
   fetchManifestForUser: () => void;
 }
-
-const caddyUrl = import.meta.env.VITE_CADDY_URL;
 
 export const ContentSidePanelManifest = ({
   manifests,
@@ -97,7 +96,7 @@ export const ContentSidePanelManifest = ({
   const getManifestURL = (manifest: Manifest) => {
     if (manifest.hash) {
       // Hosted on MMU
-      return `${caddyUrl}/${manifest.hash}/${manifest.path}`;
+      return hostedFileUrl(manifest);
     } else {
       // Linked to MMU
       return manifest.path;

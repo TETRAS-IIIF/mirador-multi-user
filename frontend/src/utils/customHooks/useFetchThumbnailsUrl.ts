@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dayjs } from 'dayjs';
 import placeholder from '../../assets/Placeholder.svg';
 import { MEDIA_TYPES, OBJECT_ORIGIN } from '../mmu_types.ts';
-
-const caddyUrl = import.meta.env.VITE_CADDY_URL;
+import { uploadedFileUrl } from '../mediaUrls.ts';
 
 interface Item {
   id: number;
@@ -56,7 +55,7 @@ export default function useFetchThumbnailsUrl({
       let base: string | null = null;
 
       if (item.origin === OBJECT_ORIGIN.UPLOAD && item.hash && item.title) {
-        base = `${caddyUrl}/${item.hash}/${item.title}`;
+        base = uploadedFileUrl(item.hash, item.title);
       } else if (item.origin === OBJECT_ORIGIN.LINK && item.path) {
         base = item.path;
       } else if (
@@ -64,7 +63,7 @@ export default function useFetchThumbnailsUrl({
         item.hash &&
         item.path
       ) {
-        base = `${caddyUrl}/${item.hash}/${item.path}`;
+        base = uploadedFileUrl(item.hash, item.path);
       }
 
       return base ? addCacheBuster(base) : null;
