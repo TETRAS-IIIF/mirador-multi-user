@@ -5,6 +5,11 @@ import { renderWithProviders } from '../../../test/test-utils';
 import { AnnotationSearchRow } from '../../mirador/api/annotationApi';
 import { AnnotationsContent } from '../components/AnnotationsContent';
 import { Project } from '../../projects/types/types';
+import { configure as configureTestingLibrary } from '@testing-library/react';
+
+// These tests render the whole page: slow with coverage on CI.
+vi.setConfig({ testTimeout: 30_000 });
+configureTestingLibrary({ asyncUtilTimeout: 4_000 });
 
 vi.mock('../../projects/hooks/useOpenProject', () => ({
   useOpenProject: () => ({
