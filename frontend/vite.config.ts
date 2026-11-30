@@ -86,6 +86,9 @@ export default defineConfig({
       ),
     },
     css: true,
+    // Rendering whole pages with coverage on (npm run test:ci) can take
+    // more than the default 5 s per test.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reportsDirectory: './coverage',
