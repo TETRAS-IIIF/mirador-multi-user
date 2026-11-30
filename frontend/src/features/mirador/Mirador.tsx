@@ -68,13 +68,11 @@ const MiradorViewer = forwardRef<MiradorViewerHandle, MiradorViewerProps>(
         saveProject: () => {
           if (instance?.store) console.log(instance.store.getState());
         },
-        setViewer: () => {
-          const v: IState = instance.store.getState();
-          setViewer(v);
-          return v;
-        },
+        // Returns the state to save. `viewer` keeps the Mirador instance:
+        // the assistant reads and drives the viewer through its store.
+        setViewer: () => instance.store.getState() as IState,
       }),
-      [instance, setViewer],
+      [instance],
     );
 
     useEffect(() => {
