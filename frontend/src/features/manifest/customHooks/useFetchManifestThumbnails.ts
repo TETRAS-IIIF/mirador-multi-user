@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Manifest } from '../types/types.ts';
 import { OBJECT_ORIGIN } from '../../../utils/mmu_types.ts';
 import { hostedFileUrl, uploadedFileUrl } from '../../../utils/mediaUrls.ts';
+import { manifestThumbnailUrl } from '../../../utils/iiifThumbnail.ts';
 
 const placeholder = '../../../assets/images/placeholder.png';
 export const useFetchThumbnails = (currentPageData: Manifest[]) => {
@@ -33,10 +34,9 @@ export const useFetchThumbnails = (currentPageData: Manifest[]) => {
           try {
             const manifestResponse = await fetch(manifestUrl);
             const manifestFetched = await manifestResponse.json();
-            if (manifestFetched.thumbnail) {
-              return manifestFetched.thumbnail['@id'];
-            } else if (manifestFetched.items?.[0]?.thumbnail?.[0]?.id) {
-              return manifestFetched.items[0].thumbnail[0].id;
+            const thumbnail = manifestThumbnailUrl(manifestFetched);
+            if (thumbnail) {
+              return thumbnail;
             }
           } catch (fetchError) {
             console.error('Error fetching manifest:', fetchError);
