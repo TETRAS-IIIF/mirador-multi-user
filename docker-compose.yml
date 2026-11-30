@@ -51,6 +51,12 @@ services:
       VITE_EXTERNAL_DASHBOARD_URL: ${EXTERNAL_DASHBOARD_URL}
       VITE_ACCOUNT_MANAGEMENT_URL: ${ACCOUNT_MANAGEMENT_URL}
       VITE_ASSISTANT_URL: ${ASSISTANT_URL:-}
+      # Content Security Policy (frontend/csp.mjs, ENVIRONMENT.md)
+      CSP_MODE: ${CSP_MODE:-report-only}
+      CSP_FRAME_ANCESTORS: ${CSP_FRAME_ANCESTORS:-}
+      CSP_EXTRA_SOURCES: ${CSP_EXTRA_SOURCES:-}
+      CSP_SCRIPT_SRC_EXTRA: ${CSP_SCRIPT_SRC_EXTRA:-}
+      CSP_REPORT_URI: ${CSP_REPORT_URI:-}
     restart: ${RESTART}
     depends_on:
       - backend
