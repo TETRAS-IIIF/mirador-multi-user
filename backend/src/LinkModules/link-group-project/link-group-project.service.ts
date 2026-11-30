@@ -31,11 +31,11 @@ import {
   UPLOAD_FOLDER,
 } from '../../utils/constants';
 import * as fs from 'node:fs/promises';
-import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
+import { generateRandomHash } from '../../utils/hashGenerator';
 import { AnnotationPageService } from '../../BaseEntities/annotation-page/annotation-page.service';
 import { constructSnapshotWorkspace } from './utils/snapshot.utils';
 
-/** Snapshot folder names: generateAlphanumericSHA1Hash output. */
+/** Snapshot folder names: generateRandomHash output. */
 const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
@@ -629,9 +629,7 @@ export class LinkGroupProjectService {
         );
       }
 
-      const hash = generateAlphanumericSHA1Hash(
-        `${createSnapshotDto.title}${Date.now().toString()}`,
-      );
+      const hash = generateRandomHash();
 
       const snapShot = await this.snapshotService.createSnapshot({
         ...createSnapshotDto,

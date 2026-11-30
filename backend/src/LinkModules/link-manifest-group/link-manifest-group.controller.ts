@@ -21,7 +21,7 @@ import { LinkManifestGroupService } from './link-manifest-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
+import { generateRandomHash } from '../../utils/hashGenerator';
 import * as fs from 'fs';
 import { ManifestGroupRights } from '../../enum/rights';
 import { manifestOrigin } from '../../enum/origins';
@@ -83,9 +83,7 @@ export class LinkManifestGroupController {
     FileInterceptor('file', {
       storage: diskStorage({
         destination: (req, file, callback) => {
-          const hash = generateAlphanumericSHA1Hash(
-            `${file.originalname}${Date.now().toString()}`,
-          );
+          const hash = generateRandomHash();
           const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;

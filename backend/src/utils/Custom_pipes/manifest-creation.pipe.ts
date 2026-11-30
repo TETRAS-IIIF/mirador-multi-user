@@ -22,7 +22,7 @@ import {
   isYouTubeVideo,
   getYouTubeVideoID,
 } from './utils';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { generateRandomHash } from '../hashGenerator';
 import { serializeToValidUrl } from '../serializeToValideUrl';
 
 /** One media of a canvas, as sent by the creation form. */
@@ -305,9 +305,7 @@ export class MediaInterceptor implements NestInterceptor {
       throw new BadRequestException('Manifest title is required.');
     }
     const label = serializeToValidUrl(title);
-    const hash = generateAlphanumericSHA1Hash(
-      `${label}${Date.now().toString()}`,
-    );
+    const hash = generateRandomHash();
     const manifestBase = `${process.env.CADDY_URL}/${hash}/${label}.json`;
     // Create the initial structure for the manifest
     let manifestToCreate = {
