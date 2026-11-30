@@ -26,10 +26,8 @@ import { ActionType } from '../../enum/actions';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { SnapshotService } from '../../BaseEntities/snapshot/snapshot.service';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
-import {
-  DEFAULT_PROJECT_SNAPSHOT_FILE_NAME,
-  UPLOAD_FOLDER,
-} from '../../utils/constants';
+import { DEFAULT_PROJECT_SNAPSHOT_FILE_NAME } from '../../utils/constants';
+import { uploadDir } from '../../utils/upload-urls';
 import * as fs from 'node:fs/promises';
 import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
 import { AnnotationPageService } from '../../BaseEntities/annotation-page/annotation-page.service';
@@ -640,7 +638,7 @@ export class LinkGroupProjectService {
         creator: creator.title,
       });
 
-      const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+      const uploadPath = uploadDir(hash);
 
       await fs.mkdir(uploadPath, { recursive: true });
 
@@ -730,7 +728,7 @@ export class LinkGroupProjectService {
       // Only a plain hash names a snapshot folder: never let an empty or odd
       // value turn into a recursive delete of the upload folder itself.
       if (SNAPSHOT_HASH.test(snapshot.hash ?? '')) {
-        const uploadPath = `${UPLOAD_FOLDER}/${snapshot.hash}`;
+        const uploadPath = uploadDir(snapshot.hash);
         try {
           await fs.rm(uploadPath, { recursive: true, force: true });
         } catch (fsError) {

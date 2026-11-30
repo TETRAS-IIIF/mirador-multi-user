@@ -30,7 +30,7 @@ import { ActionType } from '../../enum/actions';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { LinkMediaGroup } from './entities/link-media-group.entity';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
-import { UPLOAD_FOLDER } from '../../utils/constants';
+import { uploadDir } from '../../utils/upload-urls';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
@@ -53,7 +53,7 @@ export class LinkMediaGroupController {
           const hash = generateAlphanumericSHA1Hash(
             `${file.originalname}${Date.now().toString()}`,
           );
-          const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+          const uploadPath = uploadDir(hash);
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
           callback(null, uploadPath);
@@ -117,7 +117,7 @@ export class LinkMediaGroupController {
           if (!hash) {
             return callback(new Error('Missing hash'), '');
           }
-          const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+          const uploadPath = uploadDir(hash);
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
           callback(null, uploadPath);

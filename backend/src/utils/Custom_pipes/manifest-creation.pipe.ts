@@ -12,6 +12,11 @@ import { promises as fsp } from 'fs';
 import { resolve, sep } from 'path';
 import { UPLOAD_FOLDER } from '../constants';
 import {
+  fileServerBaseUrl,
+  internalFileUrl,
+  uploadedFileUrl,
+} from '../upload-urls';
+import {
   computeCanvasSize,
   fetchYouTubeMeta,
   getPeerTubeVideoDetails,
@@ -123,9 +128,9 @@ export function buildCanvas(
 export function mmuFilePath(value: string): string | null {
   const local = value.match(/^https?:\/\/localhost:\d+\/(.*)$/);
   if (local) return local[1];
-  const caddyUrl = (process.env.CADDY_URL ?? '').replace(/\/+$/, '');
-  if (caddyUrl && value.startsWith(`${caddyUrl}/`)) {
-    return value.slice(caddyUrl.length + 1);
+  const baseUrl = fileServerBaseUrl();
+  if (baseUrl && value.startsWith(`${baseUrl}/`)) {
+    return value.slice(baseUrl.length + 1);
   }
   return null;
 }
@@ -197,7 +202,7 @@ async function imageSize(
 async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
   const filePath = mmuFilePath(media.value);
   // Type checks of MMU's own files go to the internal file server.
-  const url = filePath === null ? media.value : `http://caddy/${filePath}`;
+  const url = filePath === null ? media.value : internalFileUrl(filePath);
   if (await isVideo(url)) {
     const { width, height } = media;
     const duration = Math.round(media.duration);
@@ -308,7 +313,7 @@ export class MediaInterceptor implements NestInterceptor {
     const hash = generateAlphanumericSHA1Hash(
       `${label}${Date.now().toString()}`,
     );
-    const manifestBase = `${process.env.CADDY_URL}/${hash}/${label}.json`;
+    const manifestBase = uploadedFileUrl(hash, `${label}.json`);
     // Create the initial structure for the manifest
     let manifestToCreate = {
       '@context': 'https://iiif.io/api/presentation/3/context.json',

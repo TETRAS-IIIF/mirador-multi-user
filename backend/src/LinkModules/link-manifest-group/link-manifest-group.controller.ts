@@ -44,7 +44,7 @@ import { Manifest } from '../../BaseEntities/manifest/entities/manifest.entity';
 import { UpdateManifestJsonDto } from './dto/UpdateManifestJsonDto';
 import { fileFilterManifest } from './utils/fileFilterManifest';
 import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
-import { UPLOAD_FOLDER } from '../../utils/constants';
+import { uploadDir } from '../../utils/upload-urls';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
 
 @ApiBearerAuth()
@@ -86,7 +86,7 @@ export class LinkManifestGroupController {
           const hash = generateAlphanumericSHA1Hash(
             `${file.originalname}${Date.now().toString()}`,
           );
-          const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+          const uploadPath = uploadDir(hash);
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
           callback(null, uploadPath);
@@ -154,7 +154,7 @@ export class LinkManifestGroupController {
     const serializeLabel = serializeToValidUrl(label);
 
     const hash = createManifestDto.hash;
-    const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+    const uploadPath = uploadDir(hash);
     fs.mkdirSync(uploadPath, { recursive: true });
 
     try {
