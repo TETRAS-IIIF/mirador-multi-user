@@ -28,7 +28,7 @@ const image = (id: string, width = 4000, height = 3000): ResolvedMedia => ({
   width,
   height,
   defaultLabel: 'Image Item',
-  body: { id, type: 'Image', format: 'Image/image/jpeg', width, height },
+  body: { id, type: 'Image', format: 'image/jpeg', width, height },
 });
 
 const BASE = 'http://caddy/abc/my-manifest.json';
@@ -107,15 +107,32 @@ describe('MediaInterceptor', () => {
       'h/2.jpg',
       'h/a.jpg',
       'h1/scan.tif',
+      'img/photo.jpg',
+      'img/photo.jpeg',
+      'img/pic.png',
+      'img/scan.tif',
+      'img/scan.tiff',
+      'img/anim.gif',
+      'img/modern.webp',
+      'img/a~b.jpg',
+      'img/my photo #1.JPG',
     ]) {
       mkdirSync(join(dir, 'upload', file, '..'), { recursive: true });
       writeFileSync(join(dir, 'upload', file), 'image');
     }
+    // BMP sizes are read from the header: 4000 x -3000 (top-down rows).
+    const bmp = Buffer.alloc(54);
+    bmp.write('BM', 0, 'latin1');
+    bmp.writeUInt32LE(40, 14);
+    bmp.writeInt32LE(4000, 18);
+    bmp.writeInt32LE(-3000, 22);
+    writeFileSync(join(dir, 'upload', 'img/old.bmp'), bmp);
     process.chdir(dir);
   });
   afterAll(() => process.chdir(cwd));
 
   beforeEach(() => {
+    delete process.env.IIIF_IMAGE_SERVER_URL;
     process.env.CADDY_URL = 'http://caddy';
     global.fetch = fetchMock as unknown as typeof fetch;
     fetchMock.mockClear();
@@ -193,9 +210,7 @@ describe('MediaInterceptor', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(manifest.items[0]).toMatchObject({ width: 1200, height: 800 });
-    expect(manifest.items[0].items[0].items[0].body.format).toBe(
-      'Image/image/png',
-    );
+    expect(manifest.items[0].items[0].items[0].body.format).toBe('image/png');
   });
 
   it('refuses an external image whose size is unknown', async () => {
@@ -245,6 +260,164 @@ describe('MediaInterceptor', () => {
       }),
     ).rejects.toThrow(/Invalid media path/);
     expect(sharp).not.toHaveBeenCalled();
+  });
+
+  it('keeps the file URL and adds no image service by default', async () => {
+    const manifest = await run({
+      title: 'Plain',
+      manifestThumbnail: 'http://caddy/img/thumbnail.webp',
+      manifestMedias: [
+        {
+          media: [
+            { value: 'http://caddy/img/photo.jpg', width: 10, height: 20 },
+          ],
+        },
+      ],
+    });
+    const body = manifest.items[0].items[0].items[0].body;
+    expect(body).toEqual({
+      id: 'http://caddy/img/photo.jpg',
+      type: 'Image',
+      format: 'image/jpeg',
+      width: 10,
+      height: 20,
+    });
+    // The browser's size is used: the file is not read.
+    expect(sharp).not.toHaveBeenCalled();
+    expect(manifest.thumbnail).toEqual([
+      {
+        id: 'http://caddy/img/thumbnail.webp',
+        type: 'Image',
+        format: 'image/webp',
+      },
+    ]);
+  });
+
+  it('writes no thumbnail when the form gives none', async () => {
+    const manifest = await run({
+      title: 'No thumbnail',
+      manifestThumbnail: '',
+      manifestMedias: [],
+    });
+    expect(manifest).not.toHaveProperty('thumbnail');
+  });
+
+  describe('with an image server', () => {
+    const SERVER = 'https://iiif.example.org';
+    beforeEach(() => {
+      process.env.IIIF_IMAGE_SERVER_URL = `${SERVER}/`;
+    });
+
+    const bodyOf = async (value: string, extra = {}) => {
+      const manifest = await run({
+        title: 'Served',
+        manifestThumbnail: '',
+        manifestMedias: [{ media: [{ value, ...extra }] }],
+      });
+      return { manifest, body: manifest.items[0].items[0].items[0].body };
+    };
+
+    it.each([
+      ['photo.jpg', 'image/jpeg'],
+      ['photo.jpeg', 'image/jpeg'],
+      ['pic.png', 'image/png'],
+      ['scan.tif', 'image/tiff'],
+      ['scan.tiff', 'image/tiff'],
+      ['anim.gif', 'image/gif'],
+      ['old.bmp', 'image/bmp'],
+    ])('adds an ImageService3 to %s', async (file, format) => {
+      const { manifest, body } = await bodyOf(`http://caddy/img/${file}`, {
+        width: 10,
+        height: 20,
+      });
+      // Valid IIIF v3 image body; the file URL stays its id.
+      expect(body).toEqual({
+        id: `http://caddy/img/${file}`,
+        type: 'Image',
+        format,
+        // Size of the file, as the image server reports it.
+        width: 4000,
+        height: 3000,
+        service: [
+          {
+            id: `${SERVER}/iiif/3/img~${file}`,
+            type: 'ImageService3',
+            profile: 'level2',
+          },
+        ],
+      });
+      expect(manifest.items[0]).toMatchObject({ width: 4000, height: 3000 });
+    });
+
+    it('encodes the file name as one path segment', async () => {
+      const { body } = await bodyOf('http://caddy/img/my%20photo%20%231.JPG');
+      expect(body.service[0].id).toBe(
+        `${SERVER}/iiif/3/img~my%20photo%20%231.JPG`,
+      );
+      expect(body.format).toBe('image/jpeg');
+    });
+
+    it('serves localhost URLs of MMU files too', async () => {
+      const { body } = await bodyOf('http://localhost:9000/img/pic.png');
+      expect(body.id).toBe('http://localhost:9000/img/pic.png');
+      expect(body.service[0].id).toBe(`${SERVER}/iiif/3/img~pic.png`);
+    });
+
+    it('swaps the size of images turned by their EXIF orientation', async () => {
+      (sharp as unknown as jest.Mock).mockImplementationOnce(() => ({
+        metadata: async () => ({ width: 4000, height: 3000, orientation: 6 }),
+      }));
+      const { body } = await bodyOf('http://caddy/img/photo.jpg');
+      expect(body).toMatchObject({ width: 3000, height: 4000 });
+    });
+
+    it.each([
+      ['WebP, unreadable by the image server', 'http://caddy/img/modern.webp'],
+      ['a ~ in the file name', 'http://caddy/img/a~b.jpg'],
+      ['an external image', 'https://images.example.org/p.jpg'],
+      ['a missing file', 'http://caddy/img/missing.jpg'],
+    ])('adds no service for %s', async (_, value) => {
+      (sharp as unknown as jest.Mock).mockImplementationOnce(() => ({
+        metadata: async () => {
+          throw new Error('Input file is missing');
+        },
+      }));
+      const { body } = await bodyOf(value, { width: 10, height: 20 });
+      expect(body).not.toHaveProperty('service');
+      expect(body).toMatchObject({ id: value, width: 10, height: 20 });
+    });
+
+    it('gives the thumbnail its image service when it has one', async () => {
+      const thumbnail = async (url: string) =>
+        (
+          await run({
+            title: 'Thumb',
+            manifestThumbnail: url,
+            manifestMedias: [],
+          })
+        ).thumbnail;
+      expect(await thumbnail('http://caddy/img/pic.png')).toEqual([
+        {
+          id: 'http://caddy/img/pic.png',
+          type: 'Image',
+          format: 'image/png',
+          service: [
+            {
+              id: `${SERVER}/iiif/3/img~pic.png`,
+              type: 'ImageService3',
+              profile: 'level2',
+            },
+          ],
+        },
+      ]);
+      expect(await thumbnail('http://caddy/img/thumbnail.webp')).toEqual([
+        {
+          id: 'http://caddy/img/thumbnail.webp',
+          type: 'Image',
+          format: 'image/webp',
+        },
+      ]);
+    });
   });
 
   it('requires a title', async () => {

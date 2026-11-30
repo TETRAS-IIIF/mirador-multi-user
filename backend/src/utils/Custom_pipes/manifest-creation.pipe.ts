@@ -13,6 +13,7 @@ import { resolve, sep } from 'path';
 import { UPLOAD_FOLDER } from '../constants';
 import {
   fileServerBaseUrl,
+  imageServiceId,
   internalFileUrl,
   uploadedFileUrl,
 } from '../upload-urls';
@@ -135,8 +136,11 @@ export function mmuFilePath(value: string): string | null {
   return null;
 }
 
-/** Image MIME type from a file name (the browser does not send one). */
-function imageTypeFromName(value: string) {
+/**
+ * Image MIME type from a file name (the browser does not send one), or
+ * undefined for an unknown extension.
+ */
+function imageTypeFromName(value: string): string | undefined {
   const extension = value.split(/[?#]/)[0].split('.').pop()?.toLowerCase();
   const types: Record<string, string> = {
     jpg: 'image/jpeg',
@@ -147,8 +151,9 @@ function imageTypeFromName(value: string) {
     tif: 'image/tiff',
     tiff: 'image/tiff',
     avif: 'image/avif',
+    bmp: 'image/bmp',
   };
-  return types[extension ?? ''] ?? 'image/jpeg';
+  return types[extension ?? ''];
 }
 
 const MAX_SIDE = 100_000;
@@ -156,10 +161,14 @@ const validSize = (n: unknown): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
 
 /**
- * Reads a file of MMU's file server from the upload folder it serves
- * (shared volume), never over the network. Refuses paths leaving it.
+ * Location of a file of MMU's file server in the upload folder it serves
+ * (shared volume): decoded path relative to the folder, and absolute path.
+ * Refuses paths leaving the folder.
  */
-async function readUploadedFile(filePath: string): Promise<Buffer> {
+function uploadedFileLocation(filePath: string): {
+  relative: string;
+  absolute: string;
+} {
   let relative: string;
   try {
     relative = decodeURIComponent(filePath.split(/[?#]/)[0]);
@@ -167,11 +176,87 @@ async function readUploadedFile(filePath: string): Promise<Buffer> {
     throw new BadRequestException('Invalid media path.');
   }
   const root = resolve(UPLOAD_FOLDER);
-  const target = resolve(root, relative);
-  if (!target.startsWith(root + sep)) {
+  const absolute = resolve(root, relative);
+  if (!absolute.startsWith(root + sep)) {
     throw new BadRequestException('Invalid media path.');
   }
-  return fsp.readFile(target);
+  return { relative, absolute };
+}
+
+/**
+ * Reads a file of MMU's file server from the upload folder, never over the
+ * network.
+ */
+async function readUploadedFile(filePath: string): Promise<Buffer> {
+  return fsp.readFile(uploadedFileLocation(filePath).absolute);
+}
+
+/** Id of the IIIF image service of a file of MMU's file server, or null. */
+function uploadedImageServiceId(filePath: string): string | null {
+  let relative: string;
+  try {
+    ({ relative } = uploadedFileLocation(filePath));
+  } catch {
+    return null;
+  }
+  const parts = relative.split('/');
+  if (parts.length !== 2) return null;
+  return imageServiceId(parts[0], parts[1]);
+}
+
+/** IIIF Image API 3 service of a painting body or thumbnail. */
+const imageService = (id: string) => [
+  { id, type: 'ImageService3', profile: 'level2' },
+];
+
+/** Size of a BMP file, read from its header (sharp does not read BMP). */
+async function bmpSize(
+  absolute: string,
+): Promise<{ width: number; height: number; orientation?: number }> {
+  const file = await fsp.open(absolute, 'r');
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(26), 0, 26, 0);
+    if (bytesRead < 26 || buffer.toString('latin1', 0, 2) !== 'BM') {
+      throw new Error('Not a BMP file');
+    }
+    // OS/2 headers (12 bytes) store 16-bit sizes, the others 32-bit ones;
+    // a negative height means rows are stored top-down.
+    return buffer.readUInt32LE(14) === 12
+      ? { width: buffer.readUInt16LE(18), height: buffer.readUInt16LE(20) }
+      : {
+          width: buffer.readInt32LE(18),
+          height: Math.abs(buffer.readInt32LE(22)),
+        };
+  } finally {
+    await file.close();
+  }
+}
+
+/**
+ * Image service of an uploaded image, with the size the image server
+ * reports, or null when the image has none (no image server, format it
+ * cannot read, unreadable file). The size is read from the file, as the
+ * service's `info.json` gives it: EXIF orientation applied.
+ */
+async function uploadedImageService(
+  filePath: string,
+): Promise<{ serviceId: string; width: number; height: number } | null> {
+  const serviceId = uploadedImageServiceId(filePath);
+  if (!serviceId) return null;
+  try {
+    const { absolute } = uploadedFileLocation(filePath);
+    const { width, height, orientation } = /\.bmp$/i.test(absolute)
+      ? await bmpSize(absolute)
+      : await sharp(absolute).metadata();
+    if (!validSize(width) || !validSize(height)) return null;
+    // Orientations 5 to 8 turn the image by a quarter.
+    return orientation >= 5
+      ? { serviceId, width: height, height: width }
+      : { serviceId, width, height };
+  } catch (error) {
+    console.error(`Image service skipped for ${filePath}:`, error.message);
+    return null;
+  }
 }
 
 /**
@@ -183,7 +268,7 @@ async function imageSize(
   media: CreationMedia,
   filePath: string | null,
 ): Promise<{ width: number; height: number; contentType: string }> {
-  const fromName = imageTypeFromName(media.value);
+  const fromName = imageTypeFromName(media.value) ?? 'image/jpeg';
   if (validSize(media.width) && validSize(media.height)) {
     return { width: media.width, height: media.height, contentType: fromName };
   }
@@ -274,7 +359,12 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
     };
   }
   if (await isImage(url)) {
-    const { width, height, contentType } = await imageSize(media, filePath);
+    // MMU's own images get a IIIF image service when an image server is
+    // configured. The body keeps the file URL, for viewers without
+    // image service support.
+    const served =
+      filePath === null ? null : await uploadedImageService(filePath);
+    const { width, height } = served ?? (await imageSize(media, filePath));
     return {
       kind: 'image',
       width,
@@ -283,13 +373,32 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
       body: {
         id: media.value,
         type: 'Image',
-        format: `Image/${contentType}`,
+        format: imageTypeFromName(media.value) ?? 'image/jpeg',
         height,
         width,
+        ...(served ? { service: imageService(served.serviceId) } : {}),
       },
     };
   }
   throw new UnsupportedMediaTypeException('media type is not supported');
+}
+
+/**
+ * Manifest thumbnail: the image the form gives, with its image service when
+ * it is one of MMU's images that the image server reads.
+ */
+export function buildThumbnail(url: string) {
+  const format = imageTypeFromName(url);
+  const filePath = mmuFilePath(url);
+  const serviceId = filePath === null ? null : uploadedImageServiceId(filePath);
+  return [
+    {
+      id: url,
+      type: 'Image',
+      ...(format ? { format } : {}),
+      ...(serviceId ? { service: imageService(serviceId) } : {}),
+    },
+  ];
 }
 
 @Injectable()
@@ -315,28 +424,16 @@ export class MediaInterceptor implements NestInterceptor {
     );
     const manifestBase = uploadedFileUrl(hash, `${label}.json`);
     // Create the initial structure for the manifest
-    let manifestToCreate = {
+    const thumbnailUrl =
+      typeof manifestThumbnail === 'string' ? manifestThumbnail.trim() : '';
+    const manifestToCreate = {
       '@context': 'https://iiif.io/api/presentation/3/context.json',
       id: `${manifestBase}/`,
       type: 'Manifest',
       label: { en: [title] },
+      ...(thumbnailUrl ? { thumbnail: buildThumbnail(thumbnailUrl) } : {}),
       items: [],
-      thumbnail: {},
     };
-
-    if (manifestThumbnail.length > 0) {
-      manifestToCreate = {
-        ...manifestToCreate,
-        thumbnail: {
-          ['@id']: manifestThumbnail,
-          service: {
-            ['@context']: manifestThumbnail,
-            ['@id']: manifestThumbnail,
-            profile: manifestThumbnail,
-          },
-        },
-      };
-    }
 
     const canvases = manifestMedias as CreationCanvas[];
     for (const [index, canvas] of canvases.entries()) {

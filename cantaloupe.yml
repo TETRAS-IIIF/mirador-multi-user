@@ -3,6 +3,12 @@
 # (published port) or cantaloupe-traefik.yml (Traefik). See cantaloupe/README.md.
 services:
 
+  backend:
+    environment:
+      # New manifests get an IIIF image service on this server for MMU's own
+      # images. Empty: they keep the file server URL only, as without this layer.
+      IIIF_IMAGE_SERVER_URL: ${IIIF_IMAGE_SERVER_URL:-}
+
   cantaloupe:
     build: ./cantaloupe
     restart: ${RESTART}
