@@ -53,7 +53,8 @@ ENV ENV=PROD \
     NO_UPDATE_CHECK=1
 RUN npm install --global serve@14.2.8 && npm cache clean --force
 COPY --from=build /app/dist ./dist
-COPY entrypoint.sh ./
+# csp.mjs* also picks up the CSP config generator when it exists.
+COPY entrypoint.sh csp.mjs* ./
 # /app stays writable by `node` for files generated at startup.
 RUN chown node:node /app
 USER node
