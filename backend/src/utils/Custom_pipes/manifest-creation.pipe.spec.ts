@@ -149,6 +149,64 @@ describe('MediaInterceptor', () => {
     );
   });
 
+  it('never fetches an external image: the browser sends its size', async () => {
+    const manifest = await run({
+      title: 'External',
+      manifestThumbnail: '',
+      manifestMedias: [
+        {
+          media: [
+            {
+              value: 'https://images.example.org/p.png',
+              width: 1200,
+              height: 800,
+            },
+          ],
+        },
+      ],
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(manifest.items[0]).toMatchObject({ width: 1200, height: 800 });
+    expect(manifest.items[0].items[0].items[0].body.format).toBe(
+      'Image/image/png',
+    );
+  });
+
+  it('refuses an external image whose size is unknown', async () => {
+    await expect(
+      run({
+        title: 'External',
+        manifestThumbnail: '',
+        manifestMedias: [
+          {
+            media: [
+              // Not a positive integer: ignored.
+              { value: 'https://images.example.org/p.jpg', width: -1 },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow(
+      /size of https:\/\/images\.example\.org\/p\.jpg is unknown/,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reads MMU files through the internal file server', async () => {
+    process.env.CADDY_URL = 'https://files.example.org';
+    await run({
+      title: 'Hosted',
+      manifestThumbnail: '',
+      manifestMedias: [
+        { media: [{ value: 'https://files.example.org/h1/scan.tif' }] },
+      ],
+    });
+    expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h1/scan.tif');
+    expect(fetchMock).toHaveBeenCalledWith('http://caddy/h1/scan.tif', {
+      method: 'GET',
+    });
+  });
+
   it('requires a title', async () => {
     await expect(
       run({ manifestThumbnail: '', manifestMedias: [] }),
