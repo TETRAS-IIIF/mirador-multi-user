@@ -11,7 +11,12 @@ export const isAssistantEnabled = () => ASSISTANT_URL !== '';
 export type Region = { x: number; y: number; w: number; h: number };
 
 export type ChatContext = {
-  projectId: number;
+  /** The open project; absent on the Manifests page. */
+  projectId?: number;
+  /** Manifests page: creating or editing a manifest. */
+  page?: 'project' | 'manifest-create' | 'manifest-edit';
+  /** Manifests page: the manifest being edited. */
+  mmuManifestId?: number;
   manifestId?: string;
   canvasId?: string;
   region?: Region;
@@ -54,8 +59,22 @@ export type AssistantEvent =
   | {
       type: 'manifest_diff';
       manifestId: string | null;
+      /** MMU id of the manifest, when it is one of the user's (newer stacks). */
+      mmuManifestId?: number | null;
       fields: { field: string; current: unknown; suggested: unknown }[];
       canvases: { canvasId: string; label?: string; position?: number }[];
+      /** New canvases from the user's media; several layers: a IIIF Choice. */
+      newCanvases?: {
+        label: string;
+        layers: {
+          mediaId: number;
+          label: string | null;
+          url: string;
+          thumbnailUrl: string | null;
+          mediaType: 'image' | 'video' | 'audio' | 'other';
+        }[];
+      }[];
+      thumbnail?: { mediaId: number; url: string } | null;
     }
   | { type: 'suggestions'; actions: string[] }
   | {

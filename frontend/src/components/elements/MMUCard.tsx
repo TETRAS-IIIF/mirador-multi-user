@@ -15,6 +15,26 @@ import { Snapshot } from '../../features/projects/types/types.ts';
 import { MMUCardIcon } from './MMUCardIcon.tsx';
 import { ListItem } from 'components/types.ts';
 import DownloadIcon from '@mui/icons-material/Download';
+import type { EditSuggestions } from '../../features/assistant/manifestProposal.ts';
+
+/** The edit form, with the assistant panel on its right when given. */
+const WithAssistantPanel = ({
+  panel,
+  children,
+}: {
+  panel?: ReactNode;
+  children: ReactNode;
+}) =>
+  panel ? (
+    <Grid container wrap="nowrap" spacing={2} sx={{ height: '80vh' }}>
+      <Grid size="grow" sx={{ minWidth: 0, overflowY: 'auto' }}>
+        {children}
+      </Grid>
+      <Grid sx={{ height: '100%' }}>{panel}</Grid>
+    </Grid>
+  ) : (
+    <>{children}</>
+  );
 
 interface IMMUCardProps<T, X> {
   id: number;
@@ -65,6 +85,10 @@ interface IMMUCardProps<T, X> {
     hash: string,
   ) => Promise<void>;
   thumbnailRefreshKey?: number;
+  /** Assistant panel shown next to the edit form (wider modal). */
+  assistantPanel?: ReactNode;
+  /** Values suggested by the assistant for the edit form. */
+  assistantSuggestions?: EditSuggestions;
 }
 
 const MMUCard = <
@@ -86,6 +110,8 @@ const MMUCard = <
   X extends { id: number },
 >({
   AddAccessListItemFunction,
+  assistantPanel,
+  assistantSuggestions,
   DefaultButton,
   EditorButton,
   HandleOpenModal,
@@ -360,39 +386,42 @@ const MMUCard = <
           </CardActions>
 
           <MMUModal
-            width={1000}
+            width={assistantPanel ? 1400 : 1000}
             openModal={openModal}
             setOpenModal={HandleOpenModal}
           >
-            <MMUModalEdit
-              HandleOpenModalEdit={HandleOpenModal}
-              deleteItem={deleteItem}
-              description={description}
-              duplicateItem={duplicateItem}
-              fetchData={fetchData}
-              fetchItems={fetchItems}
-              getGroupByOption={getGroupByOption}
-              getOptionLabel={getOptionLabel}
-              handleAddAccessListItem={handleAddAccessListItem}
-              handleDeleteAccessListItem={handleRemoveAccessListItem}
-              handleReplaceItem={handleReplaceItem}
-              handleSelectorChange={handleChangeSelectedItem}
-              isGroups={isGroups}
-              item={item}
-              itemLabel={itemLabel}
-              listOfItem={listOfItem}
-              metadata={metadata || undefined}
-              objectTypes={objectTypes}
-              ownerId={ownerId}
-              rights={rights}
-              searchBarLabel={searchBarLabel ?? ''}
-              searchInput={searchInput}
-              searchModalEditItem={searchModalEditItem}
-              setItemToAdd={setItemToAdd}
-              setSearchInput={setSearchInput}
-              thumbnailUrl={thumbnailUrl as string}
-              updateItem={updateItem}
-            />
+            <WithAssistantPanel panel={assistantPanel}>
+              <MMUModalEdit
+                assistantSuggestions={assistantSuggestions}
+                HandleOpenModalEdit={HandleOpenModal}
+                deleteItem={deleteItem}
+                description={description}
+                duplicateItem={duplicateItem}
+                fetchData={fetchData}
+                fetchItems={fetchItems}
+                getGroupByOption={getGroupByOption}
+                getOptionLabel={getOptionLabel}
+                handleAddAccessListItem={handleAddAccessListItem}
+                handleDeleteAccessListItem={handleRemoveAccessListItem}
+                handleReplaceItem={handleReplaceItem}
+                handleSelectorChange={handleChangeSelectedItem}
+                isGroups={isGroups}
+                item={item}
+                itemLabel={itemLabel}
+                listOfItem={listOfItem}
+                metadata={metadata || undefined}
+                objectTypes={objectTypes}
+                ownerId={ownerId}
+                rights={rights}
+                searchBarLabel={searchBarLabel ?? ''}
+                searchInput={searchInput}
+                searchModalEditItem={searchModalEditItem}
+                setItemToAdd={setItemToAdd}
+                setSearchInput={setSearchInput}
+                thumbnailUrl={thumbnailUrl as string}
+                updateItem={updateItem}
+              />
+            </WithAssistantPanel>
           </MMUModal>
         </Grid>
       </Grid>
