@@ -5,7 +5,8 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { useUser } from '../../utils/auth.tsx';
 import { useUpdateUser } from '../../utils/customHooks/useUpdateProfile.ts';
-import { getSettingValue, PASSWORD_MINIMUM_LENGTH, SettingKeys, } from '../../utils/utils.ts';
+import { getSettingValue, SettingKeys } from '../../utils/utils.ts';
+import { getPasswordMinLength, passwordPolicyError, } from '../../utils/passwordPolicy.ts';
 import { useAdminSettings } from '../../utils/customHooks/useAdminSettings.ts';
 
 export const ProfileUpdateForm = () => {
@@ -15,6 +16,7 @@ export const ProfileUpdateForm = () => {
   const allowClassic =
     getSettingValue(SettingKeys.CLASSIC_AUTHENTICATION, settings) === 'true';
   const { t } = useTranslation();
+  const passwordMinLength = getPasswordMinLength(settings);
   const [formValues, setFormValues] = useState({
     name: '',
     mail: '',
@@ -84,13 +86,15 @@ export const ProfileUpdateForm = () => {
       valid = false;
     }
 
-    if (
-      formValues.newPassword &&
-      formValues.newPassword.length < PASSWORD_MINIMUM_LENGTH
-    ) {
-      newErrors.newPassword = t('characterLimitForPassword', {
-        PASSWORD_MINIMUM_LENGTH: PASSWORD_MINIMUM_LENGTH,
-      });
+    const policyError = formValues.newPassword
+      ? passwordPolicyError(
+          formValues.newPassword,
+          passwordMinLength,
+          formValues.mail || user.data?.mail,
+        )
+      : null;
+    if (policyError) {
+      newErrors.newPassword = t(policyError, { min: passwordMinLength });
       valid = false;
     }
 
@@ -211,7 +215,10 @@ export const ProfileUpdateForm = () => {
             value={formValues.newPassword}
             onChange={handleChange}
             error={!!errors.newPassword}
-            helperText={errors.newPassword}
+            helperText={
+              errors.newPassword ||
+              t('passwordRule', { min: passwordMinLength })
+            }
             fullWidth
             sx={{ mb: 2 }}
             slotProps={{
