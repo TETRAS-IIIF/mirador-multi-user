@@ -1,0 +1,69 @@
+name: Frontend e2e (Playwright)
+
+# Starts the whole stack (MariaDB, backend, frontend, Caddy) with Docker
+# Compose, configured from .env.dev.sample (placeholder values only), then
+# runs the Playwright tests in Firefox. Tests that need a real account or
+# the assistant (E2E_REAL_BACKEND, SMOKE_DEPLOY) skip themselves.
+#
+# Nightly and on demand only, not on pull requests: against a fresh stack
+# 4 tests still fail (auth/register x2, Landing "fr translations", smoke
+# "login UI", which expects OpenID enabled) and the run takes ~20 min,
+# failing tests retrying with 200 s timeouts. TODO: run it on pull
+# requests once those tests pass.
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure the stack from the dev sample
+        # No dev.yml: the images run their own build, without bind mounts.
+        run: |
+          cp .env.dev.sample .env
+          sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=docker-compose.yml:port.yml/' .env
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait --wait-timeout 600
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Install deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Firefox
+        working-directory: frontend
+        run: npx playwright install --with-deps firefox
+
+      - name: Run Playwright
+        working-directory: frontend
+        run: npm run test:e2e:ci
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose logs --no-color --tail=200 backend frontend
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
