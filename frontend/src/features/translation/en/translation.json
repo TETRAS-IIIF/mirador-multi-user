@@ -153,6 +153,29 @@
       "toAdd": "Tags to add",
       "toRemove": "Tags to remove",
       "apply": "Apply"
+    },
+    "reject": {
+      "question": "What was wrong? (optional, keys 1–6)",
+      "comment": "Comment (optional)",
+      "reasons": {
+        "wrong_region": "Wrong region",
+        "wrong_text": "Wrong or inaccurate text",
+        "wrong_tags": "Wrong tags",
+        "not_useful": "Not useful",
+        "duplicate": "Duplicate",
+        "other": "Other",
+        "none": "No reason given"
+      }
+    },
+    "stats": {
+      "title": "Quality by model",
+      "model": "Model",
+      "accepted": "Accepted as is",
+      "edited": "Edited",
+      "rejected": "Rejected",
+      "waiting": "Waiting",
+      "rate": "Kept",
+      "reasons": "Main reasons for rejecting"
     }
   },
   "annotTitle": "Annotations",

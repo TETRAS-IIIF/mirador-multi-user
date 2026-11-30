@@ -88,8 +88,35 @@ export const updateAnnotation = (
     body: JSON.stringify(dto),
   });
 
-export const deleteAnnotation = (projectId: number, annotationId: string) =>
-  call<{ deleted: number }>(one(projectId, annotationId), { method: 'DELETE' });
+export const REJECTION_REASONS = [
+  'wrong_region',
+  'wrong_text',
+  'wrong_tags',
+  'not_useful',
+  'duplicate',
+  'other',
+] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
+
+/**
+ * Deletes one annotation. For an assistant draft it is a rejection: the
+ * reason and comment, if any, are recorded (the draft is not kept).
+ */
+export const deleteAnnotation = (
+  projectId: number,
+  annotationId: string,
+  rejection: { reason?: RejectionReason; comment?: string } = {},
+) => {
+  const params = new URLSearchParams();
+  if (rejection.reason) params.set('reason', rejection.reason);
+  if (rejection.comment?.trim())
+    params.set('comment', rejection.comment.trim());
+  const qs = params.toString();
+  return call<{ deleted: number; rejected?: boolean }>(
+    `${one(projectId, annotationId)}${qs ? `?${qs}` : ''}`,
+    { method: 'DELETE' },
+  );
+};
 
 export const acceptAnnotation = (projectId: number, annotationId: string) =>
   call<AnnotationRow>(`${one(projectId, annotationId)}/accept`, {
@@ -288,3 +315,17 @@ export const revertRun = (
     `${batchBase()}/${id}/revert?force=${force}&dryRun=${dryRun}`,
     { method: 'POST' },
   );
+
+/** Quality of the assistant per model, on the projects where the user can write. */
+export type ModelReviewStats = {
+  model: string | null;
+  accepted: number;
+  edited: number;
+  waiting: number;
+  rejected: number;
+  /** Rejections by reason; `none` when no reason was given. */
+  reasons: Record<string, number>;
+};
+
+export const getReviewStats = () =>
+  call<ModelReviewStats[]>(`${base()}/review-stats`);

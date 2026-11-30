@@ -48,6 +48,18 @@ const setup = () => {
       const method = init?.method ?? 'GET';
       calls.push({ url, method });
       if (url.endsWith('/annotation-batch/mine')) return Response.json([run]);
+      if (url.endsWith('/annotation/review-stats')) {
+        return Response.json([
+          {
+            model: 'claude-opus-5-5',
+            accepted: 3,
+            edited: 2,
+            waiting: 4,
+            rejected: 5,
+            reasons: { wrong_text: 4, none: 1 },
+          },
+        ]);
+      }
       if (url.includes('/revert?') && url.includes('dryRun=true')) {
         return Response.json({
           deleted: 0,
@@ -94,6 +106,19 @@ const openRuns = async () => {
 
 describe('assistant runs', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the quality per model above the runs', async () => {
+    setup();
+    await openRuns();
+    const stats = await screen.findByTestId('review-stats');
+    const cells = within(stats)
+      .getAllByRole('cell')
+      .map((c) => c.textContent);
+    // 5 kept out of 10 reviewed.
+    expect(cells).toContain('50 %');
+    expect(stats.textContent).toContain('Wrong or inaccurate text · 4');
+    expect(stats.textContent).toContain('No reason given · 1');
+  });
 
   it('shows what became of each run', async () => {
     setup();

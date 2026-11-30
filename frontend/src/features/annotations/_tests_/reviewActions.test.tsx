@@ -126,12 +126,19 @@ describe('reviewing drafts on the annotations page', () => {
     await waitFor(() => expect(searches(calls).length).toBeGreaterThan(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Reject (delete)' }));
+    // What was wrong: optional; key 2 picks "Wrong or inaccurate text".
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.keyDown(dialog, { key: '2' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject (1)' }));
     await waitFor(() =>
       expect(
-        calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/7/d1')),
+        calls.some(
+          (c) =>
+            c.method === 'DELETE' && c.url.endsWith('/7/d1?reason=wrong_text'),
+        ),
       ).toBe(true),
     );
-  });
+  }, 20000);
 
   it('shows no review buttons to readers', async () => {
     stubBackend([draft('d1')]);

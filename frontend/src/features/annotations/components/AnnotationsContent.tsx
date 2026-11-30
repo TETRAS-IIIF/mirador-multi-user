@@ -2,11 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Badge,
   Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   SpeedDial,
   SpeedDialAction,
   SpeedDialIcon,
@@ -32,6 +27,7 @@ import { setPendingAnnotation } from '../pendingAnnotation';
 import { AnnotationDetailPanel } from './AnnotationDetailPanel';
 import { AnnotationEditDialog } from './AnnotationEditDialog';
 import { AssistantRunsView } from './AssistantRunsView';
+import { RejectDialog } from './RejectDialog';
 import { BulkTagDialog } from './BulkTagDialog';
 import { useTagActions } from '../hooks/useTagActions';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
@@ -78,7 +74,12 @@ export function AnnotationsContent({
   });
 
   const draftActions = useDraftActions(refresh);
-  const [confirmReject, setConfirmReject] = useState(false);
+  /** Drafts being rejected (the reason dialog is open), and how. */
+  const [rejecting, setRejecting] = useState<{
+    annos: Annotation[];
+    fromPanel: boolean;
+    bulk: boolean;
+  } | null>(null);
 
   const writable = useMemo(
     () =>
@@ -256,10 +257,9 @@ export function AnnotationsContent({
     focus.moveOnAfterChange();
     await draftActions.accept([focused]);
   };
-  const rejectFocused = async () => {
+  const rejectFocused = () => {
     if (!focused || !focusedCanEdit || !isDraft(focused)) return;
-    focus.moveOnAfterChange();
-    await draftActions.reject([focused]);
+    setRejecting({ annos: [focused], fromPanel: true, bulk: false });
   };
   const openFocused = () => {
     if (focused) {
@@ -272,7 +272,11 @@ export function AnnotationsContent({
   };
 
   useReviewKeyboard(
-    Boolean(focused) && !runsOpen && !editing && !draftActions.busy,
+    Boolean(focused) &&
+      !runsOpen &&
+      !editing &&
+      !rejecting &&
+      !draftActions.busy,
     {
       next: focus.next,
       previous: focus.previous,
@@ -384,7 +388,13 @@ export function AnnotationsContent({
               await draftActions.accept(selectedDrafts);
               setSelected(new Set());
             }}
-            onReject={() => setConfirmReject(true)}
+            onReject={() =>
+              setRejecting({
+                annos: selectedDrafts,
+                fromPanel: false,
+                bulk: true,
+              })
+            }
             editableCount={selectedEditable.length}
             onTags={() => setBulkTagsOpen(true)}
           />
@@ -426,7 +436,9 @@ export function AnnotationsContent({
                 focusedId={focus.focusedId}
                 onFocusRow={focus.focus}
                 onAccept={(anno) => draftActions.accept([anno])}
-                onReject={(anno) => draftActions.reject([anno])}
+                onReject={(anno) =>
+                  setRejecting({ annos: [anno], fromPanel: false, bulk: false })
+                }
                 actionsDisabled={draftActions.busy}
               />
             </Box>
@@ -465,34 +477,20 @@ export function AnnotationsContent({
         onChanged={refresh}
       />
 
-      <Dialog open={confirmReject} onClose={() => setConfirmReject(false)}>
-        <DialogTitle>
-          {t('annotations.review.rejectConfirmTitle', {
-            count: selectedDrafts.length,
-          })}
-        </DialogTitle>
-        <DialogContent>
-          {t('annotations.review.rejectConfirmText')}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmReject(false)}>
-            {t('annotations.cancel')}
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={async () => {
-              setConfirmReject(false);
-              await draftActions.reject(selectedDrafts);
-              setSelected(new Set());
-            }}
-          >
-            {t('annotations.review.rejectCount', {
-              count: selectedDrafts.length,
-            })}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <RejectDialog
+        open={rejecting !== null}
+        count={rejecting?.annos.length ?? 0}
+        busy={draftActions.busy}
+        onClose={() => setRejecting(null)}
+        onReject={async (rejection) => {
+          if (!rejecting) return;
+          const { annos, fromPanel, bulk } = rejecting;
+          setRejecting(null);
+          if (fromPanel) focus.moveOnAfterChange();
+          await draftActions.reject(annos, rejection);
+          if (bulk) setSelected(new Set());
+        }}
+      />
 
       <SpeedDial
         ariaLabel="Actions"

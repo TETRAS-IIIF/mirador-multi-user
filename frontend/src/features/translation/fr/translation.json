@@ -141,6 +141,29 @@
       "toAdd": "Tags à ajouter",
       "toRemove": "Tags à retirer",
       "apply": "Appliquer"
+    },
+    "reject": {
+      "question": "Qu'est-ce qui n'allait pas ? (facultatif, touches 1–6)",
+      "comment": "Commentaire (facultatif)",
+      "reasons": {
+        "wrong_region": "Mauvaise zone",
+        "wrong_text": "Texte faux ou inexact",
+        "wrong_tags": "Mauvais tags",
+        "not_useful": "Pas utile",
+        "duplicate": "Doublon",
+        "other": "Autre",
+        "none": "Sans raison"
+      }
+    },
+    "stats": {
+      "title": "Qualité par modèle",
+      "model": "Modèle",
+      "accepted": "Acceptées telles quelles",
+      "edited": "Modifiées",
+      "rejected": "Rejetées",
+      "waiting": "En attente",
+      "rate": "Gardées",
+      "reasons": "Principales raisons de rejet"
     }
   },
   "annotTitle": "Annotations",
