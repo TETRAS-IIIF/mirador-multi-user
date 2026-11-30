@@ -181,7 +181,7 @@ Off by default. Enable it by adding `cantaloupe.yml` and either `cantaloupe-port
 | `CANTALOUPE_HOST` | Public host of Cantaloupe (`cantaloupe-traefik.yml` only) | `mmu-iiif.your-domain.com` (prod sample) |
 | `CANTALOUPE_JAVA_OPTS` | JVM options, heap size first | `-Xms128m -Xmx1g` |
 
-Manifests created in MMU (manifest creation form, assistant proposals) get, for each of MMU's own uploaded images in JPEG, PNG, TIFF, GIF or BMP, an IIIF Image API 3 service `IIIF_IMAGE_SERVER_URL/iiif/3/<hash>~<file>` on the painting body, so Mirador loads tiles instead of the whole file. The body `id` stays the file server URL, for viewers without image service support. WebP files, file names containing `~` and external images get no service. This applies to manifests created after the server is enabled: existing manifests are not changed. With `IIIF_IMAGE_SERVER_URL` empty, or without `cantaloupe.yml`, manifests are created as before.
+Manifests created in MMU (manifest creation form, assistant proposals) get, for each of MMU's own uploaded images in JPEG, PNG, TIFF, GIF or BMP, an IIIF Image API 3 service `IIIF_IMAGE_SERVER_URL/iiif/3/<hash>~<file>` on the painting body, so Mirador loads tiles instead of the whole file. The body `id` stays the file server URL, for viewers without image service support. WebP files, file names containing `~` and external images get no service. This applies to manifests created after the server is enabled; existing manifests (and their copies in project workspaces and snapshots) get the services from `just manifests-image-services`, see `cantaloupe/README.md`. With `IIIF_IMAGE_SERVER_URL` empty, or without `cantaloupe.yml`, manifests are created as before.
 
 ---
 

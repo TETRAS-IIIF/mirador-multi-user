@@ -144,6 +144,11 @@ update_prod:
       log "WARNING: the database schema differs from the code. See 'just migration check'."
     fi
 
+# Add IIIF image services (Cantaloupe) to existing manifests. Dry run unless --apply; see cantaloupe/README.md
+[group('deploy')]
+manifests-image-services *args:
+    {{ compose }} exec -T {{ backend_service }} npm run --silent manifests:add-image-services -- {{ args }}
+
 # ─── Shell access and logs ───────────────────────────────────────────────────
 
 # Open a shell in the frontend container
