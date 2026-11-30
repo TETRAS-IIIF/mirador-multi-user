@@ -19,6 +19,8 @@ import { CreateProjectDto } from '../../BaseEntities/project/dto/create-project.
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { UpdateAccessToProjectDto } from './dto/updateAccessToProjectDto';
 import { ActionType } from '../../enum/actions';
+import { GroupProjectRights } from '../../enum/rights';
+import { assertCanShare } from '../../utils/sharing-rights';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -108,23 +110,25 @@ export class LinkGroupProjectController {
     type: LinkGroupProject,
     isArray: true,
   })
-  @SetMetadata('action', ActionType.UPDATE)
   @UseGuards(AuthGuard)
   @Post('/project/add')
   async addProjectToGroup(
     @Body() addProjectToGroupDto: AddProjectToGroupDto,
     @Req() request,
   ) {
-    return await this.linkGroupProjectService.checkPolicies(
-      request.metadata.action,
+    const link = await this.linkGroupProjectService.getHighestRightForProject(
       request.user.sub,
       addProjectToGroupDto.projectId,
-      async () => {
-        return this.linkGroupProjectService.addProjectToGroup(
-          addProjectToGroupDto,
-        );
-      },
     );
+    const rights = assertCanShare(
+      link?.rights,
+      addProjectToGroupDto.rights,
+      GroupProjectRights.READER,
+    );
+    return this.linkGroupProjectService.addProjectToGroup({
+      ...addProjectToGroupDto,
+      rights,
+    });
   }
 
   @ApiOperation({ summary: 'Change access to a project for a specific group' })

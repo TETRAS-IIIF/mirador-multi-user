@@ -19,6 +19,8 @@ import { AuthGuard } from '../../auth/auth.guard';
 import { CreateUserGroupDto } from '../../BaseEntities/user-group/dto/create-user-group.dto';
 import { CreateUserDto } from '../../BaseEntities/users/dto/create-user.dto';
 import { ActionType } from '../../enum/actions';
+import { User_UserGroupRights } from '../../enum/rights';
+import { assertCanShare } from '../../utils/sharing-rights';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { LinkGroupProject } from '../link-group-project/entities/link-group-project.entity';
 import { LinkUserGroup } from './entities/link-user-group.entity';
@@ -111,23 +113,25 @@ export class LinkUserGroupController {
     type: LinkGroupProject,
     isArray: false,
   })
-  @SetMetadata('action', ActionType.UPDATE)
   @UseGuards(AuthGuard)
   @Post('/access')
   async grantAccess(
     @Body() grantAccessToGroupDto: CreateLinkUserGroupDto,
     @Req() request,
   ) {
-    return await this.linkUserGroupService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    const link = await this.linkUserGroupService.getHighestRightForGroup(
       grantAccessToGroupDto.user_groupId,
-      async () => {
-        return this.linkUserGroupService.GrantAccessToUserGroup(
-          grantAccessToGroupDto,
-        );
-      },
+      request.user.sub,
     );
+    const rights = assertCanShare(
+      link?.rights,
+      grantAccessToGroupDto.rights,
+      User_UserGroupRights.READER,
+    );
+    return this.linkUserGroupService.GrantAccessToUserGroup({
+      ...grantAccessToGroupDto,
+      rights,
+    });
   }
 
   @ApiOperation({ summary: 'Resend mail for confirmation to the user' })

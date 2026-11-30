@@ -45,6 +45,7 @@ import { UpdateManifestJsonDto } from './dto/UpdateManifestJsonDto';
 import { fileFilterManifest } from './utils/fileFilterManifest';
 import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
 import { UPLOAD_FOLDER } from '../../utils/constants';
+import { assertCanShare } from '../../utils/sharing-rights';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
 
 @ApiBearerAuth()
@@ -343,8 +344,23 @@ export class LinkManifestGroupController {
   @ApiBody({ type: AddManifestToGroupDto })
   @UseGuards(AuthGuard)
   @Post('/manifest/add')
-  addManifestToGroup(@Body() addManifestToGroup: AddManifestToGroupDto) {
-    return this.linkManifestGroupService.addManifestToGroup(addManifestToGroup);
+  async addManifestToGroup(
+    @Body() addManifestToGroup: AddManifestToGroupDto,
+    @Req() request,
+  ) {
+    const link = await this.linkManifestGroupService.getHighestRightForManifest(
+      request.user.sub,
+      addManifestToGroup.manifestId,
+    );
+    const rights = assertCanShare(
+      link?.rights,
+      addManifestToGroup.rights,
+      ManifestGroupRights.READER,
+    );
+    return this.linkManifestGroupService.addManifestToGroup({
+      ...addManifestToGroup,
+      rights,
+    });
   }
 
   @ApiOperation({ summary: 'remove access to a manifest' })

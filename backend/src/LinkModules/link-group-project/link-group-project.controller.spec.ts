@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LinkGroupProjectController } from './link-group-project.controller';
 import { LinkGroupProjectService } from './link-group-project.service';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { GroupProjectRights } from '../../enum/rights';
 import { ActionType } from '../../enum/actions';
 import { AuthGuard } from '../../auth/auth.guard';
 
@@ -12,6 +13,7 @@ const mockLinkGroupProjectService = {
   lockProject: jest.fn(),
   updateProject: jest.fn(),
   addProjectToGroup: jest.fn(),
+  getHighestRightForProject: jest.fn(),
   updateAccessToProject: jest.fn(),
   deleteProject: jest.fn(),
   RemoveProjectToGroup: jest.fn(),
@@ -130,27 +132,37 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe(result);
   });
 
-  it('addProjectToGroup should call service via checkPolicies', async () => {
+  it('addProjectToGroup checks the caller right then calls the service', async () => {
     const dto = { projectId: 7, groupId: 3 } as any;
-    const request = {
-      metadata: { action: ActionType.UPDATE },
-      user: { sub: 42 },
-    };
+    const request = { user: { sub: 42 } };
     const result = [{ id: 1 }] as any;
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue({
+      rights: GroupProjectRights.ADMIN,
+    });
     mockLinkGroupProjectService.addProjectToGroup.mockResolvedValue(result);
 
     const resp = await controller.addProjectToGroup(dto, request);
 
-    expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      42,
-      7,
-      expect.any(Function),
-    );
-    expect(mockLinkGroupProjectService.addProjectToGroup).toHaveBeenCalledWith(
-      dto,
-    );
+    expect(
+      mockLinkGroupProjectService.getHighestRightForProject,
+    ).toHaveBeenCalledWith(42, 7);
+    expect(mockLinkGroupProjectService.addProjectToGroup).toHaveBeenCalledWith({
+      ...dto,
+      rights: GroupProjectRights.READER,
+    });
     expect(resp).toBe(result);
+  });
+
+  it('addProjectToGroup refuses a reader', async () => {
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue({
+      rights: GroupProjectRights.READER,
+    });
+
+    await expect(
+      controller.addProjectToGroup({ projectId: 7, groupId: 3 } as any, {
+        user: { sub: 42 },
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('updateAccessToProject should call service via checkPolicies', async () => {

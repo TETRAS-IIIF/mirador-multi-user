@@ -48,7 +48,8 @@ jest.mock('fs', () => {
 });
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { MediaGroupRights } from '../../enum/rights';
 
 import { LinkMediaGroupController } from './link-media-group.controller';
 import { LinkMediaGroupService } from './link-media-group.service';
@@ -75,6 +76,7 @@ describe('LinkMediaGroupController', () => {
       updateMedia: jest.fn(),
       updateMediaGroupRelation: jest.fn(),
       addMediaToGroup: jest.fn(),
+      getHighestRightForMedia: jest.fn(),
       removeAccessToMedia: jest.fn(),
       removeMediaFromUser: jest.fn(),
     };
@@ -286,19 +288,39 @@ describe('LinkMediaGroupController', () => {
     expect(result).toBe(updated);
   });
 
-  it('addMediaToGroup() forwards dto', async () => {
+  it('addMediaToGroup() forwards dto when the caller may share', async () => {
     const dto: AddMediaToGroupDto = {
       mediasId: [1],
       userGroupId: 2,
-      rights: 'READER' as any,
+      rights: MediaGroupRights.EDITOR,
     };
     const list = [{ id: 1 }];
+    service.getHighestRightForMedia.mockResolvedValue({
+      rights: MediaGroupRights.EDITOR,
+    } as any);
     service.addMediaToGroup.mockResolvedValue(list as any);
 
-    const result = await controller.addMediaToGroup(dto);
+    const result = await controller.addMediaToGroup(dto, {
+      user: { sub: 5 },
+    });
 
+    expect(service.getHighestRightForMedia).toHaveBeenCalledWith(5, 1);
     expect(service.addMediaToGroup).toHaveBeenCalledWith(dto);
     expect(result).toBe(list);
+  });
+
+  it('addMediaToGroup() refuses rights above the caller', async () => {
+    service.getHighestRightForMedia.mockResolvedValue({
+      rights: MediaGroupRights.EDITOR,
+    } as any);
+
+    await expect(
+      controller.addMediaToGroup(
+        { mediasId: [1], userGroupId: 2, rights: MediaGroupRights.ADMIN },
+        { user: { sub: 5 } },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.addMediaToGroup).not.toHaveBeenCalled();
   });
 
   it('deleteMediaById() passes through checkPolicies and removeAccessToMedia', async () => {

@@ -34,6 +34,8 @@ import { UPLOAD_FOLDER } from '../../utils/constants';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { MediaGroupRights } from '../../enum/rights';
+import { assertCanShare } from '../../utils/sharing-rights';
 
 @ApiBearerAuth()
 @Controller('link-media-group')
@@ -265,8 +267,26 @@ export class LinkMediaGroupController {
   })
   @UseGuards(AuthGuard)
   @Post('/media/add')
-  addMediaToGroup(@Body() addMediaToGroupDto: AddMediaToGroupDto) {
-    return this.linkMediaGroupService.addMediaToGroup(addMediaToGroupDto);
+  async addMediaToGroup(
+    @Body() addMediaToGroupDto: AddMediaToGroupDto,
+    @Req() request,
+  ) {
+    let rights: MediaGroupRights | undefined;
+    for (const mediaId of addMediaToGroupDto.mediasId) {
+      const link = await this.linkMediaGroupService.getHighestRightForMedia(
+        request.user.sub,
+        mediaId,
+      );
+      rights = assertCanShare(
+        link?.rights,
+        addMediaToGroupDto.rights,
+        MediaGroupRights.READER,
+      );
+    }
+    return this.linkMediaGroupService.addMediaToGroup({
+      ...addMediaToGroupDto,
+      rights,
+    });
   }
 
   @ApiOperation({ summary: 'Remove access to a media' })
