@@ -14,6 +14,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
+import { ImpersonateDto } from '../impersonation/dto/impersonateDto';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { allowedOidcRedirectUris, PASSWORD_MINIMUM_LENGTH } from './utils';
 import { Language } from '../utils/email/utils';
@@ -44,27 +45,10 @@ export class AuthService {
   ): Promise<{ access_token: string }> {
     try {
       if (isImpersonate != undefined) {
-        const impersonation =
-          await this.impersonationService.validateToken(isImpersonate);
-        if (!impersonation) {
-          throw new UnauthorizedException('token is invalid');
-        }
-        const user = await this.usersService.findOneByMail(
-          impersonation.user.mail,
-        );
-        if (!user) {
-          throw new ForbiddenException();
-        }
-        const payload = {
-          sub: user.id,
-          user: user.name,
-          isEmailConfirmed: user.isEmailConfirmed,
-          termsValidatedAt: user.termsValidatedAt,
-        };
-
-        return {
-          access_token: await this.jwtService.signAsync(payload),
-        };
+        // Same single-use exchange as POST /auth/impersonate/callback.
+        return await this.impersonationService.impersonateUserData({
+          token: isImpersonate,
+        } as ImpersonateDto);
       }
 
       // Accounts created by OIDC login store the hash of an empty password:
@@ -130,10 +114,7 @@ export class AuthService {
     } catch (error) {
       const logger = new CustomLogger();
       logger.debug('Error on auth/login ' + error.message);
-      if (
-        error instanceof UnauthorizedException ||
-        error instanceof ForbiddenException
-      ) {
+      if (error instanceof HttpException) {
         throw error;
       } else {
         this.logger.error(error.message, error.stack);

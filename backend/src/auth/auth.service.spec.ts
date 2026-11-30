@@ -41,7 +41,7 @@ describe('AuthService', () => {
   } as any;
 
   const impersonationServiceMock = {
-    validateToken: jest.fn(),
+    impersonateUserData: jest.fn(),
   } as any;
 
   const linkUserGroupServiceMock = {
@@ -156,35 +156,27 @@ describe('AuthService', () => {
       ).rejects.toThrow('Unauthorized');
     });
 
-    it('should handle impersonation token', async () => {
-      const mockImpersonation = {
-        user: {
-          mail: 'impersonated@example.com',
-        },
-      };
-
-      const mockUser = {
-        id: '2',
-        mail: 'impersonated@example.com',
-        name: 'Impersonated User',
-        isEmailConfirmed: true,
-        termsValidatedAt: new Date(),
-      };
-
-      impersonationServiceMock.validateToken.mockResolvedValue(
-        mockImpersonation,
-      );
-      usersServiceMock.findOneByMail.mockResolvedValue(mockUser);
-      jwtServiceMock.signAsync.mockResolvedValue('impersonation-jwt-token');
+    it('exchanges an impersonation token through the single-use impersonation flow', async () => {
+      impersonationServiceMock.impersonateUserData.mockResolvedValue({
+        access_token: 'impersonation-jwt-token',
+      });
 
       const result = await service.signIn('', '', 'impersonation-token');
 
       expect(result).toEqual({ access_token: 'impersonation-jwt-token' });
-      expect(impersonationServiceMock.validateToken).toHaveBeenCalledWith(
-        'impersonation-token',
+      expect(impersonationServiceMock.impersonateUserData).toHaveBeenCalledWith(
+        { token: 'impersonation-token' },
       );
-      expect(usersServiceMock.findOneByMail).toHaveBeenCalledWith(
-        'impersonated@example.com',
+      expect(usersServiceMock.findOneByMail).not.toHaveBeenCalled();
+    });
+
+    it('passes on the 401 of a used or invalid impersonation token', async () => {
+      impersonationServiceMock.impersonateUserData.mockRejectedValue(
+        new UnauthorizedException(),
+      );
+
+      await expect(service.signIn('', '', 'used-token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
       );
     });
   });
@@ -245,8 +237,8 @@ describe('AuthService', () => {
 
     it('keeps impersonation login working when CLASSIC_AUTHENTICATION is off', async () => {
       settings[SettingKeys.CLASSIC_AUTHENTICATION] = 'false';
-      impersonationServiceMock.validateToken.mockResolvedValue({
-        user: { mail: 'test@example.com' },
+      impersonationServiceMock.impersonateUserData.mockResolvedValue({
+        access_token: 'jwt',
       });
       await expect(service.signIn('', '', 'token')).resolves.toEqual({
         access_token: 'jwt',
