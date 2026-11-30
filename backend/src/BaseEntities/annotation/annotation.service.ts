@@ -788,6 +788,65 @@ export class AnnotationService implements OnApplicationBootstrap {
     return Promise.all(batches.map((b) => this.batchSummary(b)));
   }
 
+  /**
+   * Batches of these projects, newest first, with their counts in one
+   * query: drafts waiting, published, edited by a person, and rejected
+   * (proposed but no longer there).
+   */
+  async listBatchesWithCounts(projectIds: number[], limit = 200) {
+    if (projectIds.length === 0) return [];
+    const batches = await this.batches.find({
+      where: { projectId: In(projectIds) },
+      order: { id: 'DESC' },
+      take: limit,
+    });
+    if (batches.length === 0) return [];
+    const rows: {
+      batchId: number;
+      status: string;
+      edited: string;
+      count: string;
+    }[] = await this.annotations
+      .createQueryBuilder('a')
+      .select('a.batchId', 'batchId')
+      .addSelect('a.status', 'status')
+      .addSelect('SUM(a.editedByHuman)', 'edited')
+      .addSelect('COUNT(*)', 'count')
+      .where('a.batchId IN (:...ids)', { ids: batches.map((b) => b.id) })
+      .groupBy('a.batchId')
+      .addGroupBy('a.status')
+      .getRawMany();
+    const counts = new Map<
+      number,
+      { draft: number; published: number; editedByHuman: number }
+    >();
+    for (const r of rows) {
+      const c = counts.get(Number(r.batchId)) ?? {
+        draft: 0,
+        published: 0,
+        editedByHuman: 0,
+      };
+      if (r.status === AnnotationStatus.DRAFT) c.draft += Number(r.count);
+      else c.published += Number(r.count);
+      c.editedByHuman += Number(r.edited ?? 0);
+      counts.set(Number(r.batchId), c);
+    }
+    return batches.map((batch) => {
+      const c = counts.get(batch.id) ?? {
+        draft: 0,
+        published: 0,
+        editedByHuman: 0,
+      };
+      return {
+        ...batch,
+        counts: {
+          ...c,
+          rejected: Math.max(0, batch.proposedCount - c.draft - c.published),
+        },
+      };
+    });
+  }
+
   async updateBatch(id: number, dto: UpdateAnnotationBatchDto) {
     const batch = await this.findBatch(id);
     if (dto.status !== undefined) {

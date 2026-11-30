@@ -18,7 +18,11 @@ import { AuthGuard } from '../../auth/auth.guard';
 import { LinkGroupProjectService } from '../../LinkModules/link-group-project/link-group-project.service';
 import { assertProjectRight, WRITE_RIGHTS } from '../../utils/project-rights';
 import { AnnotationService } from './annotation.service';
-import { callerFrom, parseFilter } from './annotation.controller';
+import {
+  callerFrom,
+  parseFilter,
+  searchScopeFor,
+} from './annotation.controller';
 import {
   CreateAnnotationBatchDto,
   UpdateAnnotationBatchDto,
@@ -79,6 +83,16 @@ export class AnnotationBatchController {
       WRITE_RIGHTS,
     );
     return this.annotationService.listBatches(projectId);
+  }
+
+  @ApiOperation({
+    summary:
+      'Batches of every project where the user is editor or admin, newest first, with their counts (annotations page)',
+  })
+  @Get('mine')
+  async mine(@Req() request) {
+    const { writable } = await searchScopeFor(this.links, request.user.sub);
+    return this.annotationService.listBatchesWithCounts(writable);
   }
 
   @ApiOperation({ summary: 'Get a batch with its counts' })

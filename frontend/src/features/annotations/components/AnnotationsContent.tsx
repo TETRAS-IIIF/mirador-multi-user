@@ -30,6 +30,7 @@ import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
 import { Annotation } from '../types';
 import { AnnotationDetailPanel } from './AnnotationDetailPanel';
 import { AnnotationEditDialog } from './AnnotationEditDialog';
+import { AssistantRunsView } from './AssistantRunsView';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -90,7 +91,9 @@ export function AnnotationsContent({
   );
 
   const reviewing = search.filters.status === 'draft';
+  const [runsOpen, setRunsOpen] = useState(false);
   const showReview = (review: boolean) => {
+    setRunsOpen(false);
     search.setFilters({ status: review ? 'draft' : '' });
     // Oldest drafts first: review in the order the assistant wrote them.
     search.setSort('date', review ? 'asc' : 'desc');
@@ -227,16 +230,19 @@ export function AnnotationsContent({
     }
   };
 
-  useReviewKeyboard(Boolean(focused) && !editing && !draftActions.busy, {
-    next: focus.next,
-    previous: focus.previous,
-    accept: acceptFocused,
-    reject: rejectFocused,
-    edit: () => focused && focusedCanEdit && setEditing(focused),
-    open: openFocused,
-    toggleSelect: () => focus.focusedId && toggleSelect(focus.focusedId),
-    close: focus.close,
-  });
+  useReviewKeyboard(
+    Boolean(focused) && !runsOpen && !editing && !draftActions.busy,
+    {
+      next: focus.next,
+      previous: focus.previous,
+      accept: acceptFocused,
+      reject: rejectFocused,
+      edit: () => focused && focusedCanEdit && setEditing(focused),
+      open: openFocused,
+      toggleSelect: () => focus.focusedId && toggleSelect(focus.focusedId),
+      close: focus.close,
+    },
+  );
 
   const speedDialActions = [
     {
@@ -267,8 +273,12 @@ export function AnnotationsContent({
         }}
       >
         <Tabs
-          value={reviewing ? 'review' : 'all'}
-          onChange={(_, value) => showReview(value === 'review')}
+          value={runsOpen ? 'runs' : reviewing ? 'review' : 'all'}
+          onChange={(_, value) =>
+            value === 'runs'
+              ? setRunsOpen(true)
+              : showReview(value === 'review')
+          }
           sx={{ mb: 1 }}
         >
           <Tab value="all" label={t('annotations.review.allTab')} />
@@ -286,79 +296,107 @@ export function AnnotationsContent({
               </Badge>
             }
           />
+          {writable.size > 0 && (
+            <Tab
+              value="runs"
+              data-testid="runs-tab"
+              label={t('annotations.runs.tab')}
+            />
+          )}
         </Tabs>
-        <AnnotationFilters
-          filters={search.filters}
-          onChange={search.setFilters}
-          activeFilterCount={search.activeFilterCount}
-          onResetFilters={search.resetFilters}
-          facets={search.facets}
-          userProjects={userProjects}
-        />
-      </Box>
-
-      <BulkActionToolbar
-        selectedCount={selected.size}
-        draftCount={selectedDrafts.length}
-        busy={draftActions.busy}
-        onDownload={handleBulkDownload}
-        onDelete={handleBulkDelete}
-        onAccept={async () => {
-          await draftActions.accept(selectedDrafts);
-          setSelected(new Set());
-        }}
-        onReject={() => setConfirmReject(true)}
-      />
-
-      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <AnnotationTable
-            annotations={annotations}
-            total={search.total}
-            page={search.page}
-            pageSize={search.pageSize}
-            onPageChange={search.setPage}
-            onPageSizeChange={search.setPageSize}
-            sort={search.sort}
-            onSort={search.setSort}
-            loading={loading}
-            fetching={search.fetching}
-            selected={selected}
-            searchQuery={search.filters.q}
-            isAllSelected={isAllSelected}
-            isIndeterminate={isIndeterminate}
-            onToggleSelectAll={toggleSelectAll}
-            onToggleSelect={toggleSelect}
-            onProjectClick={handleProjectClick}
+        {!runsOpen && (
+          <AnnotationFilters
+            filters={search.filters}
+            onChange={search.setFilters}
+            activeFilterCount={search.activeFilterCount}
+            onResetFilters={search.resetFilters}
+            facets={search.facets}
             userProjects={userProjects}
-            onEdit={setEditing}
-            focusedId={focus.focusedId}
-            onFocusRow={focus.focus}
-            onAccept={(anno) => draftActions.accept([anno])}
-            onReject={(anno) => draftActions.reject([anno])}
-            actionsDisabled={draftActions.busy}
-          />
-        </Box>
-        {focused && (
-          <AnnotationDetailPanel
-            anno={focused}
-            project={userProjects.find(
-              (p) => String(p.id) === String(focused.projectId),
-            )}
-            canEdit={focusedCanEdit}
-            position={focus.position}
-            busy={draftActions.busy}
-            searchQuery={search.filters.q}
-            onClose={focus.close}
-            onPrevious={focus.previous}
-            onNext={focus.next}
-            onAccept={acceptFocused}
-            onReject={rejectFocused}
-            onEdit={() => setEditing(focused)}
-            onOpen={openFocused}
           />
         )}
       </Box>
+
+      {runsOpen && (
+        <AssistantRunsView
+          userProjects={userProjects}
+          onChanged={refresh}
+          onReview={(run) => {
+            setRunsOpen(false);
+            search.setFilters({
+              status: 'draft',
+              batchIds: [String(run.id)],
+              projectIds: [],
+            });
+            search.setSort('date', 'asc');
+          }}
+        />
+      )}
+      {!runsOpen && (
+        <>
+          <BulkActionToolbar
+            selectedCount={selected.size}
+            draftCount={selectedDrafts.length}
+            busy={draftActions.busy}
+            onDownload={handleBulkDownload}
+            onDelete={handleBulkDelete}
+            onAccept={async () => {
+              await draftActions.accept(selectedDrafts);
+              setSelected(new Set());
+            }}
+            onReject={() => setConfirmReject(true)}
+          />
+
+          <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <AnnotationTable
+                annotations={annotations}
+                total={search.total}
+                page={search.page}
+                pageSize={search.pageSize}
+                onPageChange={search.setPage}
+                onPageSizeChange={search.setPageSize}
+                sort={search.sort}
+                onSort={search.setSort}
+                loading={loading}
+                fetching={search.fetching}
+                selected={selected}
+                searchQuery={search.filters.q}
+                isAllSelected={isAllSelected}
+                isIndeterminate={isIndeterminate}
+                onToggleSelectAll={toggleSelectAll}
+                onToggleSelect={toggleSelect}
+                onProjectClick={handleProjectClick}
+                userProjects={userProjects}
+                onEdit={setEditing}
+                focusedId={focus.focusedId}
+                onFocusRow={focus.focus}
+                onAccept={(anno) => draftActions.accept([anno])}
+                onReject={(anno) => draftActions.reject([anno])}
+                actionsDisabled={draftActions.busy}
+              />
+            </Box>
+            {focused && (
+              <AnnotationDetailPanel
+                anno={focused}
+                project={userProjects.find(
+                  (p) => String(p.id) === String(focused.projectId),
+                )}
+                canEdit={focusedCanEdit}
+                position={focus.position}
+                busy={draftActions.busy}
+                searchQuery={search.filters.q}
+                onClose={focus.close}
+                onPrevious={focus.previous}
+                onNext={focus.next}
+                onAccept={acceptFocused}
+                onReject={rejectFocused}
+                onEdit={() => setEditing(focused)}
+                onOpen={openFocused}
+              />
+            )}
+          </Box>
+        </>
+      )}
 
       <AnnotationEditDialog
         annotation={editing}
