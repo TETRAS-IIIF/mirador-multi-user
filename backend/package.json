@@ -14,6 +14,8 @@
     "start:prod": "node dist/src",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "lint:check": "eslint \"{src,apps,libs,test}/**/*.ts\"",
+    "typecheck:strict": "tsc -p tsconfig.strict.json",
+    "typecheck:ratchet": "node scripts/ts-strict-ratchet.mjs",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",

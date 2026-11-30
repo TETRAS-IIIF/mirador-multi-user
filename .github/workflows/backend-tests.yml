@@ -37,6 +37,9 @@ jobs:
       - name: Lint
         run: npm run lint:check
 
+      - name: Strict TypeScript ratchet
+        run: npm run typecheck:ratchet
+
       - name: Run backend tests
         run: npm test
 
