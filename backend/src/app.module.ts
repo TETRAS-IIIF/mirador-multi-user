@@ -30,6 +30,7 @@ import { AnnotationModule } from './BaseEntities/annotation/annotation.module';
 import { SnapshotModule } from './BaseEntities/snapshot/snapshot.module';
 import { SettingsModule } from './BaseEntities/setting/setting.module';
 import { DatabaseModule } from './BaseEntities/database/database.module';
+import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { DatabaseModule } from './BaseEntities/database/database.module';
     SnapshotModule,
     SettingsModule,
     DatabaseModule,
+    IiifImageAuthModule,
   ],
   controllers: [AppController],
   providers: [
