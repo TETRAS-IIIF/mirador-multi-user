@@ -27,6 +27,10 @@ import {
 } from './entities/annotation-batch.entity';
 import { AnnotationPage } from '../annotation-page/entities/annotation-page.entity';
 import {
+  AnnotationRejection,
+  RejectionReason,
+} from './entities/annotation-rejection.entity';
+import {
   buildAnnotationPage,
   pageItems,
   stripMmuFields,
@@ -94,6 +98,8 @@ export class AnnotationService implements OnApplicationBootstrap {
     private readonly pages: Repository<AnnotationPage>,
     @InjectRepository(AnnotationBatch)
     private readonly batches: Repository<AnnotationBatch>,
+    @InjectRepository(AnnotationRejection)
+    private readonly rejections: Repository<AnnotationRejection>,
   ) {}
 
   // ─── Legacy page JSON → rows ───────────────────────────────────────────────
@@ -587,15 +593,133 @@ export class AnnotationService implements OnApplicationBootstrap {
     return this.toSummary(row);
   }
 
-  async remove(projectId: number, annotationId: string, caller: Caller) {
+  /**
+   * Deletes one annotation. A person deleting an assistant draft rejects
+   * it: what was wrong (optional) is recorded for the quality figures.
+   */
+  async remove(
+    projectId: number,
+    annotationId: string,
+    caller: Caller,
+    rejection: { reason?: RejectionReason; comment?: string } = {},
+  ) {
     const found = await this.findRow(projectId, annotationId);
     if (caller.assistant && found.status !== AnnotationStatus.DRAFT) {
       throw new ForbiddenException('The assistant can only delete drafts');
     }
-    await this.withPage(projectId, found.annotationPageId, (m) =>
-      m.delete(Annotation, { id: found.id }),
+    const rejected =
+      !caller.assistant &&
+      found.status === AnnotationStatus.DRAFT &&
+      found.origin === AnnotationOrigin.AI;
+    const kind =
+      rejected && found.batchId
+        ? ((await this.batches.findOne({ where: { id: found.batchId } }))
+            ?.kind ?? null)
+        : null;
+    await this.withPage(projectId, found.annotationPageId, async (m) => {
+      await m.delete(Annotation, { id: found.id });
+      if (rejected) {
+        await m.save(
+          m.create(AnnotationRejection, {
+            projectId,
+            annotationId,
+            batchId: found.batchId ?? null,
+            model: found.model ?? null,
+            kind,
+            reason: rejection.reason ?? null,
+            comment: rejection.comment?.trim() || null,
+            rejectedById: caller.id,
+          }),
+        );
+      }
+    });
+    return { deleted: 1, rejected };
+  }
+
+  /**
+   * Quality of the assistant per model, over these projects: drafts
+   * accepted as they were, accepted after a person edited them, still
+   * waiting, and rejected (with the reasons given).
+   */
+  async reviewStats(projectIds: number[]) {
+    if (projectIds.length === 0) return [];
+    const rows: {
+      model: string | null;
+      status: string;
+      edited: string;
+      count: string;
+    }[] = await this.annotations
+      .createQueryBuilder('a')
+      .select('a.model', 'model')
+      .addSelect('a.status', 'status')
+      .addSelect('a.editedByHuman', 'edited')
+      .addSelect('COUNT(*)', 'count')
+      .where('a.projectId IN (:...ids)', { ids: projectIds })
+      .andWhere('a.origin = :ai', { ai: AnnotationOrigin.AI })
+      .groupBy('a.model')
+      .addGroupBy('a.status')
+      .addGroupBy('a.editedByHuman')
+      .getRawMany();
+    const rejected: {
+      model: string | null;
+      reason: string | null;
+      count: string;
+    }[] = await this.rejections
+      .createQueryBuilder('r')
+      .select('r.model', 'model')
+      .addSelect('r.reason', 'reason')
+      .addSelect('COUNT(*)', 'count')
+      .where('r.projectId IN (:...ids)', { ids: projectIds })
+      .groupBy('r.model')
+      .addGroupBy('r.reason')
+      .getRawMany();
+
+    type Stat = {
+      model: string | null;
+      accepted: number;
+      edited: number;
+      waiting: number;
+      rejected: number;
+      reasons: Record<string, number>;
+    };
+    const byModel = new Map<string, Stat>();
+    const stat = (model: string | null) => {
+      const key = model ?? '';
+      let s = byModel.get(key);
+      if (!s) {
+        s = {
+          model,
+          accepted: 0,
+          edited: 0,
+          waiting: 0,
+          rejected: 0,
+          reasons: {},
+        };
+        byModel.set(key, s);
+      }
+      return s;
+    };
+    for (const r of rows) {
+      const s = stat(r.model);
+      const n = Number(r.count);
+      if (r.status === AnnotationStatus.DRAFT) s.waiting += n;
+      else if (Number(r.edited)) s.edited += n;
+      else s.accepted += n;
+    }
+    for (const r of rejected) {
+      const s = stat(r.model);
+      const n = Number(r.count);
+      s.rejected += n;
+      const reason = r.reason ?? 'none';
+      s.reasons[reason] = (s.reasons[reason] ?? 0) + n;
+    }
+    return [...byModel.values()].sort(
+      (x, y) =>
+        y.accepted +
+        y.edited +
+        y.rejected -
+        (x.accepted + x.edited + x.rejected),
     );
-    return { deleted: 1 };
   }
 
   /** The assistant's version of an annotation a person changed, and now. */

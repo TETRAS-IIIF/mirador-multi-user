@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   acceptAnnotation,
   deleteAnnotation,
+  RejectionReason,
 } from '../../mirador/api/annotationApi';
 import { Annotation } from '../types';
 
@@ -54,11 +55,18 @@ export const useDraftActions = (onDone: () => unknown) => {
   );
 
   const reject = useCallback(
-    (annos: Annotation[]) =>
-      run(annos, (a) => deleteAnnotation(Number(a.projectId), String(a.id)), {
-        done: 'annotations.review.rejected',
-        failed: 'annotations.review.rejectFailed',
-      }),
+    (
+      annos: Annotation[],
+      rejection: { reason?: RejectionReason; comment?: string } = {},
+    ) =>
+      run(
+        annos,
+        (a) => deleteAnnotation(Number(a.projectId), String(a.id), rejection),
+        {
+          done: 'annotations.review.rejected',
+          failed: 'annotations.review.rejectFailed',
+        },
+      ),
     [run],
   );
 

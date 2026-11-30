@@ -28,6 +28,7 @@ import {
 } from '../../mirador/api/annotationApi';
 import { Project } from '../../projects/types/types';
 import { ANNOTATIONS_QUERY_KEY } from '../hooks/useAnnotationSearch';
+import { ReviewStatsTable } from './ReviewStatsTable';
 
 interface AssistantRunsViewProps {
   userProjects: Project[];
@@ -193,6 +194,7 @@ export const AssistantRunsView = ({
 
   return (
     <Stack spacing={1.5}>
+      <ReviewStatsTable />
       {runs.data.map((run) => {
         const reverted = run.status === 'reverted';
         return (
