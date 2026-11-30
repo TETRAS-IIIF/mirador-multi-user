@@ -14,13 +14,14 @@ import { InternalServerErrorFilter } from './utils/ErrorFilters/InternalServerEr
 import { UsersService } from './BaseEntities/users/users.service';
 import { json } from 'express';
 import { assertEnv } from './config/check-env';
+import { globalValidationPipeOptions } from './config/validation';
 
 async function bootstrap() {
   assertEnv();
   const app = await NestFactory.create(AppModule);
 
   app.use(json({ limit: `${parseInt(Process.env.MAX_API_PAYLOAD_SIZE)}mb` }));
-  app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalPipes(new ValidationPipe(globalValidationPipeOptions));
 
   app.useGlobalFilters(
     new InternalServerErrorFilter(
