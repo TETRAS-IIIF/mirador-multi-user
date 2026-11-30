@@ -18,7 +18,7 @@ import {
 } from './utils.setting';
 import { AuthService } from '../../auth/auth.service';
 import { DatabaseService } from '../database/database.service';
-import { UPLOAD_FOLDER } from '../../utils/constants';
+import { LOGS_FOLDER, UPLOAD_FOLDER } from '../../utils/constants';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'node:path';
@@ -174,7 +174,7 @@ export class SettingsService implements OnModuleInit {
 
   async getLogs() {
     try {
-      const logFilePath = path.join('./', process.env.LOG_FOLDER, 'app.log');
+      const logFilePath = path.join(LOGS_FOLDER, 'app.log');
 
       const fileStream = fs.createReadStream(logFilePath);
       return new StreamableFile(fileStream, {
