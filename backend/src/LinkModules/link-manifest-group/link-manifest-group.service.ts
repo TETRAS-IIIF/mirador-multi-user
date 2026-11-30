@@ -18,7 +18,6 @@ import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.ent
 import { ManifestService } from '../../BaseEntities/manifest/manifest.service';
 import { UserGroupService } from '../../BaseEntities/user-group/user-group.service';
 import { AddManifestToGroupDto } from './dto/add-manifest-to-group.dto';
-import { join } from 'path';
 import * as fs from 'fs';
 import { UpdateManifestGroupRelation } from './dto/update-manifest-group-Relation';
 import { UpdateManifestDto } from '../../BaseEntities/manifest/dto/update-manifest.dto';
@@ -26,6 +25,7 @@ import { ActionType } from '../../enum/actions';
 import * as path from 'node:path';
 import { manifestOrigin } from '../../enum/origins';
 import { UPLOAD_FOLDER } from '../../utils/constants';
+import { inUploadFolder } from '../../utils/upload-folder';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroupTypes } from '../../enum/user-group-types';
 
@@ -232,27 +232,13 @@ export class LinkManifestGroupService {
         manifestToRemove.origin === manifestOrigin.UPLOAD ||
         manifestToRemove.origin === manifestOrigin.CREATE
       ) {
-        const filePath = join(
-          __dirname,
-          '..',
-          '..',
-          '..',
-          '..',
-          'upload',
+        const dirPath = inUploadFolder(manifestToRemove.hash);
+        const filePath = inUploadFolder(
           manifestToRemove.hash,
           manifestToRemove.path,
         );
         if (fs.existsSync(filePath)) {
           fs.unlinkSync(filePath);
-          const dirPath = join(
-            __dirname,
-            '..',
-            '..',
-            '..',
-            '..',
-            'upload',
-            manifestToRemove.hash,
-          );
           if (fs.existsSync(dirPath) && fs.readdirSync(dirPath).length === 0) {
             fs.rmdirSync(dirPath);
           }

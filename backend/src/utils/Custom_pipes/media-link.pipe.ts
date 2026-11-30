@@ -13,6 +13,7 @@ import { createWriteStream } from 'fs';
 import * as sharp from 'sharp';
 import fetch from 'node-fetch';
 import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { UPLOAD_FOLDER } from '../constants';
 import { mediaTypes } from '../../enum/mediaTypes';
 import {
   getPeerTubeThumbnail,
@@ -139,12 +140,7 @@ export class MediaLinkInterceptor implements NestInterceptor {
       `${Date.now().toString()}${Math.random().toString(36)}`,
     );
 
-    const uploadBasePath = './upload';
-    const uploadPath = join(uploadBasePath, hash);
-
-    if (!fs.existsSync(uploadBasePath)) {
-      fs.mkdirSync(uploadBasePath, { recursive: true });
-    }
+    const uploadPath = join(UPLOAD_FOLDER, hash);
     fs.mkdirSync(uploadPath, { recursive: true });
 
     await this.processImage(thumbnailBuffer, uploadPath);

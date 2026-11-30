@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import * as sharp from 'sharp';
 import { of } from 'rxjs';
@@ -10,6 +9,18 @@ import {
   ResolvedMedia,
 } from './manifest-creation.pipe';
 import * as utils from './utils';
+import { UPLOAD_FOLDER } from '../constants';
+
+// Every test file gets its own empty upload folder.
+jest.mock('../constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  return {
+    ...jest.requireActual('../constants'),
+    UPLOAD_FOLDER: fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-upload-')),
+  };
+});
 
 jest.mock('./utils', () => ({
   ...jest.requireActual('./utils'),
@@ -97,10 +108,8 @@ describe('MediaInterceptor', () => {
     arrayBuffer: async () => new ArrayBuffer(8),
   }));
 
-  // MMU's files are read from ./upload (UPLOAD_FOLDER), never fetched.
-  const cwd = process.cwd();
+  // MMU's files are read from UPLOAD_FOLDER, never fetched.
   beforeAll(() => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmu-upload-'));
     for (const file of [
       'h/vis.jpg',
       'h/ir.jpg',
@@ -108,12 +117,10 @@ describe('MediaInterceptor', () => {
       'h/a.jpg',
       'h1/scan.tif',
     ]) {
-      mkdirSync(join(dir, 'upload', file, '..'), { recursive: true });
-      writeFileSync(join(dir, 'upload', file), 'image');
+      mkdirSync(join(UPLOAD_FOLDER, file, '..'), { recursive: true });
+      writeFileSync(join(UPLOAD_FOLDER, file), 'image');
     }
-    process.chdir(dir);
   });
-  afterAll(() => process.chdir(cwd));
 
   beforeEach(() => {
     process.env.CADDY_URL = 'http://caddy';
