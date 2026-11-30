@@ -42,6 +42,11 @@ smoke file=".env":
 smoke-browser url:
     cd frontend && SMOKE_DEPLOY=1 PLAYWRIGHT_BASE_URL={{ url }} npx playwright test tests/e2e/deploy --project=firefox
 
+# Dev only, once: move uploads left in backend/upload into HTTP_FOLDER (dry run unless --apply)
+[group('deploy')]
+migrate_dev_uploads *args:
+    @scripts/migrate-dev-uploads.sh {{ args }}
+
 # Start Docker services
 [group('deploy')]
 up *args:
