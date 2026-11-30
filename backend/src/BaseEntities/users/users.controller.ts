@@ -10,24 +10,33 @@ import {
 import { UsersService } from './users.service';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/auth.guard';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @ApiOperation({ summary: 'Update users credentials' })
+  @ApiOperation({
+    summary: 'Update your own name, mail or password',
+    description:
+      'Only name, mail, oldPassword, newPassword and confirmPassword are accepted; any other field is refused (400).',
+  })
   @ApiOkResponse({
-    description: 'Update users credentials',
-    type: UpdateUserDto,
-    isArray: false,
+    description:
+      'mailConfirmationRequired is true when the new mail must be confirmed before the next login',
   })
   @UseGuards(AuthGuard)
   @Patch('update')
-  @UsePipes(new ValidationPipe({ transform: true }))
-  updateUser(@Body() updateUserDto: UpdateUserDto, @Req() request) {
-    return this.usersService.updateUser(request.user.sub, updateUserDto);
+  @UsePipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    }),
+  )
+  updateUser(@Body() updateProfileDto: UpdateProfileDto, @Req() request) {
+    return this.usersService.updateProfile(request.user.sub, updateProfileDto);
   }
 
   @UseGuards(AuthGuard)
