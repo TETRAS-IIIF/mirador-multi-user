@@ -245,7 +245,7 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
     await login('erin@example.org', 'correct-horse-battery').expect(401);
   });
 
-  it('password change still works', async () => {
+  it('password change needs the old password', async () => {
     await signUp('frank@example.org').expect(201);
     const token = await tokenOf('frank@example.org');
     const update = (body: object) =>
@@ -258,6 +258,12 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
       oldPassword: 'wrong-password-123',
       newPassword: 'another-password',
       confirmPassword: 'another-password',
+    }).expect(401);
+    // Leaving confirmPassword out used to skip the old password check.
+    await update({ newPassword: 'another-password' }).expect(401);
+    await update({
+      oldPassword: 'wrong-password-123',
+      newPassword: 'another-password',
     }).expect(401);
     await login('frank@example.org', 'correct-horse-battery').expect(200);
 
