@@ -12,11 +12,13 @@ export class Impersonation {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ManyToOne(() => User, (user) => user.impersonations)
+  @ManyToOne(() => User, (user) => user.impersonations, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'user_id' })
   user: User;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'admin_user_id' })
   adminUser: User;
 

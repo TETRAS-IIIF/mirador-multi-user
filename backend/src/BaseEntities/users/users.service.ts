@@ -180,7 +180,7 @@ export class UsersService {
     } catch (error) {
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
-        `An error occurred while deleting user with id : ${userId}`,
+        `An error occurred while deleting user with id : ${userId}: ${error.message}`,
       );
     }
   }
