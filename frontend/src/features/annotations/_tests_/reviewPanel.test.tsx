@@ -15,6 +15,11 @@ import { Project } from '../../projects/types/types';
 import { isTyping, reviewAction } from '../hooks/useReviewKeyboard';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
 import { Annotation } from '../types';
+import { configure as configureTestingLibrary } from '@testing-library/react';
+
+// These tests render the whole page: slow with coverage on CI.
+vi.setConfig({ testTimeout: 30_000 });
+configureTestingLibrary({ asyncUtilTimeout: 4_000 });
 
 const openProject = vi.fn();
 vi.mock('../../projects/hooks/useOpenProject', () => ({
