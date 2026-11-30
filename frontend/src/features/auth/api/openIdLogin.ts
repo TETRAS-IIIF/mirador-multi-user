@@ -1,4 +1,5 @@
 import storage from '../../../utils/storage.ts';
+import { backendError } from '../../../utils/error.code.ts';
 
 type OpenIdLoginParams = {
   code: string;
@@ -20,7 +21,7 @@ export const openIdLogin = async ({ code, redirectUri }: OpenIdLoginParams) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || 'OpenID login failed');
+    throw backendError(data, 'OpenID login failed');
   }
 
   storage.setToken(data.access_token);

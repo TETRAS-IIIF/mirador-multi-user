@@ -778,5 +778,10 @@
   "uploadSummaryFailed_one": "{{count}} file not uploaded:",
   "uploadSummaryFailed_other": "{{count}} files not uploaded:",
   "uploadSummarySuccess_one": "{{count}} media uploaded",
-  "uploadSummarySuccess_other": "{{count}} media uploaded"
+  "uploadSummarySuccess_other": "{{count}} media uploaded",
+  "subscriptionRequiredTitle": "Subscription required",
+  "subscriptionRequiredMessage": "Your account has no active subscription. Subscribe or renew it, then log in again.",
+  "subscriptionRequiredLink": "Manage my subscription",
+  "subscriptionCheckUnavailable": "Your subscription cannot be checked right now. Please try again in a few minutes.",
+  "backToLogin": "Back to login"
 }

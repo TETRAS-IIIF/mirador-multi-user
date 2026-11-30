@@ -766,5 +766,10 @@
   "uploadSummaryFailed_one": "{{count}} fichier non téléversé :",
   "uploadSummaryFailed_other": "{{count}} fichiers non téléversés :",
   "uploadSummarySuccess_one": "{{count}} média téléversé",
-  "uploadSummarySuccess_other": "{{count}} médias téléversés"
+  "uploadSummarySuccess_other": "{{count}} médias téléversés",
+  "subscriptionRequiredTitle": "Abonnement requis",
+  "subscriptionRequiredMessage": "Votre compte n'a pas d'abonnement actif. Abonnez-vous ou renouvelez votre abonnement, puis reconnectez-vous.",
+  "subscriptionRequiredLink": "Gérer mon abonnement",
+  "subscriptionCheckUnavailable": "Votre abonnement ne peut pas être vérifié pour le moment. Veuillez réessayer dans quelques minutes.",
+  "backToLogin": "Retour à la connexion"
 }
