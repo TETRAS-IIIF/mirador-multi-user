@@ -13,6 +13,8 @@ import { User } from './entities/user.entity';
 import { QueryFailedError, Repository, UpdateResult } from 'typeorm';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { EmailServerService } from '../../utils/email/email.service';
 import * as bcrypt from 'bcrypt';
 import { Language } from '../../utils/email/utils';
 import { PASSWORD_MINIMUM_LENGTH } from '../../auth/utils';
@@ -23,38 +25,15 @@ export class UsersService {
 
   constructor(
     @InjectRepository(User) private readonly userRepository: Repository<User>,
+    private readonly emailService: EmailServerService,
   ) {}
 
+  /** Internal updates (login bookkeeping, password reset, admin validation). */
   async updateUser(userId: number, updateUserDto: UpdateUserDto) {
     try {
-      if ('_isAdmin' in updateUserDto || 'admin' in updateUserDto) {
-        throw new InternalServerErrorException(
-          'Admin field cannot be updated.',
-        );
-      }
-      const { oldPassword, confirmPassword, newPassword, ...newDto } =
-        updateUserDto;
-      let dto = newDto;
-      if (newPassword) {
-        const userToUpdate = await this.findOneWithSecrets({ id: userId });
-        const isMatch = await bcrypt.compare(
-          oldPassword,
-          userToUpdate.password,
-        );
-        if (!isMatch && confirmPassword === newPassword) {
-          throw new UnauthorizedException("Passwords don't match");
-        }
-        const salt = await bcrypt.genSalt();
-        const hashedUpdatedPassword = await bcrypt.hash(newPassword, salt);
-        dto = { ...dto, password: hashedUpdatedPassword };
-      }
-      return await this.userRepository.update(userId, dto);
+      return await this.userRepository.update(userId, updateUserDto);
     } catch (error) {
       this.logger.error(error.message, error.stack);
-
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
 
       if (error.code === 'ER_DUP_ENTRY') {
         throw new ConflictException(
@@ -66,6 +45,113 @@ export class UsersService {
         'An unexpected error occurred while updating the user.',
       );
     }
+  }
+
+  /**
+   * A user updating their own account. Only name, mail and password can
+   * change; any other field is ignored. Changing the password or the mail
+   * needs the current password. Changing the mail needs a local password
+   * (OIDC accounts are matched by mail) and, when mail is configured, a new
+   * confirmation.
+   */
+  async updateProfile(userId: number, dto: UpdateProfileDto) {
+    // The hash is needed to check the current password.
+    const user = await this.findOneWithSecrets({ id: userId });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const hasLocalPassword = Boolean(user.password);
+    const changes: Partial<User> = {};
+
+    if (dto.name !== undefined && dto.name !== user.name) {
+      changes.name = dto.name;
+    }
+
+    let mailChanged = false;
+    if (dto.mail !== undefined && dto.mail !== user.mail) {
+      if (!hasLocalPassword) {
+        throw new BadRequestException(
+          'The mail of an account managed by the identity provider cannot be changed here.',
+        );
+      }
+      // The mail is the way back into the account (password reset): only
+      // someone who knows the current password may move it.
+      const isMatch = await bcrypt.compare(
+        dto.oldPassword ?? '',
+        user.password,
+      );
+      if (!isMatch) {
+        throw new UnauthorizedException(
+          'The current password is required to change the mail',
+        );
+      }
+      mailChanged = true;
+      changes.mail = dto.mail;
+      // Without SMTP no confirmation can be sent: keep the account usable,
+      // as on sign-up.
+      changes.isEmailConfirmed = !process.env.SMTP_DOMAIN;
+    }
+
+    if (dto.newPassword) {
+      if (!hasLocalPassword) {
+        throw new BadRequestException(
+          'This account has no local password to change.',
+        );
+      }
+      const isMatch = await bcrypt.compare(
+        dto.oldPassword ?? '',
+        user.password,
+      );
+      if (!isMatch) {
+        throw new UnauthorizedException('Old password is incorrect');
+      }
+      if (dto.confirmPassword !== dto.newPassword) {
+        throw new BadRequestException("Passwords don't match");
+      }
+      if (dto.newPassword.length < PASSWORD_MINIMUM_LENGTH) {
+        throw new BadRequestException(
+          `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
+        );
+      }
+      const salt = await bcrypt.genSalt();
+      changes.password = await bcrypt.hash(dto.newPassword, salt);
+    }
+
+    if (Object.keys(changes).length === 0) {
+      return { updated: false, mailConfirmationRequired: false };
+    }
+
+    try {
+      await this.userRepository.update(userId, changes);
+    } catch (error) {
+      this.logger.error(error.message, error.stack);
+      if (error.code === 'ER_DUP_ENTRY') {
+        throw new ConflictException(
+          'Duplicate entry. The value already exists.',
+        );
+      }
+      throw new InternalServerErrorException(
+        'An unexpected error occurred while updating the user.',
+      );
+    }
+
+    const mailConfirmationRequired =
+      mailChanged && changes.isEmailConfirmed === false;
+    if (mailConfirmationRequired) {
+      try {
+        await this.emailService.sendConfirmationEmail({
+          to: changes.mail,
+          subject: 'Confirm your new email address',
+          userName: changes.name ?? user.name,
+          language: user.preferredLanguage,
+        });
+      } catch (error) {
+        // The mail is changed; the user can ask for a new link from the
+        // "not confirmed" screen.
+        this.logger.error(error.message, error.stack);
+      }
+    }
+    return { updated: true, mailConfirmationRequired };
   }
 
   async create(dto: CreateUserDto): Promise<User> {
