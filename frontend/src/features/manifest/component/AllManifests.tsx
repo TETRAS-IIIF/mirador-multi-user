@@ -61,6 +61,17 @@ import {
   OBJECT_TYPES,
   USER_GROUP_TYPES,
 } from '../../../utils/mmu_types.ts';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import { isAssistantEnabled } from '../../assistant/api.ts';
+import { ManifestAssistantPanel } from '../../assistant/components/ManifestAssistantPanel.tsx';
+import {
+  type CreationProposal,
+  type EditSuggestions,
+  type ManifestDiff,
+  takeManifestProposal,
+  toCreationProposal,
+  toEditSuggestions,
+} from '../../assistant/manifestProposal.ts';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -111,7 +122,16 @@ export const AllManifests = ({
     Number(getSettingValue(SettingKeys.MAX_UPLOAD_SIZE, settings)),
   );
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const assistantEnabled = isAssistantEnabled();
+  // Assistant next to the creation form, and what it proposed.
+  const [creationAssistantOpen, setCreationAssistantOpen] = useState(false);
+  const [creationProposal, setCreationProposal] = useState<CreationProposal>();
+  const [handedOverProposal, setHandedOverProposal] =
+    useState<ManifestDiff | null>(null);
+  // Assistant in the edit modal of one manifest, and its suggestions.
+  const [assistantEditId, setAssistantEditId] = useState<number | null>(null);
+  const [editSuggestions, setEditSuggestions] = useState<EditSuggestions>();
 
   const itemsPerPage = 10;
 
@@ -161,7 +181,39 @@ export const AllManifests = ({
 
   const HandleCreateManifestIsOpen = () => {
     setCreateManifestIsOpen(!createManifestIsOpen);
+    setCreationAssistantOpen(false);
   };
+
+  const openCreationWithAssistant = () => {
+    setCreateManifestIsOpen(true);
+    setCreationAssistantOpen(true);
+  };
+
+  const openEditWithAssistant = (manifestId: number) => {
+    setAssistantEditId(manifestId);
+    setEditSuggestions(undefined);
+    setOpenModalManifestId(manifestId);
+  };
+
+  // A proposal handed over by a project's assistant ("Review and create").
+  useEffect(() => {
+    if (!assistantEnabled) return;
+    const diff = takeManifestProposal();
+    if (!diff) return;
+    setHandedOverProposal(diff);
+    setCreationProposal(toCreationProposal(diff));
+    openCreationWithAssistant();
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only
+  }, []);
+
+  // The edit assistant belongs to the open modal.
+  useEffect(() => {
+    if (assistantEditId !== null && openModalManifestId !== assistantEditId) {
+      setAssistantEditId(null);
+      setEditSuggestions(undefined);
+    }
+  }, [openModalManifestId, assistantEditId]);
 
   const actions = [
     {
@@ -181,6 +233,15 @@ export const AllManifests = ({
       name: t('actionsDial.link'),
       onClick: () => setModalLinkManifestIsOpen(!modalLinkManifestIsOpen),
     },
+    ...(assistantEnabled
+      ? [
+          {
+            icon: (<AutoAwesomeIcon />) as ReactNode,
+            name: t('assistant.createWithAssistant'),
+            onClick: openCreationWithAssistant,
+          },
+        ]
+      : []),
   ];
 
   useEffect(() => {
@@ -252,6 +313,9 @@ export const AllManifests = ({
       });
       fetchManifestForUser();
       setCreateManifestIsOpen(false);
+      setCreationAssistantOpen(false);
+      setCreationProposal(undefined);
+      setHandedOverProposal(null);
     } catch (error) {
       toast.error('Error processing media: ' + error);
     }
@@ -501,6 +565,18 @@ export const AllManifests = ({
                               icon={<ContentCopyIcon />}
                             />
                           </Grid>
+                          {assistantEnabled && (
+                            <Grid>
+                              <ModalButton
+                                tooltipButton={t('assistant.editWithAssistant')}
+                                onClickFunction={() =>
+                                  openEditWithAssistant(manifest.id)
+                                }
+                                disabled={false}
+                                icon={<AutoAwesomeIcon />}
+                              />
+                            </Grid>
+                          )}
                           <Grid>
                             <ModalButton
                               tooltipButton={t('OpenInMirador')}
@@ -532,6 +608,28 @@ export const AllManifests = ({
                         />
                       }
                       HandleOpenModal={() => HandleOpenModal(manifest.id)}
+                      assistantPanel={
+                        assistantEditId === manifest.id ? (
+                          <ManifestAssistantPanel
+                            page="manifest-edit"
+                            mmuManifestId={manifest.id}
+                            language={i18n.language}
+                            layout="fill"
+                            onProposal={(diff) =>
+                              setEditSuggestions(toEditSuggestions(diff))
+                            }
+                            onClose={() => {
+                              setAssistantEditId(null);
+                              setEditSuggestions(undefined);
+                            }}
+                          />
+                        ) : undefined
+                      }
+                      assistantSuggestions={
+                        assistantEditId === manifest.id
+                          ? editSuggestions
+                          : undefined
+                      }
                       deleteItem={handleDeleteManifest}
                       description={manifest.description}
                       getAccessToItem={getAllManifestGroups}
@@ -587,10 +685,26 @@ export const AllManifests = ({
                 fetchManifestForUser={fetchManifestForUser}
                 display={true}
               >
-                <ManifestCreationForm
-                  handleSubmit={handleSubmitManifestCreationForm}
-                  t={t}
-                />
+                <Grid container wrap="nowrap" spacing={2}>
+                  <Grid size="grow" sx={{ minWidth: 0 }}>
+                    <ManifestCreationForm
+                      handleSubmit={handleSubmitManifestCreationForm}
+                      t={t}
+                      proposal={creationProposal}
+                    />
+                  </Grid>
+                  {assistantEnabled && creationAssistantOpen && (
+                    <ManifestAssistantPanel
+                      page="manifest-create"
+                      language={i18n.language}
+                      initialProposal={handedOverProposal}
+                      onProposal={(diff) =>
+                        setCreationProposal(toCreationProposal(diff))
+                      }
+                      onClose={() => setCreationAssistantOpen(false)}
+                    />
+                  )}
+                </Grid>
               </SidePanel>
             </Grid>
           )}

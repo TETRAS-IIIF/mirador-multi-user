@@ -21,6 +21,7 @@ import { MediaImageThumbnail } from './MediaImageThumbnail';
 import { MediaVideoThumbnail } from './MediaVideoThumbnail';
 import { IIIFCanvases, MediaField } from './ManifestCreationForm';
 import { canAddLayer } from '../utils/canvasLayers.ts';
+import { DraftChip } from './DraftChip.tsx';
 
 type TFunction = {
   (key: string): string;
@@ -184,6 +185,11 @@ export const ManifestCreationFormCanvas = ({
     <Grid key={canvasIndex}>
       <Paper elevation={3} sx={{ padding: 2, width: '100%' }}>
         <Grid container sx={{ flexDirection: 'column' }} spacing={2}>
+          {canvas.fromAssistant && (
+            <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+              <DraftChip t={t} />
+            </Stack>
+          )}
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               label={t('canvasLabel')}

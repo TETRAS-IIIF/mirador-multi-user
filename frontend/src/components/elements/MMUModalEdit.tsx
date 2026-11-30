@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   Grid,
   SelectChangeEvent,
@@ -35,6 +36,8 @@ import { LocalizationProvider } from '@mui/x-date-pickers';
 import dayjs, { Dayjs } from 'dayjs';
 import { a11yProps } from './SideBar/allyProps.tsx';
 import { CustomTabPanel } from './CustomTabPanel.tsx';
+import { AssistantSuggestion } from '../../features/assistant/components/AssistantSuggestion.tsx';
+import type { EditSuggestions } from '../../features/assistant/manifestProposal.ts';
 import { MetadataForm } from '../../features/metadata/components/metadataForm.tsx';
 import { getMetadataFormat } from '../../features/metadata/api/getMetadataFormat.ts';
 import { useUser } from '../../utils/auth.tsx';
@@ -105,6 +108,8 @@ interface ModalItemProps<T> {
     itemName: string,
     hash: string,
   ) => Promise<void>;
+  /** Values suggested by the assistant: accepted into the form, saved with SAVE. */
+  assistantSuggestions?: EditSuggestions;
 }
 
 type MetadataFormat = {
@@ -173,9 +178,33 @@ export const MMUModalEdit = <
   thumbnailUrl,
   updateItem,
   fetchItems,
+  assistantSuggestions,
 }: ModalItemProps<T>) => {
   const [newItemTitle, setNewItemTitle] = useState(itemLabel);
   const [newItemDescription, setNewItemDescription] = useState(description);
+  // Suggestions the user accepted or rejected, per proposal.
+  const [settledSuggestions, setSettledSuggestions] = useState<{
+    key?: number;
+    fields: string[];
+  }>({ fields: [] });
+  const settled = (field: string) =>
+    settledSuggestions.key === assistantSuggestions?.key &&
+    settledSuggestions.fields.includes(field);
+  const settle = (field: string) =>
+    setSettledSuggestions((prev) => ({
+      key: assistantSuggestions?.key,
+      fields:
+        prev.key === assistantSuggestions?.key
+          ? [...prev.fields, field]
+          : [field],
+    }));
+  const pendingSuggestion = (field: 'title' | 'description') => {
+    const value = assistantSuggestions?.[field];
+    return value && !settled(field) ? value : null;
+  };
+  const metadataSuggestions = (assistantSuggestions?.metadata ?? []).filter(
+    (m) => !settled(`metadata.${m.label}`),
+  );
   const [newItemThumbnailUrl, setNewItemThumbnailUrl] = useState(thumbnailUrl);
   const [newItemDate, setNewItemDate] = useState<Dayjs | null>(
     dayjs(item.created_at),
@@ -611,7 +640,13 @@ export const MMUModalEdit = <
           <Tab
             label={
               <Tooltip title={t('tab_metadata_desc')}>
-                <span>{t('metadata')}</span>
+                <Badge
+                  badgeContent={metadataSuggestions.length}
+                  color="warning"
+                  data-testid="metadata-suggestion-count"
+                >
+                  <span>{t('metadata')}</span>
+                </Badge>
               </Tooltip>
             }
             {...a11yProps(1)}
@@ -722,9 +757,22 @@ export const MMUModalEdit = <
                 label={t('title')}
                 onChange={handleChangeTitle}
                 variant="outlined"
-                defaultValue={itemLabel}
+                value={newItemTitle ?? ''}
                 fullWidth
               />
+              {pendingSuggestion('title') && (
+                <AssistantSuggestion
+                  suggested={pendingSuggestion('title')!}
+                  current={newItemTitle || undefined}
+                  onReject={() => settle('title')}
+                  onAccept={() => {
+                    setNewItemTitle(
+                      pendingSuggestion('title')!.slice(0, 255),
+                    );
+                    settle('title');
+                  }}
+                />
+              )}
             </Grid>
             <Grid
               sx={{
@@ -744,10 +792,23 @@ export const MMUModalEdit = <
                 label={t('description')}
                 onChange={handleChangeDescription}
                 variant="outlined"
-                defaultValue={description}
+                value={newItemDescription ?? ''}
                 multiline
                 fullWidth
               />
+              {pendingSuggestion('description') && (
+                <AssistantSuggestion
+                  suggested={pendingSuggestion('description')!}
+                  current={newItemDescription || undefined}
+                  onReject={() => settle('description')}
+                  onAccept={() => {
+                    setNewItemDescription(
+                      pendingSuggestion('description')!.slice(0, 255),
+                    );
+                    settle('description');
+                  }}
+                />
+              )}
             </Grid>
             <Grid
               sx={{
@@ -873,6 +934,22 @@ export const MMUModalEdit = <
                 width: '100%',
               }}
             >
+              {metadataSuggestions.length > 0 && (
+                <Grid sx={{ width: '100%', mb: 1 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {t('assistant.metadataSuggestionsHelp')}
+                  </Typography>
+                  {metadataSuggestions.map((m) => (
+                    <AssistantSuggestion
+                      key={m.label}
+                      label={m.label}
+                      suggested={m.value}
+                      copyOnly
+                      onReject={() => settle(`metadata.${m.label}`)}
+                    />
+                  ))}
+                </Grid>
+              )}
               <MetadataForm
                 selectedMetadataData={selectedMetadataData}
                 item={item}

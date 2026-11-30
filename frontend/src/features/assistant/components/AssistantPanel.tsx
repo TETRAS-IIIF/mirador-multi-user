@@ -63,6 +63,8 @@ import { draftTags, draftText } from '../draftContent.ts';
 import { uncertainty } from '../uncertainty.ts';
 import { AssistantMarkdown } from './AssistantMarkdown.tsx';
 import { pickModel, saveModel, savedModel } from '../modelChoice.ts';
+import { ManifestProposalCard } from './ManifestProposalCard.tsx';
+import { stashManifestProposal } from '../manifestProposal.ts';
 import {
   activeWindow,
   clearRegionOverlay,
@@ -1008,52 +1010,26 @@ export function AssistantPanel({
                 );
               case 'manifest':
                 return (
-                  <Paper
+                  <ManifestProposalCard
                     key={index}
-                    variant="outlined"
-                    sx={{ p: 1 }}
-                    data-testid="manifest-diff"
-                  >
-                    <Typography variant="subtitle2">
-                      {t('assistant.manifestSuggestions')}
-                    </Typography>
-                    {item.diff.fields.map((f) => (
-                      <Box key={f.field} sx={{ mt: 1 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          {f.field}
-                        </Typography>
-                        {f.current !== null &&
-                          f.current !== undefined &&
-                          f.current !== '' && (
-                            <Typography
-                              variant="body2"
-                              sx={{ textDecoration: 'line-through' }}
-                            >
-                              {String(f.current)}
-                            </Typography>
-                          )}
-                        <Stack
-                          direction="row"
-                          sx={{ alignItems: 'center' }}
-                          spacing={1}
-                        >
-                          <Typography variant="body2" sx={{ flexGrow: 1 }}>
-                            {String(f.suggested)}
-                          </Typography>
-                          <Button
-                            size="small"
-                            onClick={() =>
-                              navigator.clipboard?.writeText(
-                                String(f.suggested),
-                              )
-                            }
-                          >
-                            {t('assistant.copy')}
-                          </Button>
-                        </Stack>
-                      </Box>
-                    ))}
-                  </Paper>
+                    diff={item.diff}
+                    action={
+                      item.diff.newCanvases?.length
+                        ? {
+                            label: t('assistant.reviewAndCreate'),
+                            onClick: () => {
+                              // The Manifests page opens in a new tab with
+                              // the proposal; this project stays open.
+                              stashManifestProposal(item.diff);
+                              window.open(
+                                `${window.location.origin}/app/my-projects`,
+                                '_blank',
+                              );
+                            },
+                          }
+                        : undefined
+                    }
+                  />
                 );
               case 'error':
                 return (
