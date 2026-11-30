@@ -44,9 +44,13 @@ export type manifestCreationDto = {
 export type MediaItem = {
   title: string;
   value: string;
+  /** Layer label, when the canvas has several layers. */
+  label?: string;
 };
 
 export type ManifestCanvases = {
+  label?: string;
+  /** One media, or several image layers; the first is the default layer. */
   media: MediaItem[];
 };
 

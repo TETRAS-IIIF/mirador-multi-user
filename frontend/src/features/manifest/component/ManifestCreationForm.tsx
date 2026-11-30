@@ -16,9 +16,13 @@ export interface MediaField {
   duration?: number;
   height?: number;
   width?: number;
+  /** Layer label, used when the canvas has several layers. */
+  label?: string;
 }
 
 export interface IIIFCanvases {
+  label?: string;
+  /** One media, or several image layers; the first is the default layer. */
   media: MediaField[];
 }
 
