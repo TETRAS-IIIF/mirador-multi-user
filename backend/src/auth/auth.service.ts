@@ -15,17 +15,49 @@ import * as bcrypt from 'bcrypt';
 import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
-import { allowedOidcRedirectUris, PASSWORD_MINIMUM_LENGTH } from './utils';
+import {
+  allowedOidcRedirectUris,
+  defaultOidcRedirectUri,
+  PASSWORD_MINIMUM_LENGTH,
+} from './utils';
 import { Language } from '../utils/email/utils';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
-import { Issuer, TokenSet, UserinfoResponse } from 'openid-client';
+import {
+  BaseClient,
+  errors,
+  generators,
+  Issuer,
+  TokenSet,
+  UserinfoResponse,
+} from 'openid-client';
+import { OIDC_LOGIN_REQUIRED, OidcLoginChecks } from './oidc-login-cookie';
 import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 
+/** Authorization response parameters forwarded by the frontend callback page. */
+export interface OidcCallbackParams {
+  code: string;
+  state?: string;
+  iss?: string;
+  redirectUri?: string;
+}
+
+export const OIDC_LOGIN_SCOPE = 'openid email profile';
+
+/** 401 answered when the frontend should start a new login from MMU. */
+function oidcLoginRequired(message: string): UnauthorizedException {
+  return new UnauthorizedException({
+    statusCode: 401,
+    message,
+    error: OIDC_LOGIN_REQUIRED,
+  });
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new CustomLogger();
+  private issuerCache: { url: string; issuer: Promise<Issuer> } | null = null;
 
   constructor(
     private readonly usersService: UsersService,
@@ -284,51 +316,148 @@ export class AuthService {
   }
 
   /**
-   * Exchanges an OIDC authorization code for an MMU access token.
+   * Discovers the provider once per issuer URL. A failed discovery is not
+   * cached, so the next login tries again.
+   */
+  private discoverIssuer(): Promise<Issuer> {
+    const url = process.env.OIDC_ISSUER;
+    if (this.issuerCache?.url !== url) {
+      const issuer = Issuer.discover(url).catch((error) => {
+        if (this.issuerCache?.issuer === issuer) this.issuerCache = null;
+        throw error;
+      });
+      this.issuerCache = { url, issuer };
+    }
+    return this.issuerCache.issuer;
+  }
+
+  private async oidcClient(redirectUri: string): Promise<BaseClient> {
+    const issuer = await this.discoverIssuer();
+    return new issuer.Client({
+      client_id: process.env.OIDC_CLIENT_ID,
+      client_secret: process.env.OIDC_CLIENT_SECRET,
+      redirect_uris: [redirectUri],
+      response_types: ['code'],
+    });
+  }
+
+  /**
+   * Starts an OIDC login: authorization code flow with PKCE (S256), `state`
+   * and `nonce`. The returned checks must stay in the browser (httpOnly
+   * cookie) until the code exchange.
    *
    * - 404 when OIDC login is disabled or not configured.
-   * - 400 when `redirectUri` is not one of `allowedOidcRedirectUris()`.
-   * - 401 when the provider refuses the code or returns no email.
+   * - 400 when `redirectUri` is given and not in `allowedOidcRedirectUris()`.
+   */
+  async buildOidcLoginRequest(
+    redirectUri?: string,
+  ): Promise<{ url: string; checks: OidcLoginChecks }> {
+    if (!(await this.isOidcEnabled())) {
+      throw new NotFoundException();
+    }
+    const allowed = allowedOidcRedirectUris();
+    const redirect_uri = redirectUri || defaultOidcRedirectUri();
+    if (!redirect_uri || !allowed.includes(redirect_uri)) {
+      throw new BadRequestException('redirect_uri is not allowed');
+    }
+    const client = await this.oidcClient(redirect_uri);
+    const checks: OidcLoginChecks = {
+      state: generators.state(),
+      nonce: generators.nonce(),
+      code_verifier: generators.codeVerifier(),
+      redirect_uri,
+    };
+    const url = client.authorizationUrl({
+      scope: OIDC_LOGIN_SCOPE,
+      redirect_uri,
+      response_type: 'code',
+      state: checks.state,
+      nonce: checks.nonce,
+      code_challenge: generators.codeChallenge(checks.code_verifier),
+      code_challenge_method: 'S256',
+    });
+    return { url, checks };
+  }
+
+  /**
+   * Exchanges an OIDC authorization code for an MMU access token.
+   *
+   * `checks` are the values stored in the login cookie by
+   * `buildOidcLoginRequest`; the code is exchanged with the redirect URI and
+   * PKCE verifier of that login, after openid-client checked `state` and
+   * `iss`, and the ID token's signature and `nonce`.
+   *
+   * - 404 when OIDC login is disabled or not configured.
+   * - 400 when `redirectUri` is given and is not one of
+   *   `allowedOidcRedirectUris()`.
+   * - 401 `login_required` when no login was started from this browser (no
+   *   cookie: e.g. a login started by the authorization app), when the
+   *   state, issuer or nonce do not match, or when the provider refuses the
+   *   code. The frontend then starts a new login once.
+   * - 401 when the provider returns no email.
    * - 403 when the email matches an existing password account but the
    *   provider does not say the email is verified (`email_verified`).
    *   Accounts created by OIDC login, and new accounts, are not affected.
    */
-  async exchangeOidcCode(code: string, redirectUri: string): Promise<string> {
+  async exchangeOidcCode(
+    response: OidcCallbackParams,
+    checks: OidcLoginChecks | null,
+  ): Promise<string> {
     if (!(await this.isOidcEnabled())) {
       throw new NotFoundException();
     }
+    const { code, state, iss, redirectUri } = response ?? ({} as never);
     if (typeof code !== 'string' || code.length === 0) {
       throw new BadRequestException('code is required');
     }
     if (
-      typeof redirectUri !== 'string' ||
-      !allowedOidcRedirectUris().includes(redirectUri)
+      redirectUri !== undefined &&
+      (typeof redirectUri !== 'string' ||
+        !allowedOidcRedirectUris().includes(redirectUri))
     ) {
       throw new BadRequestException('redirectUri is not allowed');
     }
+    if (!checks) {
+      // No login started by MMU in this browser (expired, cookies blocked, or
+      // a login started elsewhere): the code is not used.
+      throw oidcLoginRequired('No pending login. Please log in again.');
+    }
 
     try {
-      const issuer = await Issuer.discover(process.env.OIDC_ISSUER);
-      const client = new issuer.Client({
-        client_id: process.env.OIDC_CLIENT_ID,
-        client_secret: process.env.OIDC_CLIENT_SECRET,
-        redirect_uris: [redirectUri],
-        response_types: ['code'],
-      });
-
-      const params = {
-        code,
-        iss: process.env.OIDC_ISSUER,
-      };
+      const client = await this.oidcClient(checks.redirect_uri);
 
       let tokenSet: TokenSet;
       let userinfo: UserinfoResponse;
       try {
-        tokenSet = await client.callback(redirectUri, params);
+        tokenSet = await client.callback(
+          checks.redirect_uri,
+          {
+            code,
+            state: typeof state === 'string' ? state : undefined,
+            // Keycloak sends `iss` (RFC 9207) and advertises it, and then
+            // openid-client requires it. Fall back to the discovered issuer
+            // when the callback page did not forward it.
+            iss: typeof iss === 'string' ? iss : client.issuer.metadata.issuer,
+          },
+          {
+            state: checks.state,
+            nonce: checks.nonce,
+            code_verifier: checks.code_verifier,
+            response_type: 'code',
+          },
+        );
         userinfo = await client.userinfo(tokenSet.access_token);
       } catch (error) {
-        this.logger.warn(`OIDC code exchange refused: ${error.message}`);
-        throw new UnauthorizedException('OpenID Connect login failed');
+        if (
+          error instanceof errors.RPError ||
+          error instanceof errors.OPError
+        ) {
+          this.logger.warn(`OIDC code exchange refused: ${error.message}`);
+          throw oidcLoginRequired(
+            'OpenID Connect login could not be verified. Please log in again.',
+          );
+        }
+        throw error;
       }
 
       if (typeof userinfo.email !== 'string' || !userinfo.email) {
@@ -402,7 +531,7 @@ export class AuthService {
           timestamp: new Date().toISOString(),
           url: '',
           user: { email: '', id: 0, name: '' },
-          message: `an error occured while creating or login user with openIdConnect protocol with OIDC_CLIENT_ID : ${process.env.OIDC_CLIENT_ID}, redirectUri : ${redirectUri}
+          message: `an error occured while creating or login user with openIdConnect protocol with OIDC_CLIENT_ID : ${process.env.OIDC_CLIENT_ID}, redirectUri : ${checks.redirect_uri}
 , error : ${error}`,
         })
         .catch((mailError) =>
