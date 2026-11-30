@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import {
   Controller,
   Get,
+  Global,
   INestApplication,
   Module,
   UseGuards,
@@ -20,6 +21,7 @@ import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-us
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SubscriptionCheckModule } from '../src/subscription-check/subscription-check.module';
 import { AuthGuard } from '../src/auth/auth.guard';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 // A feature module that does not import SubscriptionCheckModule itself, like
 // every other module of the app: its guard must still run the check.
@@ -33,6 +35,16 @@ class ProtectedController {
 }
 @Module({ controllers: [ProtectedController] })
 class ProtectedModule {}
+
+// Token revocation has its own e2e suite (real database): accept every token.
+@Global()
+@Module({
+  providers: [
+    { provide: TokenVersionService, useValue: { checkToken: async () => {} } },
+  ],
+  exports: [TokenVersionService],
+})
+class AcceptingTokenVersionModule {}
 
 /**
  * Optional subscription check, end to end over HTTP: real controller, guard,
@@ -127,6 +139,7 @@ describe('subscription check (e2e)', () => {
       imports: [
         JwtModule.register({ global: true, secret: SECRET }),
         SubscriptionCheckModule,
+        AcceptingTokenVersionModule,
         ProtectedModule,
       ],
       controllers: [AuthController],

@@ -63,4 +63,8 @@ export class User {
 
   @Column({ nullable: true })
   termsValidatedAt: Date;
+
+  /** Raised to revoke every login token issued so far (`tv` claim). */
+  @Column({ type: 'int', default: 0 })
+  tokenVersion: number;
 }

@@ -2,10 +2,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './auth.guard';
+import { TokenVersionService } from '../token-version/token-version.service';
 
 describe('AuthController', () => {
   let controller: AuthController;
   let service: jest.Mocked<AuthService>;
+  const tokenVersions = { revoke: jest.fn() };
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<AuthService>> = {
@@ -14,6 +16,7 @@ describe('AuthController', () => {
       forgotPassword: jest.fn(),
       resetPassword: jest.fn(),
       exchangeOidcCode: jest.fn(),
+      gettingOidcDisconnectUrl: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -23,6 +26,7 @@ describe('AuthController', () => {
           provide: AuthService,
           useValue: serviceMock,
         },
+        { provide: TokenVersionService, useValue: tokenVersions },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -95,5 +99,15 @@ describe('AuthController', () => {
       'http://redirect',
     );
     expect(result).toEqual({ access_token: 'jwt-token' });
+  });
+
+  it('logoutEverywhere() revokes the tokens of req.user.sub', async () => {
+    service.gettingOidcDisconnectUrl.mockResolvedValue({
+      url: 'https://idp/out',
+    });
+    await expect(
+      controller.logoutEverywhere({ user: { sub: 4 } }),
+    ).resolves.toEqual({ url: 'https://idp/out' });
+    expect(tokenVersions.revoke).toHaveBeenCalledWith(4);
   });
 });

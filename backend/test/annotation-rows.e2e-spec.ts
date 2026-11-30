@@ -15,6 +15,7 @@ import { AnnotationPageController } from '../src/BaseEntities/annotation-page/an
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
 import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
 import { GroupProjectRights } from '../src/enum/rights';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Annotation rows against a real MariaDB. Needs a throwaway database:
@@ -137,6 +138,11 @@ describeDb('annotation rows (e2e, real DB)', () => {
         AnnotationPageController,
       ],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: { checkToken: async () => {} },
+        },
         AnnotationService,
         AnnotationPageService,
         {

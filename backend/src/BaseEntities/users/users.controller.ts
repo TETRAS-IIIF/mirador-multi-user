@@ -11,11 +11,15 @@ import { UsersService } from './users.service';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/auth.guard';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { JwtService } from '@nestjs/jwt';
 
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   @ApiOperation({ summary: 'Update users credentials' })
   @ApiOkResponse({
@@ -26,8 +30,25 @@ export class UsersController {
   @UseGuards(AuthGuard)
   @Patch('update')
   @UsePipes(new ValidationPipe({ transform: true }))
-  updateUser(@Body() updateUserDto: UpdateUserDto, @Req() request) {
-    return this.usersService.updateUser(request.user.sub, updateUserDto);
+  async updateUser(@Body() updateUserDto: UpdateUserDto, @Req() request) {
+    const result = await this.usersService.updateUser(
+      request.user.sub,
+      updateUserDto,
+    );
+    // A password or email change revokes every token of the user: give this
+    // session a new one so that only the other sessions are logged out.
+    const user = await this.usersService.findOne(request.user.sub);
+    if (user && user.tokenVersion !== (request.user.tv ?? 0)) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { iat, exp, ...claims } = request.user;
+      if (typeof claims.email === 'string') claims.email = user.mail;
+      const access_token = await this.jwtService.signAsync({
+        ...claims,
+        tv: user.tokenVersion,
+      });
+      return { ...result, access_token };
+    }
+    return result;
   }
 
   @UseGuards(AuthGuard)

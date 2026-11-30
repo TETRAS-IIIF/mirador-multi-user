@@ -16,6 +16,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcrypt';
 import { Language } from '../../utils/email/utils';
 import { PASSWORD_MINIMUM_LENGTH } from '../../auth/utils';
+import { TokenVersionService } from '../../token-version/token-version.service';
 
 @Injectable()
 export class UsersService {
@@ -23,6 +24,7 @@ export class UsersService {
 
   constructor(
     @InjectRepository(User) private readonly userRepository: Repository<User>,
+    private readonly tokenVersions: TokenVersionService,
   ) {}
 
   async updateUser(userId: number, updateUserDto: UpdateUserDto) {
@@ -50,7 +52,12 @@ export class UsersService {
         const hashedUpdatedPassword = await bcrypt.hash(newPassword, salt);
         dto = { ...dto, password: hashedUpdatedPassword };
       }
-      return await this.userRepository.update(userId, dto);
+      const result = await this.userRepository.update(userId, dto);
+      // A new password or email revokes the tokens issued before.
+      if (dto.password || (dto.mail && dto.mail !== userToUpdate?.mail)) {
+        await this.tokenVersions.revoke(userId);
+      }
+      return result;
     } catch (error) {
       this.logger.error(error.message, error.stack);
 
@@ -176,7 +183,9 @@ export class UsersService {
 
   async deleteUser(userId: number) {
     try {
-      return await this.userRepository.delete(userId);
+      const result = await this.userRepository.delete(userId);
+      this.tokenVersions.forget(userId);
+      return result;
     } catch (error) {
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(

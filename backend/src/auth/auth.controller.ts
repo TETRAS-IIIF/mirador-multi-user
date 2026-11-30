@@ -12,11 +12,15 @@ import { AuthService } from './auth.service';
 import { loginDto } from './dto/login.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from './auth.guard';
+import { TokenVersionService } from '../token-version/token-version.service';
 
 @ApiBearerAuth()
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly tokenVersions: TokenVersionService,
+  ) {}
 
   @ApiOperation({ summary: 'Login with your credentials' })
   @HttpCode(HttpStatus.OK)
@@ -57,6 +61,20 @@ export class AuthController {
   @HttpCode(200)
   getLogoutUrl() {
     return this.authService.gettingOidcDisconnectUrl();
+  }
+
+  @ApiOperation({
+    summary:
+      'log out everywhere: revoke every token of the user, this one included',
+  })
+  @Post('/logout-all')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  async logoutEverywhere(@Request() req) {
+    await this.tokenVersions.revoke(req.user.sub);
+    // Also end the OpenID Connect session when that login is enabled.
+    const oidc = await this.authService.gettingOidcDisconnectUrl();
+    return { url: oidc ? oidc.url : null };
   }
 
   @Post('openid-exchange')

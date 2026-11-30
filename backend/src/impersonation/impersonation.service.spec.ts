@@ -272,6 +272,7 @@ describe('ImpersonationService', () => {
         sub: 2,
         user: 'John Doe',
         isEmailConfirmed: true,
+        tv: 0,
       });
     });
 

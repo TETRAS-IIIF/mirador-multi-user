@@ -60,6 +60,7 @@ export class AuthService {
           user: user.name,
           isEmailConfirmed: user.isEmailConfirmed,
           termsValidatedAt: user.termsValidatedAt,
+          tv: user.tokenVersion ?? 0,
         };
 
         return {
@@ -91,6 +92,7 @@ export class AuthService {
         user: user.name,
         isEmailConfirmed: user.isEmailConfirmed,
         termsValidatedAt: user.termsValidatedAt,
+        tv: user.tokenVersion ?? 0,
         ...subscriptionClaims,
       };
       const BUSINESS_ALERT_ACTIVATED = await this.settingsService.get(
@@ -318,6 +320,7 @@ export class AuthService {
         email: user.mail,
         isEmailConfirmed: user.isEmailConfirmed,
         termsValidatedAt: user.termsValidatedAt,
+        tv: user.tokenVersion ?? 0,
         ...subscriptionClaims,
       });
     } catch (error) {

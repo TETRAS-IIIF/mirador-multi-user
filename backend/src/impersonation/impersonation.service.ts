@@ -121,6 +121,7 @@ export class ImpersonationService {
         sub: user.id,
         user: user.name,
         isEmailConfirmed: user.isEmailConfirmed,
+        tv: user.tokenVersion ?? 0,
       };
 
       return {

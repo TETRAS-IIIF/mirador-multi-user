@@ -31,6 +31,7 @@ import { SnapshotModule } from './BaseEntities/snapshot/snapshot.module';
 import { SettingsModule } from './BaseEntities/setting/setting.module';
 import { DatabaseModule } from './BaseEntities/database/database.module';
 import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
+import { TokenVersionModule } from './token-version/token-version.module';
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { SubscriptionCheckModule } from './subscription-check/subscription-check
     SettingsModule,
     DatabaseModule,
     SubscriptionCheckModule,
+    TokenVersionModule,
   ],
   controllers: [AppController],
   providers: [
