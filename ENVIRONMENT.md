@@ -145,6 +145,28 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 
 ---
 
+### Subscription check (optional)
+
+Off by default: leave `SUBSCRIPTION_CHECK_URL` empty and every user logs in as before. When it is set, MMU asks an external service whether the user has an active subscription before issuing a login token, for example the authorization app (Stripe paywall) with its internal API enabled (`INTERNAL_API_TOKEN` on that side). Read by the backend at runtime: restart the backend after changing them, no frontend rebuild.
+
+| Key | Description | Default |
+|---|---:|---|
+| `SUBSCRIPTION_CHECK_URL` | Base URL of the service, reachable from the backend container. MMU calls `GET <url>/internal/subscription-status?email=<user email>` and expects `{"active": true\|false, ...}`. Empty: check off | empty |
+| `SUBSCRIPTION_CHECK_TOKEN` | Shared secret sent in the `X-Internal-Token` header; same value as `INTERNAL_API_TOKEN` in the authorization app (secret — do NOT commit) | empty |
+| `SUBSCRIPTION_CHECK_FAIL_OPEN` | What to do when the service cannot be reached (network error, timeout of 5 s, error status, unexpected answer) and no answer is known for the user from the last 24 h. `false`: refuse the login (503, "try again later"). `true`: let the user in and log a warning | `false` |
+| `SUBSCRIPTION_CHECK_CACHE_SECONDS` | How long an answer is reused for API requests (see below) | `300` |
+| `SUBSCRIPTION_PORTAL_URL` | Page where users subscribe or manage their subscription. Shown as a link when login is refused. Empty: message without link | empty |
+
+How it works:
+
+- **Who is checked**: every non-admin user, whatever the login method (OpenID Connect or email/password). Administrators are never checked, nor is a session opened by an administrator through impersonation. The lookup is by email: the user's MMU email must be the one known to the subscription service.
+- **At login** the service is always asked (no cache), so a user who just subscribed gets in at once. Refused logins answer `403` with `code: "SUBSCRIPTION_REQUIRED"` and `subscriptionUrl`; the login page and the OpenID Connect callback show the message and the link. No MMU account is created for a refused first OpenID Connect login.
+- **During a session**: login tokens last 24 h, so tokens issued while the check is on carry a `subscriptionCheck` claim and each authenticated API request checks it again, using the cached answer. A subscription that ends is therefore enforced within `SUBSCRIPTION_CHECK_CACHE_SECONDS`. The cache is in memory (per backend process, emptied on restart).
+- **Service down**: the last answer known for the user (less than 24 h old) is reused. Only users without one fall under `SUBSCRIPTION_CHECK_FAIL_OPEN`. Trade-off: `false` (default) never lets an unpaid user in but blocks logins and new sessions while the service is down; `true` keeps MMU usable during an outage at the cost of free access for that time.
+- Turning the check on does not affect tokens issued before (they expire within 24 h); turning it off lifts it at once.
+
+---
+
 ### Database
 
 | Key | Description | Default / Example |
