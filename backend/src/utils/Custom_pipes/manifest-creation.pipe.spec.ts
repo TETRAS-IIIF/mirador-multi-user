@@ -1,4 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import * as sharp from 'sharp';
 import { of } from 'rxjs';
 import {
   buildCanvas,
@@ -93,10 +97,29 @@ describe('MediaInterceptor', () => {
     arrayBuffer: async () => new ArrayBuffer(8),
   }));
 
+  // MMU's files are read from ./upload (UPLOAD_FOLDER), never fetched.
+  const cwd = process.cwd();
+  beforeAll(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'mmu-upload-'));
+    for (const file of [
+      'h/vis.jpg',
+      'h/ir.jpg',
+      'h/2.jpg',
+      'h/a.jpg',
+      'h1/scan.tif',
+    ]) {
+      mkdirSync(join(dir, 'upload', file, '..'), { recursive: true });
+      writeFileSync(join(dir, 'upload', file), 'image');
+    }
+    process.chdir(dir);
+  });
+  afterAll(() => process.chdir(cwd));
+
   beforeEach(() => {
     process.env.CADDY_URL = 'http://caddy';
     global.fetch = fetchMock as unknown as typeof fetch;
     fetchMock.mockClear();
+    (sharp as unknown as jest.Mock).mockClear();
   });
 
   const run = async (body: any) => {
@@ -133,17 +156,20 @@ describe('MediaInterceptor', () => {
     expect(second.label).toEqual({ en: ['Image Item'] });
     expect(second.items[0].items[0].body.type).toBe('Image');
     expect(utils.isImage).toHaveBeenCalledTimes(3);
+    // Sizes read from the upload folder, nothing downloaded.
+    expect(sharp).toHaveBeenCalledTimes(3);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('rewrites localhost media URLs to caddy only for fetching', async () => {
+  it('reads localhost media from the upload folder, keeps their URL', async () => {
     const manifest = await run({
       title: 'Local',
       manifestThumbnail: '',
       manifestMedias: [{ media: [{ value: 'http://localhost:9000/h/a.jpg' }] }],
     });
-    expect(fetchMock).toHaveBeenCalledWith('http://caddy/h/a.jpg', {
-      method: 'GET',
-    });
+    expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h/a.jpg');
+    expect(sharp).toHaveBeenCalledWith(Buffer.from('image'));
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(manifest.items[0].items[0].items[0].body.id).toBe(
       'http://localhost:9000/h/a.jpg',
     );
@@ -192,7 +218,7 @@ describe('MediaInterceptor', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('reads MMU files through the internal file server', async () => {
+  it('reads public file-server URLs from the upload folder', async () => {
     process.env.CADDY_URL = 'https://files.example.org';
     await run({
       title: 'Hosted',
@@ -202,9 +228,23 @@ describe('MediaInterceptor', () => {
       ],
     });
     expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h1/scan.tif');
-    expect(fetchMock).toHaveBeenCalledWith('http://caddy/h1/scan.tif', {
-      method: 'GET',
-    });
+    expect(sharp).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses MMU paths leaving the upload folder', async () => {
+    await expect(
+      run({
+        title: 'Escape',
+        manifestThumbnail: '',
+        manifestMedias: [
+          {
+            media: [{ value: 'http://localhost:9000/h/..%2F..%2Fsecret.jpg' }],
+          },
+        ],
+      }),
+    ).rejects.toThrow(/Invalid media path/);
+    expect(sharp).not.toHaveBeenCalled();
   });
 
   it('requires a title', async () => {
