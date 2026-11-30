@@ -59,7 +59,7 @@ These variables control how the project is launched and what ports are used in l
 | `LOG_LEVEL` | 0=ERROR, 1=WARN, 2=DEBUG, 3=LOG, 4=VERBOSE | `2` (dev), `0` (prod) |
 | `MAX_API_PAYLOAD_SIZE` | Max JSON payload size (in MB) | `50` |
 | `SALT` | Bcrypt salt rounds for password hashing | `10` |
-| `MAX_UPLOAD_SIZE` | Max file upload size (in MB) | `5` |
+| `MAX_UPLOAD_SIZE` | Max file upload size (in MB), default of the admin setting of the same name. Enforced while the file is received (413 above it), for media and manifest uploads | `5` |
 | `ALLOW_CREATE_USER` | Enable/disable account creation | `true` |
 | `ALLOW_YOUTUBE_MEDIA` | Allow adding YouTube videos as media | `true` |
 | `ALLOW_PEERTUBE_MEDIA` | Allow adding PeerTube videos as media | `true` |
@@ -164,8 +164,10 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 |---|---:|---|
 | `HTTP_FOLDER` | Path to public files served by Caddy | `./backend/upload` (dev), `./upload` (prod sample) |
 | `LOG_FOLDER` | Path to Caddy logs | `./logs` |
-| `CORS_ALLOWED_HOSTS` | Whitelisted origins for static file access | `*` (accept all) |
+| `CORS_ALLOWED_HOSTS` | `Access-Control-Allow-Origin` sent with every uploaded file and manifest. Keep `*` if manifests and images must load in external IIIF viewers; set one origin (the frontend URL) to restrict it | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
+
+Uploaded files and manifests are public: anyone with the URL can read them. `caddy/Caddyfile` sends `X-Content-Type-Options: nosniff` on every file, and `Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox` on every type except raster images, JSON and PDF: an uploaded HTML, SVG or XML file runs in an opaque origin, with no access to the Caddy host or the page that embeds it.
 
 ---
 

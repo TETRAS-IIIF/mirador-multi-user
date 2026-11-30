@@ -44,17 +44,18 @@ jest.mock('fs', () => {
   return {
     ...actualFs,
     mkdirSync: jest.fn(),
+    renameSync: jest.fn(),
   };
 });
 
 import { Test, TestingModule } from '@nestjs/testing';
+import * as fs from 'fs';
 import { BadRequestException } from '@nestjs/common';
 
 import { LinkMediaGroupController } from './link-media-group.controller';
 import { LinkMediaGroupService } from './link-media-group.service';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { AuthGuard } from '../../auth/auth.guard';
-import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { UpdateMediaDto } from '../../BaseEntities/media/dto/update-media.dto';
 import { UpdateMediaGroupRelationDto } from './dto/updateMediaGroupRelationDto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
@@ -63,7 +64,6 @@ import { ActionType } from '../../enum/actions';
 describe('LinkMediaGroupController', () => {
   let controller: LinkMediaGroupController;
   let service: jest.Mocked<LinkMediaGroupService>;
-  let settingsService: jest.Mocked<SettingsService>;
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<LinkMediaGroupService>> = {
@@ -106,9 +106,6 @@ describe('LinkMediaGroupController', () => {
     service = module.get(
       LinkMediaGroupService,
     ) as jest.Mocked<LinkMediaGroupService>;
-    settingsService = module.get(
-      SettingsService,
-    ) as jest.Mocked<SettingsService>;
 
     // Default: checkPolicies just executes the callback and returns its result
     service.checkPolicies.mockImplementation(
@@ -120,28 +117,18 @@ describe('LinkMediaGroupController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('uploadSingleFile() rejects when file size > MAX_UPLOAD_SIZE', async () => {
-    // 1 MB limit
-    settingsService.get.mockResolvedValue('1');
-
-    const file = { size: 2 * 1024 * 1024, originalname: 'big.png' } as any;
-    const body = {
-      user_group: JSON.stringify({ id: 1 }),
-      description: 'desc',
-      idCreator: 123,
-    } as any;
-    const req = { generatedHash: 'hash', fileType: 'image' } as any;
+  // The type and size of the file are checked before the handler runs, by
+  // the multer interceptor (see test/media-upload.e2e-spec.ts).
+  it('uploadSingleFile() rejects a request without a file', async () => {
+    const body = { user_group: JSON.stringify({ id: 1 }) } as any;
 
     await expect(
-      controller.uploadSingleFile(file, body, req),
+      controller.uploadSingleFile(undefined, body, {} as any),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(service.createMedia).not.toHaveBeenCalled();
   });
 
-  it('uploadSingleFile() creates media when file size <= MAX_UPLOAD_SIZE', async () => {
-    // 1 MB limit
-    settingsService.get.mockResolvedValue('1');
-
+  it('uploadSingleFile() creates the media from the stored file', async () => {
     const file = {
       size: 512 * 1024,
       originalname: 'image.png',
@@ -159,9 +146,6 @@ describe('LinkMediaGroupController', () => {
 
     const result = await controller.uploadSingleFile(file, body, req);
 
-    expect(settingsService.get).toHaveBeenCalledWith(
-      SettingKeys.MAX_UPLOAD_SIZE,
-    );
     expect(service.createMedia).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'image.png',
@@ -174,22 +158,25 @@ describe('LinkMediaGroupController', () => {
     expect(result).toBe(created);
   });
 
-  it('reuploadFile() throws when size > MAX_UPLOAD_SIZE', async () => {
-    settingsService.get.mockResolvedValue('1'); // 1 MB
-
-    const file = { size: 2 * 1024 * 1024 } as any;
-
-    await expect(controller.reuploadFile(file)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+  it('reuploadFile() rejects a request without a file', async () => {
+    await expect(
+      controller.reuploadFile(undefined, {} as any),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('reuploadFile() resolves when size <= MAX_UPLOAD_SIZE', async () => {
-    settingsService.get.mockResolvedValue('1'); // 1 MB
+  it('reuploadFile() swaps the uploaded file in place of the current one', async () => {
+    const file = {
+      path: 'upload/abc/page.html.1234.part',
+      destination: 'upload/abc',
+    } as any;
 
-    const file = { size: 512 * 1024 } as any;
-
-    await expect(controller.reuploadFile(file)).resolves.toBeUndefined();
+    await expect(
+      controller.reuploadFile(file, { reuploadFileName: 'page.html' } as any),
+    ).resolves.toBeUndefined();
+    expect(fs.renameSync).toHaveBeenCalledWith(
+      'upload/abc/page.html.1234.part',
+      'upload/abc/page.html',
+    );
   });
 
   it('getUserMedias() forwards user.sub to service', async () => {
