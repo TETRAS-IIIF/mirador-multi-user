@@ -270,8 +270,6 @@ export class AuthService {
             userinfo.locale === Language.FRENCH
               ? Language.FRENCH
               : Language.ENGLISH,
-          Projects: null,
-          isEmailConfirmed: true,
           oidcCreation: true,
         });
       }
