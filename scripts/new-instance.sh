@@ -112,6 +112,7 @@ declare -A values=(
   [JWT_EMAIL_VERIFICATION_TOKEN_SECRET]="$(secret 32)"
   [SESSION_SECRET]="$(secret 32)"
   [DB_PASS]="$(secret 24)"
+  [DB_ROOT_PASSWORD]="$(secret 24)"
 )
 
 # Copies the sample, replacing the value of each key above; keys the sample
