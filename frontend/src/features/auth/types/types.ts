@@ -41,17 +41,27 @@ export type LoginFormData = {
   password: string;
 };
 
-export const UserSchema: ZodType<RegisterFormData> = z
+// Zod 4 replaced required_error / invalid_type_error with a single error
+// function, which also receives the issues of chained checks (.email(), ...).
+// Only override the type issue so those checks keep their own message.
+const typeErrorMessage = (
+  issue: { code?: string; input?: unknown },
+  requiredMessage: string,
+  typeMessage: string,
+) => {
+  if (issue.code !== 'invalid_type') return undefined;
+  return issue.input === undefined ? requiredMessage : typeMessage;
+};
+
+export const UserSchema: ZodType<RegisterFormData, RegisterFormData> = z
   .object({
     mail: z
       .string({
-        required_error: 'email is required',
-        invalid_type_error: 'Email must be a string',
+        error: (issue) => typeErrorMessage(issue, 'email is required', 'Email must be a string'),
       })
       .email(),
     name: z.string({
-      required_error: 'Name is required',
-      invalid_type_error: 'Name must be a string',
+      error: (issue) => typeErrorMessage(issue, 'Name is required', 'Name must be a string'),
     }),
     password: z
       .string()
@@ -63,11 +73,10 @@ export const UserSchema: ZodType<RegisterFormData> = z
     path: ['confirmPassword'],
   });
 
-export const LoginSchema: ZodType<LoginFormData> = z.object({
+export const LoginSchema: ZodType<LoginFormData, LoginFormData> = z.object({
   mail: z
     .string({
-      required_error: 'email is required',
-      invalid_type_error: 'Email must be a string',
+      error: (issue) => typeErrorMessage(issue, 'email is required', 'Email must be a string'),
     })
     .email(),
   password: z.string(),
