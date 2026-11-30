@@ -107,12 +107,20 @@ export const ProfileUpdateForm = () => {
     e.preventDefault();
     if (validateForm()) {
       updateUserMutation.mutate(formValues, {
-        onSuccess: () => {
-          toast.success(t('userSuccessfullyUpdated'));
+        onSuccess: (data) => {
+          toast.success(
+            t(
+              data?.mailConfirmationRequired
+                ? 'userUpdatedConfirmNewMail'
+                : 'userSuccessfullyUpdated',
+            ),
+          );
         },
         onError: (error: any) => {
           if (error?.status === 409) {
             toast.error(t('usernameAlreadyTaken'));
+          } else if (error?.status === 401) {
+            toast.error(t('oldPasswordIncorrect'));
           } else {
             toast.error(t('toastErrorUpdateUser'));
           }

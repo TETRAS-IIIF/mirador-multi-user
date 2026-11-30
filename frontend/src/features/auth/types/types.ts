@@ -20,8 +20,14 @@ export type User = {
 export type UpdateUserDto = {
   mail?: string;
   name?: string;
-  password?: string;
+  oldPassword?: string;
   newPassword?: string;
+  confirmPassword?: string;
+};
+
+export type UpdateUserResponse = {
+  updated: boolean;
+  mailConfirmationRequired: boolean;
 };
 
 export type UserResponse = {
