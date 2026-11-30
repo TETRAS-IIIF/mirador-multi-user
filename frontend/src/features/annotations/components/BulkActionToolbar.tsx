@@ -10,6 +10,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
+import LocalOfferIcon from '@mui/icons-material/LocalOffer';
 import { useTranslation } from 'react-i18next';
 
 interface BulkActionToolbarProps {
@@ -21,6 +22,9 @@ interface BulkActionToolbarProps {
   onDelete: () => void;
   onAccept?: () => void;
   onReject?: () => void;
+  /** Editable annotations in the selection, for the tags dialog. */
+  editableCount?: number;
+  onTags?: () => void;
 }
 
 export const BulkActionToolbar = ({
@@ -31,6 +35,8 @@ export const BulkActionToolbar = ({
   onDelete,
   onAccept,
   onReject,
+  editableCount = 0,
+  onTags,
 }: BulkActionToolbarProps) => {
   const { t } = useTranslation();
 
@@ -73,6 +79,16 @@ export const BulkActionToolbar = ({
             onClick={onReject}
           >
             {t('annotations.review.rejectCount', { count: draftCount })}
+          </Button>
+        )}
+        {editableCount > 0 && onTags && (
+          <Button
+            size="small"
+            startIcon={<LocalOfferIcon />}
+            disabled={busy}
+            onClick={onTags}
+          >
+            {t('annotations.tagEdit.bulkButton', { count: editableCount })}
           </Button>
         )}
         <Tooltip title={t('annotations.downloadSelected')}>

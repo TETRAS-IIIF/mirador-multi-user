@@ -1,11 +1,12 @@
 import {
+  Box,
   Checkbox,
-  Chip,
   IconButton,
   Link,
   TableCell,
   TableRow,
   Tooltip,
+  Typography,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
@@ -17,6 +18,7 @@ import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { Annotation } from '../types.ts';
 import { AnnotationOriginCell } from './AnnotationOriginCell';
+import { canvasFallbackName, CanvasNames } from '../regionPreview';
 import {
   formatAnnotationDate,
   getAnnotationCanvasId,
@@ -32,12 +34,19 @@ interface AnnotationTableRowProps {
   isSelected: boolean;
   searchQuery: string;
   onToggleSelect: (id: string) => void;
-  onProjectClick: (projectId: string | number, canvasId?: string) => void;
+  /** Opens the project; with an annotation, on that annotation. */
+  onProjectClick: (
+    projectId: string | number,
+    canvasId?: string,
+    annotation?: Annotation,
+  ) => void;
   onEdit: (id: string, anno: Annotation) => void;
   /** Drafts only: publish it / delete it. */
   onAccept?: (anno: Annotation) => void;
   onReject?: (anno: Annotation) => void;
   actionsDisabled?: boolean;
+  /** Labels of the canvas and its manifest, when known. */
+  canvasNames?: CanvasNames;
   /** Shown in the side panel. */
   focused?: boolean;
   /** Click on the row: show it in the side panel (else: toggle selection). */
@@ -57,6 +66,7 @@ export const AnnotationTableRow = ({
   onAccept,
   onReject,
   actionsDisabled = false,
+  canvasNames,
   focused = false,
   onFocusRow,
 }: AnnotationTableRowProps) => {
@@ -91,43 +101,6 @@ export const AnnotationTableRow = ({
         />
       </TableCell>
       <TableCell>
-        <Link
-          component="button"
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onProjectClick(anno.projectId);
-          }}
-          sx={{
-            textAlign: 'left',
-            cursor: 'pointer',
-            background: 'none',
-            border: 'none',
-            padding: 0,
-          }}
-        >
-          <HighlightText
-            text={anno.projectName! || anno.projectId.toString()!}
-            highlight={searchQuery}
-          />
-        </Link>
-      </TableCell>
-      <TableCell>{formatAnnotationDate(anno) || 'N/A'}</TableCell>
-      <TableCell>
-        <HighlightText
-          text={anno.creator || t('annotations.unknown')}
-          highlight={searchQuery}
-        />
-      </TableCell>
-      <TableCell>
-        <HighlightText text={anno.motivation!} highlight={searchQuery} />
-      </TableCell>
-      <TableCell
-        onClick={(e) => {
-          e.stopPropagation();
-          onProjectClick(anno.projectId, canvasId);
-        }}
-      >
         <Tooltip
           title={<AnnotationRegionPreview anno={anno} project={project} />}
           placement="bottom-start"
@@ -147,27 +120,69 @@ export const AnnotationTableRow = ({
           }}
         >
           <div>
-            <AnnotationBodyContent
-              body={anno.body}
-              searchQuery={searchQuery}
-              clickable
-            />
+            <AnnotationBodyContent body={anno.body} searchQuery={searchQuery} />
           </div>
         </Tooltip>
+        <Box sx={{ mt: 0.5 }}>
+          <AnnotationBodyTags
+            body={anno.body}
+            searchQuery={searchQuery}
+            hideEmpty
+          />
+        </Box>
+      </TableCell>
+      <TableCell sx={{ maxWidth: 260 }}>
+        <Link
+          component="button"
+          type="button"
+          title={t('annotations.panel.open')}
+          onClick={(e) => {
+            e.stopPropagation();
+            onProjectClick(anno.projectId, canvasId, anno);
+          }}
+          sx={{
+            textAlign: 'left',
+            cursor: 'pointer',
+            background: 'none',
+            border: 'none',
+            padding: 0,
+          }}
+        >
+          <HighlightText
+            text={anno.projectName || String(anno.projectId)}
+            highlight={searchQuery}
+          />
+        </Link>
+        {canvasId && (
+          <Tooltip title={canvasId}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              component="p"
+              noWrap
+              data-testid="canvas-name"
+            >
+              {[
+                canvasNames?.manifest,
+                canvasNames?.canvas ?? canvasFallbackName(canvasId),
+              ]
+                .filter(Boolean)
+                .join(' › ')}
+            </Typography>
+          </Tooltip>
+        )}
       </TableCell>
       <TableCell>
-        <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
+        <HighlightText
+          text={anno.creator || t('annotations.unknown')}
+          highlight={searchQuery}
+        />
+      </TableCell>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+        {formatAnnotationDate(anno) || '–'}
       </TableCell>
       <TableCell>
         <AnnotationOriginCell anno={anno} />
-      </TableCell>
-      <TableCell>
-        <Chip
-          label={t(canEdit ? 'annotations.canEdit' : 'annotations.readOnly')}
-          color={canEdit ? 'primary' : 'default'}
-          size="small"
-          variant="outlined"
-        />
       </TableCell>
       <TableCell sx={{ whiteSpace: 'nowrap', px: 0.5 }}>
         {canEdit && anno.mmu?.status === 'draft' && onAccept && (

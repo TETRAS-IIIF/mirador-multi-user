@@ -4,11 +4,14 @@ import { HighlightText } from './HighlightText';
 interface AnnotationBodyTagsProps {
   body: any;
   searchQuery: string;
+  /** No "-" placeholder when there is no tag. */
+  hideEmpty?: boolean;
 }
 
 export const AnnotationBodyTags = ({
   body,
   searchQuery,
+  hideEmpty = false,
 }: AnnotationBodyTagsProps) => {
   if (!body) return null;
 
@@ -16,6 +19,7 @@ export const AnnotationBodyTags = ({
   const tagItems = bodyArray.filter((b: any) => b?.purpose === 'tagging');
 
   if (tagItems.length === 0) {
+    if (hideEmpty) return null;
     return (
       <Typography variant="body2" color="text.secondary">
         -

@@ -28,6 +28,7 @@ import { AnnotationBodyTags } from './AnnotationBodyTags';
 import { AnnotationOriginCell } from './AnnotationOriginCell';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
 import { AnnotationChanges } from './AnnotationChanges';
+import { TagEditor } from './TagEditor';
 
 /** Width of the panel: the two preview panes plus padding. */
 export const DETAIL_PANEL_WIDTH = 580;
@@ -46,6 +47,8 @@ interface AnnotationDetailPanelProps {
   onReject: () => void;
   onEdit: () => void;
   onOpen: () => void;
+  tagSuggestions?: string[];
+  onTagsChange?: (add: string[], remove: string[]) => void;
 }
 
 const Shortcut = ({ children }: { children: string }) => (
@@ -82,6 +85,8 @@ export const AnnotationDetailPanel = ({
   onReject,
   onEdit,
   onOpen,
+  tagSuggestions = [],
+  onTagsChange,
 }: AnnotationDetailPanelProps) => {
   const { t } = useTranslation();
   const draft = anno.mmu?.status === 'draft';
@@ -160,7 +165,7 @@ export const AnnotationDetailPanel = ({
       >
         <AnnotationOriginCell anno={anno} />
         <Typography variant="caption" color="text.secondary">
-          {[anno.creator, formatAnnotationDate(anno)]
+          {[anno.creator, formatAnnotationDate(anno), anno.motivation]
             .filter(Boolean)
             .join(' · ')}
         </Typography>
@@ -193,7 +198,16 @@ export const AnnotationDetailPanel = ({
 
       <AnnotationBodyContent body={anno.body} searchQuery={searchQuery} />
       <Box sx={{ mt: 1 }}>
-        <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
+        {canEdit && onTagsChange ? (
+          <TagEditor
+            anno={anno}
+            suggestions={tagSuggestions}
+            disabled={busy}
+            onChange={onTagsChange}
+          />
+        ) : (
+          <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
+        )}
       </Box>
 
       {anno.mmu?.hasOriginal && (

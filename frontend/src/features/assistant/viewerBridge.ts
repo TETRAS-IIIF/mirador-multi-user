@@ -205,6 +205,29 @@ export function showAnnotation(
   zoom();
 }
 
+/**
+ * Same as showAnnotation, for a viewer that is still starting: waits for
+ * the window's image viewer, then zooms on the annotation and selects it.
+ */
+export function showAnnotationWhenReady(
+  viewer: Viewer | undefined,
+  annotation: { id: string; canvasId: string; target: unknown },
+  { tries = 25, delayMs = 200 } = {},
+) {
+  let left = tries;
+  const attempt = () => {
+    const window = activeWindow(viewer);
+    const osd = window ? (OSDReferences?.get(window.id)?.current as any) : null;
+    if ((window && osd?.viewport) || left <= 0) {
+      showAnnotation(viewer, annotation);
+      return;
+    }
+    left -= 1;
+    setTimeout(attempt, delayMs);
+  };
+  attempt();
+}
+
 /** Rectangle between two points, in whole canvas pixels, clamped at 0. */
 export function regionFromPoints(
   a: { x: number; y: number },

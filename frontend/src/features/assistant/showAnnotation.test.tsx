@@ -42,6 +42,7 @@ import * as api from './api.ts';
 import {
   runViewerAction,
   showAnnotation,
+  showAnnotationWhenReady,
   targetRegion,
 } from './viewerBridge.ts';
 import { AssistantPanel } from './components/AssistantPanel.tsx';
@@ -181,6 +182,48 @@ describe('showAnnotation', () => {
     expect(viewer.dispatched).toEqual([
       { type: 'SELECT', windowId: 'w1', annotationId: 'a1' },
     ]);
+  });
+});
+
+describe('showAnnotationWhenReady', () => {
+  it('waits for the image viewer, then zooms and selects', () => {
+    vi.useFakeTimers();
+    osdRef.current = undefined;
+    const viewer = fakeViewer();
+    showAnnotationWhenReady(viewer, {
+      id: 'a1',
+      canvasId: CANVAS,
+      target: `${CANVAS}#xywh=10,10,20,20`,
+    });
+    expect(viewer.dispatched).toEqual([]);
+    const osd = fakeOsd();
+    osdRef.current = osd;
+    vi.advanceTimersByTime(250);
+    expect(osd.viewport.fitBounds).toHaveBeenCalled();
+    expect(viewer.dispatched).toContainEqual({
+      type: 'SELECT',
+      windowId: 'w1',
+      annotationId: 'a1',
+    });
+    vi.useRealTimers();
+  });
+
+  it('still selects when the image viewer never comes', () => {
+    vi.useFakeTimers();
+    osdRef.current = undefined;
+    const viewer = fakeViewer();
+    showAnnotationWhenReady(
+      viewer,
+      { id: 'a2', canvasId: CANVAS, target: CANVAS },
+      { tries: 2, delayMs: 10 },
+    );
+    vi.advanceTimersByTime(100);
+    expect(viewer.dispatched).toContainEqual({
+      type: 'SELECT',
+      windowId: 'w1',
+      annotationId: 'a2',
+    });
+    vi.useRealTimers();
   });
 });
 

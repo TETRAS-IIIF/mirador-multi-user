@@ -139,6 +139,20 @@
         "cancelled": "Stopped",
         "reverted": "Reverted"
       }
+    },
+    "where": "Where",
+    "tagEdit": {
+      "add": "Add a tag",
+      "updated_one": "Tags changed on {{count}} annotation",
+      "updated_other": "Tags changed on {{count}} annotations",
+      "failed_one": "Tags could not be changed on {{count}} annotation",
+      "failed_other": "Tags could not be changed on {{count}} annotations",
+      "bulkButton": "Tags… ({{count}})",
+      "bulkTitle_one": "Tags of {{count}} annotation",
+      "bulkTitle_other": "Tags of {{count}} annotations",
+      "toAdd": "Tags to add",
+      "toRemove": "Tags to remove",
+      "apply": "Apply"
     }
   },
   "annotTitle": "Annotations",

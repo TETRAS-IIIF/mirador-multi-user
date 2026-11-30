@@ -449,21 +449,75 @@ const loadManifest = (project: Project | undefined, manifestId: string) => {
 export const clearManifestCache = () => manifestCache.clear();
 
 /** Look for the canvas in the project's manifests and describe its picture. */
+/** The canvas in the project's manifests, with the manifest holding it. */
+export const findCanvasInProject = async (
+  canvasId: string,
+  project?: Project,
+  manifestId?: string,
+): Promise<{ manifest: any; canvas: any } | null> => {
+  const manifestIds = getProjectManifestIds(project);
+  if (manifestId) manifestIds.unshift(manifestId);
+  for (const id of new Set(manifestIds)) {
+    const manifest = await loadManifest(project, id);
+    const canvas = manifest && findCanvas(manifest, canvasId);
+    if (canvas) return { manifest, canvas };
+  }
+  return null;
+};
+
+/** Look for the canvas in the project's manifests and describe its picture. */
 export const resolveCanvasPreview = async (
   region: AnnotationRegion,
   project?: Project,
 ): Promise<CanvasPreview | null> => {
   if (!region.canvasId) return null;
-  const manifestIds = getProjectManifestIds(project);
-  if (region.manifestId) manifestIds.unshift(region.manifestId);
-
-  for (const manifestId of new Set(manifestIds)) {
-    const manifest = await loadManifest(project, manifestId);
-    const canvas = manifest && findCanvas(manifest, region.canvasId);
-    if (canvas) return getCanvasPreview(canvas);
-  }
-  return null;
+  const found = await findCanvasInProject(
+    region.canvasId,
+    project,
+    region.manifestId,
+  );
+  return found ? getCanvasPreview(found.canvas) : null;
 };
+
+/** Text of a IIIF label (Presentation 2 or 3), '' when none. */
+export const labelText = (label: any): string => {
+  if (!label) return '';
+  if (typeof label === 'string') return label;
+  if (Array.isArray(label)) {
+    return label
+      .map((l) => (typeof l === 'string' ? l : (l?.['@value'] ?? '')))
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (typeof label === 'object') {
+    if (typeof label['@value'] === 'string') return label['@value'];
+    const values = label.none ?? label.en ?? Object.values(label)[0];
+    return Array.isArray(values) ? values.join(' ') : String(values ?? '');
+  }
+  return '';
+};
+
+export interface CanvasNames {
+  canvas?: string;
+  manifest?: string;
+}
+
+/** Labels of a canvas and of its manifest, from the project's manifests. */
+export const resolveCanvasNames = async (
+  canvasId: string,
+  project?: Project,
+): Promise<CanvasNames> => {
+  const found = await findCanvasInProject(canvasId, project);
+  if (!found) return {};
+  return {
+    canvas: labelText(found.canvas.label) || undefined,
+    manifest: labelText(found.manifest.label) || undefined,
+  };
+};
+
+/** Short name of a canvas without a label: the end of its id. */
+export const canvasFallbackName = (canvasId: string): string =>
+  canvasId.split('/').filter(Boolean).pop() ?? canvasId;
 
 /** 75 → "1:15", 3725 → "1:02:05". */
 export const formatSeconds = (seconds: number): string => {
