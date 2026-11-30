@@ -3,9 +3,11 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   InternalServerErrorException,
+  Logger,
   Param,
   Patch,
   Post,
@@ -43,10 +45,13 @@ import { UpdateManifestJsonDto } from './dto/UpdateManifestJsonDto';
 import { fileFilterManifest } from './utils/fileFilterManifest';
 import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
 import { UPLOAD_FOLDER } from '../../utils/constants';
+import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
 
 @ApiBearerAuth()
 @Controller('link-manifest-group')
 export class LinkManifestGroupController {
+  private readonly logger = new Logger(LinkManifestGroupController.name);
+
   constructor(
     private readonly linkManifestGroupService: LinkManifestGroupService,
   ) {}
@@ -179,13 +184,65 @@ export class LinkManifestGroupController {
     }
   }
 
+  /**
+   * Runs `callback` when the user has `action` on the manifest; a real 403
+   * otherwise (checkPolicies returns its ForbiddenException, not throws it).
+   */
+  private async withRight<T>(
+    action: ActionType,
+    userId: number,
+    manifestId: number,
+    callback: () => Promise<T>,
+  ): Promise<T> {
+    let allowed = false;
+    let result: T;
+    await this.linkManifestGroupService.checkPolicies(
+      action,
+      userId,
+      manifestId,
+      async () => {
+        allowed = true;
+        result = await callback();
+      },
+    );
+    if (!allowed) {
+      throw new ForbiddenException(
+        'You do not have the rights needed on this manifest.',
+      );
+    }
+    return result!;
+  }
+
   @ApiOperation({ summary: 'updateManifest' })
   @UseGuards(AuthGuard)
   @Patch('/manifest/updateJson')
-  async UpdateManifest(@Body() updateManifestJsonDto: UpdateManifestJsonDto) {
-    return await this.linkManifestGroupService.updateManifestJson(
-      updateManifestJsonDto,
+  async UpdateManifest(
+    @Body() updateManifestJsonDto: UpdateManifestJsonDto,
+    @Req() request,
+  ) {
+    const manifestId = Number(
+      updateManifestJsonDto.manifestId ?? updateManifestJsonDto.id,
     );
+    if (!Number.isInteger(manifestId) || manifestId <= 0) {
+      throw new BadRequestException('manifestId is required.');
+    }
+    const userId = request.user.sub;
+    const result = await this.withRight(
+      ActionType.UPDATE,
+      userId,
+      manifestId,
+      () =>
+        this.linkManifestGroupService.updateManifestJson(
+          manifestId,
+          updateManifestJsonDto.json,
+        ),
+    );
+    if (isAssistantRequest(request)) {
+      this.logger.log(
+        `Assistant replaced the JSON of manifest ${manifestId}, approved by user ${userId}`,
+      );
+    }
+    return result;
   }
 
   @ApiOperation({
@@ -193,8 +250,16 @@ export class LinkManifestGroupController {
   })
   @UseGuards(AuthGuard)
   @Get('/manifest/:manifestId')
-  async getManifestById(@Param('manifestId') manifestId: number) {
-    return this.linkManifestGroupService.getAllManifestsGroup(manifestId);
+  async getManifestById(
+    @Param('manifestId') manifestId: number,
+    @Req() request,
+  ) {
+    return this.withRight(
+      ActionType.READ,
+      request.user.sub,
+      Number(manifestId),
+      () => this.linkManifestGroupService.getAllManifestsGroup(manifestId),
+    );
   }
 
   @SetMetadata('action', ActionType.DELETE)

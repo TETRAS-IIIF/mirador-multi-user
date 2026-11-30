@@ -23,7 +23,6 @@ import * as fs from 'fs';
 import { UpdateManifestGroupRelation } from './dto/update-manifest-group-Relation';
 import { UpdateManifestDto } from '../../BaseEntities/manifest/dto/update-manifest.dto';
 import { ActionType } from '../../enum/actions';
-import { UpdateManifestJsonDto } from './dto/UpdateManifestJsonDto';
 import * as path from 'node:path';
 import { manifestOrigin } from '../../enum/origins';
 import { UPLOAD_FOLDER } from '../../utils/constants';
@@ -189,26 +188,36 @@ export class LinkManifestGroupService {
     }
   }
 
-  async updateManifestJson(updateManifestJsonDto: UpdateManifestJsonDto) {
+  /**
+   * Replaces the JSON file of a manifest stored in MMU (uploaded or
+   * created). The file's location comes from the database and must stay
+   * inside the upload folder; linked manifests cannot be changed.
+   */
+  async updateManifestJson(manifestId: number, json: unknown) {
+    if (!json || typeof json !== 'object' || Array.isArray(json)) {
+      throw new BadRequestException('json must be a IIIF manifest object.');
+    }
+    const manifest = await this.manifestService.findOne(manifestId);
+    if (!manifest) {
+      throw new NotFoundException(`Manifest ${manifestId} not found`);
+    }
+    if (manifest.origin === manifestOrigin.LINK) {
+      throw new UnsupportedMediaTypeException(
+        "Manifests linked can't be updated",
+      );
+    }
+    const root = path.resolve(UPLOAD_FOLDER);
+    const target = path.resolve(root, manifest.hash ?? '', manifest.path ?? '');
+    if (!target.startsWith(root + path.sep)) {
+      throw new BadRequestException('Invalid manifest location.');
+    }
     try {
-      if (updateManifestJsonDto.origin === manifestOrigin.LINK) {
-        throw new UnsupportedMediaTypeException(
-          "Manifests linked can't be updated",
-        );
-      }
-
-      // Build the path to the file
-      const path = `${UPLOAD_FOLDER}/${updateManifestJsonDto.hash}/${updateManifestJsonDto.path}`;
-
-      // Overwrite the file with the new JSON data
-      this.writeJsonFile(path, updateManifestJsonDto.json);
-
+      this.writeJsonFile(target, json);
       return { message: 'JSON file replaced successfully' };
     } catch (error) {
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
-        `An error occurred while updating manifest with ID ${updateManifestJsonDto.id}`,
-        error.message,
+        `An error occurred while updating manifest with ID ${manifestId}`,
       );
     }
   }
