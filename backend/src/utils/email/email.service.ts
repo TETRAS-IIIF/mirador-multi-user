@@ -1,5 +1,4 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { MailerService as MailerMain } from '@nestjs-modules/mailer';
 import { MailService } from './IMailService';
 import { CustomLogger } from '../Logger/CustomLogger.service';
 import { ConfirmationEmailDto } from './Dto/ConfirmationEmailDto';
@@ -10,13 +9,14 @@ import { ResetPasswordEmailDto } from './Dto/resetPasswordEmailDto';
 import { confirmationEmailTemplateFrench } from './templates/confirmationMail/French';
 import { Language } from './utils';
 import { resetPasswordFrench } from './templates/resetPassword/French';
+import { MailTransportService } from './mail-transport.service';
 
 @Injectable()
 export class EmailServerService implements MailService {
   private readonly logger = new CustomLogger();
 
   constructor(
-    private readonly mailerMain: MailerMain,
+    private readonly mailTransport: MailTransportService,
     private readonly jwtService: JwtService,
   ) {}
 
@@ -247,7 +247,7 @@ If you're seeing this, then your mail service is working properly ✅
     body: string;
   }): Promise<void> {
     try {
-      await this.mailerMain.sendMail({
+      await this.mailTransport.sendMail({
         to: content.to,
         subject: `[${process.env.INSTANCE_NAME}] ${content.subject}`,
         text: content.text,
