@@ -599,4 +599,297 @@ describeDb('access control (e2e, real DB)', () => {
       });
     });
   });
+
+  describe('removing a link is capped by your own rights', () => {
+    const routes = () => [
+      {
+        name: 'DELETE /link-media-group/media/:mediaId/:groupId',
+        url: (groupId: number) =>
+          `/link-media-group/media/${media.id}/${groupId}`,
+        entity: LinkMediaGroup,
+        key: 'media',
+        item: media,
+      },
+      {
+        name: 'DELETE /link-manifest-group/manifest/:manifestId/:groupId',
+        url: (groupId: number) =>
+          `/link-manifest-group/manifest/${manifest.id}/${groupId}`,
+        entity: LinkManifestGroup,
+        key: 'manifest',
+        item: manifest,
+      },
+      {
+        name: 'DELETE /link-group-project/project/:projectId/:groupId',
+        url: (groupId: number) =>
+          `/link-group-project/project/${project.id}/${groupId}`,
+        entity: LinkGroupProject,
+        key: 'project',
+        item: project,
+      },
+    ];
+
+    describe.each([0, 1, 2])('route %i', (i) => {
+      const route = () => routes()[i];
+      const rightsOf = async (name: string) => {
+        const r = route();
+        const link: any = await db.getRepository(r.entity as any).findOne({
+          where: {
+            [r.key]: { id: r.item.id },
+            user_group: { id: personal[name].id },
+          },
+        });
+        return link?.rights;
+      };
+      const remove = (who: string | null, target: string) => {
+        const req = http().delete(route().url(personal[target].id));
+        return who ? as(who, req) : req;
+      };
+
+      beforeEach(resetLinks);
+
+      it('401 without a token', async () => {
+        await remove(null, 'reader').expect(401);
+        expect(await rightsOf('reader')).toBe('reader');
+      });
+
+      it('403 for a user with no rights on the item', async () => {
+        await remove('outsider', 'reader').expect(403);
+        expect(await rightsOf('reader')).toBe('reader');
+      });
+
+      it("403 when a reader removes someone else's access", async () => {
+        await remove('reader', 'editor').expect(403);
+        expect(await rightsOf('editor')).toBe('editor');
+      });
+
+      it('403 when an editor removes an admin', async () => {
+        await remove('editor', 'admin').expect(403);
+        expect(await rightsOf('admin')).toBe('admin');
+      });
+
+      it('an editor removes a reader', async () => {
+        await remove('editor', 'reader').expect(200);
+        expect(await rightsOf('reader')).toBeUndefined();
+      });
+
+      it('an admin removes an editor', async () => {
+        await remove('admin', 'editor').expect(200);
+        expect(await rightsOf('editor')).toBeUndefined();
+      });
+
+      it('a reader removes their own access', async () => {
+        await remove('reader', 'reader').expect(200);
+        expect(await rightsOf('reader')).toBeUndefined();
+      });
+
+      it('404 for a group without access to the item', async () => {
+        await remove('admin', 'outsider').expect(404);
+      });
+    });
+  });
+
+  describe('removing a member from a group is capped by your own rights', () => {
+    const memberRights = async (name: string) => {
+      const link = await db.getRepository(LinkUserGroup).findOne({
+        where: { user: { id: users[name].id }, user_group: { id: team.id } },
+      });
+      return link?.rights;
+    };
+    const remove = (who: string | null, target: string) => {
+      const req = http().delete(
+        `/link-user-group/remove-access/${team.id}/${users[target].id}`,
+      );
+      return who ? as(who, req) : req;
+    };
+    const restore = async (name: string) => {
+      if (!(await memberRights(name))) {
+        await db
+          .getRepository(LinkUserGroup)
+          .save({ user: users[name], user_group: team, rights: name } as any);
+      }
+    };
+
+    afterEach(async () => {
+      for (const name of ['admin', 'editor', 'reader']) await restore(name);
+    });
+
+    it('401 without a token', async () => {
+      await remove(null, 'reader').expect(401);
+    });
+
+    it('403 for a non-member', async () => {
+      await remove('outsider', 'reader').expect(403);
+      expect(await memberRights('reader')).toBe('reader');
+    });
+
+    it('403 for a reader', async () => {
+      await remove('reader', 'editor').expect(403);
+      expect(await memberRights('editor')).toBe('editor');
+    });
+
+    it('403 when an editor removes an admin', async () => {
+      await remove('editor', 'admin').expect(403);
+      expect(await memberRights('admin')).toBe('admin');
+    });
+
+    it('an editor removes a reader', async () => {
+      await remove('editor', 'reader').expect(200);
+      expect(await memberRights('reader')).toBeUndefined();
+    });
+
+    it('an admin removes an editor', async () => {
+      await remove('admin', 'editor').expect(200);
+      expect(await memberRights('editor')).toBeUndefined();
+    });
+  });
+
+  describe('PATCH /link-user-group/update-group', () => {
+    const update = (who: string | null, body: Record<string, any>) => {
+      const req = http().patch('/link-user-group/update-group');
+      return (who ? as(who, req) : req).send({ id: team.id, ...body });
+    };
+    const reload = () => db.getRepository(UserGroup).findOneBy({ id: team.id });
+
+    afterEach(async () => {
+      await db.getRepository(UserGroup).update(team.id, {
+        title: 'team',
+        ownerId: users.admin.id,
+        type: UserGroupTypes.MULTI_USER,
+      });
+    });
+
+    it('401 without a token', async () => {
+      await update(null, { title: 'x' }).expect(401);
+    });
+
+    it('403 for a non-member and for a reader', async () => {
+      await update('outsider', { title: 'x' }).expect(403);
+      await update('reader', { title: 'x' }).expect(403);
+      expect((await reload()).title).toBe('team');
+    });
+
+    it('updates title and description, never the owner or the type', async () => {
+      await update('editor', {
+        title: 'renamed',
+        description: 'd',
+        ownerId: users.editor.id,
+        type: UserGroupTypes.PERSONAL,
+      }).expect(200);
+      const group = await reload();
+      expect(group.title).toBe('renamed');
+      expect(group.description).toBe('d');
+      expect(group.ownerId).toBe(users.admin.id);
+      expect(group.type).toBe(UserGroupTypes.MULTI_USER);
+    });
+  });
+
+  describe('manifest files are written in a folder chosen by the server', () => {
+    const victimHash = 'a'.repeat(40);
+    const victimFile = () =>
+      path.join(workDir, 'upload', victimHash, 'victim.json');
+
+    beforeAll(() => {
+      fs.mkdirSync(path.dirname(victimFile()), { recursive: true });
+      fs.writeFileSync(victimFile(), '{"victim":true}');
+    });
+
+    const create = (who: string | null, body: Record<string, any>) => {
+      const req = http().post('/link-manifest-group/manifest/creation');
+      return (who ? as(who, req) : req).send({
+        manifestMedias: [],
+        manifestThumbnail: '',
+        ...body,
+      });
+    };
+
+    it('401 without a token', async () => {
+      await create(null, { title: 'victim' }).expect(401);
+    });
+
+    it('POST /manifest/creation ignores a hash sent in the body', async () => {
+      await create('outsider', {
+        title: 'victim',
+        hash: victimHash,
+      }).expect(201);
+      expect(fs.readFileSync(victimFile(), 'utf8')).toBe('{"victim":true}');
+      const created = await db.getRepository(Manifest).findOne({
+        where: { title: 'victim', idCreator: users.outsider.id },
+      });
+      expect(created.hash).toMatch(/^[0-9a-f]{40}$/);
+      expect(created.hash).not.toBe(victimHash);
+      const written = path.join(workDir, 'upload', created.hash, created.path);
+      expect(JSON.parse(fs.readFileSync(written, 'utf8')).type).toBe(
+        'Manifest',
+      );
+    });
+
+    it('POST /manifest/creation keeps a title with ../ inside the folder', async () => {
+      await create('outsider', { title: '../../escape' }).expect(201);
+      const created = await db.getRepository(Manifest).findOne({
+        where: { title: '../../escape' },
+      });
+      const written = path.resolve(
+        workDir,
+        'upload',
+        created.hash,
+        created.path,
+      );
+      expect(path.dirname(written)).toBe(
+        path.resolve(workDir, 'upload', created.hash),
+      );
+      expect(fs.existsSync(written)).toBe(true);
+    });
+
+    it('POST /manifest/link ignores hash and origin from the body', async () => {
+      await as('outsider', http().post('/link-manifest-group/manifest/link'))
+        .send({
+          rights: 'admin',
+          title: 'linked-with-hash',
+          path: 'victim.json',
+          hash: victimHash,
+          origin: manifestOrigin.UPLOAD,
+        })
+        .expect(201);
+      const created = await db
+        .getRepository(Manifest)
+        .findOneBy({ title: 'linked-with-hash' });
+      expect(created.hash).toBeNull();
+      expect(created.origin).toBe(manifestOrigin.LINK);
+    });
+  });
+
+  describe('refused actions answer 403 instead of a 2xx with an error body', () => {
+    it('POST /link-group-project/project/lock by a reader', async () => {
+      await as('reader', http().post('/link-group-project/project/lock'))
+        .send({ projectId: project.id, lock: true })
+        .expect(403);
+    });
+
+    it('PATCH /link-media-group/media by a reader', async () => {
+      await as('reader', http().patch('/link-media-group/media'))
+        .send({ id: media.id, title: 'hijack' })
+        .expect(403);
+      const unchanged = await db.getRepository(Media).findOneBy({
+        id: media.id,
+      });
+      expect(unchanged.title).toBe('m');
+    });
+
+    it('DELETE /link-manifest-group/manifest/:id by an editor', async () => {
+      await as(
+        'editor',
+        http().delete(`/link-manifest-group/manifest/${manifest.id}`),
+      ).expect(403);
+      expect(
+        await db.getRepository(Manifest).findOneBy({ id: manifest.id }),
+      ).not.toBeNull();
+    });
+
+    it('GET /link-user-group/users/:groupId by a non-member', async () => {
+      await as(
+        'outsider',
+        http().get(`/link-user-group/users/${team.id}`),
+      ).expect(403);
+    });
+  });
 });
