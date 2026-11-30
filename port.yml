@@ -2,12 +2,12 @@ services:
 
   db:
     ports:
-      - "${DB_EXPOSE_PORT}:3306"
+      # Loopback only: reach it from this machine or through an SSH tunnel.
+      - "127.0.0.1:${DB_EXPOSE_PORT}:3306"
 
   backend:
     ports:
       - "${BACKEND_PORT}:3000"
-      - "9229:9229"
 
   frontend:
     ports:
