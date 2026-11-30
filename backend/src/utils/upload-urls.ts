@@ -61,14 +61,20 @@ const IMAGE_SERVICE_EXTENSIONS = new Set([
 ]);
 
 /**
- * Id of the IIIF Image API 3 service of an uploaded image:
- * `IIIF_IMAGE_SERVER_URL/iiif/3/<hash>~<encoded fileName>`, or null when
- * there is none: no image server configured, a format the server cannot
- * read, or a `~` in the name (the server reads every `~` as a `/`).
+ * Id of the IIIF Image API service of an uploaded image:
+ * `IIIF_IMAGE_SERVER_URL/iiif/<version>/<hash>~<encoded fileName>`, or
+ * null when there is none: no image server configured, a format the server
+ * cannot read, or a `~` in the name (the server reads every `~` as a `/`).
  * `fileName` is the decoded name of the file in the upload folder.
+ * `version` is the Image API version: 3 by default, 2 for IIIF
+ * Presentation 2 manifests. `baseUrl` overrides IIIF_IMAGE_SERVER_URL.
  */
-export function imageServiceId(hash: string, fileName: string): string | null {
-  const baseUrl = imageServerBaseUrl();
+export function imageServiceId(
+  hash: string,
+  fileName: string,
+  version: 2 | 3 = 3,
+  baseUrl: string = imageServerBaseUrl(),
+): string | null {
   if (!baseUrl || !hash || !fileName) return null;
   if (/[~/\\]/.test(hash) || /[~/\\]/.test(fileName)) return null;
   if (hash === '.' || hash === '..') return null;
@@ -76,5 +82,5 @@ export function imageServiceId(hash: string, fileName: string): string | null {
   if (!fileName.includes('.') || !IMAGE_SERVICE_EXTENSIONS.has(extension)) {
     return null;
   }
-  return `${baseUrl}/iiif/3/${hash}~${encodeURIComponent(fileName)}`;
+  return `${baseUrl}/iiif/${version}/${hash}~${encodeURIComponent(fileName)}`;
 }

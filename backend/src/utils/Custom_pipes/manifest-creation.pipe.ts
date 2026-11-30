@@ -17,6 +17,7 @@ import {
   internalFileUrl,
   uploadedFileUrl,
 } from '../upload-urls';
+import { imageFileSize, imageTypeFromName, validSize } from '../uploaded-image';
 import {
   computeCanvasSize,
   fetchYouTubeMeta,
@@ -137,30 +138,6 @@ export function mmuFilePath(value: string): string | null {
 }
 
 /**
- * Image MIME type from a file name (the browser does not send one), or
- * undefined for an unknown extension.
- */
-function imageTypeFromName(value: string): string | undefined {
-  const extension = value.split(/[?#]/)[0].split('.').pop()?.toLowerCase();
-  const types: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    tif: 'image/tiff',
-    tiff: 'image/tiff',
-    avif: 'image/avif',
-    bmp: 'image/bmp',
-  };
-  return types[extension ?? ''];
-}
-
-const MAX_SIDE = 100_000;
-const validSize = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
-
-/**
  * Location of a file of MMU's file server in the upload folder it serves
  * (shared volume): decoded path relative to the folder, and absolute path.
  * Refuses paths leaving the folder.
@@ -209,29 +186,6 @@ const imageService = (id: string) => [
   { id, type: 'ImageService3', profile: 'level2' },
 ];
 
-/** Size of a BMP file, read from its header (sharp does not read BMP). */
-async function bmpSize(
-  absolute: string,
-): Promise<{ width: number; height: number; orientation?: number }> {
-  const file = await fsp.open(absolute, 'r');
-  try {
-    const { buffer, bytesRead } = await file.read(Buffer.alloc(26), 0, 26, 0);
-    if (bytesRead < 26 || buffer.toString('latin1', 0, 2) !== 'BM') {
-      throw new Error('Not a BMP file');
-    }
-    // OS/2 headers (12 bytes) store 16-bit sizes, the others 32-bit ones;
-    // a negative height means rows are stored top-down.
-    return buffer.readUInt32LE(14) === 12
-      ? { width: buffer.readUInt16LE(18), height: buffer.readUInt16LE(20) }
-      : {
-          width: buffer.readInt32LE(18),
-          height: Math.abs(buffer.readInt32LE(22)),
-        };
-  } finally {
-    await file.close();
-  }
-}
-
 /**
  * Image service of an uploaded image, with the size the image server
  * reports, or null when the image has none (no image server, format it
@@ -245,14 +199,8 @@ async function uploadedImageService(
   if (!serviceId) return null;
   try {
     const { absolute } = uploadedFileLocation(filePath);
-    const { width, height, orientation } = /\.bmp$/i.test(absolute)
-      ? await bmpSize(absolute)
-      : await sharp(absolute).metadata();
-    if (!validSize(width) || !validSize(height)) return null;
-    // Orientations 5 to 8 turn the image by a quarter.
-    return orientation >= 5
-      ? { serviceId, width: height, height: width }
-      : { serviceId, width, height };
+    const size = await imageFileSize(absolute);
+    return size ? { serviceId, ...size } : null;
   } catch (error) {
     console.error(`Image service skipped for ${filePath}:`, error.message);
     return null;
