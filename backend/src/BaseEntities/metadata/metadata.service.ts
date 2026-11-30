@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -11,6 +13,49 @@ import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { LinkMetadataFormatGroupService } from '../../LinkModules/link-metadata-format-group/link-metadata-format-group.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
 
+/** Terms of a metadata format (its `metadata` lists the fields). */
+export function formatTerms(format: { metadata?: unknown }): Set<string> {
+  const fields = Array.isArray(format.metadata) ? format.metadata : [];
+  return new Set(
+    fields
+      .map((field) => (field as { term?: unknown })?.term)
+      .filter((term): term is string => typeof term === 'string'),
+  );
+}
+
+/**
+ * Metadata is an object of term → text. With `terms`, only the format's
+ * terms are accepted (used for the assistant).
+ */
+export function checkMetadataValues(
+  metadata: unknown,
+  terms: Set<string> | null,
+) {
+  if (metadata === null || metadata === undefined) return;
+  if (typeof metadata !== 'object' || Array.isArray(metadata)) {
+    throw new BadRequestException('metadata must be an object of term: text.');
+  }
+  const entries = Object.entries(metadata as Record<string, unknown>);
+  const notText = entries
+    .filter(([, value]) => value !== null && typeof value !== 'string')
+    .map(([term]) => term);
+  if (notText.length) {
+    throw new BadRequestException(
+      `metadata values must be text: ${notText.join(', ')}`,
+    );
+  }
+  if (terms) {
+    const unknown = entries
+      .map(([term]) => term)
+      .filter((term) => !terms.has(term));
+    if (unknown.length) {
+      throw new BadRequestException(
+        `Not in the metadata format: ${unknown.join(', ')}`,
+      );
+    }
+  }
+}
+
 @Injectable()
 export class MetadataService {
   private readonly logger = new CustomLogger();
@@ -21,7 +66,10 @@ export class MetadataService {
     private readonly linkMetadataFormatGroup: LinkMetadataFormatGroupService,
   ) {}
 
-  async create(createMetadataDto: CreateMetadataDto) {
+  async create(
+    createMetadataDto: CreateMetadataDto,
+    options: { strictTerms?: boolean } = {},
+  ) {
     try {
       const format =
         await this.linkMetadataFormatGroup.findMetadataFormatWithTitle(
@@ -33,6 +81,10 @@ export class MetadataService {
           `Metadata format with title '${createMetadataDto.metadataFormatTitle}' not found for user ID ${createMetadataDto.ownerId}.`,
         );
       }
+      checkMetadataValues(
+        createMetadataDto.metadata,
+        options.strictTerms ? formatTerms(format) : null,
+      );
 
       const metadata = this.metadataRepository.create({
         objectType: createMetadataDto.objectTypes,
@@ -44,6 +96,7 @@ export class MetadataService {
         conflictPaths: ['objectType', 'objectId', 'metadataFormat'],
       });
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
         `an error occurred while creating metadata, ${error.message}`,
