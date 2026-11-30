@@ -171,7 +171,6 @@ Mirador Multi User utilise :
 |----------------------|--------------------------------------------------------------------------|
 | `npm test`           | Exécute les tests unitaires avec Vitest (mode watch)                     |
 | `npm run test:ci`    | Exécute les tests unitaires avec couverture de code (mode CI)            |
-| `npm run test:watch` | Exécute les tests unitaires en mode watch (rafraîchissement automatique) |
 
 #### Tests End-to-End (Playwright)
 
