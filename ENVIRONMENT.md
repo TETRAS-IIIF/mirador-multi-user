@@ -120,6 +120,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | Key | Description | Example |
 |---|---:|---|
 | `YOUTUBE_API_KEY` | API key needed to add YouTube videos as media | (optional) |
+| `URL_FETCH_ALLOWED_HOSTS` | Comma-separated hosts (`host` or `host:port`) the backend may fetch from although they resolve to a private, loopback or link-local address. When a user links a media or a manifest by URL, the backend downloads it (type check, thumbnail, manifest check) and refuses internal addresses, so that users cannot make it reach internal services. List here the internal IIIF or media servers of a self-hosted setup. Only exact host names match; redirects to unlisted internal hosts are still refused. MMU's own file server (the exact origin of `CADDY_URL`) is always allowed. | empty (only public hosts), e.g. `iiif.intranet.example,10.0.0.12:8182` |
 
 ---
 
