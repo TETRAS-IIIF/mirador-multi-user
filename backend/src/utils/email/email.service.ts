@@ -10,10 +10,23 @@ import { ResetPasswordEmailDto } from './Dto/resetPasswordEmailDto';
 import { confirmationEmailTemplateFrench } from './templates/confirmationMail/French';
 import { Language } from './utils';
 import { resetPasswordFrench } from './templates/resetPassword/French';
+import {
+  ErrorNotificationThrottle,
+  errorSignature,
+  escapeHtml,
+  redactSensitive,
+  redactString,
+  redactUrl,
+  sharedErrorNotificationThrottle,
+} from '../ErrorFilters/error-notification.utils';
+
+const MAX_MAILED_BODY_LENGTH = 20000;
 
 @Injectable()
 export class EmailServerService implements MailService {
   private readonly logger = new CustomLogger();
+  private errorMailThrottle: ErrorNotificationThrottle =
+    sharedErrorNotificationThrottle();
 
   constructor(
     private readonly mailerMain: MailerMain,
@@ -114,7 +127,7 @@ If you're seeing this, then your mail service is working properly ✅
     url: string;
     method: string;
     timestamp: string;
-    body: any;
+    body: unknown;
     user: {
       id: number;
       email: string;
@@ -126,52 +139,61 @@ If you're seeing this, then your mail service is working properly ✅
       return;
     }
 
+    // Unauthenticated requests can trigger errors at will: without a limit,
+    // they would flood the admin mailbox.
+    const decision = this.errorMailThrottle.check(
+      errorSignature(details.method, details.url, details.message),
+    );
+    if (decision.send === false) {
+      console.warn('Internal server error notification skipped (rate limit)');
+      return;
+    }
+    const suppressedSinceLast = decision.suppressedSinceLast;
+
     try {
-      const FILTERED = 'FILTERED_DATA';
-
-      // Hide sensitive fields
-      if (details.body?.password) {
-        details.body.password = FILTERED;
-      }
-
-      if (details.body?.confirmPassword) {
-        details.body.confirmPassword = FILTERED;
-      }
-
       console.log('Send mail internal server error');
 
-      const subject = `🚨 Internal Server Error: ${details.url}`;
+      // Callers already redact; done again here so that no caller can mail
+      // a password, a token or an Authorization header by mistake.
+      const url = redactUrl(details.url);
+      const subject = `🚨 Internal Server Error: ${url}`.replace(
+        /[\r\n]/g,
+        ' ',
+      );
 
-      const formattedBody = JSON.stringify(
-        details.body || 'No body content',
-        null,
-        2,
-      )
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
+      let serializedBody =
+        JSON.stringify(
+          redactSensitive(details.body ?? 'No body content'),
+          null,
+          2,
+        ) ?? 'No body content';
+      if (serializedBody.length > MAX_MAILED_BODY_LENGTH) {
+        serializedBody = `${serializedBody.slice(0, MAX_MAILED_BODY_LENGTH)}\n… [truncated]`;
+      }
 
-      // FIX: Check if stack exists and is a string before calling replaceAll
-      const stackTrace = details.stack || 'No stack trace available';
-      const formattedStack =
-        typeof stackTrace === 'string' && stackTrace.trim()
-          ? `<pre style="background: #fee; padding: 10px; border-radius: 5px; white-space: pre-wrap; color: darkred;">${stackTrace
-              .replaceAll('<', '&lt;')
-              .replaceAll('>', '&gt;')}</pre>`
-          : '<p>No stack trace available</p>';
+      const stackTrace = redactString(details.stack || '');
+      const formattedStack = stackTrace.trim()
+        ? `<pre style="background: #fee; padding: 10px; border-radius: 5px; white-space: pre-wrap; color: darkred;">${escapeHtml(stackTrace)}</pre>`
+        : '<p>No stack trace available</p>';
+
+      const suppressed = suppressedSinceLast
+        ? `<p><strong>Similar errors not mailed since the previous notification:</strong> ${suppressedSinceLast}</p>`
+        : '';
 
       const mailBody = `
     <h2 style="color: red;">🚨 Internal Server Error</h2>
-    <p><strong>Host:</strong> ${process.env.HOST || 'N/A'}</p>
-    <p><strong>URL:</strong> ${details.url}</p>
-    <p><strong>Method:</strong> ${details.method}</p>
-    <p><strong>Message:</strong> ${details.message || 'No error message'}</p>
+    <p><strong>Host:</strong> ${escapeHtml(process.env.HOST || 'N/A')}</p>
+    <p><strong>URL:</strong> ${escapeHtml(url)}</p>
+    <p><strong>Method:</strong> ${escapeHtml(details.method)}</p>
+    <p><strong>Message:</strong> ${escapeHtml(redactString(details.message || 'No error message'))}</p>
+    ${suppressed}
     <h3>User Details</h3>
-    <p><strong>ID:</strong> ${details.user?.id || 'N/A'}</p>
-    <p><strong>Email:</strong> ${details.user?.email || 'N/A'}</p>
-    <p><strong>Name:</strong> ${details.user?.name || 'N/A'}</p>
-    <h3>Request Body</h3>
-    <pre style="background: #f4f4f4; padding: 10px; border-radius: 5px; white-space: pre-wrap;">${formattedBody}</pre>
-    <p><strong>Timestamp:</strong> ${details.timestamp}</p>
+    <p><strong>ID:</strong> ${escapeHtml(details.user?.id || 'N/A')}</p>
+    <p><strong>Email:</strong> ${escapeHtml(details.user?.email || 'N/A')}</p>
+    <p><strong>Name:</strong> ${escapeHtml(details.user?.name || 'N/A')}</p>
+    <h3>Request Body (sensitive fields redacted)</h3>
+    <pre style="background: #f4f4f4; padding: 10px; border-radius: 5px; white-space: pre-wrap;">${escapeHtml(serializedBody)}</pre>
+    <p><strong>Timestamp:</strong> ${escapeHtml(details.timestamp)}</p>
     <h3>Stack Trace</h3>
     ${formattedStack}
   `;
