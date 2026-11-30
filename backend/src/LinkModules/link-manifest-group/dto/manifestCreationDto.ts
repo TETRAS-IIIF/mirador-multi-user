@@ -1,8 +1,9 @@
-import { IsNumber, IsObject, IsString } from 'class-validator';
+import { IsObject, IsOptional, IsString } from 'class-validator';
 
 export class manifestCreationDto {
-  @IsNumber()
-  idCreator: number;
+  /** Ignored: the creator is the caller. */
+  @IsOptional()
+  idCreator?: number;
   @IsString()
   manifestThumbnail: string;
   @IsObject()

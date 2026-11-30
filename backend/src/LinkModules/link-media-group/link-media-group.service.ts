@@ -16,6 +16,7 @@ import { UserGroupService } from '../../BaseEntities/user-group/user-group.servi
 import { MediaService } from '../../BaseEntities/media/media.service';
 import { ITEM_RIGHTS_PRIORITY, MediaGroupRights } from '../../enum/rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
+import { assertCanChangeLink } from '../../utils/sharing-rights';
 import { CreateMediaDto } from '../../BaseEntities/media/dto/create-media.dto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
 import { join } from 'path';
@@ -335,14 +336,6 @@ export class LinkMediaGroupService {
         requestUserId,
         mediaId,
       );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightOnMedia.rights] <
-        ITEM_RIGHTS_PRIORITY[rightsToAssign]
-      ) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
-      }
       const linkMediaGroupToUpdate =
         await this.linkMediaGroupRepository.findOne({
           where: {
@@ -353,16 +346,19 @@ export class LinkMediaGroupService {
       if (!linkMediaGroupToUpdate) {
         throw new NotFoundException('no matching LinkMediaGroup found');
       }
+      assertCanChangeLink(
+        userRightOnMedia?.rights,
+        linkMediaGroupToUpdate.rights,
+        rightsToAssign,
+      );
 
       linkMediaGroupToUpdate.rights = rightsToAssign;
 
       return await this.linkMediaGroupRepository.save(linkMediaGroupToUpdate);
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
       }
       throw new InternalServerErrorException(
         'An error occurred while updating the linkMediaGroup',

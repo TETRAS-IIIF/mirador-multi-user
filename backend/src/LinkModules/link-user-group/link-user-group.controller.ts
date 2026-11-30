@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -21,6 +22,8 @@ import { CreateUserDto } from '../../BaseEntities/users/dto/create-user.dto';
 import { ActionType } from '../../enum/actions';
 import { User_UserGroupRights } from '../../enum/rights';
 import { assertCanShare } from '../../utils/sharing-rights';
+import { assertGroupRight } from '../../utils/group-rights';
+import { User } from '../../BaseEntities/users/entities/user.entity';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { LinkGroupProject } from '../link-group-project/entities/link-group-project.entity';
 import { LinkUserGroup } from './entities/link-user-group.entity';
@@ -76,10 +79,16 @@ export class LinkUserGroupController {
   })
   @UseGuards(AuthGuard)
   @Get('/access/:userId/:groupId')
-  getAccessToGroup(
+  async getAccessToGroup(
     @Param('userId') userId: number,
     @Param('groupId') groupId: number,
+    @Req() request,
   ) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      groupId,
+    );
     return this.linkUserGroupService.getAccessForUserToGroup(userId, groupId);
   }
 
@@ -103,8 +112,15 @@ export class LinkUserGroupController {
   })
   @UseGuards(AuthGuard)
   @Post('/group')
-  createGroup(@Body() createUserGroupDto: CreateUserGroupDto) {
-    return this.linkUserGroupService.createUserGroup(createUserGroupDto);
+  createGroup(@Body() createUserGroupDto: CreateUserGroupDto, @Req() request) {
+    // Only the title comes from the body: the owner and first admin is the
+    // caller, and an `id` in the body must not turn this into an update.
+    return this.linkUserGroupService.createUserGroup({
+      title: createUserGroupDto.title,
+      type: createUserGroupDto.type,
+      ownerId: request.user.sub,
+      user: { id: request.user.sub } as User,
+    });
   }
 
   @ApiOperation({ summary: 'Grant access to a group to a user' })
@@ -307,6 +323,9 @@ export class LinkUserGroupController {
     @Req() request,
     @Body() preferredLanguageDto: { preferredLanguage: Language },
   ) {
+    if (Number(userId) !== Number(request.user.sub)) {
+      throw new ForbiddenException('You can only change your own language.');
+    }
     const userPersonalGroup =
       await this.linkUserGroupService.findUserPersonalGroup(request.user.sub);
     return await this.linkUserGroupService.checkPolicies(

@@ -13,6 +13,7 @@ import { LinkManifestGroup } from './entities/link-manifest-group.entity';
 import { Repository } from 'typeorm';
 import { ITEM_RIGHTS_PRIORITY, ManifestGroupRights } from '../../enum/rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
+import { assertCanChangeLink } from '../../utils/sharing-rights';
 import { Manifest } from '../../BaseEntities/manifest/entities/manifest.entity';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { ManifestService } from '../../BaseEntities/manifest/manifest.service';
@@ -276,36 +277,40 @@ export class LinkManifestGroupService {
     updateManifestGroupRelation: UpdateManifestGroupRelation,
     userId: number,
   ) {
+    const { manifestId, userGroupId, rights } = updateManifestGroupRelation;
     try {
       const userRightsOnManifest = await this.getHighestRightForManifest(
         userId,
-        updateManifestGroupRelation.manifestId,
+        manifestId,
       );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightsOnManifest.rights] <
-        ITEM_RIGHTS_PRIORITY[updateManifestGroupRelation.rights]
-      ) {
-        throw new ForbiddenException(
-          'ou cannot modify a user with higher privileges.',
+      // Only an existing link can be changed here; sharing goes through
+      // /manifest/add, which caps the granted rights.
+      const linkToUpdate = await this.linkManifestGroupRepository.findOne({
+        where: {
+          manifest: { id: manifestId },
+          user_group: { id: userGroupId },
+        },
+      });
+      if (!linkToUpdate) {
+        throw new NotFoundException(
+          `No access to manifest ${manifestId} for group ${userGroupId}`,
         );
       }
-      const { manifestId, userGroupId, rights } = updateManifestGroupRelation;
-      const manifestToUpdate = await this.manifestService.findOne(manifestId);
-      const groupToUpdate = await this.groupService.findOne(userGroupId);
-      return this.updateManifestGroupRelation(
-        manifestToUpdate,
-        groupToUpdate,
+      assertCanChangeLink(
+        userRightsOnManifest?.rights,
+        linkToUpdate.rights,
         rights,
       );
+      return await this.linkManifestGroupRepository.update(linkToUpdate.id, {
+        rights,
+      });
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
       }
       throw new InternalServerErrorException(
-        `an error occurred while updating access to manifest with id ${updateManifestGroupRelation.manifestId}, for the group with id ${updateManifestGroupRelation.userGroupId}`,
+        `an error occurred while updating access to manifest with id ${manifestId}, for the group with id ${userGroupId}`,
         error.message,
       );
     }

@@ -100,13 +100,28 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(groups);
   });
 
-  it('getAccessToGroup() forwards to service', () => {
-    service.getAccessForUserToGroup.mockReturnValue('access' as any);
+  it('getAccessToGroup() forwards to service for a group member', async () => {
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.READER,
+    } as any);
+    service.getAccessForUserToGroup.mockResolvedValue('access' as any);
 
-    const result = controller.getAccessToGroup(1 as any, 2 as any);
+    const result = await controller.getAccessToGroup(1 as any, 2 as any, {
+      user: { sub: 9 },
+    });
 
+    expect(service.getHighestRightForGroup).toHaveBeenCalledWith(2, 9);
     expect(service.getAccessForUserToGroup).toHaveBeenCalledWith(1, 2);
     expect(result).toBe('access');
+  });
+
+  it('getAccessToGroup() refuses a caller outside the group', async () => {
+    service.getHighestRightForGroup.mockResolvedValue(undefined);
+
+    await expect(
+      controller.getAccessToGroup(1 as any, 2 as any, { user: { sub: 9 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.getAccessForUserToGroup).not.toHaveBeenCalled();
   });
 
   it('createUser() forwards dto to service', async () => {
@@ -121,15 +136,20 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(created);
   });
 
-  it('createGroup() forwards dto to service', () => {
-    const dto: any = { title: 'grp' };
+  it('createGroup() makes the caller the owner, whatever the body says', () => {
+    const dto: any = { id: 55, title: 'grp', ownerId: 2, user: { id: 2 } };
     const created = { id: 1 } as any;
 
     service.createUserGroup.mockReturnValue(created);
 
-    const result = controller.createGroup(dto);
+    const result = controller.createGroup(dto, { user: { sub: 9 } });
 
-    expect(service.createUserGroup).toHaveBeenCalledWith(dto);
+    expect(service.createUserGroup).toHaveBeenCalledWith({
+      title: 'grp',
+      type: undefined,
+      ownerId: 9,
+      user: { id: 9 },
+    });
     expect(result).toBe(created);
   });
 
@@ -351,7 +371,7 @@ describe('LinkUserGroupController', () => {
     service.findUserPersonalGroup.mockResolvedValue(personalGroup);
     service.updateUserLanguage.mockResolvedValue(returned);
 
-    const result = await controller.updateUserLanguage(5 as any, req, dto);
+    const result = await controller.updateUserLanguage(1 as any, req, dto);
 
     expect(service.findUserPersonalGroup).toHaveBeenCalledWith(1);
     expect(service.checkPolicies).toHaveBeenCalledWith(
@@ -361,10 +381,23 @@ describe('LinkUserGroupController', () => {
       expect.any(Function),
     );
     expect(service.updateUserLanguage).toHaveBeenCalledWith(
-      5,
+      1,
       dto.preferredLanguage,
     );
     expect(result).toBe(returned);
+  });
+
+  it("updateUserLanguage() refuses to change another user's language", async () => {
+    const req: any = {
+      user: { sub: 1 },
+      metadata: { action: ActionType.UPDATE },
+    };
+    await expect(
+      controller.updateUserLanguage(5 as any, req, {
+        preferredLanguage: Language.FRENCH,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.updateUserLanguage).not.toHaveBeenCalled();
   });
 
   it('leavingGroup() calls RemoveAccessToUserGroup with groupId and user.sub', async () => {

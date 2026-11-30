@@ -10,6 +10,7 @@ export class CreateLinkGroupManifestDto {
   @IsOptional()
   manifest: Manifest;
 
-  @IsNotEmpty()
-  idCreator: number;
+  /** Ignored: the creator is the caller. */
+  @IsOptional()
+  idCreator?: number;
 }

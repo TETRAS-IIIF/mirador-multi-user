@@ -44,6 +44,7 @@ jest.mock('fs', () => {
   return {
     ...actualFs,
     mkdirSync: jest.fn(),
+    rmSync: jest.fn(),
   };
 });
 
@@ -60,11 +61,17 @@ import { UpdateMediaDto } from '../../BaseEntities/media/dto/update-media.dto';
 import { UpdateMediaGroupRelationDto } from './dto/updateMediaGroupRelationDto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
 import { ActionType } from '../../enum/actions';
+import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
+import * as fs from 'fs';
 
 describe('LinkMediaGroupController', () => {
   let controller: LinkMediaGroupController;
   let service: jest.Mocked<LinkMediaGroupService>;
   let settingsService: jest.Mocked<SettingsService>;
+  const links = {
+    getHighestRightForGroup: jest.fn(),
+    findUserPersonalGroup: jest.fn(),
+  };
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<LinkMediaGroupService>> = {
@@ -96,6 +103,7 @@ describe('LinkMediaGroupController', () => {
           provide: SettingsService,
           useValue: settingsMock,
         },
+        { provide: LinkUserGroupService, useValue: links },
         // Stub AuthGuard so Nest doesn't try to build the real one
         {
           provide: AuthGuard,
@@ -111,6 +119,13 @@ describe('LinkMediaGroupController', () => {
     settingsService = module.get(
       SettingsService,
     ) as jest.Mocked<SettingsService>;
+
+    links.getHighestRightForGroup.mockReset();
+    links.findUserPersonalGroup.mockReset();
+    links.getHighestRightForGroup.mockResolvedValue({
+      rights: 'admin',
+      user_group: { id: 1, title: 'team' },
+    });
 
     // Default: checkPolicies just executes the callback and returns its result
     service.checkPolicies.mockImplementation(
@@ -154,7 +169,11 @@ describe('LinkMediaGroupController', () => {
       description: undefined,
       idCreator: 123,
     } as any;
-    const req = { generatedHash: 'hash123', fileType: 'image' } as any;
+    const req = {
+      generatedHash: 'hash123',
+      fileType: 'image',
+      user: { sub: 7 },
+    } as any;
 
     const created = { id: 42 };
     service.createMedia.mockResolvedValue(created as any);
@@ -168,12 +187,48 @@ describe('LinkMediaGroupController', () => {
       expect.objectContaining({
         title: 'image.png',
         description: 'your media description',
-        user_group: { id: 1 },
+        user_group: { id: 1, title: 'team' },
         path: 'image.png',
         hash: 'hash123',
+        idCreator: 7,
       }),
     );
+    expect(links.getHighestRightForGroup).toHaveBeenCalledWith(1, 7);
     expect(result).toBe(created);
+  });
+
+  it('uploadSingleFile() refuses a group the caller cannot edit and drops the file', async () => {
+    settingsService.get.mockResolvedValue('1');
+    links.getHighestRightForGroup.mockResolvedValue({
+      rights: 'reader',
+      user_group: { id: 1 },
+    });
+    const file = { size: 10, originalname: 'a.png', filename: 'a.png' } as any;
+    const body = { user_group: JSON.stringify({ id: 1 }) } as any;
+    const req = { generatedHash: 'abc123', user: { sub: 7 } } as any;
+
+    await expect(
+      controller.uploadSingleFile(file, body, req),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.createMedia).not.toHaveBeenCalled();
+    expect(fs.rmSync).toHaveBeenCalledWith(
+      expect.stringContaining('abc123'),
+      expect.anything(),
+    );
+  });
+
+  it('uploadSingleFile() defaults to the personal group', async () => {
+    settingsService.get.mockResolvedValue('1');
+    links.findUserPersonalGroup.mockResolvedValue({ id: 3, title: 'me' });
+    const file = { size: 10, originalname: 'a.png', filename: 'a.png' } as any;
+    const req = { generatedHash: 'abc', user: { sub: 7 } } as any;
+
+    await controller.uploadSingleFile(file, {} as any, req);
+
+    expect(links.findUserPersonalGroup).toHaveBeenCalledWith(7);
+    expect(service.createMedia).toHaveBeenCalledWith(
+      expect.objectContaining({ user_group: { id: 3, title: 'me' } }),
+    );
   });
 
   it('reuploadFile() throws when size > MAX_UPLOAD_SIZE', async () => {
@@ -210,10 +265,26 @@ describe('LinkMediaGroupController', () => {
     const groups = [{ id: 1 }];
     service.getAllMediaGroup.mockResolvedValue(groups as any);
 
-    const result = await controller.getMediaById(mediaId as any);
+    service.getHighestRightForMedia.mockResolvedValue({
+      rights: MediaGroupRights.READER,
+    } as any);
 
+    const result = await controller.getMediaById(mediaId as any, {
+      user: { sub: 3 },
+    });
+
+    expect(service.getHighestRightForMedia).toHaveBeenCalledWith(3, mediaId);
     expect(service.getAllMediaGroup).toHaveBeenCalledWith(mediaId);
     expect(result).toBe(groups);
+  });
+
+  it('getMediaById() refuses a user with no rights on the media', async () => {
+    service.getHighestRightForMedia.mockResolvedValue(null);
+
+    await expect(
+      controller.getMediaById(5 as any, { user: { sub: 3 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.getAllMediaGroup).not.toHaveBeenCalled();
   });
 
   it('deleteMedia() passes through checkPolicies and removeMedia', async () => {
@@ -258,7 +329,7 @@ describe('LinkMediaGroupController', () => {
     expect(result).toBe(updated);
   });
 
-  it('updateMediaGroupRelation() passes through checkPolicies and updateMediaGroupRelation', async () => {
+  it('updateMediaGroupRelation() lets the service check rights on the link', async () => {
     const body: UpdateMediaGroupRelationDto = {
       mediaId: 9,
       userGroupId: 4,
@@ -273,12 +344,6 @@ describe('LinkMediaGroupController', () => {
 
     const result = await controller.updateMediaGroupRelation(body, req);
 
-    expect(service.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      3,
-      body.mediaId,
-      expect.any(Function),
-    );
     expect(service.updateMediaGroupRelation).toHaveBeenCalledWith(
       body.mediaId,
       body.userGroupId,

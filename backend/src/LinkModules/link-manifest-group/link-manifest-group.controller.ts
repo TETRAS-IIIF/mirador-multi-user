@@ -114,7 +114,7 @@ export class LinkManifestGroupController {
         ? createGroupManifestDto.description
         : 'your manifest description',
       title: file.originalname,
-      idCreator: createGroupManifestDto.idCreator,
+      idCreator: req.user.sub,
     };
     return this.linkManifestGroupService.createManifest(manifestToCreate);
   }
@@ -128,9 +128,10 @@ export class LinkManifestGroupController {
   @ApiBody({ type: CreateGroupManifestDto })
   @UseGuards(AuthGuard)
   @Post('/manifest/link')
-  linkManifest(@Body() createLinkDto: CreateLinkGroupManifestDto) {
+  linkManifest(@Body() createLinkDto: CreateLinkGroupManifestDto, @Req() req) {
     const manifestToCreate = {
       ...createLinkDto,
+      idCreator: req.user.sub,
       description: 'your manifest description',
       origin: manifestOrigin.LINK,
     };
@@ -147,7 +148,10 @@ export class LinkManifestGroupController {
   @UseGuards(AuthGuard)
   @Post('/manifest/creation')
   @UseInterceptors(MediaInterceptor)
-  async createManifest(@Body() createManifestDto: manifestCreationDto) {
+  async createManifest(
+    @Body() createManifestDto: manifestCreationDto,
+    @Req() req,
+  ) {
     const label = createManifestDto.title;
     if (!label) {
       throw new BadRequestException('Manifest title is required');
@@ -168,7 +172,7 @@ export class LinkManifestGroupController {
         description: 'your manifest description',
         hash: hash,
         path: `${serializeLabel}.json`,
-        idCreator: createManifestDto.idCreator,
+        idCreator: req.user.sub,
         rights: ManifestGroupRights.ADMIN,
         origin: manifestOrigin.CREATE,
         thumbnailUrl: createManifestDto.manifestThumbnail,
@@ -317,21 +321,10 @@ export class LinkManifestGroupController {
     @Req() request,
   ) {
     const { manifestId, userGroupId, rights } = updateManifestGroupRelation;
-
-    return await this.linkManifestGroupService.checkPolicies(
-      request.metadata.action,
+    // Checks the caller's rights against the link being changed (403).
+    return this.linkManifestGroupService.updateAccessToManifest(
+      { manifestId, userGroupId, rights },
       request.user.sub,
-      manifestId,
-      async () => {
-        return this.linkManifestGroupService.updateAccessToManifest(
-          {
-            manifestId,
-            userGroupId,
-            rights,
-          },
-          request.user.sub,
-        );
-      },
     );
   }
 

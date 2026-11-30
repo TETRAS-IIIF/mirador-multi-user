@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -12,6 +13,7 @@ import { LinkGroupProject } from './entities/link-group-project.entity';
 import { Repository } from 'typeorm';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { GroupProjectRights, ITEM_RIGHTS_PRIORITY } from '../../enum/rights';
+import { assertCanChangeLink } from '../../utils/sharing-rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { ProjectService } from '../../BaseEntities/project/project.service';
@@ -272,48 +274,39 @@ export class LinkGroupProjectService {
     updateAccessToProjectDto: UpdateAccessToProjectDto,
     userId: number,
   ) {
+    const { projectId, groupId, rights } = updateAccessToProjectDto;
     try {
       const userRightOnProject = await this.getHighestRightForProject(
         userId,
-        updateAccessToProjectDto.projectId,
-      );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightOnProject.rights] <
-        ITEM_RIGHTS_PRIORITY[updateAccessToProjectDto.rights]
-      ) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
-      }
-      const projectToUpdate = await this.projectService.findOne(
-        updateAccessToProjectDto.projectId,
-      );
-      const groupToUpdate = await this.groupService.findOne(
-        updateAccessToProjectDto.groupId,
+        projectId,
       );
       const linkGroupToUpdate = await this.linkGroupProjectRepository.findOne({
         where: {
-          project: { id: projectToUpdate.id },
-          user_group: { id: groupToUpdate.id },
+          project: { id: projectId },
+          user_group: { id: groupId },
         },
       });
+      if (!linkGroupToUpdate) {
+        throw new NotFoundException(
+          `No access to project ${projectId} for group ${groupId}`,
+        );
+      }
+      assertCanChangeLink(
+        userRightOnProject?.rights,
+        linkGroupToUpdate.rights,
+        rights,
+      );
       return await this.linkGroupProjectRepository.update(
         linkGroupToUpdate.id,
-        {
-          user_group: groupToUpdate,
-          project: projectToUpdate,
-          rights: updateAccessToProjectDto.rights,
-        },
+        { rights },
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
       }
       throw new InternalServerErrorException(
-        `an error occurred while trying to update access to project with id ${updateAccessToProjectDto.projectId} to group with id: ${updateAccessToProjectDto.groupId}`,
+        `an error occurred while trying to update access to project with id ${projectId} to group with id: ${groupId}`,
         error,
       );
     }

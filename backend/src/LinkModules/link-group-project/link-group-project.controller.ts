@@ -21,6 +21,13 @@ import { UpdateAccessToProjectDto } from './dto/updateAccessToProjectDto';
 import { ActionType } from '../../enum/actions';
 import { GroupProjectRights } from '../../enum/rights';
 import { assertCanShare } from '../../utils/sharing-rights';
+import { assertGroupRight } from '../../utils/group-rights';
+import {
+  assertProjectRight,
+  READ_RIGHTS,
+  WRITE_RIGHTS,
+} from '../../utils/project-rights';
+import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -36,6 +43,7 @@ import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapsh
 export class LinkGroupProjectController {
   constructor(
     private readonly linkGroupProjectService: LinkGroupProjectService,
+    private readonly linkUserGroupService: LinkUserGroupService,
   ) {}
 
   @ApiOperation({
@@ -43,7 +51,12 @@ export class LinkGroupProjectController {
   })
   @UseGuards(AuthGuard)
   @Get('/:groupId')
-  async getAllGroupProjects(@Param('groupId') groupId: number) {
+  async getAllGroupProjects(@Param('groupId') groupId: number, @Req() request) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      groupId,
+    );
     return await this.linkGroupProjectService.findAllGroupProjectByUserGroupId(
       groupId,
     );
@@ -51,7 +64,16 @@ export class LinkGroupProjectController {
 
   @UseGuards(AuthGuard)
   @Get('/project/relation/:projectId')
-  getProjectRelation(@Param('projectId') projectId: number) {
+  async getProjectRelation(
+    @Param('projectId') projectId: number,
+    @Req() request,
+  ) {
+    await assertProjectRight(
+      this.linkGroupProjectService,
+      request.user.sub,
+      projectId,
+      READ_RIGHTS,
+    );
     return this.linkGroupProjectService.getProjectRelations(projectId);
   }
 
@@ -141,16 +163,15 @@ export class LinkGroupProjectController {
     @Body() updateAccessToProjectDto: UpdateAccessToProjectDto,
     @Req() request,
   ) {
-    return await this.linkGroupProjectService.checkPolicies(
-      request.metadata.action,
+    await assertProjectRight(
+      this.linkGroupProjectService,
       request.user.sub,
       updateAccessToProjectDto.projectId,
-      async () => {
-        return this.linkGroupProjectService.updateAccessToProject(
-          updateAccessToProjectDto,
-          request.user.sub,
-        );
-      },
+      WRITE_RIGHTS,
+    );
+    return this.linkGroupProjectService.updateAccessToProject(
+      updateAccessToProjectDto,
+      request.user.sub,
     );
   }
 
@@ -216,13 +237,19 @@ export class LinkGroupProjectController {
   })
   @UseGuards(AuthGuard)
   @Get('/search/:UserGroupId/:partialProjectName')
-  lookingForProject(
+  async lookingForProject(
     @Param('partialProjectName') partialProjectName: string,
-    @Param('UserGroupId') userId: number,
+    @Param('UserGroupId') userGroupId: number,
+    @Req() request,
   ) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      userGroupId,
+    );
     return this.linkGroupProjectService.searchForUserGroupProjectWithPartialProjectName(
       partialProjectName,
-      userId,
+      userGroupId,
     );
   }
 
@@ -230,8 +257,19 @@ export class LinkGroupProjectController {
   @ApiBody({ type: CreateProjectDto })
   @UseGuards(AuthGuard)
   @Post('/project/')
-  createProject(@Body() createProjectDto: CreateProjectDto) {
-    return this.linkGroupProjectService.createProject(createProjectDto);
+  createProject(@Body() createProjectDto: CreateProjectDto, @Req() request) {
+    // The owner is the caller, whatever the body says. Fields are picked so
+    // that an `id` (or a lock, tags...) in the body cannot overwrite a row.
+    const { title, description, thumbnailUrl, userWorkspace, metadata } =
+      createProjectDto;
+    return this.linkGroupProjectService.createProject({
+      title,
+      description,
+      thumbnailUrl,
+      userWorkspace,
+      metadata,
+      ownerId: request.user.sub,
+    });
   }
 
   @ApiOperation({ summary: 'Get all users that can access the project' })
