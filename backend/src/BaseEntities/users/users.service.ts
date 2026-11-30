@@ -49,9 +49,10 @@ export class UsersService {
 
   /**
    * A user updating their own account. Only name, mail and password can
-   * change; any other field is ignored. Changing the password needs the
-   * current one. Changing the mail needs a local password (OIDC accounts are
-   * matched by mail) and, when mail is configured, a new confirmation.
+   * change; any other field is ignored. Changing the password or the mail
+   * needs the current password. Changing the mail needs a local password
+   * (OIDC accounts are matched by mail) and, when mail is configured, a new
+   * confirmation.
    */
   async updateProfile(userId: number, dto: UpdateProfileDto) {
     const user = await this.userRepository.findOne({ where: { id: userId } });
@@ -70,6 +71,17 @@ export class UsersService {
       if (!hasLocalPassword) {
         throw new BadRequestException(
           'The mail of an account managed by the identity provider cannot be changed here.',
+        );
+      }
+      // The mail is the way back into the account (password reset): only
+      // someone who knows the current password may move it.
+      const isMatch = await bcrypt.compare(
+        dto.oldPassword ?? '',
+        user.password,
+      );
+      if (!isMatch) {
+        throw new UnauthorizedException(
+          'The current password is required to change the mail',
         );
       }
       mailChanged = true;

@@ -462,6 +462,7 @@
   "openid_connection_tooltip": "Set up an OpenID provider before activate this feature",
   "other": "Files",
   "password": "Password",
+  "currentPasswordRequiredForMail": "Enter your current password to change your email address",
   "passwordIsEmpty": "Password is empty",
   "passwordMismatch": "Passwords don't match",
   "passwordResetError": "An error occurred while resetting the password",

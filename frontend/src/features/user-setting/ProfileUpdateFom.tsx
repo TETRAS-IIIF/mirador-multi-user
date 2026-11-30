@@ -36,6 +36,9 @@ export const ProfileUpdateForm = () => {
   });
 
   const updateUserMutation = useUpdateUser();
+  // Changing the mail needs the current password, like a password change.
+  const mailChanged =
+    !!user.data && formValues.mail.trim() !== user.data.mail;
   useEffect(() => {
     setFormValues((prev) => ({
       ...prev,
@@ -70,7 +73,8 @@ export const ProfileUpdateForm = () => {
 
     if (
       formValues.oldPassword.length > 0 &&
-      formValues.newPassword.length === 0
+      formValues.newPassword.length === 0 &&
+      !mailChanged
     ) {
       newErrors.newPassword = t('passwordIsEmpty');
       valid = false;
@@ -81,6 +85,11 @@ export const ProfileUpdateForm = () => {
       formValues.newPassword.length > 0
     ) {
       newErrors.oldPassword = t('passwordIsEmpty');
+      valid = false;
+    }
+
+    if (mailChanged && formValues.oldPassword.length < 1) {
+      newErrors.oldPassword = t('currentPasswordRequiredForMail');
       valid = false;
     }
 
@@ -179,8 +188,7 @@ export const ProfileUpdateForm = () => {
         fullWidth
         sx={{ mb: 2 }}
       />
-      {allowClassic && (
-        <>
+      {(allowClassic || mailChanged) && (
           <TextField
             label={t('oldPassword')}
             name="oldPassword"
@@ -211,7 +219,9 @@ export const ProfileUpdateForm = () => {
               htmlInput: { maxLength: 255 },
             }}
           />
-
+      )}
+      {allowClassic && (
+        <>
           <TextField
             label={t('newPassword')}
             name="newPassword"

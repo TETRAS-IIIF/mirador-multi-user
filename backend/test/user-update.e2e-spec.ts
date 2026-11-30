@@ -184,11 +184,31 @@ describeDb('PATCH /users/update (e2e, real DB)', () => {
     expect(sendConfirmationEmail).not.toHaveBeenCalled();
   });
 
+  it('refuses a mail change without the right current password', async () => {
+    for (const body of [
+      { mail: 'alice.new@example.org' },
+      { mail: 'alice.new@example.org', oldPassword: '' },
+      { mail: 'alice.new@example.org', oldPassword: 'wrong-password' },
+    ]) {
+      const res = await patch(alice, {
+        name: 'alice',
+        newPassword: '',
+        confirmPassword: '',
+        ...body,
+      });
+      expect(res.status).toBe(401);
+    }
+    const after = await reload(alice);
+    expect(after.mail).toBe('alice@example.org');
+    expect(after.isEmailConfirmed).toBe(true);
+    expect(sendConfirmationEmail).not.toHaveBeenCalled();
+  });
+
   it('unconfirms a changed mail and sends a confirmation link', async () => {
     const res = await patch(alice, {
       name: 'alice',
       mail: 'alice.new@example.org',
-      oldPassword: '',
+      oldPassword: OLD,
       newPassword: '',
       confirmPassword: '',
     });
@@ -203,7 +223,10 @@ describeDb('PATCH /users/update (e2e, real DB)', () => {
   });
 
   it('refuses a mail already used by another account', async () => {
-    const res = await patch(alice, { mail: 'oidc@example.org' });
+    const res = await patch(alice, {
+      mail: 'oidc@example.org',
+      oldPassword: OLD,
+    });
     expect(res.status).toBe(409);
   });
 

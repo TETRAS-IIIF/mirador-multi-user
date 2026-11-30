@@ -449,6 +449,7 @@
   "openid_connection_tooltip": "Mettez en place un fournisseur OpenID pour activer cette fonctionnalité",
   "other": "Fichiers",
   "password": "Mot de passe",
+  "currentPasswordRequiredForMail": "Saisissez votre mot de passe actuel pour changer votre adresse e-mail",
   "passwordIsEmpty": "Le mot de passe est vide",
   "passwordMismatch": "Les mots de passe ne correspondent pas",
   "passwordResetError": "Une erreur est survenue lors de la réinitialisation du mot de passe",

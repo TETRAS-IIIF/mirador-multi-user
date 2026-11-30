@@ -149,9 +149,20 @@ describe('UsersService', () => {
       expect(repo.update).not.toHaveBeenCalled();
     });
 
+    it('refuses a mail change without the right current password', async () => {
+      for (const oldPassword of [undefined, '', 'wrong']) {
+        await expect(
+          service.updateProfile(1, { mail: 'new@example.org', oldPassword }),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+      }
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(email.sendConfirmationEmail).not.toHaveBeenCalled();
+    });
+
     it('unconfirms a new mail and sends a confirmation link', async () => {
       const result = await service.updateProfile(1, {
         mail: 'new@example.org',
+        oldPassword: OLD,
       });
       expect(repo.update).toHaveBeenCalledWith(1, {
         mail: 'new@example.org',
@@ -167,6 +178,7 @@ describe('UsersService', () => {
       delete process.env.SMTP_DOMAIN;
       const result = await service.updateProfile(1, {
         mail: 'new@example.org',
+        oldPassword: OLD,
       });
       expect(repo.update).toHaveBeenCalledWith(1, {
         mail: 'new@example.org',
