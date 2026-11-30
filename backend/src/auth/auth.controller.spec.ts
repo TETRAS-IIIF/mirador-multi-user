@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { NEUTRAL_EMAIL_ANSWER } from './dto/email-request.dto';
 import { AuthGuard } from './auth.guard';
 
 describe('AuthController', () => {
@@ -63,14 +64,13 @@ describe('AuthController', () => {
     expect(result).toBe(profile);
   });
 
-  it('forgotPassword() calls AuthService.forgotPassword with email', async () => {
+  it('forgotPassword() calls AuthService.forgotPassword and answers neutrally', () => {
     const email = 'user@test.com';
-    service.forgotPassword.mockResolvedValue(undefined);
 
-    const result = await controller.forgotPassword({ email });
+    const result = controller.forgotPassword({ email });
 
     expect(service.forgotPassword).toHaveBeenCalledWith(email);
-    expect(result).toBeUndefined();
+    expect(result).toEqual(NEUTRAL_EMAIL_ANSWER);
   });
 
   it('resetPassword() calls AuthService.resetPassword with token and password', async () => {

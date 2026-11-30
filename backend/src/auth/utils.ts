@@ -16,9 +16,6 @@ export type OpenIDUser = {
   access_token?: string;
   refresh_token?: string;
 };
-// Note : you need to update also constant in frontend/src/utils/utils.ts
-export const PASSWORD_MINIMUM_LENGTH = 8;
-
 /** Path of the frontend page that receives the OIDC authorization code. */
 export const OIDC_CALLBACK_PATH = '/auth/openId-callback';
 

@@ -34,6 +34,10 @@ import { LinkGroupProject } from '../link-group-project/entities/link-group-proj
 import { LinkUserGroup } from './entities/link-user-group.entity';
 import { UpdateUserGroupDto } from './dto/update-user-group.dto';
 import { Language } from '../../utils/email/utils';
+import {
+  NEUTRAL_EMAIL_ANSWER,
+  ResendConfirmationLinkDto,
+} from '../../auth/dto/email-request.dto';
 
 @ApiBearerAuth()
 @Controller('link-user-group')
@@ -189,13 +193,31 @@ export class LinkUserGroupController {
     );
   }
 
-  @ApiOperation({ summary: 'Resend mail for confirmation to the user' })
+  @ApiOperation({
+    summary:
+      'Resend the confirmation mail. Same answer whether or not the account exists',
+  })
+  @Post('resend-confirmation-link')
+  @HttpCode(200)
+  resendConfirmationLink(@Body() body: ResendConfirmationLinkDto) {
+    this.linkUserGroupService.requestConfirmationLink(
+      body.email,
+      body.language,
+    );
+    return NEUTRAL_EMAIL_ANSWER;
+  }
+
+  @ApiOperation({
+    summary: 'Deprecated: use POST resend-confirmation-link',
+    deprecated: true,
+  })
   @Get('resend-confirmation-link/:email/:language')
-  async resendConfirmationLink(
+  resendConfirmationLinkDeprecated(
     @Param('email') email: string,
     @Param('language') language: string,
   ) {
-    await this.linkUserGroupService.sendConfirmationLink(email, language);
+    this.linkUserGroupService.requestConfirmationLink(email, language);
+    return NEUTRAL_EMAIL_ANSWER;
   }
 
   @ApiOperation({

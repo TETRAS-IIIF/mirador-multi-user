@@ -8,6 +8,7 @@ import { Language } from '../../utils/email/utils';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { JwtService } from '@nestjs/jwt';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { NEUTRAL_EMAIL_ANSWER } from '../../auth/dto/email-request.dto';
 
 describe('LinkUserGroupController', () => {
   let controller: LinkUserGroupController;
@@ -29,6 +30,7 @@ describe('LinkUserGroupController', () => {
       createUserGroup: jest.fn(),
       GrantAccessToUserGroup: jest.fn(),
       sendConfirmationLink: jest.fn(),
+      requestConfirmationLink: jest.fn(),
       searchForUserGroup: jest.fn(),
       searchForGroups: jest.fn(),
       findUserPersonalGroup: jest.fn(),
@@ -239,15 +241,30 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(returned);
   });
 
-  it('resendConfirmationLink() forwards email and language', async () => {
-    service.sendConfirmationLink.mockResolvedValue(undefined);
+  it('resendConfirmationLink() forwards email and language and answers neutrally', () => {
+    const result = controller.resendConfirmationLink({
+      email: 'mail@test.com',
+      language: 'fr',
+    });
 
-    await controller.resendConfirmationLink('mail@test.com', 'fr');
-
-    expect(service.sendConfirmationLink).toHaveBeenCalledWith(
+    expect(service.requestConfirmationLink).toHaveBeenCalledWith(
       'mail@test.com',
       'fr',
     );
+    expect(result).toEqual(NEUTRAL_EMAIL_ANSWER);
+  });
+
+  it('the deprecated GET resendConfirmationLink gives the same answer', () => {
+    const result = controller.resendConfirmationLinkDeprecated(
+      'mail@test.com',
+      'fr',
+    );
+
+    expect(service.requestConfirmationLink).toHaveBeenCalledWith(
+      'mail@test.com',
+      'fr',
+    );
+    expect(result).toEqual(NEUTRAL_EMAIL_ANSWER);
   });
 
   it('lookingForUser() uses service.searchForUserGroup', () => {
