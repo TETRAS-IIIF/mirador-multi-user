@@ -143,7 +143,6 @@ services:
       retries: 3
     environment:
       - CORS_ALLOWED_HOSTS
-      - WEBPACK_MODE=development
     volumes:
       - $HTTP_FOLDER:/srv
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
