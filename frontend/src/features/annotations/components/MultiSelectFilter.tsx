@@ -15,6 +15,8 @@ interface MultiSelectFilterProps {
   value: string[];
   onChange: (value: string[]) => void;
   label: string;
+  /** Text shown for an option (default: the option itself). */
+  getLabel?: (option: string) => string;
 }
 
 export const MultiSelectFilter = ({
@@ -22,6 +24,7 @@ export const MultiSelectFilter = ({
   value,
   onChange,
   label,
+  getLabel = (option) => option,
 }: MultiSelectFilterProps) => {
   return (
     <Autocomplete
@@ -31,6 +34,7 @@ export const MultiSelectFilter = ({
       options={options}
       value={value}
       onChange={(_, newValue) => onChange(newValue)}
+      getOptionLabel={getLabel}
       size="small"
       sx={{
         width: 240,
@@ -41,7 +45,7 @@ export const MultiSelectFilter = ({
           key: string;
         };
         return (
-          <Tooltip key={key} title={option} placement="right">
+          <Tooltip key={key} title={getLabel(option)} placement="right">
             <ListItem {...optionProps} dense>
               <Checkbox
                 icon={<CheckBoxOutlineBlankIcon fontSize="small" />}
@@ -57,7 +61,7 @@ export const MultiSelectFilter = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {option}
+                {getLabel(option)}
               </Box>
             </ListItem>
           </Tooltip>
@@ -67,10 +71,10 @@ export const MultiSelectFilter = ({
         selected.map((option, index) => {
           const { key, ...tagProps } = getItemProps({ index });
           return (
-            <Tooltip key={key} title={option} placement="top">
+            <Tooltip key={key} title={getLabel(option)} placement="top">
               <Chip
                 {...tagProps}
-                label={option}
+                label={getLabel(option)}
                 size="small"
                 sx={{ maxWidth: 120 }}
               />

@@ -1,4 +1,6 @@
 import {
+  BeforeInsert,
+  BeforeUpdate,
   Column,
   CreateDateColumn,
   Entity,
@@ -11,6 +13,7 @@ import {
   VersionColumn,
 } from 'typeorm';
 import { AnnotationBatch } from './annotation-batch.entity';
+import { deriveSearchFields } from '../annotation-search.utils';
 
 export enum AnnotationStatus {
   DRAFT = 'draft',
@@ -31,6 +34,7 @@ export enum AnnotationOrigin {
 @Unique(['projectId', 'annotationId'])
 @Index(['projectId', 'annotationPageId'])
 @Index(['projectId', 'status'])
+@Index('IDX_annotation_project_annotated_at', ['projectId', 'annotatedAt'])
 export class Annotation {
   @PrimaryGeneratedColumn()
   id: number;
@@ -97,4 +101,36 @@ export class Annotation {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  // ─── Derived from `content`, for search on the annotations page ──────────
+
+  /** Plain text of the bodies, tags, creator and motivation. */
+  @Column({ type: 'text', nullable: true, select: false })
+  searchText: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  creatorName: string | null;
+
+  /** Values of the `tagging` bodies. */
+  @Column({ type: 'json', nullable: true })
+  tags: string[] | null;
+
+  /** The assistant flagged it (`assessing` body). */
+  @Column({ default: false })
+  uncertain: boolean;
+
+  /** `creationDate` or `created` of the content; null when it has none. */
+  @Column({ type: 'datetime', nullable: true })
+  annotatedAt: Date | null;
+
+  /** Version of the derivation; older rows are refreshed at startup. */
+  @Column({ default: 0, select: false })
+  searchFieldsVersion: number;
+
+  @BeforeInsert()
+  @BeforeUpdate()
+  refreshSearchFields() {
+    if (this.content === undefined) return;
+    Object.assign(this, deriveSearchFields(this.content));
+  }
 }

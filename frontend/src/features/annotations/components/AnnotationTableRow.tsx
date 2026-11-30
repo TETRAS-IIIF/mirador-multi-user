@@ -12,7 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { HighlightText } from './HighlightText';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
-import { Annotation } from '../hooks/useAnnotationFilters.ts';
+import { Annotation } from '../types.ts';
+import { AnnotationOriginCell } from './AnnotationOriginCell';
 import { formatAnnotationDate } from '../annotationUtils.ts';
 import { Project } from '../../projects/types/types';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
@@ -134,6 +135,9 @@ export const AnnotationTableRow = ({
       </TableCell>
       <TableCell>
         <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
+      </TableCell>
+      <TableCell>
+        <AnnotationOriginCell anno={anno} />
       </TableCell>
       <TableCell>
         <Chip

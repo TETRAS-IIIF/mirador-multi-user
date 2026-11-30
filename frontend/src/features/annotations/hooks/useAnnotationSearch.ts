@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { Dayjs } from 'dayjs';
+import {
+  AnnotationSearchParams,
+  AnnotationSearchRow,
+  AnnotationSortKey,
+  getAnnotationFacets,
+  searchAnnotations,
+} from '../../mirador/api/annotationApi';
+import { Project } from '../../projects/types/types';
+import { Annotation, AnnotationOrigin, AnnotationStatus } from '../types';
+
+export interface AnnotationSearchFilters {
+  q: string;
+  projectIds: string[];
+  creators: string[];
+  tags: string[];
+  canvases: string[];
+  batchIds: string[];
+  status: AnnotationStatus | '';
+  origin: AnnotationOrigin | '';
+  uncertain: boolean;
+  dateFrom: Dayjs | null;
+  dateTo: Dayjs | null;
+}
+
+export const EMPTY_FILTERS: AnnotationSearchFilters = {
+  q: '',
+  projectIds: [],
+  creators: [],
+  tags: [],
+  canvases: [],
+  batchIds: [],
+  status: '',
+  origin: '',
+  uncertain: false,
+  dateFrom: null,
+  dateTo: null,
+};
+
+export interface AnnotationSort {
+  column: AnnotationSortKey;
+  direction: 'asc' | 'desc';
+}
+
+export const ANNOTATIONS_QUERY_KEY = ['annotations-page'];
+
+const SEARCH_DELAY_MS = 300;
+
+/** A search row as the table shows it: the W3C content plus row fields. */
+export const toTableAnnotation = (
+  row: AnnotationSearchRow,
+  projectName?: string,
+): Annotation => ({
+  ...(row.content as Partial<Annotation>),
+  id: row.id,
+  projectId: row.projectId,
+  projectName,
+  mmu: {
+    rowId: row.rowId,
+    annotationPageId: row.annotationPageId,
+    status: row.status,
+    origin: row.origin,
+    batchId: row.batchId,
+    model: row.model,
+    editedByHuman: row.editedByHuman,
+    uncertain: row.uncertain,
+    createdById: row.createdById,
+    acceptedById: row.acceptedById,
+  },
+});
+
+/** Search parameters sent for the filters, sort and page. */
+export const toSearchParams = (
+  filters: AnnotationSearchFilters,
+  sort: AnnotationSort,
+  page: number,
+  pageSize: number,
+): AnnotationSearchParams => ({
+  q: filters.q.trim() || undefined,
+  projectIds: filters.projectIds.map(Number),
+  creators: filters.creators,
+  tags: filters.tags,
+  canvases: filters.canvases,
+  batchIds: filters.batchIds.map(Number),
+  status: filters.status || undefined,
+  origin: filters.origin || undefined,
+  uncertain: filters.uncertain || undefined,
+  // Whole local days.
+  dateFrom: filters.dateFrom?.startOf('day').toISOString(),
+  dateTo: filters.dateTo?.endOf('day').toISOString(),
+  sort: sort.column,
+  order: sort.direction,
+  page,
+  pageSize,
+});
+
+/** Number of filters set, the search text apart. */
+export const countActiveFilters = (filters: AnnotationSearchFilters) =>
+  [
+    filters.projectIds.length > 0,
+    filters.creators.length > 0,
+    filters.tags.length > 0,
+    filters.canvases.length > 0,
+    filters.batchIds.length > 0,
+    filters.status !== '',
+    filters.origin !== '',
+    filters.uncertain,
+    filters.dateFrom !== null,
+    filters.dateTo !== null,
+  ].filter(Boolean).length;
+
+export const useAnnotationSearch = (userProjects: Project[]) => {
+  const queryClient = useQueryClient();
+  const [filters, setFiltersState] =
+    useState<AnnotationSearchFilters>(EMPTY_FILTERS);
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [sort, setSortState] = useState<AnnotationSort>({
+    column: 'date',
+    direction: 'desc',
+  });
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSizeState] = useState(50);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(filters.q), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [filters.q]);
+
+  /** Changing a filter goes back to the first page. */
+  const setFilters = useCallback((patch: Partial<AnnotationSearchFilters>) => {
+    setFiltersState((prev) => ({ ...prev, ...patch }));
+    setPage(0);
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    setFiltersState((prev) => ({ ...EMPTY_FILTERS, q: prev.q }));
+    setPage(0);
+  }, []);
+
+  const setSort = useCallback((column: AnnotationSortKey) => {
+    setSortState((prev) => ({
+      column,
+      direction:
+        prev.column === column && prev.direction === 'desc' ? 'asc' : 'desc',
+    }));
+    setPage(0);
+  }, []);
+
+  const setPageSize = useCallback((size: number) => {
+    setPageSizeState(size);
+    setPage(0);
+  }, []);
+
+  const params = useMemo(
+    () => toSearchParams({ ...filters, q: debouncedQ }, sort, page, pageSize),
+    [filters, debouncedQ, sort, page, pageSize],
+  );
+
+  const projectNames = useMemo(
+    () => new Map(userProjects.map((p) => [String(p.id), p.title])),
+    [userProjects],
+  );
+
+  const result = useQuery({
+    queryKey: [...ANNOTATIONS_QUERY_KEY, 'search', params],
+    queryFn: () => searchAnnotations(params),
+    placeholderData: keepPreviousData,
+  });
+
+  const facets = useQuery({
+    queryKey: [...ANNOTATIONS_QUERY_KEY, 'facets'],
+    queryFn: getAnnotationFacets,
+  });
+
+  const annotations = useMemo(
+    () =>
+      (result.data?.items ?? []).map((row) =>
+        toTableAnnotation(row, projectNames.get(String(row.projectId))),
+      ),
+    [result.data, projectNames],
+  );
+
+  /** Reload after a change (accept, delete, edit). */
+  const refresh = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ANNOTATIONS_QUERY_KEY }),
+    [queryClient],
+  );
+
+  return {
+    filters,
+    setFilters,
+    resetFilters,
+    activeFilterCount: countActiveFilters(filters),
+    sort,
+    setSort,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    annotations,
+    total: result.data?.total ?? 0,
+    loading: result.isPending,
+    fetching: result.isFetching,
+    error: result.error,
+    facets: facets.data,
+    refresh,
+  };
+};

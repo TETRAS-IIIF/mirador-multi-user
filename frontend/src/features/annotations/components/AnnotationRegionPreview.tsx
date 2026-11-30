@@ -11,7 +11,7 @@ import {
   getRegionBounds,
   resolveCanvasPreview,
 } from '../regionPreview';
-import { Annotation } from '../hooks/useAnnotationFilters';
+import { Annotation } from '../types';
 
 const PANE = 260;
 const STROKE = '#ffeb3b';

@@ -1,69 +1,139 @@
-import { Box, Chip, Paper, TextField } from '@mui/material';
+import {
+  Box,
+  Chip,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Switch,
+  TextField,
+} from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MultiSelectFilter } from './MultiSelectFilter.tsx';
+import { AnnotationSearchFilters } from '../hooks/useAnnotationSearch.ts';
+import { AnnotationFacets } from '../../mirador/api/annotationApi.ts';
+import { Project } from '../../projects/types/types.ts';
 
 interface AnnotationFiltersProps {
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
+  filters: AnnotationSearchFilters;
+  onChange: (patch: Partial<AnnotationSearchFilters>) => void;
   activeFilterCount: number;
   onResetFilters: () => void;
-  projectOptions: string[];
-  selectedProjects: string[];
-  onProjectsChange: (value: string[]) => void;
-  creatorOptions: string[];
-  selectedCreators: string[];
-  onCreatorsChange: (value: string[]) => void;
-  tagOptions: string[];
-  selectedTags: string[];
-  onTagsChange: (value: string[]) => void;
-  canvasIdOptions: string[];
-  selectedCanvasIds: string[];
-  onCanvasIdsChange: (value: string[]) => void;
-  dateFrom: Dayjs | null;
-  onDateFromChange: (value: Dayjs | null) => void;
-  dateTo: Dayjs | null;
-  onDateToChange: (value: Dayjs | null) => void;
+  facets?: AnnotationFacets;
+  userProjects: Project[];
 }
 
 export const AnnotationFilters = ({
-  searchQuery,
-  onSearchChange,
+  filters,
+  onChange,
   activeFilterCount,
   onResetFilters,
-  projectOptions,
-  selectedProjects,
-  onProjectsChange,
-  creatorOptions,
-  selectedCreators,
-  onCreatorsChange,
-  tagOptions,
-  selectedTags,
-  onTagsChange,
-  canvasIdOptions,
-  selectedCanvasIds,
-  onCanvasIdsChange,
-  dateFrom,
-  onDateFromChange,
-  dateTo,
-  onDateToChange,
+  facets,
+  userProjects,
 }: AnnotationFiltersProps) => {
   const { t } = useTranslation();
+
+  const projectTitles = useMemo(
+    () => new Map(userProjects.map((p) => [String(p.id), p.title])),
+    [userProjects],
+  );
+
+  const batchLabels = useMemo(
+    () =>
+      new Map(
+        (facets?.batches ?? []).map((b) => [
+          String(b.id),
+          [
+            `#${b.id}`,
+            b.kind,
+            b.model,
+            dayjs(b.createdAt).format('L'),
+            projectTitles.get(String(b.projectId)),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        ]),
+      ),
+    [facets, projectTitles],
+  );
 
   return (
     <Paper sx={{ p: 2, mb: 2 }}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            flexWrap: 'wrap',
+          }}
+        >
           <TextField
             label={t('annotations.search')}
             variant="outlined"
             size="small"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
+            value={filters.q}
+            onChange={(e) => onChange({ q: e.target.value })}
             sx={{ width: 300 }}
+          />
+          <FormControl size="small" sx={{ minWidth: 150 }}>
+            <InputLabel id="annotation-status-filter">
+              {t('annotations.filterByStatus')}
+            </InputLabel>
+            <Select
+              labelId="annotation-status-filter"
+              label={t('annotations.filterByStatus')}
+              value={filters.status}
+              onChange={(e) =>
+                onChange({
+                  status: e.target.value as AnnotationSearchFilters['status'],
+                })
+              }
+            >
+              <MenuItem value="">{t('annotations.all')}</MenuItem>
+              <MenuItem value="draft">
+                {t('annotations.statusDraft')}
+                {facets?.drafts ? ` (${facets.drafts})` : ''}
+              </MenuItem>
+              <MenuItem value="published">
+                {t('annotations.statusPublished')}
+              </MenuItem>
+            </Select>
+          </FormControl>
+          <FormControl size="small" sx={{ minWidth: 150 }}>
+            <InputLabel id="annotation-origin-filter">
+              {t('annotations.filterByOrigin')}
+            </InputLabel>
+            <Select
+              labelId="annotation-origin-filter"
+              label={t('annotations.filterByOrigin')}
+              value={filters.origin}
+              onChange={(e) =>
+                onChange({
+                  origin: e.target.value as AnnotationSearchFilters['origin'],
+                })
+              }
+            >
+              <MenuItem value="">{t('annotations.all')}</MenuItem>
+              <MenuItem value="human">{t('annotations.originHuman')}</MenuItem>
+              <MenuItem value="ai">{t('annotations.originAi')}</MenuItem>
+            </Select>
+          </FormControl>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={filters.uncertain}
+                onChange={(e) => onChange({ uncertain: e.target.checked })}
+              />
+            }
+            label={t('annotations.uncertainOnly')}
           />
           {activeFilterCount > 0 && (
             <Chip
@@ -84,40 +154,50 @@ export const AnnotationFilters = ({
           }}
         >
           <MultiSelectFilter
-            options={projectOptions}
-            value={selectedProjects}
-            onChange={onProjectsChange}
+            options={userProjects.map((p) => String(p.id))}
+            value={filters.projectIds}
+            onChange={(projectIds) => onChange({ projectIds })}
             label={t('annotations.filterByProject')}
+            getLabel={(id) => projectTitles.get(id) ?? id}
           />
           <MultiSelectFilter
-            options={creatorOptions}
-            value={selectedCreators}
-            onChange={onCreatorsChange}
+            options={facets?.creators ?? []}
+            value={filters.creators}
+            onChange={(creators) => onChange({ creators })}
             label={t('annotations.filterByCreator')}
           />
           <MultiSelectFilter
-            options={tagOptions}
-            value={selectedTags}
-            onChange={onTagsChange}
+            options={facets?.tags ?? []}
+            value={filters.tags}
+            onChange={(tags) => onChange({ tags })}
             label={t('annotations.filterByTag')}
           />
           <MultiSelectFilter
-            options={canvasIdOptions}
-            value={selectedCanvasIds}
-            onChange={onCanvasIdsChange}
+            options={facets?.canvases ?? []}
+            value={filters.canvases}
+            onChange={(canvases) => onChange({ canvases })}
             label={t('annotations.filterByCanvasId')}
           />
+          {(facets?.batches.length ?? 0) > 0 && (
+            <MultiSelectFilter
+              options={(facets?.batches ?? []).map((b) => String(b.id))}
+              value={filters.batchIds}
+              onChange={(batchIds) => onChange({ batchIds })}
+              label={t('annotations.filterByBatch')}
+              getLabel={(id) => batchLabels.get(id) ?? `#${id}`}
+            />
+          )}
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <DatePicker
               label={t('annotations.filterDateFrom')}
-              value={dateFrom}
-              onChange={onDateFromChange}
+              value={filters.dateFrom}
+              onChange={(dateFrom) => onChange({ dateFrom })}
               slotProps={{ textField: { size: 'small' } }}
             />
             <DatePicker
               label={t('annotations.filterDateTo')}
-              value={dateTo}
-              onChange={onDateToChange}
+              value={filters.dateTo}
+              onChange={(dateTo) => onChange({ dateTo })}
               slotProps={{ textField: { size: 'small' } }}
             />
           </LocalizationProvider>

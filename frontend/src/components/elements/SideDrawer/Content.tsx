@@ -164,7 +164,6 @@ export function Content({
         !selectedProjectId && (
           <AnnotationsContent
             userProjects={userProjects}
-            user={user}
             setSelectedProjectId={setSelectedProjectId}
             handleSetMiradorState={handleSetMiradorState}
           />
