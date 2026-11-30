@@ -12,6 +12,8 @@ export interface AnnotationMeta {
   batchId: number | null;
   model: string | null;
   editedByHuman: boolean;
+  /** The assistant's version is kept (a person changed it). */
+  hasOriginal: boolean;
   uncertain: boolean;
   createdById: number | null;
   acceptedById: number | null;

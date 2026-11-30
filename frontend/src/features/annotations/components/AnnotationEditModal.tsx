@@ -17,6 +17,8 @@ interface AnnotationEditModalProps {
   annotation: Record<string, unknown> | null;
   onClose: () => void;
   onSave: (updated: Record<string, any>) => Promise<void>;
+  /** Drafts: save the changes and publish in one step. */
+  onSaveAndAccept?: (updated: Record<string, any>) => Promise<void>;
   annotationId: string | null;
 }
 
@@ -26,6 +28,7 @@ export const AnnotationEditModal = ({
   annotationId,
   onClose,
   onSave,
+  onSaveAndAccept,
 }: AnnotationEditModalProps) => {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
@@ -38,11 +41,11 @@ export const AnnotationEditModal = ({
     }
   }, [annotation]);
 
-  const handleSave = () => {
+  const handleSave = (save = onSave) => {
     try {
       const parsed = JSON.parse(value);
       setError(null);
-      if (annotationId) onSave(parsed);
+      if (annotationId) save(parsed);
       onClose();
     } catch (e) {
       setError(t('annotations.invalidJson', { message: (e as Error).message }));
@@ -76,9 +79,21 @@ export const AnnotationEditModal = ({
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{t('annotations.cancel')}</Button>
-        <Button onClick={handleSave} variant="contained">
+        <Button
+          onClick={() => handleSave()}
+          variant={onSaveAndAccept ? 'outlined' : 'contained'}
+        >
           {t('annotations.save')}
         </Button>
+        {onSaveAndAccept && (
+          <Button
+            onClick={() => handleSave(onSaveAndAccept)}
+            variant="contained"
+            color="success"
+          >
+            {t('annotations.review.saveAndAccept')}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

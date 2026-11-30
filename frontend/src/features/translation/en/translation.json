@@ -85,7 +85,9 @@
       "rejectConfirmTitle_other": "Reject {{count}} drafts?",
       "rejectConfirmText": "Rejected drafts are deleted. This cannot be undone.",
       "allTab": "All annotations",
-      "reviewTab": "To review"
+      "reviewTab": "To review",
+      "saveAndAccept": "Save and accept",
+      "savedAndAccepted": "Saved and accepted"
     },
     "panel": {
       "title": "Annotation details",
@@ -95,6 +97,12 @@
       "close": "Close",
       "open": "Open in project",
       "shortcuts": "Keyboard: J / K next and previous, A accept, R reject, E edit, O open, X select, Esc close."
+    },
+    "changes": {
+      "title": "What a person changed",
+      "none": "No visible change (only details of the JSON).",
+      "region": "The region was changed.",
+      "unavailable": "The assistant's version is not available."
     }
   },
   "annotTitle": "Annotations",

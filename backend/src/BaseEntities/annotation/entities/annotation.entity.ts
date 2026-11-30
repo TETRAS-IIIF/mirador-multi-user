@@ -92,6 +92,13 @@ export class Annotation {
   @Column({ default: false })
   editedByHuman: boolean;
 
+  /**
+   * The assistant's version, kept the first time a person changes an AI
+   * annotation, so reviewers can see what was corrected.
+   */
+  @Column({ type: 'json', nullable: true })
+  originalContent: any | null;
+
   /** Model id for AI annotations, e.g. `claude-opus-5-5`. */
   @Column({ type: 'varchar', length: 100, nullable: true })
   model: string | null;

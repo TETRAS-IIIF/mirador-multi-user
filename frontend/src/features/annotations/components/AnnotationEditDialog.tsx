@@ -14,6 +14,8 @@ interface AnnotationEditDialogProps {
   onClose: () => void;
   /** Something was saved (or changed elsewhere): reload. */
   onChanged?: () => void;
+  /** The user may publish this draft. */
+  canAccept?: boolean;
 }
 
 /** JSON editor for one annotation of the table; saves it alone. */
@@ -21,10 +23,11 @@ export const AnnotationEditDialog = ({
   annotation,
   onClose,
   onChanged,
+  canAccept = false,
 }: AnnotationEditDialogProps) => {
   const { t } = useTranslation();
 
-  const handleSave = async (edited: Record<string, any>) => {
+  const handleSave = async (edited: Record<string, any>, accept = false) => {
     if (!annotation) return;
     if (!annotation.id) {
       toast.error(t('annotations.errors.noAnnotationPageId'));
@@ -45,9 +48,16 @@ export const AnnotationEditDialog = ({
         {
           content,
           expectedVersion: annotation['mmu:version'],
+          ...(accept ? { status: 'published' as const } : {}),
         },
       );
-      toast.success(t('annotations.saveSuccess'));
+      toast.success(
+        t(
+          accept
+            ? 'annotations.review.savedAndAccepted'
+            : 'annotations.saveSuccess',
+        ),
+      );
       onClose();
       onChanged?.();
     } catch (e) {
@@ -70,7 +80,12 @@ export const AnnotationEditDialog = ({
       annotation={annotation ? toContent(annotation) : null}
       annotationId={annotation?.id ?? null}
       onClose={onClose}
-      onSave={handleSave}
+      onSave={(edited) => handleSave(edited)}
+      onSaveAndAccept={
+        canAccept && annotation?.mmu?.status === 'draft'
+          ? (edited) => handleSave(edited, true)
+          : undefined
+      }
     />
   );
 };

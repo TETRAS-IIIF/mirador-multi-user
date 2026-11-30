@@ -162,6 +162,8 @@ export type AnnotationSearchParams = {
 
 export type AnnotationSearchRow = AnnotationRow & {
   uncertain: boolean;
+  /** A person changed this AI annotation: its original is kept. */
+  hasOriginal?: boolean;
   createdById: number | null;
   acceptedById: number | null;
   createdAt: string;
@@ -238,3 +240,13 @@ export const searchAnnotations = (params: AnnotationSearchParams) =>
 /** Values offered by the annotations page filters. */
 export const getAnnotationFacets = () =>
   call<AnnotationFacets>(`${base()}/search/facets`);
+
+/** The assistant's version of an annotation a person changed, and now. */
+export const getAnnotationOriginal = (
+  projectId: number,
+  annotationId: string,
+) =>
+  call<{
+    original: Record<string, unknown> | null;
+    current: Record<string, unknown>;
+  }>(`${one(projectId, annotationId)}/original`);
