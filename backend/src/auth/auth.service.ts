@@ -20,6 +20,7 @@ import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-g
 import { Issuer, TokenSet } from 'openid-client';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
+import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 
 @Injectable()
 export class AuthService {
@@ -33,6 +34,7 @@ export class AuthService {
     private readonly linkUserGroupService: LinkUserGroupService,
     @Inject(forwardRef(() => SettingsService))
     private readonly settingsService: SettingsService,
+    private readonly subscriptionCheck: SubscriptionCheckService,
   ) {}
 
   async signIn(
@@ -76,6 +78,10 @@ export class AuthService {
       if (!isMatch) {
         throw new UnauthorizedException();
       }
+      const subscriptionClaims = await this.subscriptionCheck.checkLogin(
+        user.mail,
+        user._isAdmin,
+      );
       await this.usersService.updateUser(user.id, {
         lastConnectedAt: new Date(),
         loginCounter: user.loginCounter + 1,
@@ -85,6 +91,7 @@ export class AuthService {
         user: user.name,
         isEmailConfirmed: user.isEmailConfirmed,
         termsValidatedAt: user.termsValidatedAt,
+        ...subscriptionClaims,
       };
       const BUSINESS_ALERT_ACTIVATED = await this.settingsService.get(
         SettingKeys.BUSINESS_ALERT_ACTIVATED,
@@ -113,7 +120,10 @@ export class AuthService {
     } catch (error) {
       const logger = new CustomLogger();
       logger.debug('Error on auth/login ' + error.message);
-      if (error instanceof UnauthorizedException) {
+      if (
+        error instanceof UnauthorizedException ||
+        SubscriptionCheckService.isSubscriptionError(error)
+      ) {
         throw error;
       } else {
         this.logger.error(error.message, error.stack);
@@ -261,6 +271,10 @@ export class AuthService {
       const userinfo = await client.userinfo(tokenSet.access_token);
 
       let user = await this.usersService.findOneByMail(userinfo.email);
+      const subscriptionClaims = await this.subscriptionCheck.checkLogin(
+        userinfo.email,
+        Boolean(user?._isAdmin),
+      );
       if (!user) {
         user = await this.linkUserGroupService.createUser({
           mail: userinfo.email,
@@ -304,8 +318,12 @@ export class AuthService {
         email: user.mail,
         isEmailConfirmed: user.isEmailConfirmed,
         termsValidatedAt: user.termsValidatedAt,
+        ...subscriptionClaims,
       });
     } catch (error) {
+      if (SubscriptionCheckService.isSubscriptionError(error)) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       await this.emailService.sendInternalServerErrorNotification({
         body: undefined,
