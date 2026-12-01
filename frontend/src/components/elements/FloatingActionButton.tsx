@@ -5,6 +5,8 @@ interface IFloatingActionButtonProps {
   content: string;
   Icon: ReactNode;
   onClick: () => void;
+  /** Name the assistant uses to point at this button ("show me"). */
+  assistantControl?: string;
 }
 
 const FabStyle = {
@@ -21,10 +23,17 @@ export const FloatingActionButton = ({
   content,
   Icon,
   onClick,
+  assistantControl,
 }: IFloatingActionButtonProps) => {
   return (
     <>
-      <Fab variant="extended" color="primary" sx={FabStyle} onClick={onClick}>
+      <Fab
+        variant="extended"
+        color="primary"
+        sx={FabStyle}
+        onClick={onClick}
+        data-assistant-control={assistantControl}
+      >
         {Icon}
         {content}
       </Fab>

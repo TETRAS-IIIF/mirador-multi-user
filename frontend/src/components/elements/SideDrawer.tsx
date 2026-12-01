@@ -36,7 +36,11 @@ import { getUserManifests } from '../../features/manifest/api/getUserGroupManife
 import { isAssistantEnabled } from '../../features/assistant/api.ts';
 import { hasStashedManifestProposal } from '../../features/assistant/manifestProposal.ts';
 import { AssistantDock } from '../../features/assistant/components/AssistantDock.tsx';
-import { pageOfMenu } from '../../features/assistant/pageContext.ts';
+import {
+  menuOfPage,
+  pageOfMenu,
+} from '../../features/assistant/pageContext.ts';
+import { registerNavigator } from '../../features/assistant/uiBridge.ts';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -132,6 +136,21 @@ export const SideDrawer = ({
     setSelectedProjectId(undefined);
     setSelectedContent(content);
   };
+
+  // The assistant's navigation: the same as a click in the menu.
+  const handleChangeContentRef = useRef(handleChangeContent);
+  handleChangeContentRef.current = handleChangeContent;
+  useEffect(
+    () =>
+      registerNavigator({
+        goToPage: (page) => {
+          handleChangeContentRef.current(menuOfPage(page));
+        },
+        currentPage: () =>
+          selectedProjectId ? 'project' : pageOfMenu(selectedContent),
+      }),
+    [selectedContent, selectedProjectId],
+  );
 
   const HandleSetUserProjects = (userProjects: Project[]) => {
     const uniqueProjects = Array.from(

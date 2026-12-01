@@ -23,6 +23,7 @@ import {
   runViewerAction,
   viewerContext,
 } from './viewerBridge.ts';
+import { isPageAction, runPageAction } from './uiBridge.ts';
 
 interface UseAssistantChatOptions {
   /** The open project, or OUTSIDE_PROJECTS for the conversation outside projects. */
@@ -107,11 +108,18 @@ export function useAssistantChat({
           );
           break;
         case 'viewer': {
-          const result = runViewerAction(viewer, event.action, event.args);
-          if (runIdRef.current) {
-            answerViewer(runIdRef.current, event.callId, result).catch(
-              console.error,
-            );
+          const runId = runIdRef.current;
+          const answer = (result: string) => {
+            if (runId)
+              answerViewer(runId, event.callId, result).catch(console.error);
+          };
+          if (isPageAction(event.action)) {
+            // MMU's pages: navigate, filters, show a control.
+            runPageAction(event.action, event.args)
+              .then(answer)
+              .catch((error) => answer(`The page action failed: ${error}`));
+          } else {
+            answer(runViewerAction(viewer, event.action, event.args));
           }
           break;
         }

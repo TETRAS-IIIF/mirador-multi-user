@@ -1,4 +1,4 @@
-import { Grid, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, Tooltip, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Project, ProjectGroup, ProjectGroupUpdateDto, } from '../types/types.ts';
 import IState from '../../mirador/interface/IState.ts';
@@ -385,17 +385,23 @@ export const AllProjects = ({
                           }
                           openModal={openModalProjectId === projectUser.id}
                           DefaultButton={
-                            <ModalButton
-                              tooltipButton={t('openProject')}
-                              onClickFunction={() =>
-                                openProject(
-                                  projectUser,
-                                  projectUser.userWorkspace,
-                                )
-                              }
-                              disabled={false}
-                              icon={<OpenInNewIcon />}
-                            />
+                            <Box
+                              component="span"
+                              sx={{ display: 'inline-flex' }}
+                              data-assistant-control={`open-project:${projectUser.id}`}
+                            >
+                              <ModalButton
+                                tooltipButton={t('openProject')}
+                                onClickFunction={() =>
+                                  openProject(
+                                    projectUser,
+                                    projectUser.userWorkspace,
+                                  )
+                                }
+                                disabled={false}
+                                icon={<OpenInNewIcon />}
+                              />
+                            </Box>
                           }
                           EditorButton={
                             <ModalButton
@@ -439,6 +445,7 @@ export const AllProjects = ({
                   <FloatingActionButton
                     onClick={toggleModalProjectCreation}
                     content={t('newProject')}
+                    assistantControl="new-project"
                     Icon={<AddIcon />}
                   />
                   <div>
