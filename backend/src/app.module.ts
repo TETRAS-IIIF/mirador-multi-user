@@ -32,6 +32,7 @@ import { DatabaseModule } from './BaseEntities/database/database.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { throttlerOptions } from './config/throttle';
+import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { throttlerOptions } from './config/throttle';
     SnapshotModule,
     SettingsModule,
     DatabaseModule,
+    SubscriptionCheckModule,
   ],
   controllers: [AppController],
   providers: [

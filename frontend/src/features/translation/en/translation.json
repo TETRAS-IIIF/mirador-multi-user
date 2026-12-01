@@ -782,6 +782,11 @@
   "uploadSummaryFailed_other": "{{count}} files not uploaded:",
   "uploadSummarySuccess_one": "{{count}} media uploaded",
   "uploadSummarySuccess_other": "{{count}} media uploaded",
+  "subscriptionRequiredTitle": "Subscription required",
+  "subscriptionRequiredMessage": "Your account has no active subscription. Subscribe or renew it, then log in again.",
+  "subscriptionRequiredLink": "Manage my subscription",
+  "subscriptionCheckUnavailable": "Your subscription cannot be checked right now. Please try again in a few minutes.",
+  "backToLogin": "Back to login",
   "passwordRule": "At least {{min}} characters, at most 72 bytes, and different from your email address.",
   "passwordTooLong": "Password is too long: 72 bytes at most (accented letters and emoji count for more than one).",
   "passwordSameAsEmail": "Password must be different from your email address."

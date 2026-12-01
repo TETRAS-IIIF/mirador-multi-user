@@ -770,6 +770,11 @@
   "uploadSummaryFailed_other": "{{count}} fichiers non téléversés :",
   "uploadSummarySuccess_one": "{{count}} média téléversé",
   "uploadSummarySuccess_other": "{{count}} médias téléversés",
+  "subscriptionRequiredTitle": "Abonnement requis",
+  "subscriptionRequiredMessage": "Votre compte n'a pas d'abonnement actif. Abonnez-vous ou renouvelez votre abonnement, puis reconnectez-vous.",
+  "subscriptionRequiredLink": "Gérer mon abonnement",
+  "subscriptionCheckUnavailable": "Votre abonnement ne peut pas être vérifié pour le moment. Veuillez réessayer dans quelques minutes.",
+  "backToLogin": "Retour à la connexion",
   "passwordRule": "Au moins {{min}} caractères, au plus 72 octets, et différent de votre adresse e-mail.",
   "passwordTooLong": "Le mot de passe est trop long : 72 octets au plus (les lettres accentuées et les emoji comptent pour plus d’un).",
   "passwordSameAsEmail": "Le mot de passe doit être différent de votre adresse e-mail."

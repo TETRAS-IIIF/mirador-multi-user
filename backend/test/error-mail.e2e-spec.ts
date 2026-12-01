@@ -18,6 +18,7 @@ import { ImpersonationService } from '../src/impersonation/impersonation.service
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { InternalServerErrorFilter } from '../src/utils/ErrorFilters/InternalServerErrorExceptionFilter';
+import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 
 /**
  * Error notification mails over HTTP, without a database: the auth routes,
@@ -65,6 +66,7 @@ describe('error notification mails (e2e)', () => {
       controllers: [AuthController, BoomController],
       providers: [
         AuthService,
+        SubscriptionCheckService,
         EmailServerService,
         { provide: MailTransportService, useValue: mailer },
         { provide: UsersService, useValue: users },

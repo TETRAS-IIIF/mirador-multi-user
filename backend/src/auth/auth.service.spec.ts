@@ -13,6 +13,7 @@ import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
+import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import * as bcryptModule from 'bcrypt';
 
@@ -66,6 +67,7 @@ describe('AuthService', () => {
         { provide: ImpersonationService, useValue: impersonationServiceMock },
         { provide: LinkUserGroupService, useValue: linkUserGroupServiceMock },
         { provide: SettingsService, useValue: settingsServiceMock },
+        SubscriptionCheckService,
       ],
     }).compile();
 
@@ -456,6 +458,131 @@ describe('AuthService', () => {
       await expect(
         service.resetPassword('tok', validPassword),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
+    });
+  });
+  describe('subscription check', () => {
+    const ENV_KEYS = [
+      'SUBSCRIPTION_CHECK_URL',
+      'SUBSCRIPTION_CHECK_TOKEN',
+      'SUBSCRIPTION_CHECK_FAIL_OPEN',
+      'SUBSCRIPTION_PORTAL_URL',
+    ];
+    const saved: Record<string, string | undefined> = {};
+    let fetchMock: jest.SpyInstance;
+    const user = {
+      id: 7,
+      mail: 'member@example.org',
+      name: 'Member',
+      password: 'hash',
+      isEmailConfirmed: true,
+      termsValidatedAt: null,
+      loginCounter: 0,
+      _isAdmin: false,
+    };
+    const status = (active: boolean) =>
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ active, status: active ? 'active' : 'canceled' }),
+      } as Response);
+
+    beforeEach(() => {
+      for (const key of ENV_KEYS) {
+        saved[key] = process.env[key];
+        delete process.env[key];
+      }
+      process.env.SUBSCRIPTION_CHECK_URL = 'http://auth-app.test';
+      process.env.SUBSCRIPTION_CHECK_TOKEN = 'internal-token';
+      fetchMock = jest.spyOn(global, 'fetch');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- spy on the module object the service uses
+      jest.spyOn(require('bcrypt'), 'compare').mockResolvedValue(true);
+      jwtServiceMock.signAsync.mockResolvedValue('token');
+      jwtServiceMock.sign.mockReturnValue('oidc-token');
+      // Password login on, every other setting off.
+      settingsServiceMock.get.mockImplementation(async (key) =>
+        key === SettingKeys.CLASSIC_AUTHENTICATION ? 'true' : 'false',
+      );
+    });
+
+    afterEach(() => {
+      fetchMock.mockRestore();
+      for (const key of ENV_KEYS) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    });
+
+    describe('password login', () => {
+      it('adds the claims for an active subscriber', async () => {
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
+        status(true);
+        await expect(
+          service.signIn(user.mail, 'pw', undefined),
+        ).resolves.toEqual({ access_token: 'token' });
+        expect(jwtServiceMock.signAsync).toHaveBeenCalledWith(
+          expect.objectContaining({
+            sub: 7,
+            email: user.mail,
+            subscriptionCheck: true,
+          }),
+        );
+      });
+
+      it('refuses an inactive subscription with 403', async () => {
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
+        status(false);
+        await expect(
+          service.signIn(user.mail, 'pw', undefined),
+        ).rejects.toMatchObject({
+          status: 403,
+          response: expect.objectContaining({ code: 'SUBSCRIPTION_REQUIRED' }),
+        });
+        expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+        expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
+      });
+
+      it('answers 503 when the check is unavailable (fail closed)', async () => {
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
+        fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
+        await expect(
+          service.signIn(user.mail, 'pw', undefined),
+        ).rejects.toMatchObject({ status: 503 });
+      });
+
+      it('exempts admins', async () => {
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
+          ...user,
+          _isAdmin: true,
+        });
+        await service.signIn(user.mail, 'pw', undefined);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(jwtServiceMock.signAsync).toHaveBeenCalledWith(
+          expect.not.objectContaining({ subscriptionCheck: true }),
+        );
+      });
+
+      it('exempts impersonation (started by an admin)', async () => {
+        impersonationServiceMock.impersonateUserData.mockResolvedValue({
+          access_token: 'impersonation-jwt',
+        });
+        await expect(
+          service.signIn('', '', 'impersonation-token'),
+        ).resolves.toEqual({ access_token: 'impersonation-jwt' });
+        expect(fetchMock).not.toHaveBeenCalled();
+      });
+
+      it('is not called when the feature is off', async () => {
+        delete process.env.SUBSCRIPTION_CHECK_URL;
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
+        await service.signIn(user.mail, 'pw', undefined);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(jwtServiceMock.signAsync).toHaveBeenCalledWith({
+          sub: 7,
+          user: 'Member',
+          isEmailConfirmed: true,
+          termsValidatedAt: null,
+        });
+      });
     });
   });
 });

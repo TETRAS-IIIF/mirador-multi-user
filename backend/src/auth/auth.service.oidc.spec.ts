@@ -17,6 +17,7 @@ import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import { OidcLoginChecks } from './oidc-login-cookie';
 import { FakeOidcProvider } from '../../test/fake-oidc-provider';
+import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 
 /**
  * OIDC login of AuthService against a fake provider on 127.0.0.1, with the
@@ -33,6 +34,7 @@ describe('AuthService (OIDC login)', () => {
   };
   const linkUserGroup = { createUser: jest.fn() };
   const jwt = { sign: jest.fn() };
+  const subscriptionCheck = { checkLogin: jest.fn() };
   const email = {
     sendMail: jest.fn(),
     sendInternalServerErrorNotification: jest.fn(),
@@ -64,6 +66,8 @@ describe('AuthService (OIDC login)', () => {
       isEmailConfirmed: true,
     });
     jwt.sign.mockReset().mockReturnValue('mmu-jwt');
+    // Subscription check off unless a test says otherwise.
+    subscriptionCheck.checkLogin.mockReset().mockResolvedValue({});
     email.sendInternalServerErrorNotification
       .mockReset()
       .mockResolvedValue(undefined);
@@ -76,6 +80,7 @@ describe('AuthService (OIDC login)', () => {
         { provide: EmailServerService, useValue: email },
         { provide: ImpersonationService, useValue: {} },
         { provide: LinkUserGroupService, useValue: linkUserGroup },
+        { provide: SubscriptionCheckService, useValue: subscriptionCheck },
         {
           provide: SettingsService,
           useValue: { get: async (key: string) => settings[key] ?? null },
@@ -344,6 +349,40 @@ describe('AuthService (OIDC login)', () => {
         ).rejects.toBeInstanceOf(ForbiddenException);
         expect(jwt.sign).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('subscription check (SUBSCRIPTION_CHECK_URL)', () => {
+    it('adds the subscription claims to the token of an active subscriber', async () => {
+      subscriptionCheck.checkLogin.mockResolvedValue({
+        email: 'jane@example.org',
+        subscriptionCheck: true,
+      });
+      const checks = await startLogin();
+      await expect(
+        service.exchangeOidcCode({ code: 'c', state: checks.state }, checks),
+      ).resolves.toBe('mmu-jwt');
+      expect(subscriptionCheck.checkLogin).toHaveBeenCalledWith(
+        'jane@example.org',
+        false,
+      );
+      expect(jwt.sign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'jane@example.org',
+          subscriptionCheck: true,
+        }),
+      );
+    });
+
+    it('refuses an inactive subscription before creating the account, without an error mail', async () => {
+      const refused = new ForbiddenException('Subscription required');
+      subscriptionCheck.checkLogin.mockRejectedValue(refused);
+      const checks = await startLogin();
+      await expect(
+        service.exchangeOidcCode({ code: 'c', state: checks.state }, checks),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(linkUserGroup.createUser).not.toHaveBeenCalled();
+      expect(email.sendInternalServerErrorNotification).not.toHaveBeenCalled();
     });
   });
 });

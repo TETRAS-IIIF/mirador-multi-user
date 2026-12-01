@@ -20,6 +20,7 @@ import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { FakeOidcProvider } from './fake-oidc-provider';
+import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 
 /**
  * Password login (`POST /auth/login`) and OIDC code exchange
@@ -112,6 +113,7 @@ describeDb('login (e2e, real DB)', () => {
       controllers: [AuthController],
       providers: [
         AuthService,
+        SubscriptionCheckService,
         LinkUserGroupService,
         UsersService,
         UserGroupService,

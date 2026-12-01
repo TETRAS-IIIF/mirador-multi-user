@@ -22,6 +22,7 @@ import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata
 import { EmailServerService } from '../src/utils/email/email.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
+import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 
 /**
  * Admin impersonation against a real MariaDB:
@@ -110,6 +111,7 @@ describeDb('impersonation (e2e, real DB)', () => {
       controllers: [AuthController, ImpersonationController, UsersController],
       providers: [
         AuthService,
+        SubscriptionCheckService,
         ImpersonationService,
         LinkUserGroupService,
         UsersService,

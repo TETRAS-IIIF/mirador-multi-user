@@ -12,16 +12,15 @@ export class OpenIdLoginError extends Error {
     message: string,
     readonly status: number,
     readonly error?: string,
+    /** Backend `code`, e.g. SUBSCRIPTION_REQUIRED. */
+    readonly code?: string,
+    readonly subscriptionUrl?: string | null,
   ) {
     super(message);
   }
 }
 
-export const openIdLogin = async ({
-  code,
-  state,
-  iss,
-}: OpenIdLoginParams) => {
+export const openIdLogin = async ({ code, state, iss }: OpenIdLoginParams) => {
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/auth/openid-exchange`,
     {
@@ -47,6 +46,8 @@ export const openIdLogin = async ({
       data.message || 'OpenID login failed',
       response.status,
       data.error,
+      data.code,
+      data.subscriptionUrl,
     );
   }
 
