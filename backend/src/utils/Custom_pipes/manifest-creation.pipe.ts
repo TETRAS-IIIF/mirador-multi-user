@@ -206,7 +206,8 @@ async function uploadedImageService(
     const size = await imageFileSize(absolute);
     return size ? { serviceId, ...size } : null;
   } catch (error) {
-    console.error(`Image service skipped for ${filePath}:`, error.message);
+    // Constant format string: the path comes from the request.
+    console.error('Image service skipped for %s: %s', filePath, error.message);
     return null;
   }
 }
