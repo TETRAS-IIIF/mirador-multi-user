@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LinkGroupProjectController } from './link-group-project.controller';
 import { LinkGroupProjectService } from './link-group-project.service';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { GroupProjectRights } from '../../enum/rights';
 import { ActionType } from '../../enum/actions';
 import { AuthGuard } from '../../auth/auth.guard';
@@ -346,13 +346,16 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe(result);
   });
 
-  it('getAllUsersProjects should return UnauthorizedException when userId differs from token sub', async () => {
+  it('getAllUsersProjects should throw 403 when userId differs from token sub', async () => {
     const userId = 1;
     const request = { user: { sub: 42 } };
 
-    const resp = await controller.getAllUsersProjects(userId, request);
-
-    expect(resp).toBeInstanceOf(UnauthorizedException);
+    await expect(
+      controller.getAllUsersProjects(userId, request),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(
+      mockLinkGroupProjectService.findAllUserProjects,
+    ).not.toHaveBeenCalled();
   });
 
   it('duplicateProject should call service via checkPolicies', async () => {

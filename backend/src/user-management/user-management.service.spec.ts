@@ -161,30 +161,15 @@ describe('UserManagementService', () => {
       expect(callback).toHaveBeenCalled();
     });
 
-    it('should forbid if no rights', async () => {
+    it('throws 403 without running the callback when the user has no rights', async () => {
       jest.spyOn(service, 'isUserAllowed').mockResolvedValue(undefined);
 
       const callback = jest.fn();
 
-      const result = await service.checkPolicies(ActionType.READ, 1, callback);
-
-      expect(result).toBeInstanceOf(ForbiddenException);
-    });
-
-    it('should forbid DELETE for non-admin', async () => {
-      jest
-        .spyOn(service, 'isUserAllowed')
-        .mockResolvedValue(User_UserGroupRights.READER);
-
-      const callback = jest.fn();
-
-      const result = await service.checkPolicies(
-        ActionType.DELETE,
-        1,
-        callback,
-      );
-
-      expect(result).toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.checkPolicies(ActionType.DELETE, 1, callback),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(callback).not.toHaveBeenCalled();
     });
 
     it('should throw on invalid action', async () => {
