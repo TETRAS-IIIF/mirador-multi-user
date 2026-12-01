@@ -1,4 +1,5 @@
 import * as process from 'node:process';
+import { passwordMinLength } from '../../auth/password-policy';
 
 export const requiredSettings = {
   ALLOW_NEW_USER: process.env.ALLOW_CREATE_USER
@@ -26,7 +27,23 @@ export const unMutableSettings = new Map<string, string | undefined>([
   ],
   ['BACKEND_LOG_LVL', process.env.LOG_LEVEL],
   ['INSTANCE_NAME', process.env.INSTANCE_NAME],
+  // Read by the sign-up, profile and reset-password forms.
+  ['PASSWORD_MIN_LENGTH', String(passwordMinLength())],
 ]);
+
+/**
+ * Settings the frontend needs before or without admin rights (login page,
+ * upload size, project lock). `GET /settings` returns only these; everything
+ * else (sizes, dates, log level, URLs) is for admins (`GET /settings/admin`).
+ */
+export const publicMutableSettingKeys: readonly string[] = [
+  'ALLOW_NEW_USER',
+  'CLASSIC_AUTHENTICATION',
+  'DISABLE_PROJECT_LOCK',
+  'MAX_UPLOAD_SIZE',
+  'OPENID_CONNECTION',
+];
+export const publicUnMutableSettingKeys: readonly string[] = ['INSTANCE_NAME'];
 
 export enum SettingKeys {
   ALLOW_NEW_USER = 'ALLOW_NEW_USER',
@@ -41,6 +58,7 @@ export enum SettingKeys {
   INSTANCE_NAME = 'INSTANCE_NAME',
   MAX_UPLOAD_SIZE = 'MAX_UPLOAD_SIZE',
   OPENID_CONNECTION = 'OPENID_CONNECTION',
+  PASSWORD_MIN_LENGTH = 'PASSWORD_MIN_LENGTH',
   SWAGGER_URL = 'SWAGGER_URL',
   TEST_FEATURES = 'TEST_FEATURES',
   DISABLE_PROJECT_LOCK = 'DISABLE_PROJECT_LOCK',

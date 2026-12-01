@@ -139,4 +139,28 @@ describe('LoginPage integration', () => {
     // Add assertions for what should happen after successful login
     // e.g., navigation, toast message, etc.
   });
+  it('shows the subscription link when login needs a subscription', async () => {
+    const user = userEvent.setup();
+    mutateAsyncMock.mockRejectedValueOnce(
+      Object.assign(new Error('An active subscription is required.'), {
+        code: 'SUBSCRIPTION_REQUIRED',
+        subscriptionUrl: 'https://pay.example.org/account',
+      }),
+    );
+
+    renderWithProviders(
+      <MemoryRouter>
+        <LoginForm />
+      </MemoryRouter>,
+    );
+
+    await user.type(await screen.findByLabelText(/mail/i), 'user@example.com');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /submit/i }));
+
+    const link = await screen.findByRole('link', {
+      name: /manage my subscription/i,
+    });
+    expect(link).toHaveAttribute('href', 'https://pay.example.org/account');
+  });
 });

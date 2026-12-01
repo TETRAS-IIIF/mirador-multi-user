@@ -5,7 +5,13 @@ import { Impersonation } from './entities/impersonation.entity';
 import { Repository } from 'typeorm';
 import { UsersService } from '../BaseEntities/users/users.service';
 import { JwtService } from '@nestjs/jwt';
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  InternalServerErrorException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ImpersonateDto } from './dto/impersonateDto';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 
@@ -17,6 +23,7 @@ const mockRepo = {
   create: jest.fn(),
   save: jest.fn(),
   findOne: jest.fn(),
+  update: jest.fn(),
 } as unknown as jest.Mocked<Repository<Impersonation>>;
 
 const mockUsersService = {
@@ -34,7 +41,6 @@ const mockSettingsService = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 const futureDate = () => new Date(Date.now() + 60_000);
-const pastDate = () => new Date(Date.now() - 1_000);
 
 const makeDto = (token: string, userId = 2): ImpersonateDto => ({
   token,
@@ -51,7 +57,9 @@ const makeValidImpersonation = () =>
       id: 2,
       name: 'John Doe',
       isEmailConfirmed: true,
+      termsValidatedAt: null,
     },
+    adminUser: { id: 1 },
   }) as any;
 
 describe('ImpersonationService', () => {
@@ -128,11 +136,11 @@ describe('ImpersonationService', () => {
       expect(result.oidcLogoutUrl).toContain('2');
     });
 
-    it('should throw InternalServerErrorException when admin not found', async () => {
+    it('should throw ForbiddenException when the caller is not an admin', async () => {
       mockUsersService.findAdminUser.mockResolvedValue(null);
 
       await expect(service.initiateImpersonation(1, 2)).rejects.toBeInstanceOf(
-        InternalServerErrorException,
+        ForbiddenException,
       );
 
       expect(mockUsersService.findOne).not.toHaveBeenCalled();
@@ -140,12 +148,19 @@ describe('ImpersonationService', () => {
       expect(mockRepo.save).not.toHaveBeenCalled();
     });
 
-    it('should throw InternalServerErrorException when target user not found', async () => {
+    it('should throw BadRequestException without a valid target user id', async () => {
+      await expect(
+        service.initiateImpersonation(1, undefined as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException when target user not found', async () => {
       mockUsersService.findAdminUser.mockResolvedValue({ id: 1 } as any);
       mockUsersService.findOne.mockResolvedValue(null);
 
       await expect(service.initiateImpersonation(1, 2)).rejects.toBeInstanceOf(
-        InternalServerErrorException,
+        NotFoundException,
       );
 
       expect(mockRepo.create).not.toHaveBeenCalled();
@@ -172,10 +187,14 @@ describe('ImpersonationService', () => {
       mockUsersService.findAdminUser.mockResolvedValue(adminUser);
       mockUsersService.findOne.mockResolvedValue(user);
       mockRepo.create.mockReturnValue(created);
-      mockRepo.save
-        .mockResolvedValueOnce(created)
-        .mockResolvedValueOnce({ ...created, used: true });
-      mockRepo.findOne.mockResolvedValue({ ...created, used: false, user });
+      mockRepo.save.mockResolvedValueOnce(created);
+      mockRepo.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepo.findOne.mockResolvedValue({
+        ...created,
+        used: true,
+        user,
+        adminUser,
+      });
       mockJwtService.signAsync.mockResolvedValue('signed-jwt');
 
       const result = await service.initiateImpersonation(1, 2);
@@ -186,49 +205,43 @@ describe('ImpersonationService', () => {
   });
 
   // ─────────────────────────────────────────────
-  // validateToken
+  // consumeToken
   // ─────────────────────────────────────────────
-  describe('validateToken', () => {
-    it('should return impersonation for a valid token', async () => {
+  describe('consumeToken', () => {
+    it('marks the token used with one conditional UPDATE and returns the record', async () => {
       const imp = makeValidImpersonation();
+      mockRepo.update.mockResolvedValue({ affected: 1 } as any);
       mockRepo.findOne.mockResolvedValue(imp);
 
-      const result = await service.validateToken('uuid-token');
+      const result = await service.consumeToken('uuid-token');
 
+      expect(mockRepo.update).toHaveBeenCalledWith(
+        expect.objectContaining({ token: 'uuid-token', used: false }),
+        { used: true },
+      );
+      const [criteria] = mockRepo.update.mock.calls[0] as any[];
+      expect(criteria.exchangeBefore).toBeDefined();
       expect(mockRepo.findOne).toHaveBeenCalledWith({
         where: { token: 'uuid-token' },
-        relations: ['user'],
+        relations: ['user', 'adminUser'],
       });
       expect(result).toEqual(imp);
     });
 
-    it('should throw when token is not found', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
+    it('throws UnauthorizedException when no unused, unexpired token matched', async () => {
+      mockRepo.update.mockResolvedValue({ affected: 0 } as any);
 
-      await expect(service.validateToken('missing-token')).rejects.toThrow(
-        'Token not found: missing-token',
+      await expect(service.consumeToken('used-token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
       );
+      expect(mockRepo.findOne).not.toHaveBeenCalled();
     });
 
-    it('should throw when token is already used', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue({ ...imp, used: true });
-
-      await expect(service.validateToken('uuid-token')).rejects.toThrow(
-        'Token already used: uuid-token',
-      );
-    });
-
-    it('should throw when token is expired', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue({
-        ...imp,
-        exchangeBefore: pastDate(),
-      });
-
-      await expect(service.validateToken('uuid-token')).rejects.toThrow(
-        'Token expired: uuid-token',
-      );
+    it('throws BadRequestException without a token', async () => {
+      await expect(
+        service.consumeToken(undefined as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockRepo.update).not.toHaveBeenCalled();
     });
   });
 
@@ -236,87 +249,41 @@ describe('ImpersonationService', () => {
   // impersonateUserData
   // ─────────────────────────────────────────────
   describe('impersonateUserData', () => {
-    it('should return access_token for a valid token', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue(imp);
-      mockRepo.save.mockResolvedValue({ ...imp, used: true });
+    beforeEach(() => {
+      mockRepo.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepo.findOne.mockResolvedValue(makeValidImpersonation());
       mockJwtService.signAsync.mockResolvedValue('signed-jwt');
+    });
 
+    it('should return access_token for a valid token', async () => {
       const result = await service.impersonateUserData(makeDto('uuid-token'));
 
       expect(result).toEqual({ access_token: 'signed-jwt' });
     });
 
-    it('should mark the impersonation token as used', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue(imp);
-      mockRepo.save.mockResolvedValue({ ...imp, used: true });
-      mockJwtService.signAsync.mockResolvedValue('signed-jwt');
-
-      await service.impersonateUserData(makeDto('uuid-token'));
-
-      expect(mockRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ used: true }),
-      );
-    });
-
-    it('should sign JWT with correct payload', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue(imp);
-      mockRepo.save.mockResolvedValue({ ...imp, used: true });
-      mockJwtService.signAsync.mockResolvedValue('signed-jwt');
-
+    it('should sign a JWT carrying the impersonating admin id', async () => {
       await service.impersonateUserData(makeDto('uuid-token'));
 
       expect(mockJwtService.signAsync).toHaveBeenCalledWith({
         sub: 2,
         user: 'John Doe',
         isEmailConfirmed: true,
+        termsValidatedAt: null,
+        impersonatedBy: 1,
+        tv: 0,
       });
     });
 
-    it('should throw InternalServerErrorException when token is not found', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
-
-      await expect(
-        service.impersonateUserData(makeDto('bad-token')),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
-
-      expect(mockRepo.save).not.toHaveBeenCalled();
-      expect(mockJwtService.signAsync).not.toHaveBeenCalled();
-    });
-
-    it('should throw InternalServerErrorException when token is already used', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue({ ...imp, used: true });
+    it('should refuse a token that is unknown, used or expired with 401', async () => {
+      mockRepo.update.mockResolvedValue({ affected: 0 } as any);
 
       await expect(
         service.impersonateUserData(makeDto('uuid-token')),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
-
-      expect(mockRepo.save).not.toHaveBeenCalled();
-      expect(mockJwtService.signAsync).not.toHaveBeenCalled();
-    });
-
-    it('should throw InternalServerErrorException when token is expired', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue({
-        ...imp,
-        exchangeBefore: pastDate(),
-      });
-
-      await expect(
-        service.impersonateUserData(makeDto('uuid-token')),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
-
-      expect(mockRepo.save).not.toHaveBeenCalled();
+      ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(mockJwtService.signAsync).not.toHaveBeenCalled();
     });
 
     it('should throw InternalServerErrorException when jwtService.signAsync fails', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue(imp);
-      mockRepo.save.mockResolvedValue({ ...imp, used: true });
       mockJwtService.signAsync.mockRejectedValue(new Error('JWT error'));
 
       await expect(
@@ -325,11 +292,6 @@ describe('ImpersonationService', () => {
     });
 
     it('should not call usersService.findOne', async () => {
-      const imp = makeValidImpersonation();
-      mockRepo.findOne.mockResolvedValue(imp);
-      mockRepo.save.mockResolvedValue({ ...imp, used: true });
-      mockJwtService.signAsync.mockResolvedValue('signed-jwt');
-
       await service.impersonateUserData(makeDto('uuid-token'));
 
       expect(mockUsersService.findOne).not.toHaveBeenCalled();
