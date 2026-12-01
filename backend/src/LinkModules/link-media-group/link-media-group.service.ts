@@ -53,6 +53,9 @@ export class LinkMediaGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the linkMediaGroup',
         error,
@@ -76,6 +79,9 @@ export class LinkMediaGroupService {
       return toReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the media',
         error,
@@ -124,6 +130,9 @@ export class LinkMediaGroupService {
       return media.find((linkMediaGroup) => linkMediaGroup.media.id == mediaId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting media rights for user',
         error,
@@ -137,6 +146,9 @@ export class LinkMediaGroupService {
       return toReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while getting all group for media : ${mediaId}`,
         error,
@@ -181,6 +193,9 @@ export class LinkMediaGroupService {
       return Array.from(mediasMap.values());
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting all medias for user',
         error,
@@ -274,6 +289,9 @@ export class LinkMediaGroupService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing link between media and group : ${error.message}`,
       );
@@ -291,6 +309,9 @@ export class LinkMediaGroupService {
       }));
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding all Project for this Group id : ${id}`,
         error,
@@ -307,6 +328,9 @@ export class LinkMediaGroupService {
       return request.map((linkGroup: LinkMediaGroup) => linkGroup);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding all Group for this media id : ${mediaId}`,
         error,
@@ -321,6 +345,9 @@ export class LinkMediaGroupService {
         relations: ['media'],
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred whild finding all MediaGroup for this userGroup : ${userGroupId}`,
         error,
@@ -363,6 +390,9 @@ export class LinkMediaGroupService {
       if (error instanceof HttpException) {
         throw error;
       }
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while updating the linkMediaGroup',
         error,
@@ -380,6 +410,9 @@ export class LinkMediaGroupService {
       return done;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while removing the linkMediaGroup',
         error,
@@ -499,6 +532,9 @@ export class LinkMediaGroupService {
         throw error;
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -510,6 +546,9 @@ export class LinkMediaGroupService {
       return await this.removeAccessToMedia(mediaId, personalGroup.id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }

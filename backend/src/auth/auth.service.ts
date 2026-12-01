@@ -234,6 +234,9 @@ export class AuthService {
 
   async resetPassword(token: string, password: string): Promise<void> {
     try {
+      if (typeof token !== 'string' || typeof password !== 'string') {
+        throw new BadRequestException('token and password are required');
+      }
       // Length rules first, so a bad password is reported before the token
       // is checked; the "differs from the email" rule needs the token.
       assertPasswordPolicy(password);
@@ -243,27 +246,22 @@ export class AuthService {
       const user = await this.usersService.findOneByMailWithSecrets(
         decodeData.mail,
       );
-      if (!user) {
-        throw new NotFoundException(
-          `No user found for email: ${decodeData.mail}`,
-        );
+      // Same answer for an unknown user and a reused or replaced token, so
+      // the reset endpoint cannot be used to probe accounts.
+      if (!user || !user.resetToken || token !== user.resetToken) {
+        throw new BadRequestException('Bad confirmation token');
       }
 
-      if (token === user.resetToken) {
-        const salt = await bcrypt.genSalt();
-        const hashedPassword = await bcrypt.hash(password, salt);
-        await this.usersService.updateUser(user.id, {
-          password: hashedPassword,
-          resetToken: null,
-        });
-      } else {
-        throw new UnauthorizedException('invalid token');
-      }
+      const salt = await bcrypt.genSalt();
+      const hashedPassword = await bcrypt.hash(password, salt);
+      await this.usersService.updateUser(user.id, {
+        password: hashedPassword,
+        resetToken: null,
+      });
     } catch (error) {
-      if (
-        error instanceof BadRequestException ||
-        error instanceof UnauthorizedException
-      ) {
+      // Client errors (bad token, short password) keep their 4xx status:
+      // turned into 500s they were mailed to the admin with the request body.
+      if (error instanceof HttpException) {
         throw error;
       }
       this.logger.error(error.message, error.stack);
@@ -290,6 +288,9 @@ export class AuthService {
         throw error;
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error.message);
     }
   }

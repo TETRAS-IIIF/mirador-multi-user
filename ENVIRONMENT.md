@@ -108,6 +108,10 @@ These settings are required if you want email verification / password reset to w
 | `FROM_MAIL` | Email used as the sender | `mmu@your-domain.fr` |
 | `NAME_MAIL` | Display name for sender emails | `Mirador Multi User` |
 | `ADMIN_MAIL` | Admin email that receives notifications | `mmu@your-domain.fr` |
+| `ERROR_MAIL_DEDUP_MINUTES` | The same internal server error (same route and message) is mailed to `ADMIN_MAIL` at most once per this many minutes; the next mail says how many were skipped | `15` (default) |
+| `ERROR_MAIL_MAX_PER_HOUR` | Maximum number of error notification mails per rolling hour, all errors together | `20` (default) |
+
+Error notification mails never contain request headers; passwords, tokens, codes, secrets and keys in the request body or query string are replaced by `[REDACTED]`.
 
 Note: The dev sample has SMTP values empty by default to avoid accidental email sending.
 

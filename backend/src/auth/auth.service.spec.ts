@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
@@ -345,10 +347,10 @@ describe('AuthService', () => {
       expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
     });
 
-    it('answers 401, not 500, to a token that is not the current one', async () => {
+    it('answers 400, not 500, to a token that is not the current one', async () => {
       await expect(
         service.resetPassword('other-token', 'a long new password'),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 
@@ -366,6 +368,94 @@ describe('AuthService', () => {
         'some password',
         expect.stringMatching(/^\$2[aby]\$10\$/),
       );
+    });
+  });
+  describe('resetPassword', () => {
+    const validPassword = 'a-long-enough-password';
+
+    const expectClientError = async (promise: Promise<unknown>) => {
+      const error: HttpException = await promise.then(
+        () => undefined,
+        (e) => e,
+      );
+      expect(error).toBeInstanceOf(HttpException);
+      expect(error).not.toBeInstanceOf(InternalServerErrorException);
+      expect(error.getStatus()).toBe(400);
+      return error;
+    };
+
+    it('updates the password and clears the token when the token is valid', async () => {
+      jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
+        id: 7,
+        resetToken: 'tok',
+      });
+
+      await service.resetPassword('tok', validPassword);
+
+      expect(usersServiceMock.updateUser).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ resetToken: null }),
+      );
+    });
+
+    it('answers 400, not 500, for a too short password', async () => {
+      await expectClientError(service.resetPassword('tok', 'short'));
+      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('answers 400, not 500, for a missing password or token', async () => {
+      await expectClientError(
+        service.resetPassword('tok', undefined as unknown as string),
+      );
+      await expectClientError(
+        service.resetPassword(undefined as unknown as string, validPassword),
+      );
+    });
+
+    it('answers 400, not 500, for a token that does not verify', async () => {
+      jwtServiceMock.verify.mockImplementation(() => {
+        throw new Error('invalid signature');
+      });
+      await expectClientError(service.resetPassword('forged', validPassword));
+      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('answers 400, not 500, for an unknown user, without naming the email', async () => {
+      jwtServiceMock.verify.mockReturnValue({ mail: 'who@b.c', name: 'W' });
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(null);
+
+      const error = await expectClientError(
+        service.resetPassword('tok', validPassword),
+      );
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(JSON.stringify(error.getResponse())).not.toContain('who@b.c');
+    });
+
+    it('answers 400, not 500, for a token already used or replaced', async () => {
+      jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
+        id: 7,
+        resetToken: 'newer-token',
+      });
+      await expectClientError(service.resetPassword('tok', validPassword));
+
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
+        id: 7,
+        resetToken: null,
+      });
+      await expectClientError(service.resetPassword('tok', validPassword));
+      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('still answers 500 for an unexpected failure', async () => {
+      jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
+      usersServiceMock.findOneByMailWithSecrets.mockRejectedValue(
+        new Error('db down'),
+      );
+      await expect(
+        service.resetPassword('tok', validPassword),
+      ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });
 });

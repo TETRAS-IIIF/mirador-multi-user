@@ -94,6 +94,9 @@ export class ImpersonationService {
         throw error;
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating impersonation',
       );
@@ -164,6 +167,9 @@ export class ImpersonationService {
         throw error;
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while impersonating the user',
       );

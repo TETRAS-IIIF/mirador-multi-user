@@ -6,6 +6,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -41,6 +42,9 @@ export class UsersService {
         );
       }
 
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An unexpected error occurred while updating the user.',
       );
@@ -187,6 +191,9 @@ export class UsersService {
         `Unexpected error during user creation: ${error.message}`,
         error.stack,
       );
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An unexpected error occurred while creating the user',
       );
@@ -242,6 +249,9 @@ export class UsersService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while validating terms :',
         error,
@@ -279,6 +289,9 @@ export class UsersService {
       return await this.userRepository.delete(userId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while deleting user with id : ${userId}: ${error.message}`,
       );
@@ -290,6 +303,9 @@ export class UsersService {
       return await this.userRepository.find();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting all users',
       );
@@ -303,6 +319,9 @@ export class UsersService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `no admin found with id : ${adminId}`,
       );
@@ -323,6 +342,9 @@ export class UsersService {
       return updateResult;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `error while updating language: ${preferredLanguage}`,
         error.message,

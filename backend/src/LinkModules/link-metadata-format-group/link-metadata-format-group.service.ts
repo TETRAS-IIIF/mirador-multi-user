@@ -3,6 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateLinkMetadataFormatGroupDto } from './dto/create-link-metadata-format-group.dto';
 import { MetadataFormatService } from '../../BaseEntities/metadata-format/metadata-format.service';
@@ -36,6 +37,9 @@ export class LinkMetadataFormatGroupService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the link metadata format to group.',
         error,
@@ -61,6 +65,9 @@ export class LinkMetadataFormatGroupService {
         );
       }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the metadata format.',
         error,
@@ -106,6 +113,9 @@ export class LinkMetadataFormatGroupService {
       return result.metadataFormat;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while finding the metadata format.',
         error,
@@ -126,6 +136,9 @@ export class LinkMetadataFormatGroupService {
       return format.map((item) => item.metadataFormat);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while finding the metadata format.',
         error,
