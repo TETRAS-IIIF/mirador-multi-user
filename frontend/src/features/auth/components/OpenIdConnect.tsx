@@ -4,7 +4,7 @@ import { LoadingSpinner } from '../../../components/elements/loadingSpinner.tsx'
 import { useOpenIdConnectLogin } from '../hooks/useOpenIdConnectLogin.ts';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { ErrorCode } from '../../../utils/error.code.ts';
+import { BackendError, ErrorCode } from '../../../utils/error.code.ts';
 import { Layout } from './Layout.tsx';
 import { SubscriptionRequired } from './SubscriptionRequired.tsx';
 import { OpenIdLoginError } from '../api/openIdLogin.ts';
@@ -55,9 +55,9 @@ export const OpenIdConnect = () => {
           startOidcLogin();
           return;
         }
-        const code = err instanceof OpenIdLoginError ? err.code : undefined;
+        const code = (err as BackendError)?.code;
         if (code === ErrorCode.SUBSCRIPTION_REQUIRED) {
-          setSubscriptionUrl((err as OpenIdLoginError).subscriptionUrl ?? null);
+          setSubscriptionUrl((err as BackendError).subscriptionUrl ?? null);
           return;
         }
         toast.error(
@@ -73,7 +73,7 @@ export const OpenIdConnect = () => {
     };
 
     tryToIdentify();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once: the login/impersonation token is single-use
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once: the login/impersonation token is single-use
   }, []);
 
   if (subscriptionUrl !== undefined) {

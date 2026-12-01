@@ -20,11 +20,7 @@ export class OpenIdLoginError extends Error {
   }
 }
 
-export const openIdLogin = async ({
-  code,
-  state,
-  iss,
-}: OpenIdLoginParams) => {
+export const openIdLogin = async ({ code, state, iss }: OpenIdLoginParams) => {
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/auth/openid-exchange`,
     {

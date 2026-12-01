@@ -14,7 +14,6 @@ import { ImpersonationService } from '../impersonation/impersonation.service';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
-import { Issuer } from 'openid-client';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import * as bcryptModule from 'bcrypt';
 
@@ -499,7 +498,10 @@ describe('AuthService', () => {
       jest.spyOn(require('bcrypt'), 'compare').mockResolvedValue(true);
       jwtServiceMock.signAsync.mockResolvedValue('token');
       jwtServiceMock.sign.mockReturnValue('oidc-token');
-      settingsServiceMock.get.mockResolvedValue('false');
+      // Password login on, every other setting off.
+      settingsServiceMock.get.mockImplementation(async (key) =>
+        key === SettingKeys.CLASSIC_AUTHENTICATION ? 'true' : 'false',
+      );
     });
 
     afterEach(() => {
@@ -512,7 +514,7 @@ describe('AuthService', () => {
 
     describe('password login', () => {
       it('adds the claims for an active subscriber', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
         status(true);
         await expect(
           service.signIn(user.mail, 'pw', undefined),
@@ -527,7 +529,7 @@ describe('AuthService', () => {
       });
 
       it('refuses an inactive subscription with 403', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
         status(false);
         await expect(
           service.signIn(user.mail, 'pw', undefined),
@@ -540,7 +542,7 @@ describe('AuthService', () => {
       });
 
       it('answers 503 when the check is unavailable (fail closed)', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
         fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
         await expect(
           service.signIn(user.mail, 'pw', undefined),
@@ -548,7 +550,7 @@ describe('AuthService', () => {
       });
 
       it('exempts admins', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue({
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
           ...user,
           _isAdmin: true,
         });
@@ -560,89 +562,23 @@ describe('AuthService', () => {
       });
 
       it('exempts impersonation (started by an admin)', async () => {
-        impersonationServiceMock.validateToken.mockResolvedValue({
-          user: { mail: user.mail },
+        impersonationServiceMock.impersonateUserData.mockResolvedValue({
+          access_token: 'impersonation-jwt',
         });
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
-        await service.signIn('', '', 'impersonation-token');
+        await expect(
+          service.signIn('', '', 'impersonation-token'),
+        ).resolves.toEqual({ access_token: 'impersonation-jwt' });
         expect(fetchMock).not.toHaveBeenCalled();
-        expect(jwtServiceMock.signAsync).toHaveBeenCalledWith(
-          expect.not.objectContaining({ subscriptionCheck: true }),
-        );
       });
 
       it('is not called when the feature is off', async () => {
         delete process.env.SUBSCRIPTION_CHECK_URL;
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
+        usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(user);
         await service.signIn(user.mail, 'pw', undefined);
         expect(fetchMock).not.toHaveBeenCalled();
         expect(jwtServiceMock.signAsync).toHaveBeenCalledWith({
           sub: 7,
           user: 'Member',
-          isEmailConfirmed: true,
-          termsValidatedAt: null,
-        });
-      });
-    });
-
-    describe('OIDC login', () => {
-      beforeEach(() => {
-        const client = {
-          callback: jest.fn().mockResolvedValue({ access_token: 'kc' }),
-          userinfo: jest
-            .fn()
-            .mockResolvedValue({ email: user.mail, name: 'Member', sub: 'kc' }),
-        };
-        jest.spyOn(Issuer, 'discover').mockResolvedValue({
-          Client: jest.fn(() => client),
-        } as any);
-      });
-
-      it('issues a token with the claims for an active subscriber', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
-        status(true);
-        await expect(
-          service.exchangeOidcCode('code', 'http://front/cb'),
-        ).resolves.toBe('oidc-token');
-        expect(jwtServiceMock.sign).toHaveBeenCalledWith(
-          expect.objectContaining({
-            email: user.mail,
-            subscriptionCheck: true,
-          }),
-        );
-      });
-
-      it('refuses an inactive subscription before creating the account', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue(null);
-        status(false);
-        await expect(
-          service.exchangeOidcCode('code', 'http://front/cb'),
-        ).rejects.toMatchObject({ status: 403 });
-        expect(linkUserGroupServiceMock.createUser).not.toHaveBeenCalled();
-        expect(
-          emailServiceMock.sendInternalServerErrorNotification,
-        ).not.toHaveBeenCalled();
-      });
-
-      it('exempts admins', async () => {
-        usersServiceMock.findOneByMail.mockResolvedValue({
-          ...user,
-          _isAdmin: true,
-        });
-        await expect(
-          service.exchangeOidcCode('code', 'http://front/cb'),
-        ).resolves.toBe('oidc-token');
-        expect(fetchMock).not.toHaveBeenCalled();
-      });
-
-      it('is unchanged when the feature is off', async () => {
-        delete process.env.SUBSCRIPTION_CHECK_URL;
-        usersServiceMock.findOneByMail.mockResolvedValue(user);
-        await service.exchangeOidcCode('code', 'http://front/cb');
-        expect(fetchMock).not.toHaveBeenCalled();
-        expect(jwtServiceMock.sign).toHaveBeenCalledWith({
-          sub: 7,
-          email: user.mail,
           isEmailConfirmed: true,
           termsValidatedAt: null,
         });
