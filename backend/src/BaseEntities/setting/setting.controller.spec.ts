@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 
 import { SettingsController } from './setting.controller';
 import { SettingsService } from './setting.service';
@@ -106,16 +106,17 @@ describe('SettingsController', () => {
     expect(result).toEqual({ message: 'Setting updated successfully' });
   });
 
-  it('setSetting() returns UnauthorizedException when user is not admin', async () => {
+  it('setSetting() throws 403 and changes nothing when user is not admin', async () => {
     const body: SetSettingDto = { key: 'LOG_LEVEL', value: 'info' } as any;
     const req = { user: { sub: 2 } } as any;
 
     service.isAdmin.mockResolvedValue(false);
 
-    const result = await controller.setSetting(body, req);
-
+    await expect(controller.setSetting(body, req)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
     expect(service.isAdmin).toHaveBeenCalledWith(2);
-    expect(result).toBeInstanceOf(UnauthorizedException);
+    expect(service.set).not.toHaveBeenCalled();
   });
 
   it('getLogs() returns logs when user is admin', async () => {
@@ -132,14 +133,15 @@ describe('SettingsController', () => {
     expect(result).toBe(logs);
   });
 
-  it('getLogs() returns UnauthorizedException when user is not admin', async () => {
+  it('getLogs() throws 403 when user is not admin', async () => {
     const req = { user: { sub: 2 } } as any;
 
     service.isAdmin.mockResolvedValue(false);
 
-    const result = await controller.getLogs(req);
-
+    await expect(controller.getLogs(req)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
     expect(service.isAdmin).toHaveBeenCalledWith(2);
-    expect(result).toBeInstanceOf(UnauthorizedException);
+    expect(service.getLogs).not.toHaveBeenCalled();
   });
 });

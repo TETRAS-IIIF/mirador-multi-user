@@ -5,7 +5,6 @@ import {
   Get,
   Post,
   Req,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { SettingsService } from './setting.service';
@@ -44,7 +43,7 @@ export class SettingsController {
       await this.settingsService.set(body.key, body.value);
       return { message: 'Setting updated successfully' };
     } else {
-      return new UnauthorizedException('You are not allowed to do this');
+      throw new ForbiddenException('You are not allowed to do this');
     }
   }
 
@@ -55,7 +54,7 @@ export class SettingsController {
     if (isAdmin) {
       return this.settingsService.getLogs();
     } else {
-      return new UnauthorizedException('You are not allowed to do this');
+      throw new ForbiddenException('You are not allowed to do this');
     }
   }
 }

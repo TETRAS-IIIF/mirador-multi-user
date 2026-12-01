@@ -9,7 +9,7 @@ import {
   Post,
   Req,
   SetMetadata,
-  UnauthorizedException,
+  ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
 import { LinkGroupProjectService } from './link-group-project.service';
@@ -279,7 +279,7 @@ export class LinkGroupProjectController {
     if (request.user.sub == userId) {
       return await this.linkGroupProjectService.findAllUserProjects(userId);
     } else {
-      return new UnauthorizedException(
+      throw new ForbiddenException(
         'you are not allowed to request for this projects',
       );
     }

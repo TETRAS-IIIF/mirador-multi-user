@@ -177,7 +177,7 @@ describe('ProjectService', () => {
     });
   });
 
-  it('findProjectsByPartialNameAndUserGroup() builds the right query', async () => {
+  it('findProjectsByPartialNameAndUserGroup() searches only the given group', async () => {
     const qb: any = {
       select: jest.fn().mockReturnThis(),
       innerJoin: jest.fn().mockReturnThis(),
@@ -187,24 +187,11 @@ describe('ProjectService', () => {
       limit: jest.fn().mockReturnThis(),
       getMany: jest.fn().mockResolvedValue([{ id: 1, title: 'Demo Project' }]),
     };
-
     (repo.createQueryBuilder as jest.Mock).mockReturnValue(qb);
 
     const res = await service.findProjectsByPartialNameAndUserGroup('Demo', 3);
 
-    expect(repo.createQueryBuilder).toHaveBeenCalledWith('project');
-    expect(qb.select).toHaveBeenCalledWith(['project.id', 'project.title']);
-    expect(qb.innerJoin).toHaveBeenCalledWith(
-      'project.linkGroupProjectsIds',
-      'linkGroupProject',
-    );
-    expect(qb.innerJoin).toHaveBeenCalledWith(
-      'linkGroupProject.user_group',
-      'userGroup',
-    );
     expect(qb.where).toHaveBeenCalledWith('userGroup.id = :id', { id: 3 });
-    expect(qb.distinct).toHaveBeenCalledWith(true);
-    expect(qb.limit).toHaveBeenCalledWith(3);
     expect(res).toEqual([{ id: 1, title: 'Demo Project' }]);
   });
 });

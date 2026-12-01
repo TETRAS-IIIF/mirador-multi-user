@@ -214,7 +214,7 @@ export class UserManagementService {
     try {
       const linkEntityRights = await this.isUserAllowed(userId);
       if (!linkEntityRights) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this resource or the resource does not exist',
         );
       }
@@ -248,7 +248,7 @@ export class UserManagementService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
