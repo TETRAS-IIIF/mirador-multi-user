@@ -24,7 +24,11 @@ export const register = async (
   );
   if (!response.ok) {
     if (response.status === 409) {
-      throw new Error("a user with this email or username already exists");
+      // RegisterForm reads `status` to show the translated message.
+      throw Object.assign(
+        new Error("a user with this email or username already exists"),
+        { status: 409 },
+      );
     }
     throw new Error("Failed to create user");
   }
