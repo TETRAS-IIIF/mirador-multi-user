@@ -1,0 +1,25 @@
+# Keep host-only files out of the image build context.
+# The image installs its own dependencies (npm ci) and builds dist itself.
+node_modules
+dist
+build
+coverage
+.nyc_output
+
+# Runtime data: mounted as volumes, never baked into the image
+upload
+logs
+*.log
+
+# Environment files (secrets, test settings): config comes from compose
+**/.env*
+
+# VCS, IDE and OS files
+.git
+.gitignore
+.idea
+.vscode
+*.swp
+.DS_Store
+Dockerfile
+.dockerignore
