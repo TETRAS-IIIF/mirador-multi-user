@@ -174,6 +174,25 @@ const MMUCard = <
       }
     };
 
+  // A reader removes an item from their list; for a group, they leave it.
+  const removeFromListLabels =
+    objectTypes === OBJECT_TYPES.GROUP
+      ? {
+          tooltip: 'leaveGroupTooltip',
+          confirm: 'confirm_leave_group',
+          button: 'leaveGroupButton',
+        }
+      : {
+          tooltip:
+            objectTypes === OBJECT_TYPES.MANIFEST
+              ? 'removeManifestFromList'
+              : objectTypes === OBJECT_TYPES.MEDIA
+                ? 'removeMediaFromList'
+                : 'removeProjectFromList',
+          confirm: 'confirm_remove_item_from_list',
+          button: 'removeFromMyList',
+        };
+
   const handleConfirmRemoveFromListModal = () => {
     setOpenRemoveItemFromListModal((prev) => !prev);
   };
@@ -353,7 +372,7 @@ const MMUCard = <
                 <Grid sx={{ display: 'flex', alignItems: 'center' }}>
                   {rights === ITEM_RIGHTS.READER ? (
                     <ModalButton
-                      tooltipButton={t('removeProjectFromList')}
+                      tooltipButton={t(removeFromListLabels.tooltip)}
                       onClickFunction={handleConfirmRemoveFromListModal}
                       icon={<CancelIcon />}
                       disabled={false}
@@ -431,10 +450,10 @@ const MMUCard = <
           deleteItem={handleRemoveFromList!}
           itemId={item.id}
           share={item.share}
-          content={t('confirm_remove_item_from_list', {
+          content={t(removeFromListLabels.confirm, {
             itemName: item.title ?? 'item',
           })}
-          buttonLabel={t('deleteDefinitely')}
+          buttonLabel={t(removeFromListLabels.button)}
         />
       </MMUModal>
     </Card>

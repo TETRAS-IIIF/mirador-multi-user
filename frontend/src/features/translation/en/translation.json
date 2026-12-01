@@ -313,7 +313,7 @@
   "deleteConfirmation": "Are you sure you want to delete <b>{{itemName}}</b>? This action is <b>irreversible</b>.",
   "deleteConfirmationManifest": "This manifest could be used into projects or snapshots. Deleting it will break the links.",
   "deleteConfirmationMedia": "This media could be used in manifests or as thumbnails. Deleting it will break the links.",
-  "deleteDefinitely": "DELETE INDEFINITELY",
+  "deleteDefinitely": "DELETE PERMANENTLY",
   "deleteObject": "Delete {{object}}",
   "deleteTemplate": "Delete template",
   "description": "Description",
@@ -463,7 +463,7 @@
     "media": "media",
     "manifest": "manifest",
     "group": "group",
-    "project": "projet"
+    "project": "project"
   },
   "oldPassword": "Old Password",
   "openGroupTooltip": "Open group",
@@ -552,7 +552,7 @@
   "tab_tags_desc": "Manage tags for this project.",
   "tab_template_desc": "Manage templates associated with this project.",
   "tags": "Tags",
-  "template": "template",
+  "template": "Template",
   "templateChoice": "Choose a template",
   "terms": "terms of use",
   "termsValidationFailed": "Failed to validate terms. Please try again.",
@@ -844,5 +844,10 @@
   "backToLogin": "Back to login",
   "passwordRule": "At least {{min}} characters, at most 72 bytes, and different from your email address.",
   "passwordTooLong": "Password is too long: 72 bytes at most (accented letters and emoji count for more than one).",
-  "passwordSameAsEmail": "Password must be different from your email address."
+  "passwordSameAsEmail": "Password must be different from your email address.",
+  "snapshots": "Snapshots",
+  "searchUsersOrGroups": "Search users or groups",
+  "removeFromMyList": "Remove from my list",
+  "confirm_leave_group": "Are you sure you want to leave the group <b>{{itemName}}</b>? You will lose access to what it shares until someone adds you again.",
+  "leaveGroupButton": "Leave the group"
 }
