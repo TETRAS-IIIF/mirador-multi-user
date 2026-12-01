@@ -237,17 +237,20 @@ const MMUCard = <
 
   return (
     <Card>
-      <Grid container wrap="nowrap" sx={{ alignItems: 'center', height: 100 }}>
+      {/* The row shrinks with the page instead of making it scroll sideways
+          (the assistant dock takes part of the width): title and description
+          get an ellipsis, and on a narrow page the buttons wrap below. */}
+      <Grid container sx={{ alignItems: 'center', minHeight: 100 }}>
         <Grid
           container
           wrap="nowrap"
           spacing={1}
-          // minWidth 0: the row shrinks with the page (title and description
-          // get an ellipsis) instead of pushing the page into a horizontal
-          // scroll when the assistant dock takes part of the width.
-          sx={{ alignItems: 'center', width: '100%', minWidth: 0 }}
+          sx={{ alignItems: 'center', flex: '1 1 320px', minWidth: 0 }}
         >
-          <Grid size={{ xs: 2, sm: 1 }} sx={{ flexShrink: 0 }}>
+          {/* The image's width, not a share of the row (a share is narrower
+              than the image, which then runs under the title). Block image:
+              a broken one keeps its 80px box instead of a line of alt text. */}
+          <Grid sx={{ flex: '0 0 90px', overflow: 'hidden' }}>
             {isLoading ? (
               <Grid sx={{ ml: 2 }}>
                 <LoadingSpinner />
@@ -257,6 +260,7 @@ const MMUCard = <
                 src={thumbnailUrl}
                 alt={t('thumbnailMissing')}
                 style={{
+                  display: 'block',
                   height: 80,
                   width: 80,
                   objectFit: 'contain',
@@ -349,11 +353,10 @@ const MMUCard = <
         <Grid
           sx={{
             alignSelf: 'center',
-            ml: 1,
-            // Up to 300px so the buttons line up across rows, down to the
-            // buttons' own width on a narrow page.
-            flexShrink: 1,
-            flexBasis: 300,
+            ml: 'auto',
+            // 300px so the buttons line up across rows, more if they need it.
+            flex: '0 0 300px',
+            minWidth: 'max-content',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'end',
