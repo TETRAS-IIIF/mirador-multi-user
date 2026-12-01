@@ -197,7 +197,7 @@ export const AllGroups = ({
         user={user}
         userPersonalGroup={userPersonalGroup!}
       >
-        <Grid container sx={{ flexDirection: 'column' }}>
+        <Grid container wrap="nowrap" sx={{ flexDirection: 'column' }}>
           <Grid
             container
             direction="row"
@@ -237,6 +237,7 @@ export const AllGroups = ({
           <Grid
             container
             spacing={2}
+            wrap="nowrap"
             sx={{ flexDirection: 'column', marginBottom: '40px' }}
           >
             {!groups.length && (

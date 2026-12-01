@@ -461,6 +461,7 @@ export const AllManifests = ({
         <Grid
           container
           spacing={1}
+          wrap="nowrap"
           sx={{ flexDirection: 'column', paddingTop: 0 }}
         >
           <Grid
@@ -548,6 +549,7 @@ export const AllManifests = ({
               <Grid
                 container
                 spacing={1}
+                wrap="nowrap"
                 sx={{ flexDirection: 'column', marginBottom: '70px' }}
               >
                 {currentPageData.map((manifest: Manifest) => (

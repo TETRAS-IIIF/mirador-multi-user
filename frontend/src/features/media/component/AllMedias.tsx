@@ -337,7 +337,7 @@ export const AllMedias = ({
   return (
     <Box sx={{ padding: 2 }}>
       <MediaDropZone onFilesDropped={uploadFiles}>
-      <Grid container sx={{ flexDirection: 'column' }} spacing={1}>
+      <Grid container wrap="nowrap" sx={{ flexDirection: 'column' }} spacing={1}>
         <Grid
           container
           sx={{
@@ -415,9 +415,15 @@ export const AllMedias = ({
         <Grid
           container
           spacing={1}
+          wrap="nowrap"
           sx={{ flexDirection: 'column', marginBottom: '70px' }}
         >
-          <Grid container spacing={1} sx={{ flexDirection: 'column' }}>
+          <Grid
+            container
+            spacing={1}
+            wrap="nowrap"
+            sx={{ flexDirection: 'column' }}
+          >
             {medias.length > 0 &&
               (currentPageData.length > 0 ? (
                 currentPageData.map((media: Media) => (
