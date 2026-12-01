@@ -128,6 +128,7 @@ describe('AuthService', () => {
         user: 'Test User',
         isEmailConfirmed: true,
         termsValidatedAt: mockUser.termsValidatedAt,
+        tv: 0,
       });
     });
 
@@ -581,6 +582,7 @@ describe('AuthService', () => {
           user: 'Member',
           isEmailConfirmed: true,
           termsValidatedAt: null,
+          tv: 0,
         });
       });
     });

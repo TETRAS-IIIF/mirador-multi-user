@@ -18,6 +18,7 @@ import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-us
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { UserGroupTypes } from '../src/enum/user-group-types';
 import { UPLOAD_FOLDER } from '../src/utils/constants';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Upload then delete a media through the HTTP routes, against a real
@@ -110,7 +111,24 @@ describeDb('upload folder (e2e, real DB)', () => {
         UserGroupService,
         {
           provide: LinkUserGroupService,
-          useValue: { findALlGroupsForUser: async () => [] },
+          // The uploader administers every group (rights checks pass).
+          useValue: {
+            findALlGroupsForUser: async () => [],
+            getHighestRightForGroup: async (groupId: number) => ({
+              rights: 'admin',
+              user_group: { id: groupId },
+            }),
+            findUserPersonalGroup: async () => group,
+          },
+        },
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
         },
         { provide: SettingsService, useValue: { get: async () => null } },
       ],

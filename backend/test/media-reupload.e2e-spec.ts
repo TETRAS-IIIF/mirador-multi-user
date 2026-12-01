@@ -12,7 +12,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as sharp from 'sharp';
 import { LinkMediaGroupController } from '../src/LinkModules/link-media-group/link-media-group.controller';
@@ -28,6 +27,21 @@ import { MediaGroupRights } from '../src/enum/rights';
 import { mediaOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
 import { UserGroupTypes } from '../src/enum/user-group-types';
+import { TokenVersionService } from '../src/token-version/token-version.service';
+import { UPLOAD_FOLDER } from '../src/utils/constants';
+
+// UPLOAD_FOLDER is absolute, fixed when the module loads: point it at a
+// temporary folder before the app is built (the test works in its parent).
+jest.mock('../src/utils/constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-e2e-uploads-'));
+  return {
+    ...jest.requireActual('../src/utils/constants'),
+    UPLOAD_FOLDER: path.join(dir, 'upload'),
+  };
+});
 
 /**
  * Media reupload against a real MariaDB. Needs a throwaway database:
@@ -84,7 +98,7 @@ describeDb('media reupload (e2e, real DB)', () => {
 
   beforeAll(async () => {
     cwd = process.cwd();
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-reupload-e2e-'));
+    workDir = path.dirname(UPLOAD_FOLDER);
     process.chdir(workDir);
     process.env.JWT_SECRET = SECRET;
 
@@ -106,6 +120,15 @@ describeDb('media reupload (e2e, real DB)', () => {
       ],
       controllers: [LinkMediaGroupController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkMediaGroupService,
         {
           provide: UserGroupService,

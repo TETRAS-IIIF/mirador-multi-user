@@ -149,9 +149,10 @@ export class SubscriptionCheckService {
       }
       return body.active;
     } catch (error) {
+      const failure = error as Error | undefined;
       this.logger.error(
-        `Subscription check failed: ${error?.message ?? error}`,
-        error?.stack ?? '',
+        `Subscription check failed: ${failure?.message ?? error}`,
+        failure?.stack ?? '',
       );
       return null;
     }

@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  addNote,
+  answerConfirm,
+  answerViewer,
+  type AssistantEvent,
+  followRun,
+  getHistory,
+  listRuns,
+  type Region,
+  resetHistory,
+  stopRun,
+  streamChat,
+} from './api.ts';
+import { type Item, withStep, withTextDelta } from './chatItems.ts';
+import {
+  activeWindow,
+  refreshCanvas,
+  runViewerAction,
+  viewerContext,
+} from './viewerBridge.ts';
+
+interface UseAssistantChatOptions {
+  projectId: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
+  viewer: any;
+  language: string;
+  /** Model picked by the user, for careful answers. */
+  model: string | null;
+  showDrafts: () => boolean;
+  /** The selected region for a message on this canvas, if any. */
+  regionFor: (canvasId: string | undefined) => Region | undefined;
+  /** Follows a background job found running when the panel opens. */
+  followJob: (runId: string, title: string) => void;
+}
+
+/**
+ * The conversation with the assistant: history, streamed answers (SSE),
+ * an answer still running when the panel opens, notes, stop and reset.
+ */
+export function useAssistantChat({
+  projectId,
+  viewer,
+  language,
+  model,
+  showDrafts,
+  regionFor,
+  followJob,
+}: UseAssistantChatOptions) {
+  const { t } = useTranslation();
+  const [items, setItems] = useState<Item[]>([]);
+  const [input, setInput] = useState('');
+  const [runId, setRunId] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [costUsd, setCostUsd] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const runIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    getHistory(projectId)
+      // Prepend: the user may have sent a message before history arrived.
+      .then(({ messages }) =>
+        setItems((prev) => [
+          ...messages.map((m) => ({ kind: m.role, text: m.text }) as Item),
+          ...prev,
+        ]),
+      )
+      .catch(() => undefined);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [projectId]);
+
+  const onEvent = useCallback(
+    (event: AssistantEvent) => {
+      switch (event.type) {
+        case 'run':
+          runIdRef.current = event.runId;
+          setRunId(event.runId);
+          setItems((prev) => [...prev, { kind: 'run', model: event.model }]);
+          break;
+        case 'text':
+          setItems((prev) => withTextDelta(prev, event.delta));
+          break;
+        case 'step':
+          setItems((prev) => withStep(prev, { kind: 'step', ...event }));
+          break;
+        case 'draft':
+          setItems((prev) => [
+            ...prev,
+            { kind: 'draft', draft: event, state: 'pending' },
+          ]);
+          refreshCanvas(viewer, projectId, event.canvasId, showDrafts).catch(
+            console.error,
+          );
+          break;
+        case 'viewer': {
+          const result = runViewerAction(viewer, event.action, event.args);
+          if (runIdRef.current) {
+            answerViewer(runIdRef.current, event.callId, result).catch(
+              console.error,
+            );
+          }
+          break;
+        }
+        case 'confirm':
+          setItems((prev) => [
+            ...prev,
+            {
+              kind: 'confirm',
+              callId: event.callId,
+              message: event.message,
+              costUsd: event.estimate.costUsd,
+              changes: event.changes,
+            },
+          ]);
+          break;
+        case 'manifest_diff':
+          setItems((prev) => [...prev, { kind: 'manifest', diff: event }]);
+          break;
+        case 'manifest_saved':
+          setItems((prev) => [
+            ...prev,
+            { kind: 'saved', changes: event.changes },
+          ]);
+          break;
+        case 'suggestions':
+          setSuggestions(event.actions);
+          break;
+        case 'usage':
+          setCostUsd(event.costUsd);
+          break;
+        case 'error':
+          setItems((prev) => [
+            ...prev,
+            { kind: 'error', message: event.message },
+          ]);
+          break;
+        case 'done':
+          if (runIdRef.current) {
+            const answered = runIdRef.current;
+            setItems((prev) => [
+              ...prev,
+              { kind: 'feedback', runId: answered },
+            ]);
+          }
+          break;
+      }
+    },
+    [viewer, projectId, showDrafts],
+  );
+
+  const send = async (
+    message: string,
+    mode: 'careful' | 'quick' = 'careful',
+  ) => {
+    const text = message.trim();
+    if (!text || running) return;
+    setInput('');
+    setSuggestions([]);
+    setCostUsd(0);
+    setItems((prev) => [...prev, { kind: 'user', text }]);
+    setRunning(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const window = activeWindow(viewer);
+    const selected = window
+      ? viewer.store.getState().windows?.[window.id]?.selectedAnnotationId
+      : undefined;
+    const context = viewerContext(viewer);
+    const region = regionFor(context.canvasId);
+    try {
+      await streamChat(
+        {
+          message: text,
+          mode,
+          // "Quick" tasks keep the instance's fast model.
+          ...(mode === 'careful' && model ? { model } : {}),
+          context: {
+            projectId,
+            ...context,
+            ...(region ? { region } : {}),
+            ...(selected ? { annotationId: selected } : {}),
+            language,
+          },
+        },
+        onEvent,
+        controller.signal,
+      );
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setItems((prev) => [
+          ...prev,
+          { kind: 'error', message: t('assistant.unreachable') },
+        ]);
+        console.error(error);
+      }
+    } finally {
+      setRunning(false);
+      setRunId(null);
+      runIdRef.current = null;
+    }
+  };
+
+  /** Takes over an answer still running (e.g. the panel was closed meanwhile). */
+  const resume = async (resumedRunId: string) => {
+    setRunning(true);
+    setRunId(resumedRunId);
+    runIdRef.current = resumedRunId;
+    setItems((prev) => [
+      ...prev,
+      {
+        kind: 'step',
+        id: `resumed-${resumedRunId}`,
+        label: t('assistant.resumed'),
+        status: 'done',
+      },
+    ]);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      await followRun(resumedRunId, 0, onEvent, controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) console.error(error);
+    } finally {
+      setRunning(false);
+      setRunId(null);
+      runIdRef.current = null;
+    }
+  };
+
+  // On open: follow the project's running jobs, and an answer still running.
+  useEffect(() => {
+    let cancelled = false;
+    listRuns(projectId)
+      .then((runs) => {
+        if (cancelled) return;
+        runs
+          .filter((run) => run.kind === 'job' && !run.finished)
+          .forEach((run) => followJob(run.runId, run.title));
+        const answer = runs.find((run) => run.kind === 'chat' && !run.finished);
+        if (answer) resume(answer.runId);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per project; the functions only use refs and setters
+  }, [projectId]);
+
+  const stop = () => {
+    if (runId) stopRun(runId).catch(() => abortRef.current?.abort());
+    else abortRef.current?.abort();
+  };
+
+  /** Sends the input, or adds it as a note to the answer being written. */
+  const submit = () => {
+    if (running) {
+      if (runId && input.trim()) {
+        addNote(runId, input.trim()).catch(console.error);
+        setItems((prev) => [...prev, { kind: 'user', text: input.trim() }]);
+        setInput('');
+      }
+      return;
+    }
+    send(input);
+  };
+
+  /** The user's answer to a confirmation asked by the running answer. */
+  const answerConfirmAt = (index: number, approved: boolean) => {
+    const item = items[index];
+    if (item?.kind !== 'confirm') return;
+    if (runId) answerConfirm(runId, item.callId, approved).catch(console.error);
+    setItems((prev) =>
+      prev.map((i, j) => (j === index ? { ...item, answer: approved } : i)),
+    );
+  };
+
+  const newChat = async () => {
+    await resetHistory(projectId).catch(console.error);
+    setItems([]);
+    setSuggestions([]);
+  };
+
+  return {
+    items,
+    setItems,
+    input,
+    setInput,
+    runId,
+    running,
+    suggestions,
+    costUsd,
+    send,
+    stop,
+    submit,
+    answerConfirmAt,
+    newChat,
+  };
+}

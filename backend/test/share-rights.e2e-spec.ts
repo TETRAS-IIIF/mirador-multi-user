@@ -43,6 +43,7 @@ import { MetadataService } from '../src/BaseEntities/metadata/metadata.service';
 import { UserGroupTypes } from '../src/enum/user-group-types';
 import { mediaOrigin, manifestOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Sharing an item (media, manifest, project, group) against a real MariaDB:
@@ -113,6 +114,15 @@ describeDb('sharing rights (e2e, real DB)', () => {
         LinkUserGroupController,
       ],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkMediaGroupService,
         LinkManifestGroupService,
         LinkGroupProjectService,

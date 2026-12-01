@@ -168,6 +168,8 @@
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copier le code de l'Iframe",
+  "logoutEverywhere": "Se déconnecter de tous les appareils",
+  "logoutEverywhereError": "Impossible de se déconnecter de tous les appareils",
   "DeleteAccount": "Supprimer le compte",
   "Images": "Images",
   "MMUTooltipAdmin": "Admin : Peut accéder / modifier / supprimer",

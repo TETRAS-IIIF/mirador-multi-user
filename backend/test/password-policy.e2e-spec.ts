@@ -23,6 +23,7 @@ import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { NEUTRAL_EMAIL_ANSWER } from '../src/auth/dto/email-request.dto';
 import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Account enumeration and password policy against a real MariaDB:
@@ -100,6 +101,15 @@ describeDb('password policy and account enumeration (e2e, real DB)', () => {
       ],
       controllers: [AuthController, UsersController, LinkUserGroupController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         AuthService,
         SubscriptionCheckService,
         LinkUserGroupService,

@@ -26,6 +26,13 @@ value_length() {
 }
 # True when the key has a non-empty value.
 has() { (($(value_length "$1") > 0)); }
+# True when two keys hold the same value (compared here, never printed).
+same_value() {
+  awk -F= -v a="$1" -v b="$2" '
+    function val(k) { v = substr($0, length(k) + 2); if (v !~ /^["\047]/) sub(/[ \t]+#.*$/, "", v); gsub(/^["\047]|["\047]$/, "", v); return v }
+    $1 == a { va = val(a) } $1 == b { vb = val(b) }
+    END { exit !(va != "" && va == vb) }' "$file"
+}
 # True when the key's value is exactly $2 (only for non-secret switches).
 is() { grep -qx "$1=$2" "$file"; }
 
@@ -45,7 +52,7 @@ placeholders=$(awk -F= '/^[A-Z_]+=.*(your-domain|changeme|change_me|CHANGE_ME)/'
 problems=$((problems + placeholders))
 
 # Secrets that are too short to be safe (length only).
-for key in JWT_SECRET JWT_EMAIL_VERIFICATION_TOKEN_SECRET DB_PASS; do
+for key in JWT_SECRET JWT_EMAIL_VERIFICATION_TOKEN_SECRET DB_PASS DB_ROOT_PASSWORD; do
   n=$(value_length "$key")
   ((n > 0 && n < 16)) && problem "$key is shorter than 16 characters"
 done
@@ -59,6 +66,12 @@ if ! is CLASSIC_AUTHENTICATION true && ! is OPENID_CONNECTION true; then
   problem "Neither CLASSIC_AUTHENTICATION nor OPENID_CONNECTION is true: nobody can log in"
 fi
 
+# MariaDB reads the root password only when the database is first created.
+if ! has DB_ROOT_PASSWORD; then
+  warning "DB_ROOT_PASSWORD is empty: the MariaDB root password is DB_PASS (set it before the first start, or rotate it by hand: see ENVIRONMENT.md)"
+elif same_value DB_ROOT_PASSWORD DB_PASS; then
+  warning "DB_ROOT_PASSWORD equals DB_PASS: give root its own password (see ENVIRONMENT.md)"
+fi
 has SMTP_DOMAIN || warning "SMTP_DOMAIN is empty: no e-mail will be sent (sign-up confirmation, password reset)"
 has ASSISTANT_URL || warning "ASSISTANT_URL is empty: the AI assistant is hidden"
 

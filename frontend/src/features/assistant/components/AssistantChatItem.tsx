@@ -1,0 +1,142 @@
+import { Alert, Box, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import type { AssistantModel } from '../api.ts';
+import type { Item } from '../chatItems.ts';
+import { stashManifestProposal } from '../manifestProposal.ts';
+import type { useDraftActions } from '../useDraftActions.ts';
+import { AnswerFeedback } from './AnswerFeedback.tsx';
+import { AssistantMarkdown } from './AssistantMarkdown.tsx';
+import { ConfirmCard } from './ConfirmCard.tsx';
+import { DraftCard } from './DraftCard.tsx';
+import { ManifestProposalCard } from './ManifestProposalCard.tsx';
+
+interface AssistantChatItemProps {
+  item: Item;
+  models: AssistantModel[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
+  viewer: any;
+  drafts: ReturnType<typeof useDraftActions>;
+  onAnswerConfirm: (approved: boolean) => void;
+}
+
+/** One entry of the conversation: message, step, draft, confirmation… */
+export function AssistantChatItem({
+  item,
+  models,
+  viewer,
+  drafts,
+  onAnswerConfirm,
+}: AssistantChatItemProps) {
+  const { t } = useTranslation();
+  switch (item.kind) {
+    case 'user':
+      return (
+        <Box
+          sx={{
+            alignSelf: 'flex-end',
+            bgcolor: 'action.selected',
+            borderRadius: 2,
+            px: 1.5,
+            py: 1,
+            maxWidth: '85%',
+          }}
+        >
+          <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+            {item.text}
+          </Typography>
+        </Box>
+      );
+    case 'assistant':
+      return <AssistantMarkdown text={item.text} />;
+    case 'feedback':
+      return <AnswerFeedback runId={item.runId} />;
+    case 'run':
+      return (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          data-testid="assistant-run-model"
+        >
+          {models.find((m) => m.id === item.model)?.label ?? item.model}
+        </Typography>
+      );
+    case 'step':
+      return (
+        <Typography
+          variant="caption"
+          color={item.status === 'error' ? 'error' : 'text.secondary'}
+        >
+          {item.status === 'running'
+            ? '… '
+            : item.status === 'error'
+              ? '✗ '
+              : '✓ '}
+          {item.label}
+        </Typography>
+      );
+    case 'draft': {
+      const { draft } = item;
+      return (
+        <DraftCard
+          draft={draft}
+          state={item.state}
+          viewer={viewer}
+          editing={drafts.editingDraft === draft.annotationId}
+          saving={drafts.savingDraft}
+          onDecide={(accept) => drafts.decideDraft(draft, accept)}
+          onStartEdit={() => drafts.setEditingDraft(draft.annotationId)}
+          onCancelEdit={() => drafts.setEditingDraft(null)}
+          onSave={(text, tags, accept) =>
+            drafts.saveDraftEdit(draft, text, tags, accept)
+          }
+          onOpenEditor={() => {
+            drafts.setEditingDraft(null);
+            drafts.editDraft(draft);
+          }}
+        />
+      );
+    }
+    case 'confirm':
+      return (
+        <ConfirmCard
+          message={item.message}
+          costUsd={item.costUsd}
+          changes={item.changes}
+          answer={item.answer}
+          onAnswer={onAnswerConfirm}
+        />
+      );
+    case 'saved':
+      return (
+        <Alert severity="success">
+          {t('assistant.savedInMmu', { count: item.changes.length })}
+        </Alert>
+      );
+    case 'manifest':
+      return (
+        <ManifestProposalCard
+          diff={item.diff}
+          action={
+            item.diff.newCanvases?.length
+              ? {
+                  label: t('assistant.reviewAndCreate'),
+                  onClick: () => {
+                    // The Manifests page opens in a new tab with
+                    // the proposal; this project stays open.
+                    stashManifestProposal(item.diff);
+                    window.open(
+                      `${window.location.origin}/app/my-projects`,
+                      '_blank',
+                    );
+                  },
+                }
+              : undefined
+          }
+        />
+      );
+    case 'error':
+      return <Alert severity="error">{item.message}</Alert>;
+    default:
+      return null;
+  }
+}

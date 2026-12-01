@@ -15,7 +15,6 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
@@ -44,6 +43,21 @@ import { AuthService } from '../src/auth/auth.service';
 import { MediaInterceptor } from '../src/utils/Custom_pipes/manifest-creation.pipe';
 import { MediaLinkInterceptor } from '../src/utils/Custom_pipes/media-link.pipe';
 import { GroupProjectRights } from '../src/enum/rights';
+import { TokenVersionService } from '../src/token-version/token-version.service';
+import { UPLOAD_FOLDER } from '../src/utils/constants';
+
+// UPLOAD_FOLDER is absolute, fixed when the module loads: point it at a
+// temporary folder before the app is built (the test works in its parent).
+jest.mock('../src/utils/constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-e2e-uploads-'));
+  return {
+    ...jest.requireActual('../src/utils/constants'),
+    UPLOAD_FOLDER: path.join(dir, 'upload'),
+  };
+});
 
 /**
  * The global ValidationPipe (whitelist) against the real controllers and
@@ -116,6 +130,8 @@ describe('global validation whitelist (e2e)', () => {
   const users = {
     updateUser: jest.fn(async () => ({})),
     updateProfile: jest.fn(async () => ({})),
+    // Same token version as the caller's token: no new token issued.
+    findOne: jest.fn(async () => ({ id: USER, tokenVersion: 0 })),
   };
   const auth = { signIn: jest.fn(async () => ({})) };
 
@@ -165,7 +181,7 @@ describe('global validation whitelist (e2e)', () => {
   beforeAll(async () => {
     // Manifest creation writes ./upload/<hash>/: keep it out of the repo.
     cwd = process.cwd();
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-whitelist-'));
+    tmp = path.dirname(UPLOAD_FOLDER);
     process.chdir(tmp);
 
     const moduleRef = await Test.createTestingModule({
@@ -182,6 +198,15 @@ describe('global validation whitelist (e2e)', () => {
         AuthController,
       ],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         { provide: LinkGroupProjectService, useValue: projects },
         { provide: LinkUserGroupService, useValue: groups },
         { provide: LinkManifestGroupService, useValue: manifests },

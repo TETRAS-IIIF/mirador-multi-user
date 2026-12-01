@@ -21,6 +21,7 @@ import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { FakeOidcProvider } from './fake-oidc-provider';
 import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Password login (`POST /auth/login`) and OIDC code exchange
@@ -112,6 +113,15 @@ describeDb('login (e2e, real DB)', () => {
       ],
       controllers: [AuthController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         AuthService,
         SubscriptionCheckService,
         LinkUserGroupService,

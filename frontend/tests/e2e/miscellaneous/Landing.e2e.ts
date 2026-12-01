@@ -91,8 +91,9 @@ test.describe('Landing Page', () => {
         OPENID_CONNECTION: 'true',
         ALLOW_NEW_USER: 'true',
       });
-      // Don't reach the real identity provider.
-      await page.route('**/protocol/openid-connect/auth**', (route) =>
+      // The login starts at the backend (state, nonce and PKCE are set
+      // there, see auth.controller), which then redirects to the provider.
+      await page.route('**/auth/oidc/login**', (route) =>
         route.fulfill({ status: 200, contentType: 'text/html', body: 'OIDC' }),
       );
 
@@ -102,7 +103,7 @@ test.describe('Landing Page', () => {
       ).toHaveCount(0);
 
       await Promise.all([
-        page.waitForURL('**/protocol/openid-connect/auth**'),
+        page.waitForURL('**/auth/oidc/login**'),
         page
           .getByRole('button', {
             name: /login or register|se connecter ou créer un compte/i,
@@ -110,11 +111,7 @@ test.describe('Landing Page', () => {
           .click(),
       ]);
 
-      const currentUrl = page.url();
-      expect(currentUrl).toMatch(/\/protocol\/openid-connect\/auth/);
-      expect(currentUrl).toContain('client_id=');
-      expect(currentUrl).toContain('redirect_uri=');
-      expect(currentUrl).toContain('response_type=code');
+      expect(new URL(page.url()).pathname).toMatch(/\/auth\/oidc\/login$/);
     });
 
     test('should navigate to signin page when classic auth is enabled', async ({
