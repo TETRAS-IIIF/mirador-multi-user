@@ -1,9 +1,9 @@
 services:
 
   db:
-    # Major version pinned: a new server gets the same MariaDB as the others.
+    # Exact version pinned: a new server gets the same MariaDB as the others.
     # Never lower it: MariaDB cannot open data written by a newer version.
-    image: mariadb:13
+    image: mariadb:13.1.2
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_PASS}
       MARIADB_DATABASE: ${DB_DATABASE}
@@ -159,7 +159,7 @@ services:
 
   caddy:
     hostname: files
-    image: caddy:2
+    image: caddy:2.11.9
     restart: ${RESTART}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/favicon.ico"]
