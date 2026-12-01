@@ -66,9 +66,26 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Install Firefox
+      # The browser is cached per Playwright version. No --with-deps: the
+      # runner image already has the libraries Firefox needs, and the apt step
+      # it adds (fonts, media libraries) sometimes hangs for minutes on the
+      # Ubuntu mirror.
+      - name: Get the Playwright version
+        id: playwright
         working-directory: frontend
-        run: npx playwright install --with-deps firefox
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-firefox-${{ steps.playwright.outputs.version }}
+
+      - name: Install Firefox
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npx playwright install firefox
 
       - name: Run Playwright
         working-directory: frontend
