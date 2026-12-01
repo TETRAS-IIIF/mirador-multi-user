@@ -799,7 +799,9 @@
     "stoppedShort_other": "Arrêtée · {{count}} brouillons conservés",
     "failedShort_one": "Interrompue · {{count}} brouillon conservé",
     "failedShort_other": "Interrompue · {{count}} brouillons conservés",
-    "dismiss": "Masquer"
+    "dismiss": "Masquer",
+    "openProject": "Ouvrir le projet",
+    "inProject": "Dans « {{project}} »"
   },
   "assistantFeedback": {
     "up": "Bonne réponse",
