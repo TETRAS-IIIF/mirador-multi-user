@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import * as sharp from 'sharp';
 import { of } from 'rxjs';
@@ -10,6 +9,18 @@ import {
   ResolvedMedia,
 } from './manifest-creation.pipe';
 import * as utils from './utils';
+import { UPLOAD_FOLDER } from '../constants';
+
+// Every test file gets its own empty upload folder.
+jest.mock('../constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  return {
+    ...jest.requireActual('../constants'),
+    UPLOAD_FOLDER: fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-upload-')),
+  };
+});
 
 jest.mock('./utils', () => ({
   ...jest.requireActual('./utils'),
@@ -97,10 +108,8 @@ describe('MediaInterceptor', () => {
     arrayBuffer: async () => new ArrayBuffer(8),
   }));
 
-  // MMU's files are read from ./upload (UPLOAD_FOLDER), never fetched.
-  const cwd = process.cwd();
+  // MMU's files are read from UPLOAD_FOLDER, never fetched.
   beforeAll(() => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmu-upload-'));
     for (const file of [
       'h/vis.jpg',
       'h/ir.jpg',
@@ -117,8 +126,8 @@ describe('MediaInterceptor', () => {
       'img/a~b.jpg',
       'img/my photo #1.JPG',
     ]) {
-      mkdirSync(join(dir, 'upload', file, '..'), { recursive: true });
-      writeFileSync(join(dir, 'upload', file), 'image');
+      mkdirSync(join(UPLOAD_FOLDER, file, '..'), { recursive: true });
+      writeFileSync(join(UPLOAD_FOLDER, file), 'image');
     }
     // BMP sizes are read from the header: 4000 x -3000 (top-down rows).
     const bmp = Buffer.alloc(54);
@@ -126,10 +135,8 @@ describe('MediaInterceptor', () => {
     bmp.writeUInt32LE(40, 14);
     bmp.writeInt32LE(4000, 18);
     bmp.writeInt32LE(-3000, 22);
-    writeFileSync(join(dir, 'upload', 'img/old.bmp'), bmp);
-    process.chdir(dir);
+    writeFileSync(join(UPLOAD_FOLDER, 'img/old.bmp'), bmp);
   });
-  afterAll(() => process.chdir(cwd));
 
   beforeEach(() => {
     delete process.env.IIIF_IMAGE_SERVER_URL;

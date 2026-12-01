@@ -22,7 +22,6 @@ import {
 } from '../../utils/sharing-rights';
 import { CreateMediaDto } from '../../BaseEntities/media/dto/create-media.dto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
-import { join } from 'path';
 import * as fs from 'fs';
 import { ActionType } from '../../enum/actions';
 import { mediaOrigin } from '../../enum/origins';
@@ -31,6 +30,7 @@ import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.ent
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
 import { THUMBNAIL_FILE_NAME } from '../../utils/upload-urls';
+import { inUploadFolder } from '../../utils/upload-folder';
 
 @Injectable()
 export class LinkMediaGroupService {
@@ -211,9 +211,8 @@ export class LinkMediaGroupService {
         throw new HttpException('Media not found', HttpStatus.NOT_FOUND);
       }
 
-      const uploadRoot = join(__dirname, '..', '..', '..', '..', 'upload');
       const byHash = (hash: string, ...rest: string[]) =>
-        join(uploadRoot, hash, ...rest);
+        inUploadFolder(hash, ...rest);
       const safeUnlink = (p: string) => fs.existsSync(p) && fs.unlinkSync(p);
       const removeDirIfEmpty = (dir: string) => {
         if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0)
