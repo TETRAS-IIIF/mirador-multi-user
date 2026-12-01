@@ -307,6 +307,7 @@ export const AllGroups = ({
           <FloatingActionButton
             onClick={toggleModalGroupCreation}
             content={t('newGroup')}
+            assistantControl="new-group"
             Icon={<AddIcon />}
           />
           <DrawerCreateGroup

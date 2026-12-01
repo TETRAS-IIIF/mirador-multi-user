@@ -480,7 +480,7 @@ export const AllMedias = ({
         <Grid
           sx={{ position: 'fixed', right: '10px', bottom: '3px', zIndex: 999 }}
         >
-          <SpeedDialTooltipOpen actions={actions} />
+          <SpeedDialTooltipOpen actions={actions} assistantControl="media-add" />
         </Grid>
       </Grid>
       </MediaDropZone>

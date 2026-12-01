@@ -520,7 +520,10 @@ export const AllManifests = ({
                     zIndex: 999,
                   }}
                 >
-                  <SpeedDialTooltipOpen actions={actions} />
+                  <SpeedDialTooltipOpen
+                    actions={actions}
+                    assistantControl="manifest-add"
+                  />
                 </Grid>
               )}
               <Grid>

@@ -11,6 +11,7 @@ vi.mock('./api.ts', async () => {
     listRuns: vi.fn(async () => []),
     getMyUsage: vi.fn(async () => null),
     getModels: vi.fn(async () => null),
+    answerViewer: vi.fn(async () => ({})),
   };
 });
 vi.mock('./components/AnswerFeedback.tsx', () => ({
@@ -25,6 +26,7 @@ vi.mock('../metadata/api/getMetadataFormat.ts', () => ({
 
 import * as api from './api.ts';
 import { AssistantGeneralPanel } from './components/AssistantGeneralPanel.tsx';
+import { registerNavigator } from './uiBridge.ts';
 
 describe('AssistantGeneralPanel', () => {
   beforeEach(() => {
@@ -83,6 +85,41 @@ describe('AssistantGeneralPanel', () => {
     const [body] = vi.mocked(api.streamChat).mock.calls[0];
     expect(body.message).toBe('assistant.pageSuggestion.groupRights');
     expect(body.context).toEqual({ page: 'groups', language: 'en' });
+  });
+
+  it('runs page actions in MMU (not in Mirador) and answers the assistant', async () => {
+    const goToPage = vi.fn();
+    const unregister = registerNavigator({
+      goToPage,
+      currentPage: () => 'projects',
+    });
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r9', conversationId: 1, model: 'm' });
+      onEvent({
+        type: 'viewer',
+        callId: 'v9',
+        action: 'navigate',
+        args: { page: 'media' },
+      });
+      onEvent({ type: 'done', stopReason: 'end_turn' });
+    });
+    render(
+      <AssistantGeneralPanel page="projects" language="en" onClose={vi.fn()} />,
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: /assistant.placeholder/ }),
+      { target: { value: 'take me to my media' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    await waitFor(() =>
+      expect(api.answerViewer).toHaveBeenCalledWith(
+        'r9',
+        'v9',
+        'Opened the media page.',
+      ),
+    );
+    expect(goToPage).toHaveBeenCalledWith('media');
+    unregister();
   });
 
   it('collapses the dock', () => {

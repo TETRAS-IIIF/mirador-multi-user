@@ -18,7 +18,11 @@ import IState from '../../mirador/interface/IState';
 import { deleteAnnotation } from '../../mirador/api/annotationApi.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
-import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
+import {
+  EMPTY_FILTERS,
+  useAnnotationSearch,
+} from '../hooks/useAnnotationSearch';
+import { registerAnnotationFilters } from '../../assistant/uiBridge.ts';
 import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
 import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
@@ -58,6 +62,7 @@ export function AnnotationsContent({
   const { t } = useTranslation();
 
   const search = useAnnotationSearch(userProjects);
+  const { setFilters } = search;
   const { annotations, loading, refresh } = search;
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -96,6 +101,25 @@ export function AnnotationsContent({
 
   const reviewing = search.filters.status === 'draft';
   const [runsOpen, setRunsOpen] = useState(false);
+
+  // The assistant sets the filters (they replace the current ones), and the
+  // list is shown again if the runs were open.
+  useEffect(
+    () =>
+      registerAnnotationFilters((filters) => {
+        setRunsOpen(false);
+        setFilters({
+          ...EMPTY_FILTERS,
+          projectIds: (filters.project_ids ?? []).map(String),
+          status: filters.status ?? '',
+          origin: filters.origin ?? '',
+          uncertain: filters.uncertain ?? false,
+          tags: filters.tags ?? [],
+          q: filters.text ?? '',
+        });
+      }),
+    [setFilters],
+  );
   const showReview = (review: boolean) => {
     setRunsOpen(false);
     search.setFilters({ status: review ? 'draft' : '' });
@@ -330,6 +354,7 @@ export function AnnotationsContent({
           <Tab
             value="review"
             data-testid="review-tab"
+            data-assistant-control="review-tab"
             label={
               <Badge
                 color="warning"
@@ -350,14 +375,16 @@ export function AnnotationsContent({
           )}
         </Tabs>
         {!runsOpen && (
-          <AnnotationFilters
-            filters={search.filters}
-            onChange={search.setFilters}
-            activeFilterCount={search.activeFilterCount}
-            onResetFilters={search.resetFilters}
-            facets={search.facets}
-            userProjects={userProjects}
-          />
+          <Box data-assistant-control="annotation-filters">
+            <AnnotationFilters
+              filters={search.filters}
+              onChange={search.setFilters}
+              activeFilterCount={search.activeFilterCount}
+              onResetFilters={search.resetFilters}
+              facets={search.facets}
+              userProjects={userProjects}
+            />
+          </Box>
         )}
       </Box>
 

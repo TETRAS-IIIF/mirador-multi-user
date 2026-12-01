@@ -23,8 +23,7 @@ const ToggleMediaButton = styled(IconButton)<{ open: boolean; shift: boolean }>(
     return {
       position: 'fixed',
       top: '130px',
-      // Clear of the assistant dock on the right edge, when there is one.
-      right: `calc(${rightPosition}px + var(--mmu-dock-width, 0px))`,
+      right: rightPosition,
       zIndex: 9999,
       transition: 'right 0.3s ease',
       '&:hover': {
@@ -43,7 +42,7 @@ export const ToggleButton = styled(IconButton, {
 })<ToggleButtonProps>(({ theme, open }) => ({
   position: 'fixed',
   top: 40,
-  right: `calc(${open ? 400 : 0}px + var(--mmu-dock-width, 0px))`,
+  right: open ? 400 : 0,
   zIndex: 9999,
   transition: theme.transitions.create('right', {
     duration: 300,
@@ -63,7 +62,7 @@ const ToggleManifestButton = styled(IconButton)<{
   return {
     position: 'fixed',
     top: '250px',
-    right: `calc(${rightPosition}px + var(--mmu-dock-width, 0px))`,
+    right: rightPosition,
     zIndex: 9999,
     transition: 'right 0.3s ease',
     '&:hover': {
@@ -170,11 +169,7 @@ export const SidePanel = ({
           open={openMedia}
           anchor="right"
           variant="persistent"
-          sx={{
-            position: 'relative',
-            zIndex: 9999,
-            '& .MuiDrawer-paper': { right: 'var(--mmu-dock-width, 0px)' },
-          }}
+          sx={{ position: 'relative', zIndex: 9999 }}
           ModalProps={{
             slotProps: {
               backdrop: { style: { backgroundColor: 'transparent' } },
@@ -196,11 +191,7 @@ export const SidePanel = ({
           open={openManifest}
           anchor="right"
           variant="persistent"
-          sx={{
-            position: 'relative',
-            zIndex: 9999,
-            '& .MuiDrawer-paper': { right: 'var(--mmu-dock-width, 0px)' },
-          }}
+          sx={{ position: 'relative', zIndex: 9999 }}
           ModalProps={{
             slotProps: {
               backdrop: { style: { backgroundColor: 'transparent' } },

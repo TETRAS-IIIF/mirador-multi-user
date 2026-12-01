@@ -71,7 +71,14 @@ export type AssistantEvent =
   | {
       type: 'viewer';
       callId: string;
-      action: 'open_canvas' | 'zoom_to' | 'highlight';
+      /** Viewer actions, or page actions (navigate, filters, show a control). */
+      action:
+        | 'open_canvas'
+        | 'zoom_to'
+        | 'highlight'
+        | 'navigate'
+        | 'set_page_filters'
+        | 'show_control';
       args: Record<string, unknown>;
     }
   | {

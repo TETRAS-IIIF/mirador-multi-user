@@ -14,10 +14,13 @@ type Action = {
 
 interface ISpeedDialTooltipOpen {
   actions: Action[];
+  /** Name the assistant uses to point at this menu ("show me"). */
+  assistantControl?: string;
 }
 
 export default function SpeedDialTooltipOpen({
   actions,
+  assistantControl,
 }: ISpeedDialTooltipOpen) {
   const [open, setOpen] = React.useState(false);
 
@@ -28,6 +31,7 @@ export default function SpeedDialTooltipOpen({
       <Backdrop open={open} />
       <SpeedDial
         ariaLabel="SpeedDial tooltip"
+        data-assistant-control={assistantControl}
         sx={{
           position: 'absolute',
           bottom: 16,

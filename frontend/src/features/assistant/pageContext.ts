@@ -12,6 +12,14 @@ const PAGE_OF_MENU: Record<string, AssistantPage> = {
   [MENU_ELEMENT.ADMIN]: 'admin',
 };
 
+/** The menu section that shows a page. */
+export function menuOfPage(page: AssistantPage): string {
+  return (
+    Object.keys(PAGE_OF_MENU).find((menu) => PAGE_OF_MENU[menu] === page) ??
+    MENU_ELEMENT.PROJECTS
+  );
+}
+
 /** The page outside a project the user is on, from the menu section shown. */
 export function pageOfMenu(selectedContent: string): AssistantPage {
   return PAGE_OF_MENU[selectedContent] ?? 'projects';
