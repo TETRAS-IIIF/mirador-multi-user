@@ -1,0 +1,25 @@
+# Keep host-only files out of the image build context.
+# The image installs its own dependencies (npm ci) and builds dist itself.
+# Build settings come from Docker build args (VITE_*), not from env files.
+node_modules
+dist
+dist-ssr
+coverage
+test-results
+playwright-report
+blob-report
+.e2e-tarballs
+*.log
+
+# Environment files
+**/.env*
+
+# VCS, IDE and OS files
+.git
+.gitignore
+.idea
+.vscode
+*.swp
+.DS_Store
+Dockerfile
+.dockerignore

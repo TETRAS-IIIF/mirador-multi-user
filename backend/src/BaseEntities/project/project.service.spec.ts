@@ -3,7 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DeleteResult, Repository } from 'typeorm';
 import { ProjectService } from './project.service';
 import { Project } from './entities/project.entity';
-import { InternalServerErrorException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 
 describe('ProjectService', () => {
   let service: ProjectService;
@@ -81,12 +81,12 @@ describe('ProjectService', () => {
     expect(result).toBe(proj);
   });
 
-  it('update() returns InternalServerErrorException when project does not exist', async () => {
+  it('update() answers NotFoundException when project does not exist', async () => {
     repo.findOne.mockResolvedValue(null);
 
     await expect(
       service.update(123, { title: 'new title' } as any),
-    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('update() filters lock fields and saves project', async () => {
@@ -124,12 +124,10 @@ describe('ProjectService', () => {
     expect(result.title).toBe('New');
   });
 
-  it('remove() calls delete and returns InternalServerErrorException when affected != 1', async () => {
+  it('remove() calls delete and answers NotFoundException when affected != 1', async () => {
     repo.delete.mockResolvedValue({ affected: 0 } as DeleteResult);
 
-    await expect(service.remove(9)).rejects.toBeInstanceOf(
-      InternalServerErrorException,
-    );
+    await expect(service.remove(9)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('remove() returns DeleteResult when delete succeeds', async () => {

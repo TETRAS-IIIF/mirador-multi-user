@@ -5,6 +5,8 @@ import { Box, FormLabel, Stack, TextField } from "@mui/material";
 interface FormFieldProps {
   error?: FieldError;
   fullWidth?: boolean;
+  /** Shown under the field while it has no error. */
+  helperText?: string;
   name: string;
   placeholder: string;
   register: UseFormRegister<any>;
@@ -16,6 +18,7 @@ interface FormFieldProps {
 const FormField: React.FC<FormFieldProps> = ({
                                                error,
                                                fullWidth = true,
+                                               helperText,
                                                name,
                                                placeholder,
                                                register,
@@ -47,6 +50,10 @@ const FormField: React.FC<FormFieldProps> = ({
             {error.message}
           </FormLabel>
         </Box>
+      ) : helperText ? (
+        <FormLabel sx={{ display: "block", fontSize: "0.8rem" }}>
+          {helperText}
+        </FormLabel>
       ) : null}
     </Stack>
   );

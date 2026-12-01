@@ -1,12 +1,17 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
 import { ManifestService } from './manifest.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { LinkUserGroupService } from '../../LinkModules/link-user-group/link-user-group.service';
+import { assertGroupRight } from '../../utils/group-rights';
 
 @ApiBearerAuth()
 @Controller('manifest')
 export class ManifestController {
-  constructor(private readonly manifestService: ManifestService) {}
+  constructor(
+    private readonly manifestService: ManifestService,
+    private readonly linkUserGroupService: LinkUserGroupService,
+  ) {}
   // This routes shouldn't be exposed
   // @Get()
   // @UseGuards(AuthGuard)
@@ -39,10 +44,16 @@ export class ManifestController {
   })
   @UseGuards(AuthGuard)
   @Get('/search/:UserGroupId/:partialString')
-  lookingForManifest(
+  async lookingForManifest(
     @Param('UserGroupId') userGroupId: number,
     @Param('partialString') partialString: string,
+    @Req() request,
   ) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      userGroupId,
+    );
     return this.manifestService.findManifestsByPartialStringAndUserGroup(
       partialString,
       userGroupId,

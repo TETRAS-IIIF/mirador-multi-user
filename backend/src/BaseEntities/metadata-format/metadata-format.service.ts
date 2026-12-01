@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   InternalServerErrorException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateMetadataFormatDto } from './dto/create-metadata-format.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -29,6 +30,9 @@ export class MetadataFormatService {
       }
 
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the metadata format.',
       );
@@ -44,6 +48,9 @@ export class MetadataFormatService {
       });
     } catch (error: any) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding the metadata format for user with id : ${userId}.`,
       );

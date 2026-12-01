@@ -167,7 +167,9 @@ describe('MediaInterceptor', () => {
       manifestThumbnail: '',
       manifestMedias: [{ media: [{ value: 'http://localhost:9000/h/a.jpg' }] }],
     });
-    expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h/a.jpg');
+    expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h/a.jpg', {
+      trustedHost: 'caddy',
+    });
     expect(sharp).toHaveBeenCalledWith(Buffer.from('image'));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(manifest.items[0].items[0].items[0].body.id).toBe(
@@ -227,7 +229,9 @@ describe('MediaInterceptor', () => {
         { media: [{ value: 'https://files.example.org/h1/scan.tif' }] },
       ],
     });
-    expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h1/scan.tif');
+    expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h1/scan.tif', {
+      trustedHost: 'caddy',
+    });
     expect(sharp).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });

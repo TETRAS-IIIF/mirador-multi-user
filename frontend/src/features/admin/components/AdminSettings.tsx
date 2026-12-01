@@ -13,8 +13,9 @@ export const AdminSettings = () => {
   const { t, i18n } = useTranslation();
 
   const fetchSettings = async () => {
+    // Every setting and instance information: admin only.
     const responseSettings: Settings = await fetchBackendAPIConnected(
-      'settings',
+      'settings/admin',
       {
         method: 'GET',
         headers: {
