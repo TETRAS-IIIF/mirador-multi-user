@@ -1,6 +1,22 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateMediaDto } from './create-media.dto';
+import { Allow, IsOptional } from 'class-validator';
 
-export class UpdateMediaDto extends PartialType(CreateMediaDto) {
+/**
+ * Media fields a client may change. The UI sends the whole media: where the
+ * file is (hash, path, url), its origin, type and creator are dropped.
+ */
+export class UpdateMediaDto {
+  @Allow()
   id: number;
+
+  @IsOptional()
+  title?: string;
+
+  @IsOptional()
+  description?: string;
+
+  @IsOptional()
+  thumbnailUrl?: string;
+
+  @IsOptional()
+  metadata?: any;
 }

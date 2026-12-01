@@ -9,5 +9,7 @@ export class manifestCreationDto {
   processedManifest: any;
   @IsString()
   title: string;
+  /** Set by MediaInterceptor before validation, not by the client. */
+  @IsString()
   hash: string;
 }

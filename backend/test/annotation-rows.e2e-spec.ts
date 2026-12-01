@@ -4,6 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as request from 'supertest';
+import { globalValidationPipeOptions } from '../src/config/validation';
 import { Annotation } from '../src/BaseEntities/annotation/entities/annotation.entity';
 import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotation-batch.entity';
 import { AnnotationRejection } from '../src/BaseEntities/annotation/entities/annotation-rejection.entity';
@@ -159,7 +160,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
       ],
     }).compile();
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe());
+    app.useGlobalPipes(new ValidationPipe(globalValidationPipeOptions));
     await app.init();
     db = moduleRef.get(DataSource);
     service = moduleRef.get(AnnotationService);

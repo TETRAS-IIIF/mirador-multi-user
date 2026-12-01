@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as path from 'path';
 import * as request from 'supertest';
+import { globalValidationPipeOptions } from '../src/config/validation';
 import { LinkUserGroupController } from '../src/LinkModules/link-user-group/link-user-group.controller';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
 import { LinkUserGroup } from '../src/LinkModules/link-user-group/entities/link-user-group.entity';
@@ -108,7 +109,7 @@ describeDb('sign-up (e2e, real DB)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe());
+    app.useGlobalPipes(new ValidationPipe(globalValidationPipeOptions));
     await app.init();
     db = moduleRef.get(DataSource);
     jwt = moduleRef.get(JwtService);
