@@ -1,3 +1,4 @@
+import { UPLOAD_FOLDER } from './constants';
 import {
   fileServerBaseUrl,
   internalFileUrl,
@@ -14,7 +15,7 @@ describe('upload-urls', () => {
   });
 
   it('names the upload folder of a hash', () => {
-    expect(uploadDir('abc123')).toBe('./upload/abc123');
+    expect(uploadDir('abc123')).toBe(`${UPLOAD_FOLDER}/abc123`);
   });
 
   it('keeps the thumbnail file name', () => {
