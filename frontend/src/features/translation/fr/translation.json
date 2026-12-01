@@ -672,7 +672,6 @@
     "manifestCreateIntro": "Demandez-moi de construire un manifeste à partir de votre médiathèque : un canevas par page, et les images d'une même page en plusieurs bandes ou éclairages comme calques. Vous pouvez nommer un manifeste à prendre pour modèle. Je remplis le formulaire ; rien n'est enregistré avant que vous cliquiez sur Créer.",
     "manifestEditIntro": "Demandez-moi d'améliorer ce manifeste : titre, description, métadonnées. Mes suggestions apparaissent sous les champs ; rien n'est enregistré avant que vous cliquiez sur Enregistrer.",
     "createWithAssistant": "Créer avec l'assistant",
-    "editWithAssistant": "Modifier avec l'assistant",
     "suggestedByAssistant": "Suggéré par l'assistant",
     "filledByAssistant": "Rempli par l'assistant : vérifiez avant d'enregistrer",
     "metadataSuggestionsHelp": "Suggéré par l'assistant : copiez chaque valeur dans son champ ci-dessous.",
