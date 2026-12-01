@@ -1,49 +1,29 @@
-name: Frontend & Backend Build Check
+name: Dependency audit
 permissions:
   contents: read
 
+# The builds moved to backend-tests.yml and frontend_integration.yml.
+# Pull requests run the audit only when dependencies change; main and prod
+# always do, and a weekly run catches advisories published since.
 on:
   push:
     branches:
       - main
       - prod
   pull_request:
+    paths:
+      - '**/package.json'
+      - '**/package-lock.json'
+      - '.github/workflows/audit.yml'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-          cache-dependency-path: |
-            frontend/package-lock.json
-            backend/package-lock.json
-
-      # FRONTEND
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
-
-      # BACKEND
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm ci
-
-      - name: Build backend
-        working-directory: backend
-        run: npm run build
-
   audit:
     # Runtime dependencies only, high and critical advisories fail the job.
     # TODO: remove continue-on-error once the frontend (#908) and backend
