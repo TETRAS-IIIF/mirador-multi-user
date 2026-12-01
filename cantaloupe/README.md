@@ -45,6 +45,33 @@ Memory: the JVM heap is set by `CANTALOUPE_JAVA_OPTS` (default
 `-Xms128m -Xmx1g`). Large images need more: raise `-Xmx` if the logs show
 `OutOfMemoryError`.
 
+## Manifests
+
+When the backend gets `IIIF_IMAGE_SERVER_URL` (set by `cantaloupe.yml`),
+manifests created in MMU add an image service to each uploaded image the
+server can read, next to the file URL:
+
+```json
+"body": {
+  "id": "CADDY_URL/<hash>/<file>",
+  "type": "Image",
+  "format": "image/jpeg",
+  "width": 4000,
+  "height": 3000,
+  "service": [
+    { "id": "IIIF_IMAGE_SERVER_URL/iiif/3/<hash>~<file>", "type": "ImageService3", "profile": "level2" }
+  ]
+}
+```
+
+Width and height are read from the file (EXIF orientation applied, as in
+`info.json`). Manifests created before, WebP files, names with `~` and
+external images keep the file URL only.
+
+Turning the server off later: Mirador does not fall back on the file URL, so
+the images of manifests created while it was on no longer load. Keep the
+server running as long as those manifests are used.
+
 ## URLs and identifiers
 
 Cantaloupe reads the upload folder (`HTTP_FOLDER`, the folder Caddy serves),

@@ -37,3 +37,44 @@ export function uploadedFileUrl(hash: string, fileName: string): string {
 export function internalFileUrl(filePath: string): string {
   return `${INTERNAL_FILE_SERVER_URL}/${filePath}`;
 }
+
+/**
+ * Public base URL of the IIIF Image server (Cantaloupe), without trailing
+ * slash. Empty when no image server is configured.
+ */
+export function imageServerBaseUrl(): string {
+  return (process.env.IIIF_IMAGE_SERVER_URL ?? '').trim().replace(/\/+$/, '');
+}
+
+/**
+ * Extensions the image server reads. Cantaloupe 5 cannot read WebP, so
+ * WebP files (and the thumbnail.webp previews) stay on the file server only.
+ */
+const IMAGE_SERVICE_EXTENSIONS = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'tif',
+  'tiff',
+  'gif',
+  'bmp',
+]);
+
+/**
+ * Id of the IIIF Image API 3 service of an uploaded image:
+ * `IIIF_IMAGE_SERVER_URL/iiif/3/<hash>~<encoded fileName>`, or null when
+ * there is none: no image server configured, a format the server cannot
+ * read, or a `~` in the name (the server reads every `~` as a `/`).
+ * `fileName` is the decoded name of the file in the upload folder.
+ */
+export function imageServiceId(hash: string, fileName: string): string | null {
+  const baseUrl = imageServerBaseUrl();
+  if (!baseUrl || !hash || !fileName) return null;
+  if (/[~/\\]/.test(hash) || /[~/\\]/.test(fileName)) return null;
+  if (hash === '.' || hash === '..') return null;
+  const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
+  if (!fileName.includes('.') || !IMAGE_SERVICE_EXTENSIONS.has(extension)) {
+    return null;
+  }
+  return `${baseUrl}/iiif/3/${hash}~${encodeURIComponent(fileName)}`;
+}

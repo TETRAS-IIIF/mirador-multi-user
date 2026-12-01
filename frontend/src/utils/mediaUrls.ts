@@ -39,7 +39,9 @@ export const mediaThumbnailUrl = (media: { hash?: string }): string =>
 
 /**
  * Base URL of the IIIF Image API service serving this media, when there is
- * one. No image server is configured yet: always undefined for now.
+ * one. Not wired: the frontend builds no manifest or canvas itself. The
+ * backend adds the image service (IIIF_IMAGE_SERVER_URL) to the manifests
+ * it creates, and the viewer reads it from there. Always undefined.
  */
 export const imageServiceBaseUrl = (
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used once an image server is configured

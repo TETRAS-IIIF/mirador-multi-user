@@ -3,6 +3,7 @@ import { Dayjs } from 'dayjs';
 import placeholder from '../../assets/Placeholder.svg';
 import { MEDIA_TYPES, OBJECT_ORIGIN } from '../mmu_types.ts';
 import { uploadedFileUrl } from '../mediaUrls.ts';
+import { manifestThumbnailUrl } from '../iiifThumbnail.ts';
 
 interface Item {
   id: number;
@@ -89,12 +90,7 @@ export default function useFetchThumbnailsUrl({
             } else {
               const data = await response.json();
 
-              const v2Thumb = data?.thumbnail?.['@id'] as string | undefined;
-              const v3Thumb = data?.items?.[0]?.thumbnail?.[0]?.id as
-                | string
-                | undefined;
-
-              nextUrl = v2Thumb || v3Thumb || placeholder;
+              nextUrl = manifestThumbnailUrl(data) || placeholder;
             }
           }
         }
