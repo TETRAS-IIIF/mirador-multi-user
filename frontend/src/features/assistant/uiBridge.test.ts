@@ -24,8 +24,8 @@ function addControl(value: string) {
   const button = document.createElement('button');
   button.setAttribute('data-assistant-control', value);
   // happy-dom: a visible element has client rects.
-  button.getClientRects = () =>
-    [{ left: 10, top: 20, width: 30, height: 40 }] as unknown as DOMRectList;
+  button.getBoundingClientRect = () =>
+    ({ left: 10, top: 20, width: 30, height: 40 }) as DOMRect;
   button.scrollIntoView = vi.fn();
   document.body.appendChild(button);
   return button;

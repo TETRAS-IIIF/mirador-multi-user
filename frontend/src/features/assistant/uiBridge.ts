@@ -84,13 +84,24 @@ function goTo(page: AssistantPage) {
   if (navigator && navigator.currentPage() !== page) navigator.goToPage(page);
 }
 
+/**
+ * The element, once shown and settled: a page that just opened may still be
+ * animating it in (MUI's + buttons grow from nothing).
+ */
 async function waitForElement(selector: string): Promise<HTMLElement | null> {
   const end = Date.now() + CONTROL_WAIT_MS;
+  let last = '';
   for (;;) {
     const element = document.querySelector<HTMLElement>(selector);
-    if (element && element.getClientRects().length > 0) return element;
-    if (Date.now() > end) return null;
-    await sleep(100);
+    const rect = element?.getBoundingClientRect();
+    const now =
+      rect && rect.width > 0
+        ? `${rect.left},${rect.top},${rect.width},${rect.height}`
+        : '';
+    if (element && now && now === last) return element;
+    if (Date.now() > end) return element && now ? element : null;
+    last = now;
+    await sleep(150);
   }
 }
 
@@ -133,7 +144,8 @@ async function showControl(control: string, projectId?: number) {
   );
   if (!element)
     return `The control ${value} is not visible on the ${page} page.`;
-  spotlight(element);
+  // A + menu: its button, not the area its actions open into.
+  spotlight(element.querySelector<HTMLElement>('.MuiSpeedDial-fab') ?? element);
   return `Highlighted ${value} on the ${page} page.`;
 }
 
