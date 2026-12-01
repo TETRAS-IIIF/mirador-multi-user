@@ -285,6 +285,31 @@ describe('@ mentions in the assistant panel', () => {
     });
   });
 
+  it('shows thumbnails in the @ picker, the kind icon when there is none', async () => {
+    renderPanel();
+    const thumbnailOf = (option: HTMLElement) =>
+      within(option)
+        .getByTestId('mention-option-thumbnail')
+        .querySelector('img')
+        ?.getAttribute('src');
+
+    type('@folio 12');
+    expect(
+      thumbnailOf(await screen.findByRole('option', { name: /folio 12/ })),
+    ).toBe('https://iiif.example.org/f12/full/!240,240/0/default.jpg');
+    type('@tl_01');
+    expect(
+      thumbnailOf(await screen.findByRole('option', { name: /tl_01_vis/ })),
+    ).toBe('http://files.test/h5/thumbnail.webp');
+    // A project has no image: its icon instead.
+    type('@mapas');
+    const project = await screen.findByRole('option', { name: /Mapas/ });
+    expect(thumbnailOf(project)).toBeUndefined();
+    expect(
+      within(project).getByTestId('FolderIcon'),
+    ).toBeInTheDocument();
+  });
+
   it('shows thumbnails in chips, a preview on hover, and opens the media in a new tab', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     vi.mocked(api.getHistory).mockResolvedValueOnce({
