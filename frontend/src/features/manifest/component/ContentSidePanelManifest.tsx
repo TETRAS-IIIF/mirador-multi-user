@@ -74,7 +74,7 @@ export const ContentSidePanelManifest = ({
     }
   };
 
-  const currentPageData = useMemo(() => {
+  const filteredManifests = useMemo(() => {
     const filtered = manifests.filter((m) => isInFilter(m));
 
     filtered.sort((a, b) => {
@@ -82,17 +82,32 @@ export const ContentSidePanelManifest = ({
       const tB = b.updated_at?.valueOf() ?? 0;
       return tB - tA;
     });
-
-    const start = (currentPage - 1) * itemsPerPage;
-    const end = start + itemsPerPage;
-    return filtered.slice(start, end);
+    return filtered;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the filter function is recreated on every render; it only depends on the listed values
-  }, [currentPage, itemsPerPage, manifests, manifestFilter]);
+  }, [manifests, manifestFilter]);
+
+  // Pages follow the filtered list, not every manifest.
+  const totalPages = Math.ceil(filteredManifests.length / itemsPerPage);
+
+  // A new search starts on the first page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [manifestFilter]);
+
+  // Never stay on a page past the end (fewer manifests, larger window).
+  useEffect(() => {
+    if (currentPage > Math.max(totalPages, 1)) {
+      setCurrentPage(Math.max(totalPages, 1));
+    }
+  }, [currentPage, totalPages]);
+
+  const currentPageData = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredManifests.slice(start, start + itemsPerPage);
+  }, [currentPage, itemsPerPage, filteredManifests]);
 
   const { thumbnailUrls, fetchThumbnails } =
     useFetchThumbnails(currentPageData);
-
-  const totalPages = Math.ceil(manifests.length / itemsPerPage);
 
   const getManifestURL = (manifest: Manifest) => {
     if (manifest.hash) {
