@@ -43,7 +43,7 @@ describeDb('login (e2e, real DB)', () => {
   let db: DataSource;
   let settings: Record<string, string | undefined>;
   const op = new FakeOidcProvider();
-  const impersonation = { validateToken: jest.fn() };
+  const impersonation = { impersonateUserData: jest.fn() };
   const previousEnv = { ...process.env };
 
   const http = () => request(app.getHttpServer());
@@ -317,8 +317,8 @@ describeDb('login (e2e, real DB)', () => {
 
     it('keeps impersonation login working when CLASSIC_AUTHENTICATION is off', async () => {
       settings[SettingKeys.CLASSIC_AUTHENTICATION] = 'false';
-      impersonation.validateToken.mockResolvedValue({
-        user: { mail: 'alice@example.org' },
+      impersonation.impersonateUserData.mockResolvedValue({
+        access_token: 'impersonation-jwt',
       });
       const res = await login({
         mail: '',

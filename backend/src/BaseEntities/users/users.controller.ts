@@ -11,6 +11,7 @@ import { UsersService } from './users.service';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ForbidImpersonationGuard } from '../../auth/forbid-impersonation.guard';
 
 @ApiBearerAuth()
 @Controller('users')
@@ -26,7 +27,8 @@ export class UsersController {
     description:
       'mailConfirmationRequired is true when the new mail must be confirmed before the next login',
   })
-  @UseGuards(AuthGuard)
+  // An impersonating admin must not change the user's credentials.
+  @UseGuards(AuthGuard, ForbidImpersonationGuard)
   @Patch('update')
   @UsePipes(
     new ValidationPipe({
