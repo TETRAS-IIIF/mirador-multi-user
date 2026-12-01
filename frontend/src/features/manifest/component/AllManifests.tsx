@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
@@ -63,7 +64,12 @@ import {
 } from '../../../utils/mmu_types.ts';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { isAssistantEnabled } from '../../assistant/api.ts';
-import { ManifestAssistantPanel } from '../../assistant/components/ManifestAssistantPanel.tsx';
+import {
+  openAssistantDock,
+  getManifestForm,
+  registerManifestPage,
+  setManifestForm,
+} from '../../assistant/manifestFormBridge.ts';
 import {
   type CreationProposal,
   type EditSuggestions,
@@ -121,14 +127,11 @@ export const AllManifests = ({
     Number(getSettingValue(SettingKeys.MAX_UPLOAD_SIZE, settings)),
   );
 
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const assistantEnabled = isAssistantEnabled();
-  // Assistant next to the creation form, and what it proposed.
-  const [creationAssistantOpen, setCreationAssistantOpen] = useState(false);
+  // What the assistant proposed for the creation form (it works in the dock).
   const [creationProposal, setCreationProposal] = useState<CreationProposal>();
-  const [handedOverProposal, setHandedOverProposal] =
-    useState<ManifestDiff | null>(null);
-  // Assistant in the edit modal of one manifest, and its suggestions.
+  // Assistant working on the edit modal of one manifest, and its suggestions.
   const [assistantEditId, setAssistantEditId] = useState<number | null>(null);
   const [editSuggestions, setEditSuggestions] = useState<EditSuggestions>();
   // Bumped when the assistant saved the manifest being edited: the edit
@@ -140,6 +143,15 @@ export const AllManifests = ({
       setEditSuggestions(undefined);
       setEditFormVersion((version) => version + 1);
     }
+  };
+  // Latest version, for the callbacks given to the dock.
+  const handleAssistantSavedRef = useRef(handleAssistantSaved);
+  handleAssistantSavedRef.current = handleAssistantSaved;
+  const onAssistantSaved = (mmuManifestId: number) =>
+    handleAssistantSavedRef.current(mmuManifestId);
+  /** The dock stops working on a form that closed. */
+  const closeAssistantForm = (page: 'manifest-create' | 'manifest-edit') => {
+    if (getManifestForm()?.page === page) setManifestForm(null);
   };
 
   const itemsPerPage = 10;
@@ -190,28 +202,58 @@ export const AllManifests = ({
 
   const HandleCreateManifestIsOpen = () => {
     setCreateManifestIsOpen(!createManifestIsOpen);
-    setCreationAssistantOpen(false);
+    closeAssistantForm('manifest-create');
   };
 
-  const openCreationWithAssistant = () => {
+  /** The creation form, with the assistant (in the dock) working on it. */
+  const openCreationWithAssistant = (proposal?: ManifestDiff) => {
     setCreateManifestIsOpen(true);
-    setCreationAssistantOpen(true);
+    if (proposal) setCreationProposal(toCreationProposal(proposal));
+    setManifestForm({
+      page: 'manifest-create',
+      onProposal: (diff) => setCreationProposal(toCreationProposal(diff)),
+      onSaved: onAssistantSaved,
+      initialProposal: proposal ?? null,
+    });
+    openAssistantDock();
   };
 
+  /** The edit modal, with the assistant (in the dock) working on it. */
   const openEditWithAssistant = (manifestId: number) => {
     setAssistantEditId(manifestId);
     setEditSuggestions(undefined);
     setOpenModalManifestId(manifestId);
+    setManifestForm({
+      page: 'manifest-edit',
+      mmuManifestId: manifestId,
+      title: manifests.find((m) => m.id === manifestId)?.title,
+      onProposal: (diff) => setEditSuggestions(toEditSuggestions(diff)),
+      onSaved: onAssistantSaved,
+    });
+    openAssistantDock();
   };
+
+  // The dock's "Review and create" opens the creation form here.
+  const openCreationRef = useRef(openCreationWithAssistant);
+  openCreationRef.current = openCreationWithAssistant;
+  useEffect(() => {
+    if (!assistantEnabled) return;
+    const unregister = registerManifestPage({
+      openCreation: (diff) => openCreationRef.current(diff),
+    });
+    return () => {
+      unregister();
+      // Leaving the page: no form left for the dock.
+      setManifestForm(null);
+    };
+  }, [assistantEnabled]);
 
   // A proposal handed over by a project's assistant ("Review and create").
   useEffect(() => {
     if (!assistantEnabled) return;
     const diff = takeManifestProposal();
     if (!diff) return;
-    setHandedOverProposal(diff);
-    setCreationProposal(toCreationProposal(diff));
-    openCreationWithAssistant();
+    openCreationWithAssistant(diff);
     // Once, when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only
   }, []);
@@ -221,6 +263,7 @@ export const AllManifests = ({
     if (assistantEditId !== null && openModalManifestId !== assistantEditId) {
       setAssistantEditId(null);
       setEditSuggestions(undefined);
+      closeAssistantForm('manifest-edit');
     }
   }, [openModalManifestId, assistantEditId]);
 
@@ -247,7 +290,7 @@ export const AllManifests = ({
           {
             icon: (<AutoAwesomeIcon />) as ReactNode,
             name: t('assistant.createWithAssistant'),
-            onClick: openCreationWithAssistant,
+            onClick: () => openCreationWithAssistant(),
           },
         ]
       : []),
@@ -322,9 +365,8 @@ export const AllManifests = ({
       });
       fetchManifestForUser();
       setCreateManifestIsOpen(false);
-      setCreationAssistantOpen(false);
       setCreationProposal(undefined);
-      setHandedOverProposal(null);
+      closeAssistantForm('manifest-create');
     } catch (error) {
       toast.error('Error processing media: ' + error);
     }
@@ -622,27 +664,7 @@ export const AllManifests = ({
                         />
                       }
                       HandleOpenModal={() => HandleOpenModal(manifest.id)}
-                      assistantPanel={
-                        assistantEditId === manifest.id ? (
-                          <ManifestAssistantPanel
-                            page="manifest-edit"
-                            mmuManifestId={manifest.id}
-                            language={i18n.language}
-                            layout="fill"
-                            onProposal={(diff) =>
-                              setEditSuggestions(toEditSuggestions(diff))
-                            }
-                            onClose={() => {
-                              setAssistantEditId(null);
-                              setEditSuggestions(undefined);
-                            }}
-                            onSaved={handleAssistantSaved}
-                            userId={user.id}
-                            medias={medias}
-                            manifests={manifests}
-                          />
-                        ) : undefined
-                      }
+                      besideAssistant={assistantEditId === manifest.id}
                       editFormKey={
                         assistantEditId === manifest.id
                           ? editFormVersion
@@ -716,21 +738,6 @@ export const AllManifests = ({
                       proposal={creationProposal}
                     />
                   </Grid>
-                  {assistantEnabled && creationAssistantOpen && (
-                    <ManifestAssistantPanel
-                      page="manifest-create"
-                      language={i18n.language}
-                      initialProposal={handedOverProposal}
-                      onProposal={(diff) =>
-                        setCreationProposal(toCreationProposal(diff))
-                      }
-                      onClose={() => setCreationAssistantOpen(false)}
-                      onSaved={handleAssistantSaved}
-                      userId={user.id}
-                      medias={medias}
-                      manifests={manifests}
-                    />
-                  )}
                 </Grid>
               </SidePanel>
             </Grid>

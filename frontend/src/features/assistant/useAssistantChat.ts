@@ -29,7 +29,11 @@ interface UseAssistantChatOptions {
   /** The open project, or OUTSIDE_PROJECTS for the conversation outside projects. */
   projectId: number;
   /** Outside projects: the page the user is on. */
-  page?: AssistantPage;
+  page?: AssistantPage | 'manifest-create' | 'manifest-edit';
+  /** In the manifest form: the manifest being edited. */
+  mmuManifestId?: number;
+  /** The assistant saved a manifest (after the user approved). */
+  onManifestSaved?: (mmuManifestId: number) => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
   language: string;
@@ -51,6 +55,8 @@ interface UseAssistantChatOptions {
 export function useAssistantChat({
   projectId,
   page,
+  mmuManifestId,
+  onManifestSaved,
   viewer,
   language,
   model,
@@ -67,6 +73,9 @@ export function useAssistantChat({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [costUsd, setCostUsd] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+  // Latest callback, for events handled by the stable onEvent.
+  const onManifestSavedRef = useRef(onManifestSaved);
+  onManifestSavedRef.current = onManifestSaved;
   const runIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -143,6 +152,7 @@ export function useAssistantChat({
             ...prev,
             { kind: 'saved', changes: event.changes },
           ]);
+          onManifestSavedRef.current?.(event.mmuManifestId);
           break;
         case 'suggestions':
           setSuggestions(event.actions);
@@ -199,7 +209,11 @@ export function useAssistantChat({
           ...(mode === 'careful' && model ? { model } : {}),
           context:
             projectId === OUTSIDE_PROJECTS
-              ? { ...(page ? { page } : {}), language }
+              ? {
+                  ...(page ? { page } : {}),
+                  ...(mmuManifestId !== undefined ? { mmuManifestId } : {}),
+                  language,
+                }
               : {
                   projectId,
                   ...context,

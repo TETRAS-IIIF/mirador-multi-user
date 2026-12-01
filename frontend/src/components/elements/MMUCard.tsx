@@ -1,6 +1,7 @@
 import { Card, CardActions, SelectChangeEvent, Tooltip, Typography, } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { MMUModal } from './modal.tsx';
+import { pageColumn } from './pageColumn.ts';
 import { Dispatch, ReactNode, SetStateAction, useCallback, useState, } from 'react';
 import { MMUModalEdit } from './MMUModalEdit.tsx';
 import { ITEM_RIGHTS, MEDIA_TYPES, OBJECT_ORIGIN, OBJECT_TYPES, } from '../../utils/mmu_types.ts';
@@ -17,25 +18,6 @@ import { ListItem } from 'components/types.ts';
 import DownloadIcon from '@mui/icons-material/Download';
 import type { EditSuggestions } from '../../features/assistant/manifestProposal.ts';
 import { fileServerUrl, hostedFileUrl } from '../../utils/mediaUrls.ts';
-
-/** The edit form, with the assistant panel on its right when given. */
-const WithAssistantPanel = ({
-  panel,
-  children,
-}: {
-  panel?: ReactNode;
-  children: ReactNode;
-}) =>
-  panel ? (
-    <Grid container wrap="nowrap" spacing={2} sx={{ height: '80vh' }}>
-      <Grid size="grow" sx={{ minWidth: 0, overflowY: 'auto' }}>
-        {children}
-      </Grid>
-      <Grid sx={{ height: '100%' }}>{panel}</Grid>
-    </Grid>
-  ) : (
-    <>{children}</>
-  );
 
 interface IMMUCardProps<T, X> {
   id: number;
@@ -86,8 +68,11 @@ interface IMMUCardProps<T, X> {
     hash: string,
   ) => Promise<void>;
   thumbnailRefreshKey?: number;
-  /** Assistant panel shown next to the edit form (wider modal). */
-  assistantPanel?: ReactNode;
+  /**
+   * The assistant (in the dock) works on this edit form: the modal opens
+   * in the page column, so the dock beside it stays usable.
+   */
+  besideAssistant?: boolean;
   /** Values suggested by the assistant for the edit form. */
   assistantSuggestions?: EditSuggestions;
   /** Changing it rebuilds the edit form (values saved elsewhere). */
@@ -113,7 +98,7 @@ const MMUCard = <
   X extends { id: number },
 >({
   AddAccessListItemFunction,
-  assistantPanel,
+  besideAssistant,
   assistantSuggestions,
   editFormKey,
   DefaultButton,
@@ -397,11 +382,11 @@ const MMUCard = <
           </CardActions>
 
           <MMUModal
-            width={assistantPanel ? 1400 : 1000}
+            width={1000}
             openModal={openModal}
             setOpenModal={HandleOpenModal}
+            container={besideAssistant ? pageColumn : undefined}
           >
-            <WithAssistantPanel panel={assistantPanel}>
               <MMUModalEdit
                 key={editFormKey}
                 assistantSuggestions={assistantSuggestions}
@@ -433,7 +418,6 @@ const MMUCard = <
                 thumbnailUrl={thumbnailUrl as string}
                 updateItem={updateItem}
               />
-            </WithAssistantPanel>
           </MMUModal>
         </Grid>
       </Grid>

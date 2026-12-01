@@ -8,6 +8,11 @@ interface IOpenModalProps {
   setOpenModal: (open: boolean) => void;
   children: ReactNode;
   width: number;
+  /**
+   * Where the modal opens (default: the whole window). The page column keeps
+   * the assistant dock usable beside it.
+   */
+  container?: () => HTMLElement | null;
 }
 
 const style = {
@@ -28,11 +33,13 @@ export const MMUModal = ({
   setOpenModal,
   children,
   width,
+  container,
 }: IOpenModalProps) => {
   return (
     <Modal
       open={openModal as boolean}
       onClose={() => setOpenModal(false)}
+      container={container}
       disableEnforceFocus
       aria-labelledby="child-modal-title"
       aria-describedby="child-modal-description"
@@ -43,7 +50,7 @@ export const MMUModal = ({
       }}
       sx={{ zIndex: 1300, overflow: 'scroll' }}
     >
-      <Box sx={{ ...style, width: width }}>
+      <Box sx={{ ...style, width: width, maxWidth: 'calc(100% - 32px)' }}>
         <DialogTitle id="id" sx={{ padding: 0 }}>
           <Box
             sx={{
