@@ -1,4 +1,4 @@
-import { IsOptional } from 'class-validator';
+import { Allow, IsOptional } from 'class-validator';
 import { UserGroup } from '../../../BaseEntities/user-group/entities/user-group.entity';
 import { ManifestGroupRights } from '../../../enum/rights';
 import { Manifest } from '../../../BaseEntities/manifest/entities/manifest.entity';
@@ -6,6 +6,8 @@ import { Manifest } from '../../../BaseEntities/manifest/entities/manifest.entit
 export class CreateGroupManifestDto {
   path: string;
 
+  /** Multipart field: a string. */
+  @Allow()
   idCreator: number;
 
   title: string;

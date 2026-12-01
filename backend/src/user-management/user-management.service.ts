@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  HttpException,
 } from '@nestjs/common';
 import { ProjectService } from '../BaseEntities/project/project.service';
 import { LinkGroupProjectService } from '../LinkModules/link-group-project/link-group-project.service';
@@ -100,6 +101,9 @@ export class UserManagementService {
       return deletedUser;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -247,6 +251,9 @@ export class UserManagementService {
       return new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }

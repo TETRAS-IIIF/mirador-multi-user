@@ -75,6 +75,7 @@ export const GetMediaLinkForAnnotation = ({
         >
           <iframe
             src={previewLink}
+            allow="clipboard-write"
             style={{ width: '100%', height: '100%', border: 'none' }}
             title={media.title}
           />

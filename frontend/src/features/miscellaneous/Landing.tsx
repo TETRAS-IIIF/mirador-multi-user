@@ -7,10 +7,8 @@ import { useAdminSettings } from '../../utils/customHooks/useAdminSettings.ts';
 import { LoadingSpinner } from '../../components/elements/loadingSpinner.tsx';
 import {
   getSettingValue,
-  OIDC_CLIENT_ID,
-  OIDC_REDIRECT_URI,
-  OPEN_ID_CONNECT_URL,
   SettingKeys,
+  startOidcLogin,
 } from '../../utils/utils.ts';
 
 export const Landing = () => {
@@ -32,12 +30,7 @@ export const Landing = () => {
 
   const HandleLogin = () => {
     if (!allowClassic && allowOpenIdConnect) {
-      window.location.href =
-        `${OPEN_ID_CONNECT_URL}/protocol/openid-connect/auth` +
-        `?client_id=${OIDC_CLIENT_ID}` +
-        `&redirect_uri=${encodeURIComponent(OIDC_REDIRECT_URI)}` +
-        `&response_type=code` +
-        `&scope=openid%20email%20profile`;
+      startOidcLogin();
     } else {
       navigate('/auth/login');
     }

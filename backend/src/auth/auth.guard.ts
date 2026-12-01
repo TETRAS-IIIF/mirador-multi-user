@@ -2,7 +2,9 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  HttpException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,12 +12,15 @@ import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { ActionType } from '../enum/actions';
 import { ErrorCode } from '../utils/error.code';
+import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    @Optional()
+    private readonly subscriptionCheck?: SubscriptionCheckService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -41,11 +46,16 @@ export class AuthGuard implements CanActivate {
         });
       }
 
+      await this.subscriptionCheck?.checkToken(payload);
+
       request['user'] = payload;
       request.metadata = { action };
     } catch (error) {
-      if (error instanceof ForbiddenException) {
-        throw error;
+      if (
+        error instanceof ForbiddenException ||
+        SubscriptionCheckService.isSubscriptionError(error)
+      ) {
+        throw error as HttpException;
       }
       throw new UnauthorizedException();
     }

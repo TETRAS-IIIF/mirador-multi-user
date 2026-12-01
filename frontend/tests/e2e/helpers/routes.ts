@@ -49,7 +49,7 @@ export async function mockAppRoutes(context: BrowserContext) {
     }),
   );
 
-  await context.route('**/media/user/**', async (route) =>
+  await context.route(`${backendUrl}/link-media-group/medias`, async (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
