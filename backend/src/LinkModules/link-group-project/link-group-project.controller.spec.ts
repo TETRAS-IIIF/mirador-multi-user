@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LinkGroupProjectController } from './link-group-project.controller';
 import { LinkGroupProjectService } from './link-group-project.service';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { GroupProjectRights } from '../../enum/rights';
 import { ActionType } from '../../enum/actions';
 import { AuthGuard } from '../../auth/auth.guard';
+import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 
 const mockLinkGroupProjectService = {
   findAllGroupProjectByUserGroupId: jest.fn(),
@@ -12,9 +14,11 @@ const mockLinkGroupProjectService = {
   lockProject: jest.fn(),
   updateProject: jest.fn(),
   addProjectToGroup: jest.fn(),
+  getHighestRightForProject: jest.fn(),
   updateAccessToProject: jest.fn(),
   deleteProject: jest.fn(),
   RemoveProjectToGroup: jest.fn(),
+  removeAccessAs: jest.fn(),
   removeProjectFromUser: jest.fn(),
   searchForUserGroupProjectWithPartialProjectName: jest.fn(),
   createProject: jest.fn(),
@@ -24,6 +28,10 @@ const mockLinkGroupProjectService = {
   updateSnapshot: jest.fn(),
   deleteSnapshot: jest.fn(),
   isProjectLocked: jest.fn(),
+} as any;
+
+const mockLinkUserGroupService = {
+  getHighestRightForGroup: jest.fn(),
 } as any;
 
 const mockAuthGuard = {
@@ -41,6 +49,10 @@ describe('LinkGroupProjectController', () => {
           provide: LinkGroupProjectService,
           useValue: mockLinkGroupProjectService,
         },
+        {
+          provide: LinkUserGroupService,
+          useValue: mockLinkUserGroupService,
+        },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -52,6 +64,12 @@ describe('LinkGroupProjectController', () => {
     );
 
     jest.clearAllMocks();
+    mockLinkUserGroupService.getHighestRightForGroup.mockResolvedValue({
+      rights: 'reader',
+    });
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue({
+      rights: GroupProjectRights.READER,
+    });
 
     mockLinkGroupProjectService.checkPolicies.mockImplementation(
       async (_action, _userSub, _projectId, cb: any) =>
@@ -69,20 +87,51 @@ describe('LinkGroupProjectController', () => {
       result,
     );
 
-    await expect(controller.getAllGroupProjects(1)).resolves.toBe(result);
+    await expect(
+      controller.getAllGroupProjects(1, { user: { sub: 42 } }),
+    ).resolves.toBe(result);
+    expect(
+      mockLinkUserGroupService.getHighestRightForGroup,
+    ).toHaveBeenCalledWith(1, 42);
     expect(
       mockLinkGroupProjectService.findAllGroupProjectByUserGroupId,
     ).toHaveBeenCalledWith(1);
+  });
+
+  it('getAllGroupProjects refuses a group the caller is not in', async () => {
+    mockLinkUserGroupService.getHighestRightForGroup.mockResolvedValue(
+      undefined,
+    );
+    await expect(
+      controller.getAllGroupProjects(1, { user: { sub: 42 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(
+      mockLinkGroupProjectService.findAllGroupProjectByUserGroupId,
+    ).not.toHaveBeenCalled();
   });
 
   it('getProjectRelation should call service with projectId', async () => {
     const result = { projectId: 1 } as any;
     mockLinkGroupProjectService.getProjectRelations.mockResolvedValue(result);
 
-    await expect(controller.getProjectRelation(1)).resolves.toBe(result);
+    await expect(
+      controller.getProjectRelation(1, { user: { sub: 42 } }),
+    ).resolves.toBe(result);
     expect(
       mockLinkGroupProjectService.getProjectRelations,
     ).toHaveBeenCalledWith(1);
+  });
+
+  it('getProjectRelation refuses a user with no rights on the project', async () => {
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue(
+      null,
+    );
+    await expect(
+      controller.getProjectRelation(1, { user: { sub: 42 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(
+      mockLinkGroupProjectService.getProjectRelations,
+    ).not.toHaveBeenCalled();
   });
 
   it('handleLockProject should call checkPolicies then lockProject', async () => {
@@ -130,51 +179,65 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe(result);
   });
 
-  it('addProjectToGroup should call service via checkPolicies', async () => {
+  it('addProjectToGroup checks the caller right then calls the service', async () => {
     const dto = { projectId: 7, groupId: 3 } as any;
-    const request = {
-      metadata: { action: ActionType.UPDATE },
-      user: { sub: 42 },
-    };
+    const request = { user: { sub: 42 } };
     const result = [{ id: 1 }] as any;
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue({
+      rights: GroupProjectRights.ADMIN,
+    });
     mockLinkGroupProjectService.addProjectToGroup.mockResolvedValue(result);
 
     const resp = await controller.addProjectToGroup(dto, request);
 
-    expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      42,
-      7,
-      expect.any(Function),
-    );
-    expect(mockLinkGroupProjectService.addProjectToGroup).toHaveBeenCalledWith(
-      dto,
-    );
+    expect(
+      mockLinkGroupProjectService.getHighestRightForProject,
+    ).toHaveBeenCalledWith(42, 7);
+    expect(mockLinkGroupProjectService.addProjectToGroup).toHaveBeenCalledWith({
+      ...dto,
+      rights: GroupProjectRights.READER,
+    });
     expect(resp).toBe(result);
   });
 
-  it('updateAccessToProject should call service via checkPolicies', async () => {
-    const dto = { projectId: 8, rights: 'READ' } as any;
-    const request = {
-      metadata: { action: ActionType.UPDATE },
-      user: { sub: 42 },
-    };
+  it('addProjectToGroup refuses a reader', async () => {
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue({
+      rights: GroupProjectRights.READER,
+    });
+
+    await expect(
+      controller.addProjectToGroup({ projectId: 7, groupId: 3 } as any, {
+        user: { sub: 42 },
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('updateAccessToProject checks write rights then calls the service', async () => {
+    const dto = { projectId: 8, rights: 'reader', groupId: 3 } as any;
+    const request = { user: { sub: 42 } };
+    mockLinkGroupProjectService.getHighestRightForProject.mockResolvedValue({
+      rights: GroupProjectRights.EDITOR,
+    });
     mockLinkGroupProjectService.updateAccessToProject.mockResolvedValue(
       undefined,
     );
 
     const resp = await controller.updateAccessToProject(dto, request);
 
-    expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      42,
-      8,
-      expect.any(Function),
-    );
     expect(
       mockLinkGroupProjectService.updateAccessToProject,
     ).toHaveBeenCalledWith(dto, 42);
     expect(resp).toBeUndefined();
+  });
+
+  it('updateAccessToProject refuses a reader', async () => {
+    const dto = { projectId: 8, rights: 'reader', groupId: 3 } as any;
+    await expect(
+      controller.updateAccessToProject(dto, { user: { sub: 42 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(
+      mockLinkGroupProjectService.updateAccessToProject,
+    ).not.toHaveBeenCalled();
   });
 
   it('deleteProject should call deleteProject via checkPolicies with linkEntity', async () => {
@@ -204,16 +267,14 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe('deleted');
   });
 
-  it('deleteGroupProjectLink should call RemoveProjectToGroup via checkPolicies', async () => {
+  it('deleteGroupProjectLink removes the link on behalf of the caller', async () => {
     const projectId = 11;
     const groupId = 2;
     const request = {
       metadata: { action: ActionType.UPDATE },
       user: { sub: 42 },
     };
-    mockLinkGroupProjectService.RemoveProjectToGroup.mockResolvedValue(
-      'removed',
-    );
+    mockLinkGroupProjectService.removeAccessAs.mockResolvedValue('removed');
 
     const resp = await controller.deleteGroupProjectLink(
       projectId,
@@ -221,15 +282,11 @@ describe('LinkGroupProjectController', () => {
       request,
     );
 
-    expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      42,
+    expect(mockLinkGroupProjectService.removeAccessAs).toHaveBeenCalledWith(
       projectId,
-      expect.any(Function),
+      groupId,
+      42,
     );
-    expect(
-      mockLinkGroupProjectService.RemoveProjectToGroup,
-    ).toHaveBeenCalledWith({ projectId, groupId });
     expect(resp).toBe('removed');
   });
 
@@ -246,13 +303,15 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe('ok');
   });
 
-  it('lookingForProject should call searchForUserGroupProjectWithPartialProjectName', () => {
+  it('lookingForProject should call searchForUserGroupProjectWithPartialProjectName', async () => {
     const result = [{ id: 1 }] as any;
     mockLinkGroupProjectService.searchForUserGroupProjectWithPartialProjectName.mockReturnValue(
       result,
     );
 
-    const resp = controller.lookingForProject('proj', 10);
+    const resp = await controller.lookingForProject('proj', 10, {
+      user: { sub: 42 },
+    });
 
     expect(resp).toBe(result);
     expect(
@@ -260,15 +319,17 @@ describe('LinkGroupProjectController', () => {
     ).toHaveBeenCalledWith('proj', 10);
   });
 
-  it('createProject should delegate to service', () => {
-    const dto = { title: 'p1' } as any;
+  it('createProject owns the project to the caller, not to the body', () => {
+    const dto = { id: 99, title: 'p1', ownerId: 7, metadata: {} } as any;
     const result = { id: 1 } as any;
     mockLinkGroupProjectService.createProject.mockReturnValue(result);
 
-    const resp = controller.createProject(dto);
+    const resp = controller.createProject(dto, { user: { sub: 42 } });
 
     expect(resp).toBe(result);
-    expect(mockLinkGroupProjectService.createProject).toHaveBeenCalledWith(dto);
+    const sent = mockLinkGroupProjectService.createProject.mock.calls[0][0];
+    expect(sent).toMatchObject({ title: 'p1', ownerId: 42, metadata: {} });
+    expect(sent.id).toBeUndefined();
   });
 
   it('getAllUsersProjects should return projects when userId matches token sub', async () => {

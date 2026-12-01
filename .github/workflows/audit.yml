@@ -1,0 +1,54 @@
+name: Dependency audit
+permissions:
+  contents: read
+
+# The builds moved to backend-tests.yml and frontend_integration.yml.
+# Pull requests run the audit only when dependencies change; main and prod
+# always do, and a weekly run catches advisories published since.
+on:
+  push:
+    branches:
+      - main
+      - prod
+  pull_request:
+    paths:
+      - '**/package.json'
+      - '**/package-lock.json'
+      - '.github/workflows/audit.yml'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    # Runtime dependencies only, high and critical advisories fail the job.
+    # TODO: remove continue-on-error once the frontend (#908) and backend
+    # (#910) dependency updates are merged and this job passes on main.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [frontend, backend]
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      # npm audit only reads package-lock.json: no install needed.
+      - name: Audit ${{ matrix.package }} dependencies
+        run: npm audit --omit=dev --audit-level=high
