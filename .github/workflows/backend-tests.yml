@@ -1,16 +1,28 @@
 name: Backend tests
 
+permissions:
+  contents: read
+
+# Pull requests run this only when the backend can be affected; pushes to
+# main and prod always run it.
 on:
   push:
     branches:
       - main
       - prod
-      - 699-create-integration-tests
   pull_request:
     branches:
       - main
       - prod
-      - 699-create-integration-tests
+    paths:
+      - 'backend/**'
+      - '.nvmrc'
+      - '.github/workflows/backend-tests.yml'
+
+# A new push to a pull request cancels its previous run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test-backend:
@@ -37,8 +49,35 @@ jobs:
       - name: Lint
         run: npm run lint:check
 
+      - name: Strict TypeScript ratchet
+        run: npm run typecheck:ratchet
+
       - name: Run backend tests
         run: npm test
+
+  build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build
+        run: npm run build
 
   migrations:
     # The committed migrations, applied to an empty database, must give
@@ -47,7 +86,7 @@ jobs:
 
     services:
       db:
-        image: mariadb:11.8
+        image: mariadb:13  # same major as docker-compose.yml
         env:
           MARIADB_ROOT_PASSWORD: ci-root
           MARIADB_DATABASE: mmu_ci
@@ -88,3 +127,50 @@ jobs:
 
       - name: No schema change left without its migration
         run: npm run typeorm:check-migrations
+
+  e2e:
+    # Suites against a real database (test/*.e2e-spec.ts). They share one
+    # schema and drop it, hence --runInBand.
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: mariadb:13  # same major as docker-compose.yml
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root
+          MARIADB_DATABASE: mmu_e2e
+          MARIADB_USER: mmu
+          MARIADB_PASSWORD: ci-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: mmu
+      DB_PASS: ci-password
+      E2E_DB_DATABASE: mmu_e2e
+      E2E_DB_PORT: 3306
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Run backend e2e tests
+        run: npm run test:e2e -- --runInBand

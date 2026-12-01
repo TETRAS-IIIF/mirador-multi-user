@@ -1,45 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { mockEnvVars } from '../mock/env';
-
-const SettingKeys = {
-  CLASSIC_AUTHENTICATION: 'CLASSIC_AUTHENTICATION',
-  OPENID_CONNECTION: 'OPENID_CONNECTION',
-  ALLOW_NEW_USER: 'ALLOW_NEW_USER',
-} as const;
+import { mockSettings } from '../helpers/settings';
 
 test.describe.configure({ mode: 'serial' });
 
+// The landing page only shows what the instance settings allow: they are
+// mocked, so these tests don't depend on how the stack is configured.
 test.describe('Landing Page', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(`
-      window.importMetaEnv = ${JSON.stringify(mockEnvVars)};
-      window.import = {
-        meta: {
-          env: window.importMetaEnv
-        }
-      };
-    `);
-
-    await page.route('**/api/settings', (route) => {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          [SettingKeys.CLASSIC_AUTHENTICATION]: 'true',
-          [SettingKeys.OPENID_CONNECTION]: 'false',
-          [SettingKeys.ALLOW_NEW_USER]: 'true',
-        }),
-      });
-    });
-
-    await page.route('**/env-config', (route) => {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          VITE_INSTANCE_NAME: mockEnvVars.VITE_INSTANCE_NAME,
-        }),
-      });
+    await mockSettings(page, {
+      CLASSIC_AUTHENTICATION: 'true',
+      OPENID_CONNECTION: 'false',
+      ALLOW_NEW_USER: 'true',
     });
   });
 
@@ -95,61 +66,52 @@ test.describe('Landing Page', () => {
     test('should show only login button when registration is disabled', async ({
       page,
     }) => {
-      await page.unroute('**/api/settings');
-
-      // Set the new route
-      await page.route('**/api/settings', (route) => {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            [SettingKeys.CLASSIC_AUTHENTICATION]: 'true',
-            [SettingKeys.OPENID_CONNECTION]: 'false',
-            [SettingKeys.ALLOW_NEW_USER]: 'false',
-          }),
-        });
+      await mockSettings(page, {
+        CLASSIC_AUTHENTICATION: 'true',
+        OPENID_CONNECTION: 'false',
+        ALLOW_NEW_USER: 'false',
       });
 
       await page.goto('/');
 
-      await expect(
-        page.getByRole('button', { name: /create account|créer un compte/i }),
-      ).not.toBeVisible();
-
+      // Wait for the page to render before checking what is missing.
       await expect(
         page.getByRole('button', { name: /login|connexion/i }),
       ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /create account|créer un compte/i }),
+      ).toHaveCount(0);
     });
 
     test('should redirect to OIDC when OpenID is enabled and classic auth disabled', async ({
       page,
     }) => {
-      await page.route('**/api/settings', (route) => {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            [SettingKeys.CLASSIC_AUTHENTICATION]: 'false',
-            [SettingKeys.OPENID_CONNECTION]: 'true',
-            [SettingKeys.ALLOW_NEW_USER]: 'true',
-          }),
-        });
+      await mockSettings(page, {
+        CLASSIC_AUTHENTICATION: 'false',
+        OPENID_CONNECTION: 'true',
+        ALLOW_NEW_USER: 'true',
       });
+      // The login starts at the backend (state, nonce and PKCE are set
+      // there, see auth.controller), which then redirects to the provider.
+      await page.route('**/auth/oidc/login**', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: 'OIDC' }),
+      );
 
       await page.goto('/');
-      await page.getByRole('button', { name: /login|connexion/i }).click();
-      await page.waitForURL('**/auth/login');
+      await expect(
+        page.getByRole('button', { name: /create account|créer un compte/i }),
+      ).toHaveCount(0);
 
       await Promise.all([
-        page.waitForURL('**/protocol/openid-connect/auth**'),
-        page.getByRole('button', { name: /login with openid/i }).click(),
+        page.waitForURL('**/auth/oidc/login**'),
+        page
+          .getByRole('button', {
+            name: /login or register|se connecter ou créer un compte/i,
+          })
+          .click(),
       ]);
 
-      const currentUrl = page.url();
-      expect(currentUrl).toMatch(/\/protocol\/openid-connect\/auth/);
-      expect(currentUrl).toContain('client_id=');
-      expect(currentUrl).toContain('redirect_uri=');
-      expect(currentUrl).toContain('response_type=code');
+      expect(new URL(page.url()).pathname).toMatch(/\/auth\/oidc\/login$/);
     });
 
     test('should navigate to signin page when classic auth is enabled', async ({

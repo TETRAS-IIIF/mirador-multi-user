@@ -9,9 +9,15 @@ import { UsersService } from '../../BaseEntities/users/users.service';
 import { EmailServerService } from '../../utils/email/email.service';
 import { LinkMetadataFormatGroupService } from '../link-metadata-format-group/link-metadata-format-group.service';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
+import { BadRequestException } from '@nestjs/common';
+import { Language } from '../../utils/email/utils';
+import { User } from '../../BaseEntities/users/entities/user.entity';
 
 describe('LinkUserGroupService', () => {
   let service: LinkUserGroupService;
+  let users: jest.Mocked<UsersService>;
+  let email: jest.Mocked<EmailServerService>;
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
 
   beforeEach(async () => {
     const repoMock: Partial<jest.Mocked<Repository<LinkUserGroup>>> = {
@@ -90,6 +96,8 @@ describe('LinkUserGroupService', () => {
     }).compile();
 
     service = module.get(LinkUserGroupService);
+    users = module.get(UsersService);
+    email = module.get(EmailServerService);
   });
 
   afterEach(() => {
@@ -98,5 +106,76 @@ describe('LinkUserGroupService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('createUser: password policy', () => {
+    const newUser = {
+      mail: 'new.user@example.org',
+      name: 'new',
+      preferredLanguage: Language.ENGLISH,
+    };
+
+    it.each([
+      ['too short', 'short-pass'],
+      ['over 72 bytes', 'x'.repeat(73)],
+      ['equal to the email', 'New.User@example.org'],
+    ])('refuses a password %s with 400', async (_case, password) => {
+      await expect(
+        service.createUser({ ...newUser, password }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(users.create).not.toHaveBeenCalled();
+    });
+
+    it('does not apply the policy to accounts created by OIDC login', async () => {
+      users.create.mockRejectedValue(new Error('stop here'));
+      await expect(
+        service.createUser({ ...newUser, password: '', oidcCreation: true }),
+      ).rejects.not.toBeInstanceOf(BadRequestException);
+      expect(users.create).toHaveBeenCalled();
+    });
+  });
+
+  describe('requestConfirmationLink', () => {
+    it('mails an unconfirmed account', async () => {
+      users.findOneByMail.mockResolvedValue({
+        mail: 'a@b.c',
+        name: 'a',
+        isEmailConfirmed: false,
+      } as User);
+      expect(service.requestConfirmationLink('a@b.c', 'fr')).toBeUndefined();
+      await flush();
+      expect(email.sendConfirmationEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'a@b.c', language: 'fr' }),
+      );
+    });
+
+    it('silently does nothing for an unknown email', async () => {
+      users.findOneByMail.mockResolvedValue(null);
+      expect(() =>
+        service.requestConfirmationLink('x@y.z', 'en'),
+      ).not.toThrow();
+      await flush();
+      expect(email.sendConfirmationEmail).not.toHaveBeenCalled();
+    });
+
+    it('silently does nothing for a confirmed account', async () => {
+      users.findOneByMail.mockResolvedValue({
+        mail: 'a@b.c',
+        isEmailConfirmed: true,
+        termsValidatedAt: new Date(),
+      } as User);
+      service.requestConfirmationLink('a@b.c', 'en');
+      await flush();
+      expect(email.sendConfirmationEmail).not.toHaveBeenCalled();
+    });
+
+    it('swallows a mail failure', async () => {
+      users.findOneByMail.mockResolvedValue({ mail: 'a@b.c' } as User);
+      email.sendConfirmationEmail.mockRejectedValue(new Error('SMTP down'));
+      expect(() =>
+        service.requestConfirmationLink('a@b.c', 'en'),
+      ).not.toThrow();
+      await flush();
+    });
   });
 });
