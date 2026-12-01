@@ -36,12 +36,11 @@ import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia'
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { MediaGroupRights, User_UserGroupRights } from '../../enum/rights';
+import { assertCanShare } from '../../utils/sharing-rights';
 import {
   MediaReuploadInterceptor,
   ReuploadTarget,
 } from './media-reupload.interceptor';
-import { MediaGroupRights } from '../../enum/rights';
-import { assertCanShare } from '../../utils/sharing-rights';
 import { assertGroupRight } from '../../utils/group-rights';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
