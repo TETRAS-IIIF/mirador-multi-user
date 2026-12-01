@@ -258,7 +258,8 @@ async function uploadedImageService(
       ? { serviceId, width: height, height: width }
       : { serviceId, width, height };
   } catch (error) {
-    console.error(`Image service skipped for ${filePath}:`, error.message);
+    // Constant format string: the path comes from the request.
+    console.error('Image service skipped for %s: %s', filePath, error.message);
     return null;
   }
 }
