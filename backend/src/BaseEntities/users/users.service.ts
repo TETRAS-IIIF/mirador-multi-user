@@ -6,6 +6,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,9 +14,11 @@ import { User } from './entities/user.entity';
 import { QueryFailedError, Repository, UpdateResult } from 'typeorm';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { EmailServerService } from '../../utils/email/email.service';
 import * as bcrypt from 'bcrypt';
 import { Language } from '../../utils/email/utils';
-import { PASSWORD_MINIMUM_LENGTH } from '../../auth/utils';
+import { assertPasswordPolicy } from '../../auth/password-policy';
 
 @Injectable()
 export class UsersService {
@@ -23,40 +26,15 @@ export class UsersService {
 
   constructor(
     @InjectRepository(User) private readonly userRepository: Repository<User>,
+    private readonly emailService: EmailServerService,
   ) {}
 
+  /** Internal updates (login bookkeeping, password reset, admin validation). */
   async updateUser(userId: number, updateUserDto: UpdateUserDto) {
     try {
-      if ('_isAdmin' in updateUserDto || 'admin' in updateUserDto) {
-        throw new InternalServerErrorException(
-          'Admin field cannot be updated.',
-        );
-      }
-      const { oldPassword, confirmPassword, newPassword, ...newDto } =
-        updateUserDto;
-      let dto = newDto;
-      const userToUpdate = await this.userRepository.findOne({
-        where: { id: userId },
-      });
-      if (newPassword) {
-        const isMatch = await bcrypt.compare(
-          oldPassword,
-          userToUpdate.password,
-        );
-        if (!isMatch && confirmPassword === newPassword) {
-          throw new UnauthorizedException("Passwords don't match");
-        }
-        const salt = await bcrypt.genSalt();
-        const hashedUpdatedPassword = await bcrypt.hash(newPassword, salt);
-        dto = { ...dto, password: hashedUpdatedPassword };
-      }
-      return await this.userRepository.update(userId, dto);
+      return await this.userRepository.update(userId, updateUserDto);
     } catch (error) {
       this.logger.error(error.message, error.stack);
-
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
 
       if (error.code === 'ER_DUP_ENTRY') {
         throw new ConflictException(
@@ -64,29 +42,136 @@ export class UsersService {
         );
       }
 
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An unexpected error occurred while updating the user.',
       );
     }
   }
 
-  async create(dto: CreateUserDto): Promise<User> {
-    try {
-      if (dto.password.length < PASSWORD_MINIMUM_LENGTH) {
+  /**
+   * A user updating their own account. Only name, mail and password can
+   * change; any other field is ignored. Changing the password or the mail
+   * needs the current password. Changing the mail needs a local password
+   * (OIDC accounts are matched by mail) and, when mail is configured, a new
+   * confirmation.
+   */
+  async updateProfile(userId: number, dto: UpdateProfileDto) {
+    // The hash is needed to check the current password.
+    const user = await this.findOneWithSecrets({ id: userId });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const hasLocalPassword = Boolean(user.password);
+    const changes: Partial<User> = {};
+
+    if (dto.name !== undefined && dto.name !== user.name) {
+      changes.name = dto.name;
+    }
+
+    let mailChanged = false;
+    if (dto.mail !== undefined && dto.mail !== user.mail) {
+      if (!hasLocalPassword) {
         throw new BadRequestException(
-          `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
+          'The mail of an account managed by the identity provider cannot be changed here.',
         );
       }
+      // The mail is the way back into the account (password reset): only
+      // someone who knows the current password may move it.
+      const isMatch = await bcrypt.compare(
+        dto.oldPassword ?? '',
+        user.password,
+      );
+      if (!isMatch) {
+        throw new UnauthorizedException(
+          'The current password is required to change the mail',
+        );
+      }
+      mailChanged = true;
+      changes.mail = dto.mail;
+      // Without SMTP no confirmation can be sent: keep the account usable,
+      // as on sign-up.
+      changes.isEmailConfirmed = !process.env.SMTP_DOMAIN;
+    }
+
+    if (dto.newPassword) {
+      if (!hasLocalPassword) {
+        throw new BadRequestException(
+          'This account has no local password to change.',
+        );
+      }
+      const isMatch = await bcrypt.compare(
+        dto.oldPassword ?? '',
+        user.password,
+      );
+      if (!isMatch) {
+        throw new UnauthorizedException('Old password is incorrect');
+      }
+      if (dto.confirmPassword !== dto.newPassword) {
+        throw new BadRequestException("Passwords don't match");
+      }
+      assertPasswordPolicy(dto.newPassword, changes.mail ?? user.mail);
+      const salt = await bcrypt.genSalt();
+      changes.password = await bcrypt.hash(dto.newPassword, salt);
+    }
+
+    if (Object.keys(changes).length === 0) {
+      return { updated: false, mailConfirmationRequired: false };
+    }
+
+    try {
+      await this.userRepository.update(userId, changes);
+    } catch (error) {
+      this.logger.error(error.message, error.stack);
+      if (error.code === 'ER_DUP_ENTRY') {
+        throw new ConflictException(
+          'Duplicate entry. The value already exists.',
+        );
+      }
+      throw new InternalServerErrorException(
+        'An unexpected error occurred while updating the user.',
+      );
+    }
+
+    const mailConfirmationRequired =
+      mailChanged && changes.isEmailConfirmed === false;
+    if (mailConfirmationRequired) {
+      try {
+        await this.emailService.sendConfirmationEmail({
+          to: changes.mail,
+          subject: 'Confirm your new email address',
+          userName: changes.name ?? user.name,
+          language: user.preferredLanguage,
+        });
+      } catch (error) {
+        // The mail is changed; the user can ask for a new link from the
+        // "not confirmed" screen.
+        this.logger.error(error.message, error.stack);
+      }
+    }
+    return { updated: true, mailConfirmationRequired };
+  }
+
+  async create(dto: CreateUserDto): Promise<User> {
+    try {
+      // `dto.password` is already a bcrypt hash here: the password policy
+      // is checked on the plain password by the callers
+      // (LinkUserGroupService.createUser).
       if ('_isAdmin' in dto || 'admin' in dto) {
         throw new InternalServerErrorException('Admin field cannot be set.');
       }
-      if (!Boolean(process.env.SMTP_DOMAIN)) {
-        return await this.userRepository.save({
-          ...dto,
-          isEmailConfirmed: true,
-        });
-      }
-      return await this.userRepository.save(dto);
+      const saved = await this.userRepository.save(
+        Boolean(process.env.SMTP_DOMAIN)
+          ? dto
+          : { ...dto, isEmailConfirmed: true },
+      );
+      // save() echoes back what it stored, hash included: drop the secrets
+      // so callers can return the result as is.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, resetToken, ...safeUser } = saved as Partial<User>;
+      return safeUser as User;
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
@@ -106,6 +191,9 @@ export class UsersService {
         `Unexpected error during user creation: ${error.message}`,
         error.stack,
       );
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An unexpected error occurred while creating the user',
       );
@@ -119,6 +207,25 @@ export class UsersService {
       this.logger.error(error.message, error.stack);
       throw new NotFoundException(`User no found ${mail}`);
     }
+  }
+
+  /**
+   * Same as findOneByMail, plus the password hash and reset token. Only for
+   * the code that checks them (login, password reset); never return the
+   * result to a client.
+   */
+  async findOneByMailWithSecrets(mail: string): Promise<User | null> {
+    return this.findOneWithSecrets({ mail });
+  }
+
+  private findOneWithSecrets(
+    where: { id: number } | { mail: string },
+  ): Promise<User | null> {
+    return this.userRepository
+      .createQueryBuilder('user')
+      .addSelect(['user.password', 'user.resetToken'])
+      .where(where)
+      .getOne();
   }
 
   async findOne(id: number): Promise<User> {
@@ -142,6 +249,9 @@ export class UsersService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while validating terms :',
         error,
@@ -179,6 +289,9 @@ export class UsersService {
       return await this.userRepository.delete(userId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while deleting user with id : ${userId}: ${error.message}`,
       );
@@ -190,6 +303,9 @@ export class UsersService {
       return await this.userRepository.find();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting all users',
       );
@@ -203,6 +319,9 @@ export class UsersService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `no admin found with id : ${adminId}`,
       );
@@ -223,6 +342,9 @@ export class UsersService {
       return updateResult;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `error while updating language: ${preferredLanguage}`,
         error.message,

@@ -21,6 +21,7 @@ export const getUser = async (): Promise<User> => {
 
       if (data?.code) {
         error.code = data.code;
+        if (data.subscriptionUrl) error.subscriptionUrl = data.subscriptionUrl;
       } else {
         error.code = response.status;
       }
@@ -30,7 +31,14 @@ export const getUser = async (): Promise<User> => {
 
     return data;
   } catch (error: any) {
-    if (error.code === ErrorCode.EMAIL_NOT_CONFIRMED) {
+    // Shown by MainContent; the token stays so the user is let in again
+    // once the subscription is active.
+    const keepToken = [
+      ErrorCode.EMAIL_NOT_CONFIRMED,
+      ErrorCode.SUBSCRIPTION_REQUIRED,
+      ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE,
+    ].includes(error.code);
+    if (keepToken) {
       const rejectionError =
         error instanceof Error
           ? error
@@ -39,10 +47,8 @@ export const getUser = async (): Promise<User> => {
       return Promise.reject(rejectionError);
     }
 
-    if (error.code !== ErrorCode.EMAIL_NOT_CONFIRMED) {
-      storage.clearToken();
-      window.location.reload();
-    }
+    storage.clearToken();
+    window.location.reload();
 
     throw error instanceof Error ? error : new Error(String(error));
   }

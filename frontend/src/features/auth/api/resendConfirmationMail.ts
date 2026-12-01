@@ -6,12 +6,13 @@ export const ResendConfirmationMail = async (
 ) => {
   try {
     const response = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/link-user-group/resend-confirmation-link/${email}/${language}`,
+      `${import.meta.env.VITE_BACKEND_URL}/link-user-group/resend-confirmation-link`,
       {
-        method: 'GET',
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ email, language }),
       },
     );
     storage.clearToken();

@@ -14,8 +14,12 @@ services:
       - "traefik.http.middlewares.hardening-${NAME}.headers.stsIncludeSubdomains=true"
       - "traefik.http.middlewares.hardening-${NAME}.headers.stsSeconds=15552000"
       - "traefik.http.middlewares.hardening-${NAME}.headers.stsPreload=true"
-      # This overwrites traefik base config to allow x-frame from other origin
       - "traefik.http.routers.${NAME}.middlewares=hardening-${NAME}@docker"
+      # Clears the X-Frame-Options of the Traefik base config: the public
+      # viewer (/mirador/..., /manifest/...) is embedded on other sites with
+      # the snapshot iframe code. Framing is controlled by the CSP
+      # frame-ancestors directive instead (CSP_FRAME_ANCESTORS, set by the
+      # frontend container, see ENVIRONMENT.md).
       - "traefik.http.middlewares.hardening-${NAME}.headers.customResponseHeaders.X-Frame-Options="
 
   backend:
@@ -40,7 +44,8 @@ services:
       - "traefik.http.routers.${CADDY_NAME}.rule=Host(`${CADDY_HOST}`)"
       - "traefik.http.routers.${CADDY_NAME}.tls.certresolver=myresolver"
       - "traefik.http.routers.${CADDY_NAME}.entrypoints=web,websecure"
-      # This overwrites traefik base config to allow x-frame from other origin
+      # Clears the X-Frame-Options of the Traefik base config: the frontend
+      # (another origin) shows uploaded HTML media from Caddy in iframes.
       - "traefik.http.routers.${CADDY_NAME}.middlewares=hardening-${CADDY_NAME}@docker"
       - "traefik.http.middlewares.hardening-${CADDY_NAME}.headers.customResponseHeaders.X-Frame-Options="
 networks:
