@@ -15,7 +15,6 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';

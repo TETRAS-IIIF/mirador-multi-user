@@ -19,7 +19,6 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as request from 'supertest';
 import { LinkMediaGroupController } from '../src/LinkModules/link-media-group/link-media-group.controller';
