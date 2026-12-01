@@ -6,6 +6,8 @@ import { DataSource } from 'typeorm';
 import * as path from 'path';
 import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
+import { createServer } from 'http';
+import { AddressInfo } from 'net';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
@@ -231,6 +233,44 @@ describeDb('login (e2e, real DB)', () => {
       op.tokenError = 'invalid_grant';
       const res = await oidcLogin({}, 401);
       expect(res.body.access_token).toBeUndefined();
+    });
+
+    it('refuses an OIDC login without an active subscription, before creating the account', async () => {
+      // The authorization app's internal status endpoint: not subscribed.
+      const statusApp = createServer((_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ active: false, status: 'canceled' }));
+      });
+      await new Promise<void>((resolve) =>
+        statusApp.listen(0, '127.0.0.1', resolve),
+      );
+      const { port } = statusApp.address() as AddressInfo;
+      process.env.SUBSCRIPTION_CHECK_URL = `http://127.0.0.1:${port}`;
+      process.env.SUBSCRIPTION_CHECK_TOKEN = 'internal-token';
+      process.env.SUBSCRIPTION_PORTAL_URL = 'https://pay.example.org/account';
+      process.env.SUBSCRIPTION_CHECK_CACHE_SECONDS = '0';
+      op.userinfo = { ...op.userinfo, email: 'nosub@example.org' };
+      try {
+        const res = await oidcLogin({}, 403);
+        expect(res.body.code).toBe('SUBSCRIPTION_REQUIRED');
+        expect(res.body.subscriptionUrl).toBe(
+          'https://pay.example.org/account',
+        );
+        expect(res.body.access_token).toBeUndefined();
+        expect(
+          await users().findOneBy({ mail: 'nosub@example.org' }),
+        ).toBeNull();
+      } finally {
+        for (const key of [
+          'SUBSCRIPTION_CHECK_URL',
+          'SUBSCRIPTION_CHECK_TOKEN',
+          'SUBSCRIPTION_PORTAL_URL',
+          'SUBSCRIPTION_CHECK_CACHE_SECONDS',
+        ]) {
+          delete process.env[key];
+        }
+        await new Promise((resolve) => statusApp.close(resolve));
+      }
     });
 
     it('answers 404 while OIDC login is disabled', async () => {

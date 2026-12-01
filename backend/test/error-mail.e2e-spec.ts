@@ -14,6 +14,7 @@ import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { UsersService } from '../src/BaseEntities/users/users.service';
 import { EmailServerService } from '../src/utils/email/email.service';
+import { ErrorNotificationThrottle } from '../src/utils/ErrorFilters/error-notification.utils';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
@@ -213,13 +214,19 @@ describe('error notification mails (e2e)', () => {
     });
 
     it('caps the number of mails per hour across different errors', async () => {
+      // A fresh limiter, so earlier tests don't change the count.
+      (app.get(EmailServerService) as any).errorMailThrottle =
+        new ErrorNotificationThrottle({
+          dedupWindowMs: 15 * 60 * 1000,
+          maxPerHour: 5,
+        });
       for (let i = 0; i < 26; i++) {
         const kind = `other-${String.fromCharCode(97 + i)}`;
         await http().post(`/boom?kind=${kind}`).send({}).expect(500);
       }
       await flush();
-      // ERROR_MAIL_MAX_PER_HOUR is 5, and earlier tests already used some.
-      expect(mailer.sendMail.mock.calls.length).toBeLessThanOrEqual(5);
+      // 26 different errors, at most 5 mails an hour: exactly 5.
+      expect(mailer.sendMail).toHaveBeenCalledTimes(5);
     });
   });
 });

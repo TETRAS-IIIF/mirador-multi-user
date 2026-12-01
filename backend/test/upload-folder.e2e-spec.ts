@@ -176,12 +176,11 @@ describeDb('upload folder (e2e, real DB)', () => {
     expect(existsSync(folder)).toBe(true);
 
     await http().delete(`/link-media-group/media/${media.id}`).expect(401);
-    // Refused (the service turns its 403 into a 500 today).
-    const refused = await as(
+    // Another user is refused, and the folder stays.
+    await as(
       OTHER,
       http().delete(`/link-media-group/media/${media.id}`),
-    );
-    expect(refused.status).toBeGreaterThanOrEqual(400);
+    ).expect(403);
     expect(existsSync(folder)).toBe(true);
 
     await as(

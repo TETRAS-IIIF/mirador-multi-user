@@ -176,6 +176,9 @@ describeDb('impersonation (e2e, real DB)', () => {
       const claims = jwt.verify(res.body.access_token);
       expect(claims.sub).toBe(alice.id);
       expect(claims.impersonatedBy).toBe(admin.id);
+      // No subscription claims: the subscription check exempts such tokens
+      // (an admin acts for the user), see subscription-check.e2e-spec.ts.
+      expect(claims).not.toHaveProperty('subscriptionCheck');
 
       const profile = await http()
         .get('/auth/profile')
