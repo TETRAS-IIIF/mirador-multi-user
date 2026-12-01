@@ -10,7 +10,8 @@ interface IFloatingActionButtonProps {
 const FabStyle = {
   margin: 0,
   top: "auto",
-  right: 30,
+  // Clear of the assistant dock on the right edge, when there is one.
+  right: "calc(30px + var(--mmu-dock-width, 0px))",
   bottom: 30,
   left: "auto",
   position: "fixed",
