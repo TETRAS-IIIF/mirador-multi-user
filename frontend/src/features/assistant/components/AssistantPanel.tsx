@@ -26,6 +26,7 @@ import { useAssistantModels } from '../useAssistantModels.ts';
 import { useRegionSelection } from '../useRegionSelection.ts';
 import { useAssistantJobs } from '../useAssistantJobs.ts';
 import { useAssistantChat } from '../useAssistantChat.ts';
+import { useMentions } from '../useMentions.ts';
 import { useMyUsage } from '../useMyUsage.ts';
 import { useDraftCount } from '../useDraftCount.ts';
 import { useDraftActions } from '../useDraftActions.ts';
@@ -41,6 +42,10 @@ interface AssistantPanelProps {
   viewer: any;
   language: string;
   onClose: () => void;
+  /** The signed-in user: their projects and metadata formats can be mentioned. */
+  userId?: number;
+  /** The user's media, already loaded by the page: they can be mentioned. */
+  medias?: { id: number; title: string; mediaTypes?: string }[];
 }
 
 /** Side panel to chat with the assistant about the open project. */
@@ -49,6 +54,8 @@ export function AssistantPanel({
   viewer,
   language,
   onClose,
+  userId,
+  medias,
 }: AssistantPanelProps) {
   const { t } = useTranslation();
   const [jobDialogOpen, setJobDialogOpen] = useState(false);
@@ -65,6 +72,7 @@ export function AssistantPanel({
     projectId,
     showDrafts,
   );
+  const mentions = useMentions({ viewer, userId, medias });
   const chat = useAssistantChat({
     projectId,
     viewer,
@@ -73,6 +81,7 @@ export function AssistantPanel({
     showDrafts,
     regionFor: region.regionFor,
     followJob,
+    encodeInput: mentions.encode,
   });
   const { items, running, send } = chat;
   const usage = useMyUsage(running);
@@ -233,6 +242,7 @@ export function AssistantPanel({
         onClearRegion={region.clearRegion}
         onSubmit={chat.submit}
         onStop={chat.stop}
+        mentions={mentions}
       />
       {chat.costUsd > 0 && (
         <Typography

@@ -1,5 +1,6 @@
 import storage from '../../utils/storage.ts';
 import { createSseParser } from './sse.ts';
+import type { Mention } from './mentions.ts';
 
 /** URL of the assistant stack. Empty: the assistant is not deployed. */
 export const ASSISTANT_URL: string = (
@@ -146,6 +147,8 @@ export async function streamChat(
     /** A model id from getModels(); overrides `mode`. */
     model?: string;
     context: ChatContext;
+    /** Elements picked with @; the assistant checks each one. */
+    mentions?: Mention[];
   },
   onEvent: (event: AssistantEvent) => void,
   signal?: AbortSignal,

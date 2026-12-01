@@ -608,6 +608,17 @@
     "suggestManifestPrompt": "Suggest a label, a summary and metadata for the open manifest, using my metadata formats.",
     "empty": "Ask about the open canvas: transcribe, describe, tag or translate it. Everything the assistant writes is a draft you can accept, edit or reject.",
     "placeholder": "Ask the assistant",
+    "placeholderMentions": "Ask the assistant (type @ to mention a manifest, a page, an annotation…)",
+    "mentionPicker": "Elements to mention",
+    "removeMention": "Remove the mention {{label}}",
+    "mentionKind": {
+      "manifest": "Manifest",
+      "canvas": "Page",
+      "annotation": "Annotation",
+      "media": "Media",
+      "project": "Project",
+      "metadataFormat": "Metadata format"
+    },
     "addWhileRunning": "Add an instruction while it works",
     "send": "Send",
     "stop": "Stop",

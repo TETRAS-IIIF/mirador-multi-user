@@ -14,6 +14,7 @@ import {
   streamChat,
 } from './api.ts';
 import { type Item, withStep, withTextDelta } from './chatItems.ts';
+import type { Mention } from './mentions.ts';
 import {
   activeWindow,
   refreshCanvas,
@@ -33,6 +34,8 @@ interface UseAssistantChatOptions {
   regionFor: (canvasId: string | undefined) => Region | undefined;
   /** Follows a background job found running when the panel opens. */
   followJob: (runId: string, title: string) => void;
+  /** Turns the input into the message to send and its @ mentions. */
+  encodeInput?: (input: string) => { message: string; mentions: Mention[] };
 }
 
 /**
@@ -47,6 +50,7 @@ export function useAssistantChat({
   showDrafts,
   regionFor,
   followJob,
+  encodeInput,
 }: UseAssistantChatOptions) {
   const { t } = useTranslation();
   const [items, setItems] = useState<Item[]>([]);
@@ -155,6 +159,7 @@ export function useAssistantChat({
   const send = async (
     message: string,
     mode: 'careful' | 'quick' = 'careful',
+    mentions: Mention[] = [],
   ) => {
     const text = message.trim();
     if (!text || running) return;
@@ -185,6 +190,19 @@ export function useAssistantChat({
             ...(selected ? { annotationId: selected } : {}),
             language,
           },
+          ...(mentions.length
+            ? {
+                mentions: mentions.map(
+                  ({ kind, id, manifestId, canvasId, label }) => ({
+                    kind,
+                    id,
+                    label,
+                    ...(manifestId ? { manifestId } : {}),
+                    ...(canvasId ? { canvasId } : {}),
+                  }),
+                ),
+              }
+            : {}),
         },
         onEvent,
         controller.signal,
@@ -265,7 +283,12 @@ export function useAssistantChat({
       }
       return;
     }
-    send(input);
+    if (encodeInput) {
+      const { message, mentions } = encodeInput(input);
+      send(message, 'careful', mentions);
+    } else {
+      send(input);
+    }
   };
 
   /** The user's answer to a confirmation asked by the running answer. */
