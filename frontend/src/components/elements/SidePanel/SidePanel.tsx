@@ -1,75 +1,25 @@
 import {
   Box,
-  Drawer,
   IconButton,
-  IconButtonProps,
-  styled,
+  Stack,
+  Tab,
+  Tabs,
+  Tooltip,
+  Typography,
 } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import CollectionsBookmarkOutlinedIcon from '@mui/icons-material/CollectionsBookmarkOutlined';
 import { ReactNode, useEffect, useState } from 'react';
-import { CloseButton } from '../SideBar/CloseButton.tsx';
-import { OpenButton } from '../SideBar/OpenButton.tsx';
 import { useTranslation } from 'react-i18next';
 import { UserGroup } from '../../../features/user-group/types/types.ts';
 import { User } from '../../../features/auth/types/types.ts';
 import { Media } from '../../../features/media/types/types.ts';
 import { Manifest } from '../../../features/manifest/types/types.ts';
-import { ContentSidePanelMedia } from '../../../features/media/component/ContentSidePanelMedia.tsx';
-import { ContentSidePanelManifest } from '../../../features/manifest/component/ContentSidePanelManifest.tsx';
+import { LibraryMediaTab } from '../../../features/media/component/LibraryMediaTab.tsx';
+import { LibraryManifestTab } from '../../../features/manifest/component/LibraryManifestTab.tsx';
 
-const ToggleMediaButton = styled(IconButton)<{ open: boolean; shift: boolean }>(
-  ({ open, shift }) => {
-    const hasPanel = open || shift;
-    const rightPosition = hasPanel ? 360 : -50;
-    return {
-      position: 'fixed',
-      top: '130px',
-      right: rightPosition,
-      zIndex: 9999,
-      transition: 'right 0.3s ease',
-      '&:hover': {
-        backgroundColor: 'transparent',
-      },
-    };
-  },
-);
-
-interface ToggleButtonProps extends IconButtonProps {
-  open: boolean;
-}
-
-export const ToggleButton = styled(IconButton, {
-  shouldForwardProp: (prop) => prop !== 'open',
-})<ToggleButtonProps>(({ theme, open }) => ({
-  position: 'fixed',
-  top: 40,
-  right: open ? 400 : 0,
-  zIndex: 9999,
-  transition: theme.transitions.create('right', {
-    duration: 300,
-    easing: theme.transitions.easing.easeInOut,
-  }),
-  '&:hover': {
-    backgroundColor: 'transparent',
-  },
-}));
-
-const ToggleManifestButton = styled(IconButton)<{
-  open: boolean;
-  shift: boolean;
-}>(({ open, shift }) => {
-  const rightPosition = open || shift ? 335 : -70;
-
-  return {
-    position: 'fixed',
-    top: '250px',
-    right: rightPosition,
-    zIndex: 9999,
-    transition: 'right 0.3s ease',
-    '&:hover': {
-      backgroundColor: 'transparent',
-    },
-  };
-});
+export const LIBRARY_WIDTH = 440;
+const LIBRARY_STRIP_WIDTH = 44;
 
 interface SidePanelProps {
   medias: Media[];
@@ -82,6 +32,13 @@ interface SidePanelProps {
   display: boolean;
 }
 
+type LibraryTab = 'media' | 'manifests';
+
+/**
+ * The page content with the Library on its right: one panel with a Media tab
+ * and a Manifests tab. It is part of the layout (not an overlay), so it sits
+ * to the left of the assistant dock and never covers it or the page.
+ */
 export const SidePanel = ({
   medias,
   manifests,
@@ -92,131 +49,137 @@ export const SidePanel = ({
   user,
   userPersonalGroup,
 }: SidePanelProps) => {
-  const [openMedia, setOpenMedia] = useState(false);
-  const [openManifest, setOpenManifest] = useState(false);
   const { t } = useTranslation();
-  const handleSetOpenMedia = () => {
-    setOpenMedia(!openMedia);
-    setOpenManifest(false);
-  };
-
-  const handleSetOpenManifest = () => {
-    setOpenManifest(!openManifest);
-    setOpenMedia(false);
-  };
-
-  const handleOpenPanel = () => {
-    setOpenMedia(!openMedia);
-    setOpenManifest(false);
-  };
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<LibraryTab>('media');
 
   useEffect(() => {
-    if (!display) {
-      setOpenManifest(false);
-      setOpenMedia(false);
-    }
+    if (!display) setOpen(false);
   }, [display]);
+
+  useEffect(() => {
+    if (open) {
+      fetchMediaForUser();
+      fetchManifestForUser();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when the panel opens
+  }, [open]);
+
   return (
-    <>
-      {display && (
-        <>
-          <ToggleButton
-            open={openMedia || openManifest}
-            onClick={handleOpenPanel}
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', width: '100%' }}>
+      <Box sx={{ flexGrow: 1, minWidth: 0, padding: 2 }}>{children}</Box>
+
+      {display && !open && (
+        <Stack
+          data-testid="library-strip"
+          sx={{
+            position: 'sticky',
+            top: 16,
+            width: LIBRARY_STRIP_WIDTH,
+            height: 'calc(100vh - 50px)',
+            borderRadius: 1,
+            boxShadow: 1,
+            flexShrink: 0,
+            alignItems: 'center',
+            pt: 1.5,
+            borderLeft: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+          }}
+        >
+          <Tooltip title={t('library.open')} placement="left">
+            <IconButton
+              color="primary"
+              aria-label={t('library.open')}
+              onClick={() => setOpen(true)}
+            >
+              <CollectionsBookmarkOutlinedIcon />
+            </IconButton>
+          </Tooltip>
+          <Typography
+            variant="caption"
+            color="primary"
+            onClick={() => setOpen(true)}
+            sx={{
+              writingMode: 'vertical-rl',
+              mt: 0.5,
+              cursor: 'pointer',
+              fontWeight: 600,
+              letterSpacing: 1,
+            }}
           >
-            {openMedia || openManifest ? (
-              <CloseButton text={t('')} />
+            {t('library.title')}
+          </Typography>
+        </Stack>
+      )}
+
+      {display && open && (
+        <Stack
+          data-testid="library-panel"
+          sx={{
+            position: 'sticky',
+            top: 16,
+            width: LIBRARY_WIDTH,
+            height: 'calc(100vh - 50px)',
+            borderRadius: 1,
+            boxShadow: 1,
+            flexShrink: 0,
+            borderLeft: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+          }}
+        >
+          <Stack direction="row" sx={{ alignItems: 'center', px: 2, pt: 1, gap: 1 }}>
+            <CollectionsBookmarkOutlinedIcon color="primary" fontSize="small" />
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1 }}>
+              {t('library.title')}
+            </Typography>
+            <Tooltip title={t('library.close')}>
+              <IconButton
+                size="small"
+                aria-label={t('library.close')}
+                onClick={() => setOpen(false)}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+          <Tabs
+            value={tab}
+            onChange={(_event, next: LibraryTab) => setTab(next)}
+            variant="fullWidth"
+            sx={{ borderBottom: 1, borderColor: 'divider', minHeight: 40 }}
+          >
+            <Tab
+              value="media"
+              label={`${t('library.media')} (${medias.length})`}
+              sx={{ minHeight: 40 }}
+            />
+            <Tab
+              value="manifests"
+              label={`${t('library.manifests')} (${manifests.length})`}
+              sx={{ minHeight: 40 }}
+            />
+          </Tabs>
+          <Box sx={{ flexGrow: 1, minHeight: 0, '& > div': { height: '100%' } }}>
+            {tab === 'media' ? (
+              <LibraryMediaTab
+                medias={medias}
+                user={user}
+                userPersonalGroup={userPersonalGroup}
+                fetchMediaForUser={fetchMediaForUser}
+              />
             ) : (
-              <OpenButton text={t('')} />
+              <LibraryManifestTab
+                manifests={manifests}
+                user={user}
+                userPersonalGroup={userPersonalGroup}
+                fetchManifestForUser={fetchManifestForUser}
+              />
             )}
-          </ToggleButton>
-
-          {(openMedia || openManifest) && (
-            <>
-              <ToggleMediaButton
-                open={openMedia}
-                shift={openManifest}
-                onClick={handleSetOpenMedia}
-              >
-                {openMedia ? (
-                  <CloseButton text={t('Media')} isSelected={openMedia} />
-                ) : (
-                  <OpenButton text={t('Media')} isSelected={openMedia} />
-                )}
-              </ToggleMediaButton>
-
-              <ToggleManifestButton
-                open={openManifest}
-                shift={openMedia}
-                onClick={handleSetOpenManifest}
-              >
-                {openManifest ? (
-                  <CloseButton
-                    text={t('Manifests')}
-                    isSelected={openManifest}
-                  />
-                ) : (
-                  <OpenButton text={t('Manifests')} isSelected={openManifest} />
-                )}
-              </ToggleManifestButton>
-            </>
-          )}
-        </>
+          </Box>
+        </Stack>
       )}
-
-      {openMedia && display && (
-        <Drawer
-          open={openMedia}
-          anchor="right"
-          variant="persistent"
-          sx={{ position: 'relative', zIndex: 9999 }}
-          ModalProps={{
-            slotProps: {
-              backdrop: { style: { backgroundColor: 'transparent' } },
-            },
-          }}
-        >
-          <ContentSidePanelMedia
-            medias={medias}
-            open={openMedia}
-            fetchMediaForUser={fetchMediaForUser}
-            user={user}
-            userPersonalGroup={userPersonalGroup}
-          />
-        </Drawer>
-      )}
-
-      {openManifest && display && (
-        <Drawer
-          open={openManifest}
-          anchor="right"
-          variant="persistent"
-          sx={{ position: 'relative', zIndex: 9999 }}
-          ModalProps={{
-            slotProps: {
-              backdrop: { style: { backgroundColor: 'transparent' } },
-            },
-          }}
-        >
-          <ContentSidePanelManifest
-            user={user}
-            userPersonalGroup={userPersonalGroup}
-            manifests={manifests}
-            fetchManifestForUser={fetchManifestForUser}
-          />
-        </Drawer>
-      )}
-
-      <Box
-        sx={{
-          flexGrow: 1,
-          padding: 2,
-          transition: 'margin 0.3s ease',
-          marginRight: openMedia || openManifest ? '400px' : '0px',
-        }}
-      >
-        {children}
-      </Box>
-    </>
+    </Box>
   );
 };
