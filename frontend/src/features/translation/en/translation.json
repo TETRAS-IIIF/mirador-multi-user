@@ -685,7 +685,6 @@
     "manifestCreateIntro": "Ask me to build a manifest from your media library: one canvas per page, and the images of a page in several bands or lights as layers. You can name a manifest to use as a model. I fill in the form; nothing is saved until you click Create.",
     "manifestEditIntro": "Ask me to improve this manifest: title, description, metadata. My suggestions appear under the fields; nothing is saved until you click Save.",
     "createWithAssistant": "Create with the assistant",
-    "editWithAssistant": "Edit with the assistant",
     "suggestedByAssistant": "Suggested by the assistant",
     "filledByAssistant": "Filled in by the assistant: check it before saving",
     "metadataSuggestionsHelp": "Suggested by the assistant: copy each value into its field below.",
