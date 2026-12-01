@@ -347,10 +347,10 @@ describe('AuthService', () => {
       expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
     });
 
-    it('answers 401, not 500, to a token that is not the current one', async () => {
+    it('answers 400, not 500, to a token that is not the current one', async () => {
       await expect(
         service.resetPassword('other-token', 'a long new password'),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 
@@ -386,7 +386,7 @@ describe('AuthService', () => {
 
     it('updates the password and clears the token when the token is valid', async () => {
       jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
-      usersServiceMock.findOneByMail.mockResolvedValue({
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
         id: 7,
         resetToken: 'tok',
       });
@@ -423,7 +423,7 @@ describe('AuthService', () => {
 
     it('answers 400, not 500, for an unknown user, without naming the email', async () => {
       jwtServiceMock.verify.mockReturnValue({ mail: 'who@b.c', name: 'W' });
-      usersServiceMock.findOneByMail.mockResolvedValue(null);
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(null);
 
       const error = await expectClientError(
         service.resetPassword('tok', validPassword),
@@ -434,13 +434,13 @@ describe('AuthService', () => {
 
     it('answers 400, not 500, for a token already used or replaced', async () => {
       jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
-      usersServiceMock.findOneByMail.mockResolvedValue({
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
         id: 7,
         resetToken: 'newer-token',
       });
       await expectClientError(service.resetPassword('tok', validPassword));
 
-      usersServiceMock.findOneByMail.mockResolvedValue({
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
         id: 7,
         resetToken: null,
       });
@@ -450,7 +450,9 @@ describe('AuthService', () => {
 
     it('still answers 500 for an unexpected failure', async () => {
       jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
-      usersServiceMock.findOneByMail.mockRejectedValue(new Error('db down'));
+      usersServiceMock.findOneByMailWithSecrets.mockRejectedValue(
+        new Error('db down'),
+      );
       await expect(
         service.resetPassword('tok', validPassword),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
