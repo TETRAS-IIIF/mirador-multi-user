@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import {
+  Avatar,
   Chip,
   IconButton,
   List,
@@ -125,8 +126,24 @@ export function AssistantComposer({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pickAt(index)}
               >
-                <ListItemIcon sx={{ minWidth: 32 }}>
-                  <MentionIcon kind={option.kind} />
+                <ListItemIcon sx={{ minWidth: 48 }}>
+                  {/* The thumbnail when there is one; the kind's icon
+                      otherwise, or when the image fails to load. */}
+                  <Avatar
+                    variant="rounded"
+                    src={option.thumbnail}
+                    alt=""
+                    slotProps={{ img: { loading: 'lazy' } }}
+                    data-testid="mention-option-thumbnail"
+                    sx={{
+                      width: 36,
+                      height: 36,
+                      bgcolor: 'action.hover',
+                      color: 'text.secondary',
+                    }}
+                  >
+                    <MentionIcon kind={option.kind} />
+                  </Avatar>
                 </ListItemIcon>
                 <ListItemText
                   primary={option.label}
