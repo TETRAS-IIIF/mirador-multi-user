@@ -43,8 +43,8 @@ test.describe('Auth / register', () => {
 
     await page.locator('input[name="mail"]').fill(mockUser.mail);
     await page.locator('input[name="name"]').fill(mockUser.name);
-    await page.locator('input[name="password"]').fill('changeme');
-    await page.locator('input[name="confirmPassword"]').fill('changeme');
+    await page.locator('input[name="password"]').fill('a long changeme password');
+    await page.locator('input[name="confirmPassword"]').fill('a long changeme password');
 
     await page.locator('button[type="submit"]').click();
 
@@ -76,8 +76,8 @@ test.describe('Auth / register', () => {
 
     await page.locator('input[name="mail"]').fill(mockUser.mail);
     await page.locator('input[name="name"]').fill(mockUser.name);
-    await page.locator('input[name="password"]').fill('changeme');
-    await page.locator('input[name="confirmPassword"]').fill('changeme');
+    await page.locator('input[name="password"]').fill('a long changeme password');
+    await page.locator('input[name="confirmPassword"]').fill('a long changeme password');
 
     await page.locator('button[type="submit"]').click();
 
