@@ -367,7 +367,7 @@
   "last_connected_at": "Dernière connexion",
   "last_migration": "Dernière migration",
   "last_starting_time": "Dernier démarrage",
-  "leaveGroupTooltip": "Leave the group",
+  "leaveGroupTooltip": "Quitter le groupe",
   "linkManifest": "Lier manifeste",
   "linkMedia": "LIER MÉDIA",
   "linkedManifest": "Lien externe",
@@ -471,7 +471,7 @@
   "redo": "Rétablir",
   "register": "S'INSCRIRE",
   "removeManifestFromList": "Retirer le manifeste de la liste",
-  "removeMediaFromList": "Retirer le media de la liste",
+  "removeMediaFromList": "Retirer le média de la liste",
   "removeProjectFromList": "Retirer le projet de la liste",
   "removedManifestFromList": "Le manifeste a été retiré de la liste",
   "removedMediaFromList": "Le média a été retiré de la liste",
@@ -820,5 +820,10 @@
   "backToLogin": "Retour à la connexion",
   "passwordRule": "Au moins {{min}} caractères, au plus 72 octets, et différent de votre adresse e-mail.",
   "passwordTooLong": "Le mot de passe est trop long : 72 octets au plus (les lettres accentuées et les emoji comptent pour plus d’un).",
-  "passwordSameAsEmail": "Le mot de passe doit être différent de votre adresse e-mail."
+  "passwordSameAsEmail": "Le mot de passe doit être différent de votre adresse e-mail.",
+  "snapshots": "Aperçus",
+  "searchUsersOrGroups": "Rechercher des utilisateurs ou des groupes",
+  "removeFromMyList": "Retirer de ma liste",
+  "confirm_leave_group": "Êtes-vous sûr de vouloir quitter le groupe <b>{{itemName}}</b> ? Vous perdrez l’accès à ce qu’il partage, jusqu’à ce que quelqu’un vous y ajoute à nouveau.",
+  "leaveGroupButton": "Quitter le groupe"
 }

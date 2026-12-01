@@ -383,7 +383,7 @@ export const AllProjects = ({
                               ? projectUser.thumbnailUrl
                               : null
                           }
-                          searchBarLabel={t('searchUser')}
+                          searchBarLabel={t('searchUsersOrGroups')}
                           description={projectUser.description}
                           HandleOpenModal={() =>
                             HandleOpenModal(projectUser.id)

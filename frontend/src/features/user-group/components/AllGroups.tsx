@@ -261,7 +261,7 @@ export const AllGroups = ({
                       thumbnailUrl={
                         group.thumbnailUrl ? group.thumbnailUrl : null
                       }
-                      searchBarLabel={'Search Users'}
+                      searchBarLabel={t('searchUser')}
                       rights={group.rights!}
                       itemLabel={group.title}
                       openModal={openModalGroupId === group.id}
