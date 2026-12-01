@@ -113,19 +113,6 @@ export function AssistantDock({
     };
   }, [projectId, mountedFor]);
 
-  // Elements fixed to the right edge of the window (the project's media and
-  // manifest drawers) read this to stay clear of the dock.
-  useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty(
-      '--mmu-dock-width',
-      `${open ? DOCK_PANEL_WIDTH : DOCK_STRIP_WIDTH}px`,
-    );
-    return () => {
-      root.style.removeProperty('--mmu-dock-width');
-    };
-  }, [open]);
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === '/') {

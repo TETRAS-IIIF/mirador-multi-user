@@ -403,42 +403,60 @@ export const SideDrawer = ({
         user={user}
         handleGenerateSnapshot={handleGenerateSnapshot}
       />
+      {/*
+        The page column. Its transform makes elements fixed inside it (the
+        pages' floating buttons, the project's media and manifest drawers)
+        sit against the column, not the window: clear of the assistant dock.
+        It doesn't scroll itself, so they stay pinned while the page scrolls.
+      */}
       <Box
+        data-testid="page-column"
         sx={{
           flex: 1,
-          overflowY: 'auto',
           height: '100vh',
           minWidth: 0,
+          position: 'relative',
+          transform: 'translateZ(0)',
+          // What sticks out of the column (half-hidden toggles) stays hidden,
+          // as it did at the window's edge.
+          overflow: 'hidden',
         }}
       >
-        <Content
-          setMedias={setMedias}
-          HandleSetIsRunning={HandleSetIsRunning}
-          HandleSetUserProjects={HandleSetUserProjects}
-          fetchGroups={fetchGroups}
-          fetchManifestForUser={fetchManifestForUser}
-          fetchMediaForUser={fetchMediaForUser}
-          groups={groups}
-          handleDisconnectUser={handleDisconnectUser}
-          handleSetMiradorState={handleSetMiradorState}
-          manifests={manifests}
-          medias={medias}
-          miradorState={miradorState}
-          miradorViewerRef={miradorViewerRef}
-          projectSelected={projectSelected}
-          saveMiradorState={saveMiradorState}
-          selectedContent={selectedContent}
-          selectedProjectId={selectedProjectId}
-          setSelectedProjectId={setSelectedProjectId}
-          setShowSignOutModal={setShowSignOutModal}
-          setViewer={setViewer}
-          showSignOutModal={showSignOutModal}
-          user={user}
-          userPersonalGroup={userPersonalGroup!}
-          userProjects={userProjects}
-          viewer={viewer}
-          fetchProjects={fetchProjects}
-        />
+        <Box
+          sx={{
+            overflowY: 'auto',
+            height: '100%',
+          }}
+        >
+          <Content
+            setMedias={setMedias}
+            HandleSetIsRunning={HandleSetIsRunning}
+            HandleSetUserProjects={HandleSetUserProjects}
+            fetchGroups={fetchGroups}
+            fetchManifestForUser={fetchManifestForUser}
+            fetchMediaForUser={fetchMediaForUser}
+            groups={groups}
+            handleDisconnectUser={handleDisconnectUser}
+            handleSetMiradorState={handleSetMiradorState}
+            manifests={manifests}
+            medias={medias}
+            miradorState={miradorState}
+            miradorViewerRef={miradorViewerRef}
+            projectSelected={projectSelected}
+            saveMiradorState={saveMiradorState}
+            selectedContent={selectedContent}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
+            setShowSignOutModal={setShowSignOutModal}
+            setViewer={setViewer}
+            showSignOutModal={showSignOutModal}
+            user={user}
+            userPersonalGroup={userPersonalGroup!}
+            userProjects={userProjects}
+            viewer={viewer}
+            fetchProjects={fetchProjects}
+          />
+        </Box>
       </Box>
       {isAssistantEnabled() && (
         <AssistantDock

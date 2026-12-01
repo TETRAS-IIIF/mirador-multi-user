@@ -112,7 +112,6 @@ describe('AssistantDock', () => {
       configurable: true,
     });
     window.localStorage.clear();
-    document.documentElement.style.removeProperty('--mmu-dock-width');
     mounts.mockClear();
     generalMounts.mockClear();
     countAnnotations.mockClear();
@@ -125,9 +124,6 @@ describe('AssistantDock', () => {
       screen.getByRole('button', { name: 'assistant.open' }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('assistant-panel')).toBeNull();
-    expect(
-      document.documentElement.style.getPropertyValue('--mmu-dock-width'),
-    ).toBe('52px');
   });
 
   it('outside a project, opens the general conversation for the page and collapses back', () => {
@@ -137,9 +133,6 @@ describe('AssistantDock', () => {
       'general on media',
     );
     expect(screen.queryByTestId('assistant-strip')).toBeNull();
-    expect(
-      document.documentElement.style.getPropertyValue('--mmu-dock-width'),
-    ).toBe('380px');
     expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('true');
 
     // Another page: the same conversation, told the new page.
