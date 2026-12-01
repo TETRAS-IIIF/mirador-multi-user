@@ -80,7 +80,9 @@ services:
       # in backend/src/utils/constants.ts), Caddy serves the same host folder
       # from /srv. Any other service reading uploads mounts ${HTTP_FOLDER}.
       - ${HTTP_FOLDER}:/app/upload
-      - ./logs:/logs
+      # Log folder: the backend writes app.log to /app/logs (LOGS_FOLDER in
+      # backend/src/utils/constants.ts), kept on the host in ${LOG_FOLDER}.
+      - ${LOG_FOLDER}:/app/logs
     environment:
       ADMIN_MAIL: ${ADMIN_MAIL}
       ALLOW_CREATE_USER: ${ALLOW_CREATE_USER}
@@ -108,7 +110,6 @@ services:
       JWT_EMAIL_VERIFICATION_TOKEN_SECRET: ${JWT_EMAIL_VERIFICATION_TOKEN_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
       TOKEN_VERSION_CACHE_SECONDS: ${TOKEN_VERSION_CACHE_SECONDS:-30}
-      LOG_FOLDER: ${LOG_FOLDER}
       LOG_LEVEL: ${LOG_LEVEL}
       MAX_API_PAYLOAD_SIZE: ${MAX_API_PAYLOAD_SIZE}
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE}

@@ -66,6 +66,7 @@ Published ports per compose file:
 | Key | Description | Default / Example |
 |---|---:|---|
 | `LOG_LEVEL` | 0=ERROR, 1=WARN, 2=DEBUG, 3=LOG, 4=VERBOSE | `2` (dev), `0` (prod) |
+| `LOG_FOLDER` | Backend log folder on the host: the backend writes `app.log` there (mounted at `/app/logs`); the admin "download logs" button serves that file. Absolute, or relative starting with `./`. Outside Docker, the folder the backend writes to | `./backend/logs` (dev), `./logs` (prod sample) |
 | `MAX_API_PAYLOAD_SIZE` | Max JSON payload size (in MB) | `50` |
 | `SALT` | Bcrypt salt rounds for password hashing | `10` |
 | `MAX_UPLOAD_SIZE` | Max file upload size (in MB), default of the admin setting of the same name. Enforced while the file is received (413 above it), for media and manifest uploads | `5` |
@@ -266,7 +267,6 @@ The application, `just mysql`, `just mysql_dump`, `just mysql_restore` and `back
 | Key | Description | Default / Example |
 |---|---:|---|
 | `HTTP_FOLDER` | Upload folder on the host: the backend writes it (mounted at `/app/upload`), Caddy serves it (mounted at `/srv`). Absolute, or relative starting with `./` | `./backend/upload` (dev), `./upload` (prod sample) |
-| `LOG_FOLDER` | Path to Caddy logs | `./logs` |
 | `CORS_ALLOWED_HOSTS` | `Access-Control-Allow-Origin` sent with every uploaded file and manifest. Keep `*` if manifests and images must load in external IIIF viewers; set one origin (the frontend URL) to restrict it | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
 
