@@ -27,6 +27,17 @@ export type Mention = {
   label: string;
 };
 
+/** What the assistant receives for each mention (no display-only fields). */
+export function requestMentions(mentions: Mention[]): Mention[] {
+  return mentions.map(({ kind, id, manifestId, canvasId, label }) => ({
+    kind,
+    id,
+    label,
+    ...(manifestId ? { manifestId } : {}),
+    ...(canvasId ? { canvasId } : {}),
+  }));
+}
+
 /** A mention offered by the picker, with a second line to tell similar ones apart. */
 export type MentionCandidate = Mention & { detail?: string };
 

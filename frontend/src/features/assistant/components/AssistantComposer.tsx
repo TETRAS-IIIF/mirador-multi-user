@@ -25,10 +25,11 @@ interface AssistantComposerProps {
   input: string;
   onInputChange: (value: string) => void;
   running: boolean;
-  regionSelection: RegionSelection | null;
-  selectingRegion: boolean;
-  onToggleRegion: () => void;
-  onClearRegion: () => void;
+  /** Region selection: only where a viewer is open (project page). */
+  regionSelection?: RegionSelection | null;
+  selectingRegion?: boolean;
+  onToggleRegion?: () => void;
+  onClearRegion?: () => void;
   onSubmit: () => void;
   onStop: () => void;
   /** The @ picker; without it, @ is plain text. */
@@ -40,8 +41,8 @@ export function AssistantComposer({
   input,
   onInputChange,
   running,
-  regionSelection,
-  selectingRegion,
+  regionSelection = null,
+  selectingRegion = false,
   onToggleRegion,
   onClearRegion,
   onSubmit,
@@ -202,19 +203,23 @@ export function AssistantComposer({
         spacing={1}
         sx={{ alignItems: 'flex-end', p: 1.5 }}
       >
-        <Tooltip title={regionLabel}>
-          <span>
-            <IconButton
-              aria-label={regionLabel}
-              aria-pressed={selectingRegion}
-              color={selectingRegion || regionSelection ? 'primary' : 'default'}
-              disabled={running}
-              onClick={onToggleRegion}
-            >
-              <CropFreeIcon />
-            </IconButton>
-          </span>
-        </Tooltip>
+        {onToggleRegion && (
+          <Tooltip title={regionLabel}>
+            <span>
+              <IconButton
+                aria-label={regionLabel}
+                aria-pressed={selectingRegion}
+                color={
+                  selectingRegion || regionSelection ? 'primary' : 'default'
+                }
+                disabled={running}
+                onClick={onToggleRegion}
+              >
+                <CropFreeIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
         <TextField
           fullWidth
           multiline

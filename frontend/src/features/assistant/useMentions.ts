@@ -15,19 +15,27 @@ import {
 import { libraryCandidates, viewerCandidates } from './mentionCandidates.ts';
 
 interface UseMentionsOptions {
+  /** The Mirador viewer, when one is open (project page). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
-  viewer: any;
+  viewer?: any;
   /** The signed-in user, for their projects and metadata formats. */
   userId?: number;
   /** The user's media, already loaded by the page. */
   medias?: { id: number; title: string; mediaTypes?: string }[];
+  /** The user's MMU manifests (Manifests page, where no viewer lists them). */
+  manifests?: { id: number; title: string }[];
 }
 
 /**
  * The @ picker of the assistant input: what the user is typing after @,
  * the matching MMU elements, and the mentions picked so far.
  */
-export function useMentions({ viewer, userId, medias }: UseMentionsOptions) {
+export function useMentions({
+  viewer,
+  userId,
+  medias,
+  manifests,
+}: UseMentionsOptions) {
   const [picked, setPicked] = useState<Mention[]>([]);
   const [query, setQuery] = useState<{ start: number; query: string } | null>(
     null,
@@ -62,12 +70,12 @@ export function useMentions({ viewer, userId, medias }: UseMentionsOptions) {
     return filterCandidates(
       [
         ...viewerCandidates(viewer),
-        ...libraryCandidates({ medias, ...library }),
+        ...libraryCandidates({ manifests, medias, ...library }),
       ],
       query.query,
       picked,
     );
-  }, [query, picked, viewer, medias, library]);
+  }, [query, picked, viewer, manifests, medias, library]);
 
   useEffect(() => setActive(0), [query?.query]);
 

@@ -101,17 +101,25 @@ export function viewerCandidates(viewer: Viewer): MentionCandidate[] {
   return candidates;
 }
 
-/** The user's MMU media, projects and metadata formats. */
+/** The user's MMU manifests, media, projects and metadata formats. */
 export function libraryCandidates({
+  manifests = [],
   medias = [],
   projects = [],
   metadataFormats = [],
 }: {
+  /** MMU manifests, mentioned by MMU id (Manifests page: no viewer). */
+  manifests?: { id: number; title: string }[];
   medias?: { id: number; title: string; mediaTypes?: string }[];
   projects?: { id: number; title?: string; name?: string }[];
   metadataFormats?: { title: string }[];
 }): MentionCandidate[] {
   return [
+    ...manifests.map((m) => ({
+      kind: 'manifest' as const,
+      id: String(m.id),
+      label: cleanLabel(m.title ?? '') || `#${m.id}`,
+    })),
     ...medias.map((m) => ({
       kind: 'media' as const,
       id: String(m.id),
