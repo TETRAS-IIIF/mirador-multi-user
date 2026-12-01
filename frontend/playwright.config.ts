@@ -5,14 +5,17 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:4000';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 200_000,
+  // A missing element fails within seconds, not minutes.
+  timeout: 60_000,
   expect: {
-    timeout: 200_000,
+    timeout: 15_000,
   },
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
+  // A test that only passes on retry fails the run instead of hiding flakiness.
+  failOnFlakyTests: !!process.env.CI,
   workers: process.env.CI ? 2 : undefined,
 
   reporter: [
@@ -25,8 +28,8 @@ export default defineConfig({
     video: process.env.CI ? 'off' : 'retain-on-failure',
     trace: process.env.CI ? 'on-first-retry' : 'on',
     screenshot: 'only-on-failure',
-    navigationTimeout: 150000,
-    actionTimeout: 100000,
+    navigationTimeout: 30_000,
+    actionTimeout: 15_000,
   },
 
   projects:
