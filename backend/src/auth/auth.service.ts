@@ -100,7 +100,7 @@ export class AuthService {
         throw new UnauthorizedException();
       }
 
-      const user = await this.usersService.findOneByMail(mail);
+      const user = await this.usersService.findOneByMailWithSecrets(mail);
 
       if (!user) {
         // Spend the same bcrypt time as for a real account, so the response
@@ -240,7 +240,9 @@ export class AuthService {
       const decodeData = await this.decodeConfirmationToken(token);
       assertPasswordPolicy(password, decodeData.mail);
 
-      const user = await this.usersService.findOneByMail(decodeData.mail);
+      const user = await this.usersService.findOneByMailWithSecrets(
+        decodeData.mail,
+      );
       if (!user) {
         throw new NotFoundException(
           `No user found for email: ${decodeData.mail}`,

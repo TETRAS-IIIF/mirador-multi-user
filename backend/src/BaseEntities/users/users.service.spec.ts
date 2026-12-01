@@ -21,6 +21,14 @@ describe('UsersService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
+    // Queries that select the secret columns resolve to what findOne is
+    // mocked to return.
+    const queryBuilder = {
+      addSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn(() => repoMock.findOne({})),
+    };
+    repoMock.createQueryBuilder = jest.fn(() => queryBuilder) as any;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

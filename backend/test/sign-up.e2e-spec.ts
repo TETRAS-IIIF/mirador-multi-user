@@ -50,8 +50,14 @@ describeDb('sign-up (e2e, real DB)', () => {
     if (token) req.set('Authorization', `Bearer ${token}`);
     return req.send(body);
   };
+  // Secret columns are not selected by default: ask for them here.
   const userByMail = (mail: string) =>
-    db.getRepository(User).findOne({ where: { mail } });
+    db
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .addSelect(['user.password', 'user.resetToken'])
+      .where({ mail })
+      .getOne();
   const tokenFor = (user: User) =>
     jwt.sign(
       { sub: user.id, isEmailConfirmed: user.isEmailConfirmed },
@@ -140,6 +146,7 @@ describeDb('sign-up (e2e, real DB)', () => {
     expect(user.isEmailConfirmed).toBe(false);
     expect(user._isAdmin).toBe(false);
     expect(user.preferredLanguage).toBe('fr');
+    expect(user.password).toBeTruthy();
     expect(user.password).not.toBe(body.password);
     expect(email.sendConfirmationEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: body.mail, language: 'fr' }),
@@ -191,7 +198,7 @@ describeDb('sign-up (e2e, real DB)', () => {
     settings[key] = value;
     const body = newBody();
     await signUp(body).expect(403);
-    expect(await userByMail(body.mail)).toBeNull();
+    expect(await userByMail(body.mail)).toBeFalsy();
     expect(email.sendConfirmationEmail).not.toHaveBeenCalled();
   });
 

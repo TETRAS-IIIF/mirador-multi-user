@@ -55,7 +55,8 @@ export class UsersService {
    * confirmation.
    */
   async updateProfile(userId: number, dto: UpdateProfileDto) {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
+    // The hash is needed to check the current password.
+    const user = await this.findOneWithSecrets({ id: userId });
     if (!user) {
       throw new NotFoundException('User not found');
     }
@@ -157,13 +158,16 @@ export class UsersService {
       if ('_isAdmin' in dto || 'admin' in dto) {
         throw new InternalServerErrorException('Admin field cannot be set.');
       }
-      if (!Boolean(process.env.SMTP_DOMAIN)) {
-        return await this.userRepository.save({
-          ...dto,
-          isEmailConfirmed: true,
-        });
-      }
-      return await this.userRepository.save(dto);
+      const saved = await this.userRepository.save(
+        Boolean(process.env.SMTP_DOMAIN)
+          ? dto
+          : { ...dto, isEmailConfirmed: true },
+      );
+      // save() echoes back what it stored, hash included: drop the secrets
+      // so callers can return the result as is.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, resetToken, ...safeUser } = saved as Partial<User>;
+      return safeUser as User;
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
@@ -196,6 +200,25 @@ export class UsersService {
       this.logger.error(error.message, error.stack);
       throw new NotFoundException(`User no found ${mail}`);
     }
+  }
+
+  /**
+   * Same as findOneByMail, plus the password hash and reset token. Only for
+   * the code that checks them (login, password reset); never return the
+   * result to a client.
+   */
+  async findOneByMailWithSecrets(mail: string): Promise<User | null> {
+    return this.findOneWithSecrets({ mail });
+  }
+
+  private findOneWithSecrets(
+    where: { id: number } | { mail: string },
+  ): Promise<User | null> {
+    return this.userRepository
+      .createQueryBuilder('user')
+      .addSelect(['user.password', 'user.resetToken'])
+      .where(where)
+      .getOne();
   }
 
   async findOne(id: number): Promise<User> {

@@ -43,7 +43,13 @@ describeDb('PATCH /users/update (e2e, real DB)', () => {
       .patch('/users/update')
       .set('Authorization', `Bearer ${await tokenFor(user)}`)
       .send(body);
-  const reload = (user: User) => users.findOneByOrFail({ id: user.id });
+  // Secret columns are not selected by default: ask for them here.
+  const reload = (user: User) =>
+    users
+      .createQueryBuilder('user')
+      .addSelect(['user.password', 'user.resetToken'])
+      .where({ id: user.id })
+      .getOneOrFail();
 
   let alice: User;
   let oidc: User;
