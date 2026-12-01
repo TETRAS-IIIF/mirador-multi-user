@@ -8,6 +8,11 @@ services:
       # New manifests get an IIIF image service on this server for MMU's own
       # images. Empty: they keep the file server URL only, as without this layer.
       IIIF_IMAGE_SERVER_URL: ${IIIF_IMAGE_SERVER_URL:-}
+      # Access control of the image server (off unless IIIF_IMAGE_AUTH=on):
+      # tokens given to users, and the secret Cantaloupe uses to ask the
+      # backend. See "Access control" in cantaloupe/README.md.
+      IIIF_IMAGE_TOKEN_SECRET: ${IIIF_IMAGE_TOKEN_SECRET:-}
+      IIIF_IMAGE_INTERNAL_SECRET: ${IIIF_IMAGE_INTERNAL_SECRET:-}
 
   cantaloupe:
     build: ./cantaloupe
@@ -17,10 +22,17 @@ services:
       # Empty: built from the request (Host and X-Forwarded-* headers).
       BASE_URI: ${IIIF_IMAGE_SERVER_URL:-}
       JAVA_OPTS: ${CANTALOUPE_JAVA_OPTS:--Xms128m -Xmx1g}
+      # "on": every image request needs a token, checked by the backend
+      # (delegates.rb). Anything else: no check, files are public.
+      IIIF_IMAGE_AUTH: ${IIIF_IMAGE_AUTH:-off}
+      IIIF_IMAGE_AUTH_URL: http://backend:${BACKEND_PORT:-3000}/internal/media-access
+      IIIF_IMAGE_INTERNAL_SECRET: ${IIIF_IMAGE_INTERNAL_SECRET:-}
+      IIIF_IMAGE_AUTH_CACHE_SECONDS: ${IIIF_IMAGE_AUTH_CACHE_SECONDS:-60}
     volumes:
       # Same folder Caddy serves, read-only.
       - ${HTTP_FOLDER}:/images:ro
       - ./cantaloupe/cantaloupe.properties:/etc/cantaloupe/cantaloupe.properties:ro
+      - ./cantaloupe/delegates.rb:/etc/cantaloupe/delegates.rb:ro
       # Derivative and info.json cache: disposable, leave it out of backups.
       - cantaloupe-cache:/var/cache/cantaloupe
     networks:

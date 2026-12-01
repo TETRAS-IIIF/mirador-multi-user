@@ -11,6 +11,7 @@ It is **off by default**: nothing changes until its compose files are added to
 | `Dockerfile` | Image built from the official release zip (version and SHA-256 pinned), on a pinned Eclipse Temurin JRE, run as user `cantaloupe` (uid 8182) |
 | `cantaloupe.properties` | Server configuration, mounted read-only: edit, then `docker compose restart cantaloupe` |
 | `logback.xml` | Console logging (works around a logging bug of Cantaloupe 5.0.8) |
+| `delegates.rb` | Optional access control (`IIIF_IMAGE_AUTH`), mounted read-only: does nothing unless it is `on`. See [Access control](#access-control) |
 | `../cantaloupe.yml` | Compose layer: the `cantaloupe` service, upload folder read-only, cache volume |
 | `../cantaloupe-port.yml` | Publishes it on `CANTALOUPE_PORT` (dev, or prod without Traefik) |
 | `../cantaloupe-traefik.yml` | Traefik router on `CANTALOUPE_HOST` |
@@ -169,8 +170,106 @@ Limits:
 - Source formats: JPEG (TurboJPEG), PNG, TIFF, GIF, BMP. **WebP is not
   supported by Cantaloupe 5** (`501 Unsupported source format`): WebP uploads,
   and the `thumbnail.webp` previews, stay on Caddy.
-- Files are public, as on Caddy: there is no access control yet.
+- Files are public, as on Caddy. [Access control](#access-control) is
+  groundwork only and off by default.
 - `..` in identifiers is refused (404); the folder is mounted read-only.
+
+## Access control
+
+**Off by default, and meant to stay off for now**: uploaded files are public
+(shared links, external viewers), on Caddy and on the image server. What
+exists is groundwork for private media; turning it on today does not make
+files private and breaks image loading in Mirador (see the limits below).
+
+### How it works when `IIIF_IMAGE_AUTH=on`
+
+1. A logged-in user asks the backend for an image token:
+   `GET /media/image-token` with the usual `Authorization: Bearer <JWT>`
+   gives `{ token, expiresAt, expiresIn }`, valid 15 minutes. It is signed
+   with `IIIF_IMAGE_TOKEN_SECRET` (HMAC-SHA256), not a JWT: it is useless on
+   the REST API, and a REST API token is refused by the image server.
+2. The client passes it to Cantaloupe, on `info.json` and image requests:
+   `?token=<token>` or `Authorization: Bearer <token>`.
+3. `delegates.rb` (`pre_authorize`) asks the backend
+   `GET <IIIF_IMAGE_AUTH_URL>?id=<hash>/<file>` with the headers
+   `X-Mmu-Internal-Secret` (`IIIF_IMAGE_INTERNAL_SECRET`) and
+   `X-Mmu-Image-Token`, and caches the answer per image and token for
+   `IIIF_IMAGE_AUTH_CACHE_SECONDS` (60 by default; a backend error is not
+   cached).
+4. The backend answers 200 when the token is valid and the file is an MMU
+   upload (a media, or a file in the folder of a media or a manifest),
+   401 without a valid token, 404 for any other file. Every media is public
+   today, so any logged-in user is allowed; when media get a "private"
+   flag, this is the place (`backend/src/iiif-image-auth/media-access.service.ts`)
+   that checks the user's groups.
+5. Cantaloupe answers 401 (`WWW-Authenticate: Bearer`) without a valid
+   token, 403 when refused or when the backend cannot be reached (it fails
+   closed), else serves the image. Its disk cache does not bypass the check.
+
+When it is not `on`, the script allows every request at once, without
+calling the backend: the only cost is one call into the script per request.
+
+`/health` and the landing page need no token (no image involved).
+
+### Internal endpoint
+
+`GET /internal/media-access` is meant for Cantaloupe only, on the internal
+Docker network (`http://backend:${BACKEND_PORT}`, set by `cantaloupe.yml`).
+The backend has a single port, so the route also exists on its public URL;
+it is protected by:
+
+- `IIIF_IMAGE_INTERNAL_SECRET`: without it the route answers 404 (off);
+  with a wrong one, 403;
+- a request carrying `X-Forwarded-For` (anything that went through Traefik
+  or another reverse proxy) gets 404.
+
+It never says more than allowed or not (no media data).
+
+### Enable (testing only)
+
+In `.env`, next to the settings of [Enable](#enable):
+
+```
+IIIF_IMAGE_AUTH=on
+IIIF_IMAGE_TOKEN_SECRET=<openssl rand -hex 32>
+IIIF_IMAGE_INTERNAL_SECRET=<openssl rand -hex 32>
+```
+
+Then `docker compose up -d backend cantaloupe` (the variables reach both
+containers through `cantaloupe.yml`). Check:
+
+```
+curl -i <IIIF_IMAGE_SERVER_URL>/iiif/3/<hash>~<file>/info.json            # 401
+curl -i "<IIIF_IMAGE_SERVER_URL>/iiif/3/<hash>~<file>/info.json?token=<token>"  # 200
+```
+
+Rollback: remove `IIIF_IMAGE_AUTH` (or set it to `off`) and run
+`docker compose up -d cantaloupe`.
+
+### Limits, and what making files private would need
+
+- **Mirador does not send the token.** OpenSeadragon requests `info.json`
+  and tiles without credentials or headers, so with the check on, images
+  served through the image server no longer load in MMU. The next step is
+  the [IIIF Authorization Flow API 2.0](https://iiif.io/api/auth/2.0/):
+  the `info.json` lists an access service and a token service; the viewer
+  opens the access service (MMU login), gets a token from the token
+  service, then sends it as `Authorization: Bearer` on image requests.
+  This needs work in Mirador (MV) and a token service in the backend
+  answering in the IIIF format (the image token above can be its token).
+  Out of scope here.
+- **Caddy still serves every file publicly** at `CADDY_URL/<hash>/<file>`,
+  and manifests keep that URL as the image `id`. Private files would also
+  need: a Caddy `forward_auth` to the same backend check (and the frontend
+  sending a token, or a cookie, to Caddy), manifests served with the same
+  check, and thumbnails (`thumbnail.webp`) included.
+- Responses are sent with `Cache-Control: public, max-age=2592000`
+  (`cache.client.*`): with the check on, set `cache.client.public = false`
+  and `cache.client.private = true`, so shared caches do not keep a copy.
+- A token in `?token=` can end up in proxy logs and browser history; the
+  `Authorization` header does not. Tokens last 15 minutes.
+- No media is private yet: the check only tells MMU users from anonymous
+  visitors, and refuses files that are not MMU uploads.
 
 ## Cache
 

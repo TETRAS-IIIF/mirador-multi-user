@@ -28,7 +28,7 @@ RUN apt-get update \
  && mkdir -p /var/cache/cantaloupe /etc/cantaloupe \
  && chown cantaloupe:cantaloupe /var/cache/cantaloupe
 COPY --from=download /opt/cantaloupe/cantaloupe.jar /opt/cantaloupe/cantaloupe.jar
-COPY cantaloupe.properties logback.xml /etc/cantaloupe/
+COPY cantaloupe.properties logback.xml delegates.rb /etc/cantaloupe/
 
 USER cantaloupe
 EXPOSE 8182
