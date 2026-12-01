@@ -74,6 +74,24 @@ Security / auth-related variables (secrets) — do NOT commit these:
 
 ---
 
+### HTTP hardening (backend)
+
+Security headers (helmet), CORS, rate limits and proxy trust of the API. All optional: the defaults suit the provided Compose files (Traefik in production).
+
+| Key | Description | Default |
+|---|---:|---|
+| `API_CORS_ORIGINS` | Extra origins allowed to call the API from a browser, comma-separated. The frontend (`FRONTEND_URL`, i.e. `HTTP_PROTOCOL://HOST`) is always allowed. `*` accepts any origin (the behaviour before this setting existed). Calls without an `Origin` header (server to server, e.g. the assistant backend) are not affected | empty |
+| `TRUST_PROXY` | Express `trust proxy`: how many reverse proxies sit in front of the backend, so that `req.ip` is the client's address (taken from `X-Forwarded-For`). `1` = Traefik, `false` = none, or a list of addresses/subnets (`loopback, 172.16.0.0/12`). Wrong value: every client is counted as the proxy and shares one rate limit | `1` |
+| `THROTTLE_ENABLED` | `false` turns every rate limit off (load tests, local end-to-end runs) | `true` |
+| `THROTTLE_TTL` / `THROTTLE_LIMIT` | Every route: at most `LIMIT` requests per route per `TTL` seconds, per signed-in user (per address when anonymous). Well above what a page load sends | `60` / `300` |
+| `AUTH_THROTTLE_TTL` / `AUTH_THROTTLE_LIMIT` | Authentication routes (login, sign-up, forgot/reset password, resend/confirm e-mail, OpenID code exchange, impersonation callback): at most `LIMIT` requests per route per `TTL` seconds, per client address. Then `429 Too Many Requests` | `60` / `20` |
+
+`CORS_ALLOWED_HOSTS` (Caddy, below) only concerns the uploaded files; it does not open the API.
+
+Security headers are helmet's defaults (`X-Content-Type-Options`, `X-Frame-Options`, a same-origin `Content-Security-Policy`, no `X-Powered-By`, ...), except `Cross-Origin-Resource-Policy`, left out because the frontend is usually served from another host than the API (CORS decides who may read responses).
+
+---
+
 ### SMTP (Email) configuration — used for account confirmation and password reset
 
 These settings are required if you want email verification / password reset to work. 
@@ -102,6 +120,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | `SWAGGER_TITLE` | Title of the API docs | `Mirador MultiUsers API` |
 | `SWAGGER_DESCRIPTION` | Description shown in Swagger | `API Documentation for Mirador MultiUsers (MMU)` |
 | `SWAGGER_VERSION` | API version | `0.1` |
+| `SWAGGER_ENABLED` | Serve Swagger UI and the OpenAPI document. Empty: on, except when `NODE_ENV=production` (set for the backend by `prod.yml`). `true`/`false` forces it | empty |
 
 ---
 
@@ -166,6 +185,32 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 | `LOG_FOLDER` | Path to Caddy logs | `./logs` |
 | `CORS_ALLOWED_HOSTS` | Whitelisted origins for static file access | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
+
+---
+
+### Content Security Policy (frontend)
+
+The frontend sends a Content Security Policy header, built by `frontend/csp.mjs`:
+by `serve` in production (written to `serve.json` when the container starts) and by
+the Vite dev server. A change needs a restart of the frontend container, not a rebuild.
+The policy derives from `BACKEND_HOST`, `CADDY_HOST`, `ASSISTANT_URL` and `OIDC_ISSUER`.
+
+| Key | Description | Default |
+|---|---:|---|
+| `CSP_MODE` | `report-only`: the browser only reports violations (console, `CSP_REPORT_URI`) and blocks nothing. `enforce`: violations are blocked. `off`: no header | `report-only` |
+| `CSP_FRAME_ANCESTORS` | Sites allowed to embed the frontend in an iframe (`frame-ancestors`), space separated. The public viewer (`/mirador/…`, `/manifest/…`) is meant to be embedded anywhere with the snapshot iframe code, so the default allows every site. Set `'self'` if you don't publish embeds | `*` |
+| `CSP_EXTRA_SOURCES` | Extra sources added to `img-src`, `media-src`, `connect-src` and `frame-src`, space separated | (empty) |
+| `CSP_SCRIPT_SRC_EXTRA` | Extra script hosts (`script-src`), space separated | (empty) |
+| `CSP_REPORT_URI` | Optional URL receiving violation reports (`report-uri`) | (empty) |
+
+What the policy allows and why:
+
+- Scripts: the app itself, plus the hosts players and editors load code from at runtime: `www.youtube.com` (YouTube player API), `unpkg.com` (PeerTube embed API), `cdn.jsdelivr.net` (Monaco editor, hls.js, flv.js) and `cdnjs.cloudflare.com` (dash.js). No `'unsafe-eval'` (not needed). The dev server also allows inline scripts (React Refresh preamble) and websockets (hot reload).
+- Images, media, `fetch` and iframes: any `https:` host, because IIIF manifests, images and videos come from any server, and PeerTube videos and IIIF login windows are iframes on any host. `http:` is added when one of the instance's own URLs is plain `http` (local setups).
+- Styles: `'unsafe-inline'` (MUI/emotion and Mirador inject styles); styles and fonts from `cdn.jsdelivr.net` (Monaco).
+- Workers from `'self'`, `blob:` and `data:` (Monaco); `object-src 'none'`; `base-uri 'self'`.
+
+To switch to `enforce`: run in `report-only` first, use the app (projects, Mirador with external manifests, video, annotation editor, media and manifest editors, assistant) and check the browser console for `Content-Security-Policy` reports. Add what your instance needs with `CSP_EXTRA_SOURCES` / `CSP_SCRIPT_SRC_EXTRA`, then set `CSP_MODE=enforce` and restart the frontend container.
 
 ---
 

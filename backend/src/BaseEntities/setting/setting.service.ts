@@ -12,6 +12,8 @@ import { Setting } from './Entities/setting.entity';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import {
   parseHumanSizeToMB,
+  publicMutableSettingKeys,
+  publicUnMutableSettingKeys,
   requiredSettings,
   SettingKeys,
   unMutableSettings,
@@ -109,6 +111,27 @@ export class SettingsService implements OnModuleInit {
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
         `An error occurred while getting settings}`,
+        error,
+      );
+    }
+  }
+
+  /** What anyone may read, signed in or not: see `publicMutableSettingKeys`. */
+  async getPublic() {
+    try {
+      const settings = await this.settingsRepository.find();
+      return {
+        mutableSettings: settings.filter(({ key }) =>
+          publicMutableSettingKeys.includes(key),
+        ),
+        unMutableSettings: [...unMutableSettings].filter(([key]) =>
+          publicUnMutableSettingKeys.includes(key),
+        ),
+      };
+    } catch (error) {
+      this.logger.error(error.message, error.stack);
+      throw new InternalServerErrorException(
+        'An error occurred while getting public settings',
         error,
       );
     }
