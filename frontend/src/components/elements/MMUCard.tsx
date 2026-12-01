@@ -242,7 +242,10 @@ const MMUCard = <
           container
           wrap="nowrap"
           spacing={1}
-          sx={{ alignItems: 'center', width: '100%' }}
+          // minWidth 0: the row shrinks with the page (title and description
+          // get an ellipsis) instead of pushing the page into a horizontal
+          // scroll when the assistant dock takes part of the width.
+          sx={{ alignItems: 'center', width: '100%', minWidth: 0 }}
         >
           <Grid size={{ xs: 2, sm: 1 }} sx={{ flexShrink: 0 }}>
             {isLoading ? (
@@ -347,7 +350,9 @@ const MMUCard = <
           sx={{
             alignSelf: 'center',
             ml: 1,
-            flexShrink: 0,
+            // Up to 300px so the buttons line up across rows, down to the
+            // buttons' own width on a narrow page.
+            flexShrink: 1,
             flexBasis: 300,
             display: 'flex',
             alignItems: 'center',

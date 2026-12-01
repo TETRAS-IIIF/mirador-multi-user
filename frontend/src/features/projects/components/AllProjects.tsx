@@ -301,7 +301,11 @@ export const AllProjects = ({
         fetchManifestForUser={fetchManifestForUser}
         display={!!openModalProjectId}
       >
-        <Grid container sx={{ justifyContent: 'center', flexDirection: 'column' }}>
+        <Grid
+          container
+          wrap="nowrap"
+          sx={{ justifyContent: 'center', flexDirection: 'column' }}
+        >
           <Grid
             container
             direction="row-reverse"
@@ -362,6 +366,7 @@ export const AllProjects = ({
                 container
                 spacing={1}
                 size={12}
+                wrap="nowrap"
                 sx={{ flexDirection: 'column', marginBottom: '70px' }}
               >
                 {userProjects.length > 0 &&
