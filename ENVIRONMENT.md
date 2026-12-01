@@ -188,6 +188,32 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 
 ---
 
+### Content Security Policy (frontend)
+
+The frontend sends a Content Security Policy header, built by `frontend/csp.mjs`:
+by `serve` in production (written to `serve.json` when the container starts) and by
+the Vite dev server. A change needs a restart of the frontend container, not a rebuild.
+The policy derives from `BACKEND_HOST`, `CADDY_HOST`, `ASSISTANT_URL` and `OIDC_ISSUER`.
+
+| Key | Description | Default |
+|---|---:|---|
+| `CSP_MODE` | `report-only`: the browser only reports violations (console, `CSP_REPORT_URI`) and blocks nothing. `enforce`: violations are blocked. `off`: no header | `report-only` |
+| `CSP_FRAME_ANCESTORS` | Sites allowed to embed the frontend in an iframe (`frame-ancestors`), space separated. The public viewer (`/mirador/…`, `/manifest/…`) is meant to be embedded anywhere with the snapshot iframe code, so the default allows every site. Set `'self'` if you don't publish embeds | `*` |
+| `CSP_EXTRA_SOURCES` | Extra sources added to `img-src`, `media-src`, `connect-src` and `frame-src`, space separated | (empty) |
+| `CSP_SCRIPT_SRC_EXTRA` | Extra script hosts (`script-src`), space separated | (empty) |
+| `CSP_REPORT_URI` | Optional URL receiving violation reports (`report-uri`) | (empty) |
+
+What the policy allows and why:
+
+- Scripts: the app itself, plus the hosts players and editors load code from at runtime: `www.youtube.com` (YouTube player API), `unpkg.com` (PeerTube embed API), `cdn.jsdelivr.net` (Monaco editor, hls.js, flv.js) and `cdnjs.cloudflare.com` (dash.js). No `'unsafe-eval'` (not needed). The dev server also allows inline scripts (React Refresh preamble) and websockets (hot reload).
+- Images, media, `fetch` and iframes: any `https:` host, because IIIF manifests, images and videos come from any server, and PeerTube videos and IIIF login windows are iframes on any host. `http:` is added when one of the instance's own URLs is plain `http` (local setups).
+- Styles: `'unsafe-inline'` (MUI/emotion and Mirador inject styles); styles and fonts from `cdn.jsdelivr.net` (Monaco).
+- Workers from `'self'`, `blob:` and `data:` (Monaco); `object-src 'none'`; `base-uri 'self'`.
+
+To switch to `enforce`: run in `report-only` first, use the app (projects, Mirador with external manifests, video, annotation editor, media and manifest editors, assistant) and check the browser console for `Content-Security-Policy` reports. Add what your instance needs with `CSP_EXTRA_SOURCES` / `CSP_SCRIPT_SRC_EXTRA`, then set `CSP_MODE=enforce` and restart the frontend container.
+
+---
+
 ### Custom Assets
 
 Place custom UI assets in the `customAssets/` folder (frontend). Typical files:
