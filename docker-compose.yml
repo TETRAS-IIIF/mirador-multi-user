@@ -76,7 +76,10 @@ services:
   backend:
     build: ./backend
     volumes:
-      - ./$HTTP_FOLDER:/upload
+      # Upload folder: the backend reads and writes /app/upload (UPLOAD_FOLDER
+      # in backend/src/utils/constants.ts), Caddy serves the same host folder
+      # from /srv. Any other service reading uploads mounts ${HTTP_FOLDER}.
+      - ${HTTP_FOLDER}:/app/upload
       - ./logs:/logs
     environment:
       ADMIN_MAIL: ${ADMIN_MAIL}
@@ -173,7 +176,7 @@ services:
     environment:
       - CORS_ALLOWED_HOSTS
     volumes:
-      - $HTTP_FOLDER:/srv
+      - ${HTTP_FOLDER}:/srv
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - ./caddy/public:/srv/public
     networks:
