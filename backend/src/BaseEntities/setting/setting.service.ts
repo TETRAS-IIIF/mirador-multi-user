@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   OnModuleInit,
   StreamableFile,
+  HttpException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -12,6 +13,8 @@ import { Setting } from './Entities/setting.entity';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import {
   parseHumanSizeToMB,
+  publicMutableSettingKeys,
+  publicUnMutableSettingKeys,
   requiredSettings,
   SettingKeys,
   unMutableSettings,
@@ -44,6 +47,9 @@ export class SettingsService implements OnModuleInit {
       await this.syncSettingsWithEnv(requiredSettings);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while initializing the settings',
         error,
@@ -107,8 +113,32 @@ export class SettingsService implements OnModuleInit {
       };
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while getting settings}`,
+        error,
+      );
+    }
+  }
+
+  /** What anyone may read, signed in or not: see `publicMutableSettingKeys`. */
+  async getPublic() {
+    try {
+      const settings = await this.settingsRepository.find();
+      return {
+        mutableSettings: settings.filter(({ key }) =>
+          publicMutableSettingKeys.includes(key),
+        ),
+        unMutableSettings: [...unMutableSettings].filter(([key]) =>
+          publicUnMutableSettingKeys.includes(key),
+        ),
+      };
+    } catch (error) {
+      this.logger.error(error.message, error.stack);
+      throw new InternalServerErrorException(
+        'An error occurred while getting public settings',
         error,
       );
     }
@@ -125,6 +155,9 @@ export class SettingsService implements OnModuleInit {
       return await this.settingsRepository.save(setting);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while trying to set: ${key}, ${value}`,
         error,
@@ -137,6 +170,9 @@ export class SettingsService implements OnModuleInit {
       await this.settingsRepository.delete({ key });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while deleting settings: ${key}`,
         error,
@@ -150,6 +186,9 @@ export class SettingsService implements OnModuleInit {
       return user._isAdmin;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while checking admin rights of user with id: ${userId}`,
         error,
@@ -165,6 +204,9 @@ export class SettingsService implements OnModuleInit {
       return dbSetting?.value ?? unMutableSettings.get(key) ?? null;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding setting with key: ${key}`,
         error,
@@ -183,6 +225,9 @@ export class SettingsService implements OnModuleInit {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while getting app logs`,
         error,
