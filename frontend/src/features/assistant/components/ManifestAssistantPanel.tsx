@@ -37,8 +37,10 @@ import { ConfirmCard } from './ConfirmCard.tsx';
 import type { ManifestDiff } from '../manifestProposal.ts';
 import { type Mention, requestMentions } from '../mentions.ts';
 import { useMentions } from '../useMentions.ts';
+import type { MediaLike } from '../mentionCandidates.ts';
 import { AssistantComposer } from './AssistantComposer.tsx';
 import { MessageWithMentions } from './MessageWithMentions.tsx';
+import { MentionLookupProvider } from './MentionChip.tsx';
 
 /** Conversations of the Manifests page are kept under this project id. */
 export const MANIFESTS_PAGE_ID = 0;
@@ -78,8 +80,8 @@ interface ManifestAssistantPanelProps {
   /** The signed-in user: their projects and metadata formats can be mentioned. */
   userId?: number;
   /** The user's media and MMU manifests: they can be mentioned with @. */
-  medias?: { id: number; title: string; mediaTypes?: string }[];
-  manifests?: { id: number; title: string }[];
+  medias?: MediaLike[];
+  manifests?: { id: number; title: string; thumbnailUrl?: string }[];
 }
 
 /** The assistant on the Manifests page: no project, no viewer. */
@@ -390,101 +392,103 @@ export function ManifestAssistantPanel({
             )}
           </Typography>
         )}
-        <Stack spacing={1}>
-          {items.map((item, index) => {
-            switch (item.kind) {
-              case 'user':
-                return (
-                  <Box
-                    key={index}
-                    sx={{
-                      alignSelf: 'flex-end',
-                      bgcolor: 'action.selected',
-                      borderRadius: 2,
-                      px: 1.5,
-                      py: 1,
-                      maxWidth: '85%',
-                    }}
-                  >
-                    <MessageWithMentions text={item.text} />
-                  </Box>
-                );
-              case 'assistant':
-                return <AssistantMarkdown key={index} text={item.text} />;
-              case 'run':
-                return null;
-              case 'feedback':
-                return <AnswerFeedback key={index} runId={item.runId} />;
-              case 'step':
-                return (
-                  <Typography
-                    key={index}
-                    variant="caption"
-                    color={item.status === 'error' ? 'error' : 'text.secondary'}
-                  >
-                    {item.status === 'running'
-                      ? '… '
-                      : item.status === 'error'
-                        ? '✗ '
-                        : '✓ '}
-                    {item.label}
-                  </Typography>
-                );
-              case 'manifest':
-                return (
-                  <ManifestProposalCard
-                    key={index}
-                    diff={item.diff}
-                    applied={item.applied}
-                    action={{
-                      label: t(
-                        page === 'manifest-edit'
-                          ? 'assistant.showInForm'
-                          : 'assistant.fillForm',
-                      ),
-                      onClick: () => apply(index, item.diff),
-                    }}
-                  />
-                );
-              case 'confirm':
-                return (
-                  <ConfirmCard
-                    key={index}
-                    message={item.message}
-                    costUsd={item.costUsd}
-                    changes={item.changes}
-                    answer={item.answer}
-                    onAnswer={(approved) => {
-                      if (runId)
-                        answerConfirm(runId, item.callId, approved).catch(
-                          console.error,
-                        );
-                      setItems((prev) =>
-                        prev.map((i, j) =>
-                          j === index ? { ...item, answer: approved } : i,
+        <MentionLookupProvider lookup={mentions.lookup}>
+          <Stack spacing={1}>
+            {items.map((item, index) => {
+              switch (item.kind) {
+                case 'user':
+                  return (
+                    <Box
+                      key={index}
+                      sx={{
+                        alignSelf: 'flex-end',
+                        bgcolor: 'action.selected',
+                        borderRadius: 2,
+                        px: 1.5,
+                        py: 1,
+                        maxWidth: '85%',
+                      }}
+                    >
+                      <MessageWithMentions text={item.text} />
+                    </Box>
+                  );
+                case 'assistant':
+                  return <AssistantMarkdown key={index} text={item.text} />;
+                case 'run':
+                  return null;
+                case 'feedback':
+                  return <AnswerFeedback key={index} runId={item.runId} />;
+                case 'step':
+                  return (
+                    <Typography
+                      key={index}
+                      variant="caption"
+                      color={item.status === 'error' ? 'error' : 'text.secondary'}
+                    >
+                      {item.status === 'running'
+                        ? '… '
+                        : item.status === 'error'
+                          ? '✗ '
+                          : '✓ '}
+                      {item.label}
+                    </Typography>
+                  );
+                case 'manifest':
+                  return (
+                    <ManifestProposalCard
+                      key={index}
+                      diff={item.diff}
+                      applied={item.applied}
+                      action={{
+                        label: t(
+                          page === 'manifest-edit'
+                            ? 'assistant.showInForm'
+                            : 'assistant.fillForm',
                         ),
-                      );
-                    }}
-                  />
-                );
-              case 'saved':
-                return (
-                  <Alert key={index} severity="success">
-                    {t('assistant.savedInMmu', { count: item.changes.length })}
-                  </Alert>
-                );
-              case 'error':
-                return (
-                  <Alert key={index} severity="error">
-                    {item.message}
-                  </Alert>
-                );
-              default:
-                return null;
-            }
-          })}
-          {running && <CircularProgress size={18} />}
-        </Stack>
+                        onClick: () => apply(index, item.diff),
+                      }}
+                    />
+                  );
+                case 'confirm':
+                  return (
+                    <ConfirmCard
+                      key={index}
+                      message={item.message}
+                      costUsd={item.costUsd}
+                      changes={item.changes}
+                      answer={item.answer}
+                      onAnswer={(approved) => {
+                        if (runId)
+                          answerConfirm(runId, item.callId, approved).catch(
+                            console.error,
+                          );
+                        setItems((prev) =>
+                          prev.map((i, j) =>
+                            j === index ? { ...item, answer: approved } : i,
+                          ),
+                        );
+                      }}
+                    />
+                  );
+                case 'saved':
+                  return (
+                    <Alert key={index} severity="success">
+                      {t('assistant.savedInMmu', { count: item.changes.length })}
+                    </Alert>
+                  );
+                case 'error':
+                  return (
+                    <Alert key={index} severity="error">
+                      {item.message}
+                    </Alert>
+                  );
+                default:
+                  return null;
+              }
+            })}
+            {running && <CircularProgress size={18} />}
+          </Stack>
+        </MentionLookupProvider>
       </Box>
       {suggestions.length > 0 && !running && (
         <Stack

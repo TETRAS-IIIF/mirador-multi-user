@@ -15,11 +15,11 @@ import {
 import SendIcon from '@mui/icons-material/Send';
 import StopIcon from '@mui/icons-material/Stop';
 import CropFreeIcon from '@mui/icons-material/CropFree';
-import CancelIcon from '@mui/icons-material/Cancel';
 import { useTranslation } from 'react-i18next';
 import type { RegionSelection } from '../useRegionSelection.ts';
 import type { MentionsState } from '../useMentions.ts';
 import { MentionIcon } from './MentionIcon.tsx';
+import { MentionChip } from './MentionChip.tsx';
 
 interface AssistantComposerProps {
   input: string;
@@ -155,21 +155,13 @@ export function AssistantComposer({
           data-testid="assistant-mentions"
         >
           {picked.map((mention) => (
-            <Chip
+            <MentionChip
               key={`${mention.kind}:${mention.id}`}
-              size="small"
-              variant="outlined"
-              icon={<MentionIcon kind={mention.kind} />}
-              label={mention.label}
-              title={t(`assistant.mentionKind.${mention.kind}`)}
+              mention={mention}
               onDelete={() => onInputChange(mentions.remove(mention, input))}
-              deleteIcon={
-                <CancelIcon
-                  aria-label={t('assistant.removeMention', {
-                    label: mention.label,
-                  })}
-                />
-              }
+              deleteLabel={t('assistant.removeMention', {
+                label: mention.label,
+              })}
             />
           ))}
         </Stack>

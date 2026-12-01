@@ -7,6 +7,8 @@ import {
   within,
 } from '@testing-library/react';
 
+vi.stubEnv('VITE_CADDY_URL', 'http://files.test');
+
 vi.mock('mirador', () => ({
   addCompanionWindow: () => ({ type: 'ADD_CW' }),
   hoverAnnotation: () => ({ type: 'HOVER' }),
@@ -69,7 +71,27 @@ function fakeViewer() {
               id: MANIFEST,
               label: { none: ['Codex Xolotl'] },
               items: [
-                { id: CANVAS, label: { none: ['folio 12'] } },
+                {
+                  id: CANVAS,
+                  label: { none: ['folio 12'] },
+                  items: [
+                    {
+                      items: [
+                        {
+                          body: {
+                            id: 'https://iiif.example.org/f12/full/max/0/default.jpg',
+                            service: [
+                              {
+                                id: 'https://iiif.example.org/f12',
+                                type: 'ImageService3',
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
                 { id: CANVAS_2, label: { none: ['folio 13'] } },
                 { id: CANVAS_3, label: { none: ['folio 13 verso'] } },
               ],
@@ -96,6 +118,17 @@ function fakeViewer() {
   };
 }
 
+/** As the MMU API returns them: uploaded media carry their hash and path. */
+const MEDIAS = [
+  {
+    id: 5,
+    title: 'tl_01_vis',
+    mediaTypes: 'image',
+    hash: 'h5',
+    path: 'tl_01_vis.jpg',
+  },
+];
+
 const field = () =>
   screen.getByLabelText('assistant.placeholder') as HTMLTextAreaElement;
 
@@ -113,7 +146,7 @@ const renderPanel = (viewer = fakeViewer()) => {
       language="en"
       onClose={() => undefined}
       userId={3}
-      medias={[{ id: 5, title: 'tl_01_vis', mediaTypes: 'image' }]}
+      medias={MEDIAS}
     />,
   );
   return viewer;
@@ -250,5 +283,70 @@ describe('@ mentions in the assistant panel', () => {
       windowId: 'w1',
       id: ANNOTATION,
     });
+  });
+
+  it('shows thumbnails in chips, a preview on hover, and opens the media in a new tab', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.mocked(api.getHistory).mockResolvedValueOnce({
+      messages: [
+        {
+          role: 'user',
+          text: `See @[folio 12](canvas:${CANVAS}) and @[tl_01_vis](media:5)`,
+        },
+      ],
+    });
+    renderPanel();
+    // Past messages: the panel finds what each chip mentions.
+    const history = await screen.findAllByTestId('assistant-message-mention');
+    expect(
+      history.map((c) =>
+        within(c)
+          .queryByTestId('mention-thumbnail')
+          ?.querySelector('img')
+          ?.getAttribute('src'),
+      ),
+    ).toEqual([
+      'https://iiif.example.org/f12/full/!240,240/0/default.jpg',
+      'http://files.test/h5/thumbnail.webp',
+    ]);
+    fireEvent.click(history[0]);
+    expect(open).toHaveBeenCalledWith(
+      'https://iiif.example.org/f12/full/max/0/default.jpg',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    fireEvent.click(history[1]);
+    expect(open).toHaveBeenLastCalledWith(
+      'http://files.test/h5/tl_01_vis.jpg',
+      '_blank',
+      'noopener,noreferrer',
+    );
+
+    // A chip above the input: thumbnail, and a preview on hover.
+    type('@folio 12');
+    fireEvent.click(await screen.findByRole('option', { name: /folio 12/ }));
+    const chip = within(screen.getByTestId('assistant-mentions')).getByRole(
+      'button',
+      { name: 'assistant.mentionKind.canvas: folio 12' },
+    );
+    expect(within(chip).getByTestId('mention-thumbnail')).toBeInTheDocument();
+    fireEvent.mouseOver(chip);
+    const preview = await screen.findByTestId('mention-preview');
+    expect(preview).toHaveTextContent('folio 12');
+    expect(preview).toHaveTextContent(
+      'assistant.mentionKind.canvas · Codex Xolotl',
+    );
+    expect(preview).toHaveTextContent('assistant.mentionOpen');
+    expect(preview.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://iiif.example.org/f12/full/!240,240/0/default.jpg',
+    );
+    // Display fields are never sent.
+    fireEvent.click(screen.getByLabelText('assistant.send'));
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalled());
+    expect(vi.mocked(api.streamChat).mock.calls[0][0].mentions).toEqual([
+      { kind: 'canvas', id: CANVAS, manifestId: MANIFEST, label: 'folio 12' },
+    ]);
+    open.mockRestore();
   });
 });

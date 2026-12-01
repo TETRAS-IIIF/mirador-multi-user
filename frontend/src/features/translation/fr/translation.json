@@ -597,6 +597,7 @@
     "placeholder": "Demander à l'assistant",
     "placeholderMentions": "Demander à l'assistant (tapez @ pour mentionner un manifeste, une page, une annotation…)",
     "mentionPicker": "Éléments à mentionner",
+    "mentionOpen": "Cliquer pour ouvrir dans un nouvel onglet",
     "removeMention": "Retirer la mention {{label}}",
     "mentionKind": {
       "manifest": "Manifeste",

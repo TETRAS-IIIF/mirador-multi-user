@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 vi.mock('./api.ts', async () => {
   const actual = await vi.importActual<object>('./api.ts');
@@ -239,14 +245,22 @@ describe('ManifestAssistantPanel', () => {
         onProposal={vi.fn()}
         onClose={vi.fn()}
         userId={3}
-        manifests={[{ id: 7, title: 'Codex Xolotl' }]}
+        manifests={[
+          {
+            id: 7,
+            title: 'Codex Xolotl',
+            thumbnailUrl: 'https://e.org/codex.jpg',
+          },
+        ]}
         medias={[{ id: 5, title: 'tl_01_vis', mediaTypes: 'image' }]}
       />,
     );
-    // History shows mentions as chips.
+    // History shows mentions as chips, with the manifest's thumbnail.
+    const chip = await screen.findByTestId('assistant-message-mention');
+    expect(chip).toHaveTextContent('Codex');
     expect(
-      await screen.findByTestId('assistant-message-mention'),
-    ).toHaveTextContent('Codex');
+      within(chip).getByTestId('mention-thumbnail').querySelector('img'),
+    ).toHaveAttribute('src', 'https://e.org/codex.jpg');
     // No viewer: no region button.
     expect(screen.queryByLabelText('assistant.selectRegion')).toBeNull();
 
