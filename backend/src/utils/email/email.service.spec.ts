@@ -169,7 +169,7 @@ describe('EmailServerService (nodemailer JSON transport)', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].subject).toBe('[MMU Test] 🚨 Internal Server Error: /api/x');
     expect(sent[0].to[0].address).toBe('admin@example.org');
-    expect(sent[0].html).toContain('FILTERED_DATA');
+    expect(sent[0].html).toContain('[REDACTED]');
     expect(sent[0].html).not.toContain('secret');
     expect(sent[0].html).toContain('&lt;script&gt;');
     expect(sent[0].html).toContain('Error: &lt;b&gt;boom&lt;/b&gt;');

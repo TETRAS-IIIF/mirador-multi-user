@@ -6,7 +6,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
-  HttpException,
 } from '@nestjs/common';
 import { Impersonation } from './entities/impersonation.entity';
 import { InjectRepository } from '@nestjs/typeorm';

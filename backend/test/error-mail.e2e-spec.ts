@@ -8,7 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
-import { MailerService } from '@nestjs-modules/mailer';
+import { MailTransportService } from '../src/utils/email/mail-transport.service';
 import * as request from 'supertest';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
@@ -65,7 +65,7 @@ describe('error notification mails (e2e)', () => {
       providers: [
         AuthService,
         EmailServerService,
-        { provide: MailerService, useValue: mailer },
+        { provide: MailTransportService, useValue: mailer },
         { provide: UsersService, useValue: users },
         { provide: ImpersonationService, useValue: {} },
         { provide: LinkUserGroupService, useValue: {} },

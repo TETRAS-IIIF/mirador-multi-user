@@ -7,7 +7,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
-  HttpException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LinkUserGroup } from './entities/link-user-group.entity';
