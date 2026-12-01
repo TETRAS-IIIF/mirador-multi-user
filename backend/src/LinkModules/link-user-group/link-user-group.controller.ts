@@ -19,7 +19,7 @@ import { CreateLinkUserGroupDto } from './dto/create-link-user-group.dto';
 import { UpdateLinkUserGroupDto } from './dto/update-link-user-group.dto';
 import { AuthGuard } from '../../auth/auth.guard';
 import { CreateUserGroupDto } from '../../BaseEntities/user-group/dto/create-user-group.dto';
-import { CreateUserDto } from '../../BaseEntities/users/dto/create-user.dto';
+import { SignUpDto } from './dto/sign-up.dto';
 import { ActionType } from '../../enum/actions';
 import { User_UserGroupRights } from '../../enum/rights';
 import {
@@ -28,17 +28,34 @@ import {
 } from '../../utils/sharing-rights';
 import { assertGroupRight } from '../../utils/group-rights';
 import { User } from '../../BaseEntities/users/entities/user.entity';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiOperation,
+} from '@nestjs/swagger';
+import { JwtService } from '@nestjs/jwt';
+import { Request } from 'express';
+import { SettingsService } from '../../BaseEntities/setting/setting.service';
+import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { LinkGroupProject } from '../link-group-project/entities/link-group-project.entity';
 import { LinkUserGroup } from './entities/link-user-group.entity';
 import { UpdateUserGroupDto } from './dto/update-user-group.dto';
 import { Language } from '../../utils/email/utils';
 import { AuthThrottle } from '../../config/throttle';
+import {
+  NEUTRAL_EMAIL_ANSWER,
+  ResendConfirmationLinkDto,
+} from '../../auth/dto/email-request.dto';
 
 @ApiBearerAuth()
 @Controller('link-user-group')
 export class LinkUserGroupController {
-  constructor(private readonly linkUserGroupService: LinkUserGroupService) {}
+  constructor(
+    private readonly linkUserGroupService: LinkUserGroupService,
+    private readonly settingsService: SettingsService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   @ApiOperation({ summary: 'Return all user that are part of the group' })
   @ApiOkResponse({
@@ -97,17 +114,62 @@ export class LinkUserGroupController {
     return this.linkUserGroupService.getAccessForUserToGroup(userId, groupId);
   }
 
-  @ApiOperation({ summary: 'Create a user' })
+  @ApiOperation({
+    summary: 'Create a user: public sign-up, or an admin creating an account',
+  })
   @ApiOkResponse({
     description: 'The user creation route',
-    type: CreateUserDto,
+    type: SignUpDto,
     isArray: false,
   })
   @AuthThrottle()
+  @ApiForbiddenResponse({ description: 'Account creation is disabled' })
   @Post('/user')
   @HttpCode(201)
-  async createUser(@Body() createUserDto: CreateUserDto) {
-    return await this.linkUserGroupService.createUser(createUserDto);
+  async createUser(@Body() signUpDto: SignUpDto, @Req() request: Request) {
+    if (!(await this.isAdminRequest(request))) {
+      const [allowNewUser, classicAuthentication] = await Promise.all([
+        this.settingsService.get(SettingKeys.ALLOW_NEW_USER),
+        this.settingsService.get(SettingKeys.CLASSIC_AUTHENTICATION),
+      ]);
+      // Same rule as the sign-up link on the landing page.
+      if (allowNewUser !== 'true' || classicAuthentication !== 'true') {
+        throw new ForbiddenException('Account creation is disabled.');
+      }
+    }
+    // Only these fields are read from the body; the service sets the rest.
+    return await this.linkUserGroupService.createUser({
+      mail: signUpDto.mail,
+      name: signUpDto.name,
+      password: signUpDto.password,
+      preferredLanguage: Object.values(Language).includes(
+        signUpDto.preferredLanguage as Language,
+      )
+        ? (signUpDto.preferredLanguage as Language)
+        : Language.ENGLISH,
+    });
+  }
+
+  /**
+   * True when the request carries a valid token of a confirmed admin. The
+   * route stays public: a missing or invalid token just means "not admin".
+   */
+  private async isAdminRequest(request: Request): Promise<boolean> {
+    const [type, token] = request.headers.authorization?.split(' ') ?? [];
+    if (type !== 'Bearer' || !token) {
+      return false;
+    }
+    try {
+      const payload = await this.jwtService.verifyAsync(token, {
+        secret: process.env.JWT_SECRET,
+      });
+      if (!payload?.isEmailConfirmed || !payload.sub) {
+        return false;
+      }
+      return (await this.settingsService.isAdmin(payload.sub)) === true;
+    } catch {
+      return false;
+    }
   }
 
   @ApiOperation({ summary: 'Create a group' })
@@ -156,14 +218,33 @@ export class LinkUserGroupController {
     });
   }
 
-  @ApiOperation({ summary: 'Resend mail for confirmation to the user' })
+  @ApiOperation({
+    summary:
+      'Resend the confirmation mail. Same answer whether or not the account exists',
+  })
+  @AuthThrottle()
+  @Post('resend-confirmation-link')
+  @HttpCode(200)
+  resendConfirmationLink(@Body() body: ResendConfirmationLinkDto) {
+    this.linkUserGroupService.requestConfirmationLink(
+      body.email,
+      body.language,
+    );
+    return NEUTRAL_EMAIL_ANSWER;
+  }
+
+  @ApiOperation({
+    summary: 'Deprecated: use POST resend-confirmation-link',
+    deprecated: true,
+  })
   @AuthThrottle()
   @Get('resend-confirmation-link/:email/:language')
-  async resendConfirmationLink(
+  resendConfirmationLinkDeprecated(
     @Param('email') email: string,
     @Param('language') language: string,
   ) {
-    await this.linkUserGroupService.sendConfirmationLink(email, language);
+    this.linkUserGroupService.requestConfirmationLink(email, language);
+    return NEUTRAL_EMAIL_ANSWER;
   }
 
   @ApiOperation({

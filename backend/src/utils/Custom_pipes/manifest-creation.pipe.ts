@@ -21,8 +21,12 @@ import {
   isVideo,
   isYouTubeVideo,
   getYouTubeVideoID,
+  MediaFetchOptions,
 } from './utils';
 import { generateRandomFolderName } from '../hashGenerator';
+
+/** Host of the internal file server (Caddy) on the compose network. */
+const INTERNAL_FILE_SERVER_HOST = 'caddy';
 import { serializeToValidUrl } from '../serializeToValideUrl';
 
 /** One media of a canvas, as sent by the creation form. */
@@ -196,9 +200,15 @@ async function imageSize(
 /** Finds the type and size of a media from its URL. */
 async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
   const filePath = mmuFilePath(media.value);
-  // Type checks of MMU's own files go to the internal file server.
-  const url = filePath === null ? media.value : `http://caddy/${filePath}`;
-  if (await isVideo(url)) {
+  // Type checks of MMU's own files go to the internal file server, a
+  // constant host on the private network: only it skips the address check.
+  const url =
+    filePath === null
+      ? media.value
+      : `http://${INTERNAL_FILE_SERVER_HOST}/${filePath}`;
+  const fetchOptions: MediaFetchOptions =
+    filePath === null ? {} : { trustedHost: INTERNAL_FILE_SERVER_HOST };
+  if (await isVideo(url, fetchOptions)) {
     const { width, height } = media;
     const duration = Math.round(media.duration);
     const mediaFormat = media.value.split('.').pop();
@@ -242,7 +252,7 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
       },
     };
   }
-  if (await isPeerTubeVideo(url)) {
+  if (await isPeerTubeVideo(url, fetchOptions)) {
     const videoId = getPeerTubeVideoID(url);
     if (!videoId) {
       throw new BadRequestException('PeerTube video not found.');
@@ -268,7 +278,7 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
       },
     };
   }
-  if (await isImage(url)) {
+  if (await isImage(url, fetchOptions)) {
     const { width, height, contentType } = await imageSize(media, filePath);
     return {
       kind: 'image',
@@ -341,7 +351,7 @@ export class MediaInterceptor implements NestInterceptor {
         try {
           layers.push({ ...(await resolveMedia(media)), label: media.label });
         } catch (error) {
-          console.error('error details:', error);
+          console.error('error details:', error.detail ?? error);
           throw new BadRequestException(
             `Error fetching media: ${error.message}`,
           );

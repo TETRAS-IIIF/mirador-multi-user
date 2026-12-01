@@ -44,6 +44,7 @@ import {
 import { assertGroupRight } from '../../utils/group-rights';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
+import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
 
 @ApiBearerAuth()
 @Controller('link-media-group')
@@ -117,7 +118,7 @@ export class LinkMediaGroupController {
   )
   async uploadSingleFile(
     @UploadedFile() file,
-    @Body() CreateMediaDto,
+    @Body() uploadMediaDto: UploadMediaDto,
     @Req() req,
   ) {
     // We fetch MAX_UPLOAD_SIZE there to handle the potential updates of this value.
@@ -138,7 +139,7 @@ export class LinkMediaGroupController {
     try {
       userGroup = await this.targetGroupForNewMedia(
         req.user.sub,
-        CreateMediaDto.user_group,
+        uploadMediaDto.user_group,
       );
     } catch (error) {
       this.removeUploadFolder(req.generatedHash);
@@ -149,8 +150,8 @@ export class LinkMediaGroupController {
     const mediaToCreate = {
       idCreator: req.user.sub,
       title: file.originalname,
-      description: CreateMediaDto.description
-        ? CreateMediaDto.description
+      description: uploadMediaDto.description
+        ? uploadMediaDto.description
         : 'your media description',
       user_group: userGroup,
       path: `${file.filename}`,
@@ -181,7 +182,7 @@ export class LinkMediaGroupController {
   @Post('/media/link')
   @UseInterceptors(MediaLinkInterceptor)
   @HttpCode(201)
-  async linkMedia(@Body() createMediaDto, @Req() req) {
+  async linkMedia(@Body() createMediaDto: LinkMediaDto, @Req() req) {
     let userGroup: UserGroup;
     try {
       userGroup = await this.targetGroupForNewMedia(

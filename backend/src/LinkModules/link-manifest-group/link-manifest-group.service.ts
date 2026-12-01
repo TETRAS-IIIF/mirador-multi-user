@@ -32,6 +32,7 @@ import { manifestOrigin } from '../../enum/origins';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroupTypes } from '../../enum/user-group-types';
+import { safeFetch } from '../../utils/safe-fetch/safe-fetch';
 
 @Injectable()
 export class LinkManifestGroupService {
@@ -52,11 +53,11 @@ export class LinkManifestGroupService {
       if (url) {
         let manifestData: any;
         try {
-          const response = await fetch(url, { method: 'GET' });
+          const response = await safeFetch(url);
           if (!response.ok) {
-            throw new BadRequestException(`Received status ${response.status}`);
+            throw new Error(`Received status ${response.status}`);
           }
-          manifestData = await response.json();
+          manifestData = response.json();
           if (
             createManifestDto.origin === manifestOrigin.CREATE &&
             (!manifestData?.['@context'] ||
@@ -68,8 +69,14 @@ export class LinkManifestGroupService {
             );
           }
         } catch (error) {
+          if (error instanceof BadRequestException) throw error;
+          // Details stay in the logs: they may describe internal hosts.
+          this.logger.error(
+            `Manifest URL could not be fetched: ${error.detail ?? error.message}`,
+            error.stack,
+          );
           throw new BadRequestException(
-            `Invalid IIIF manifest URL: ${error.message}`,
+            'Invalid IIIF manifest URL: it could not be fetched or is not JSON.',
           );
         }
       }

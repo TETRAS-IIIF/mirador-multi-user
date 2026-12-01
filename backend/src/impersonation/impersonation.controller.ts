@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ImpersonationService } from './impersonation.service';
 import { AuthGuard } from '../auth/auth.guard';
+import { ForbidImpersonationGuard } from '../auth/forbid-impersonation.guard';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ImpersonateDto } from './dto/impersonateDto';
 import { AuthThrottle } from '../config/throttle';
@@ -22,7 +23,7 @@ export class ImpersonationController {
   @ApiOperation({
     summary: 'Admin initiates impersonation, returns OIDC logout URL',
   })
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, ForbidImpersonationGuard)
   @HttpCode(HttpStatus.OK)
   @Post('initiate')
   async initiate(

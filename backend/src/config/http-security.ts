@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import helmet, { HelmetOptions } from 'helmet';
+import { withCredentialedFrontend } from '../auth/cors';
 
 /**
  * HTTP-level hardening of the API: security headers, CORS, proxy trust and
@@ -88,5 +89,5 @@ export function applyHttpSecurity(
 ) {
   (app as NestExpressApplication).set('trust proxy', trustProxy(env));
   app.use(helmet(helmetOptions));
-  app.enableCors(corsOptions(env));
+  app.enableCors(withCredentialedFrontend(corsOptions(env), env));
 }

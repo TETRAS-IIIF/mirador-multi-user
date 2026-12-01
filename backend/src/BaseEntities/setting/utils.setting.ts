@@ -1,4 +1,5 @@
 import * as process from 'node:process';
+import { passwordMinLength } from '../../auth/password-policy';
 
 export const requiredSettings = {
   ALLOW_NEW_USER: process.env.ALLOW_CREATE_USER
@@ -26,6 +27,8 @@ export const unMutableSettings = new Map<string, string | undefined>([
   ],
   ['BACKEND_LOG_LVL', process.env.LOG_LEVEL],
   ['INSTANCE_NAME', process.env.INSTANCE_NAME],
+  // Read by the sign-up, profile and reset-password forms.
+  ['PASSWORD_MIN_LENGTH', String(passwordMinLength())],
 ]);
 
 /**
@@ -55,6 +58,7 @@ export enum SettingKeys {
   INSTANCE_NAME = 'INSTANCE_NAME',
   MAX_UPLOAD_SIZE = 'MAX_UPLOAD_SIZE',
   OPENID_CONNECTION = 'OPENID_CONNECTION',
+  PASSWORD_MIN_LENGTH = 'PASSWORD_MIN_LENGTH',
   SWAGGER_URL = 'SWAGGER_URL',
   TEST_FEATURES = 'TEST_FEATURES',
   DISABLE_PROJECT_LOCK = 'DISABLE_PROJECT_LOCK',
