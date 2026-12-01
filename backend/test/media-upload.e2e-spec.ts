@@ -14,6 +14,20 @@ import { LinkManifestGroupService } from '../src/LinkModules/link-manifest-group
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { TokenVersionService } from '../src/token-version/token-version.service';
+import { UPLOAD_FOLDER } from '../src/utils/constants';
+
+// UPLOAD_FOLDER is absolute, fixed when the module loads: point it at a
+// temporary folder before the app is built (the test works in its parent).
+jest.mock('../src/utils/constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-e2e-uploads-'));
+  return {
+    ...jest.requireActual('../src/utils/constants'),
+    UPLOAD_FOLDER: path.join(dir, 'upload'),
+  };
+});
 
 // jsdom's ESM dependencies don't load under Jest: replace the HTML
 // post-treatment (unchanged, not under test here) by a marker, to check the
@@ -61,7 +75,7 @@ describe('media upload (e2e)', () => {
 
   beforeAll(async () => {
     previousCwd = process.cwd();
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-upload-e2e-'));
+    workDir = path.dirname(UPLOAD_FOLDER);
     // UPLOAD_FOLDER is relative to the working directory.
     process.chdir(workDir);
     process.env.JWT_SECRET = SECRET;

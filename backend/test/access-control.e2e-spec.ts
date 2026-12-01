@@ -56,6 +56,20 @@ import { UserGroupTypes } from '../src/enum/user-group-types';
 import { mediaOrigin, manifestOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
 import { TokenVersionService } from '../src/token-version/token-version.service';
+import { UPLOAD_FOLDER } from '../src/utils/constants';
+
+// UPLOAD_FOLDER is absolute, fixed when the module loads: point it at a
+// temporary folder before the app is built (the test works in its parent).
+jest.mock('../src/utils/constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-e2e-uploads-'));
+  return {
+    ...jest.requireActual('../src/utils/constants'),
+    UPLOAD_FOLDER: path.join(dir, 'upload'),
+  };
+});
 
 /**
  * Access control on reads, on identities taken from the body and on rights
@@ -93,7 +107,7 @@ describeDb('access control (e2e, real DB)', () => {
   beforeAll(async () => {
     // Uploads land in ./upload: keep them out of the repository.
     cwd = process.cwd();
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-e2e-access-'));
+    workDir = path.dirname(UPLOAD_FOLDER);
     process.chdir(workDir);
 
     process.env.JWT_SECRET = SECRET;
