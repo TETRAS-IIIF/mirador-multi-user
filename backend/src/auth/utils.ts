@@ -16,6 +16,25 @@ export type OpenIDUser = {
   access_token?: string;
   refresh_token?: string;
 };
+export const DEFAULT_JWT_EXPIRES_IN = '24h';
+const JWT_EXPIRES_IN_PATTERN = /^[1-9]\d*(ms|s|m|h|d|w|y)?$/;
+
+/**
+ * Lifetime of login tokens, from JWT_EXPIRES_IN: a number of seconds
+ * (`3600`) or a number with a unit (`ms`, `s`, `m`, `h`, `d`, `w`, `y`, e.g.
+ * `8h`). Empty or invalid: 24h.
+ */
+export function jwtExpiresIn(
+  value = process.env.JWT_EXPIRES_IN,
+): number | `${number}${'ms' | 's' | 'm' | 'h' | 'd' | 'w' | 'y'}` {
+  const raw = (value ?? '').trim();
+  if (!JWT_EXPIRES_IN_PATTERN.test(raw)) {
+    return DEFAULT_JWT_EXPIRES_IN;
+  }
+  // jsonwebtoken reads a bare numeric string as milliseconds: pass a number.
+  return /^\d+$/.test(raw) ? Number(raw) : (raw as `${number}h`);
+}
+
 /** Path of the frontend page that receives the OIDC authorization code. */
 export const OIDC_CALLBACK_PATH = '/auth/openId-callback';
 

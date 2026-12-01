@@ -44,6 +44,7 @@ import { AuthService } from '../src/auth/auth.service';
 import { MediaInterceptor } from '../src/utils/Custom_pipes/manifest-creation.pipe';
 import { MediaLinkInterceptor } from '../src/utils/Custom_pipes/media-link.pipe';
 import { GroupProjectRights } from '../src/enum/rights';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * The global ValidationPipe (whitelist) against the real controllers and
@@ -116,6 +117,8 @@ describe('global validation whitelist (e2e)', () => {
   const users = {
     updateUser: jest.fn(async () => ({})),
     updateProfile: jest.fn(async () => ({})),
+    // Same token version as the caller's token: no new token issued.
+    findOne: jest.fn(async () => ({ id: USER, tokenVersion: 0 })),
   };
   const auth = { signIn: jest.fn(async () => ({})) };
 
@@ -182,6 +185,15 @@ describe('global validation whitelist (e2e)', () => {
         AuthController,
       ],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         { provide: LinkGroupProjectService, useValue: projects },
         { provide: LinkUserGroupService, useValue: groups },
         { provide: LinkManifestGroupService, useValue: manifests },

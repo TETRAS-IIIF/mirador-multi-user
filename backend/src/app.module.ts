@@ -32,6 +32,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { throttlerOptions } from './config/throttle';
 import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
+import { TokenVersionModule } from './token-version/token-version.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { SubscriptionCheckModule } from './subscription-check/subscription-check
     SettingsModule,
     DatabaseModule,
     SubscriptionCheckModule,
+    TokenVersionModule,
   ],
   controllers: [AppController],
   providers: [

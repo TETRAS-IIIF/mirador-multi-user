@@ -1,12 +1,15 @@
-# Base image
-FROM node:26-alpine
+# Base image pinned to an exact version: rebuilds get the same Node and
+# Alpine. Bump it on purpose (Dependabot opens the PRs).
+FROM node:26.13.1-alpine3.24 AS base
 WORKDIR /app
 
-# Install dependencies
+# Dependencies, then the sources and the build settings shared by the dev
+# image and the production build.
+FROM base AS source
 COPY package*.json ./
 RUN npm ci
 
-# Define build arguments
+# VITE_* values are baked into the bundle at build time.
 ARG VITE_CADDY_URL
 ARG VITE_BACKEND_URL
 ARG VITE_INSTANCE_SHORT_NAME
@@ -18,7 +21,6 @@ ARG VITE_OIDC_REDIRECT_URI
 ARG VITE_EXTERNAL_DASHBOARD_URL
 ARG VITE_ACCOUNT_MANAGEMENT_URL
 ARG VITE_ASSISTANT_URL
-# Set the environment variables for future steps
 ENV VITE_BACKEND_URL=$VITE_BACKEND_URL
 ENV VITE_CADDY_URL=$VITE_CADDY_URL
 ENV VITE_INSTANCE_SHORT_NAME=$VITE_INSTANCE_SHORT_NAME
@@ -31,16 +33,30 @@ ENV VITE_EXTERNAL_DASHBOARD_URL=$VITE_EXTERNAL_DASHBOARD_URL
 ENV VITE_ACCOUNT_MANAGEMENT_URL=$VITE_ACCOUNT_MANAGEMENT_URL
 ENV VITE_ASSISTANT_URL=$VITE_ASSISTANT_URL
 
-# Copy application code (excluding what's defined in .dockerignore)
+# Application code (excluding what's defined in .dockerignore)
 COPY . .
 
-# Install serve to render index.html in ENV=PROD
-RUN npm install --global serve
+# Development image, selected by dev.yml (`target: dev`): ENV is unset, so
+# entrypoint.sh starts the Vite dev server on the mounted sources.
+FROM source AS dev
+EXPOSE 4000
+ENTRYPOINT ["sh", "/app/entrypoint.sh"]
 
-# Build the application
+FROM source AS build
 RUN npm run build
 
+# Production image (default target): the built bundle served by `serve`
+# (pinned), no sources, no node_modules, run as the `node` user.
+FROM base AS production
+ENV ENV=PROD \
+    NODE_ENV=production \
+    NO_UPDATE_CHECK=1
+RUN npm install --global serve@14.2.8 && npm cache clean --force
+COPY --from=build /app/dist ./dist
+# csp.mjs* also picks up the CSP config generator when it exists.
+COPY entrypoint.sh csp.mjs* ./
+# /app stays writable by `node` for files generated at startup.
+RUN chown node:node /app
+USER node
 EXPOSE 4000
-
-# Command to run the application
-ENTRYPOINT ["sh","/app/entrypoint.sh"]
+ENTRYPOINT ["sh", "/app/entrypoint.sh"]

@@ -19,6 +19,7 @@ import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-us
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { InternalServerErrorFilter } from '../src/utils/ErrorFilters/InternalServerErrorExceptionFilter';
 import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Error notification mails over HTTP, without a database: the auth routes,
@@ -65,6 +66,15 @@ describe('error notification mails (e2e)', () => {
       imports: [JwtModule.register({})],
       controllers: [AuthController, BoomController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         AuthService,
         SubscriptionCheckService,
         EmailServerService,

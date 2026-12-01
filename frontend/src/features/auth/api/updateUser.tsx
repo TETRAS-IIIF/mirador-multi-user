@@ -22,7 +22,13 @@ export const updateUser = async (
       (error as any).status = response.status;
       throw error;
     }
-    return await response.json();
+    const data = await response.json();
+    // A password or email change revokes every token: the backend sends a
+    // new one for this session.
+    if (data?.access_token) {
+      storage.setToken(data.access_token);
+    }
+    return data;
   } catch (error) {
     console.error(error);
     throw error;

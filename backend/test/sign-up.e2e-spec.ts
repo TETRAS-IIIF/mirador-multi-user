@@ -17,6 +17,7 @@ import { EmailServerService } from '../src/utils/email/email.service';
 import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata-format-group/link-metadata-format-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Public sign-up (`POST /link-user-group/user`) against a real MariaDB:
@@ -95,6 +96,15 @@ describeDb('sign-up (e2e, real DB)', () => {
       ],
       controllers: [LinkUserGroupController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkUserGroupService,
         UsersService,
         UserGroupService,

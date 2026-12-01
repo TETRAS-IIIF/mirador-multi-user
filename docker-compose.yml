@@ -1,11 +1,13 @@
 services:
 
   db:
-    # Major version pinned: a new server gets the same MariaDB as the others.
+    # Exact version pinned: a new server gets the same MariaDB as the others.
     # Never lower it: MariaDB cannot open data written by a newer version.
-    image: mariadb:13
+    image: mariadb:13.1.2
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_PASS}
+      # Only read when the data folder is first created. Falls back to DB_PASS
+      # for instances created before DB_ROOT_PASSWORD existed (see ENVIRONMENT.md).
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-${DB_PASS}}
       MARIADB_DATABASE: ${DB_DATABASE}
       MARIADB_USER: ${DB_USER}
       MARIADB_PASSWORD: ${DB_PASS}
@@ -101,6 +103,8 @@ services:
       INSTANCE_SHORT_NAME: ${INSTANCE_SHORT_NAME}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EMAIL_VERIFICATION_TOKEN_SECRET: ${JWT_EMAIL_VERIFICATION_TOKEN_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      TOKEN_VERSION_CACHE_SECONDS: ${TOKEN_VERSION_CACHE_SECONDS:-30}
       LOG_FOLDER: ${LOG_FOLDER}
       LOG_LEVEL: ${LOG_LEVEL}
       MAX_API_PAYLOAD_SIZE: ${MAX_API_PAYLOAD_SIZE}
@@ -159,7 +163,7 @@ services:
 
   caddy:
     hostname: files
-    image: caddy:2
+    image: caddy:2.11.9
     restart: ${RESTART}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/favicon.ico"]

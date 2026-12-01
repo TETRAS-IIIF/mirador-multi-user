@@ -10,7 +10,7 @@ We provide suitable dev config in `.env.dev.sample` and production config in `.e
 
 - Copy one of the sample files (`.env.dev.sample` or `.env.prod.sample`) to `.env` and edit values.
 - Ensure secrets (JWT, DB password, OIDC client secret, SMTP password) are set in `.env` and never committed.
-- For production, make sure `JWT_SECRET`, `JWT_EMAIL_VERIFICATION_TOKEN_SECRET`, and `DB_PASS` are set and strong. `just new-instance` generates them; `just check-env` checks them.
+- For production, make sure `JWT_SECRET`, `JWT_EMAIL_VERIFICATION_TOKEN_SECRET`, `DB_PASS` and `DB_ROOT_PASSWORD` are set and strong. `just new-instance` generates them; `just check-env` checks them.
 - At startup the backend refuses to start without `DB_HOST`, `DB_USER`, `DB_PASS`, `DB_DATABASE` or `JWT_SECRET`, and warns about missing settings that would break a feature later (e-mail, OpenID Connect).
 
 ---
@@ -26,6 +26,15 @@ These variables control how the project is launched and what ports are used in l
 | `PORT` | Frontend port (only used without Traefik) | `4000` |
 | `BACKEND_PORT` | Backend port (only used without Traefik) | `3000` |
 | `CADDY_PORT` | Local Caddy port (only used without Traefik) | `9000` |
+
+Published ports per compose file:
+
+| File | Publishes |
+|---|---|
+| `port.yml` | frontend `PORT`, backend `BACKEND_PORT`, Caddy `CADDY_PORT` on all interfaces; MariaDB `DB_EXPOSE_PORT` on `127.0.0.1` only |
+| `dev.yml` | Node inspector `9229` on `127.0.0.1` only (dev only: production runs `nest start` without `--inspect`) |
+| `expose-maria-db.yml` | MariaDB `DB_EXPOSE_PORT` on `127.0.0.1` only (with `traefik.yml`, which publishes nothing) |
+| `traefik.yml` | nothing: Traefik routes to the containers |
 
 ---
 
@@ -72,6 +81,23 @@ Security / auth-related variables (secrets) — do NOT commit these:
 | `JWT_SECRET` | Secret used to sign authentication tokens | REQUIRED for production; set a strong secret in `.env` (masked in docs) |
 | `JWT_EMAIL_VERIFICATION_TOKEN_SECRET` | Secret used to sign email verification tokens | REQUIRED for production |
 | `SESSION_SECRET` | Session secret (used for OIDC/session security) | Set when using sessions / OIDC |
+
+### Login tokens
+
+Login tokens (JWT) are sent by the frontend as `Authorization: Bearer`, and by the assistant backend (mmu-agents-backend) with the user's token for the length of a conversation. Read by the backend at runtime: restart the backend after changing them, no frontend rebuild.
+
+| Key | Description | Default |
+|---|---:|---|
+| `JWT_EXPIRES_IN` | Lifetime of login tokens: a number of seconds (`3600`) or a number with a unit `s`, `m`, `h`, `d`, `w` (`8h`, `7d`). Empty or invalid: `24h` (the backend warns at startup) | `24h` |
+| `TOKEN_VERSION_CACHE_SECONDS` | How long each backend process reuses the result of the revocation check below before reading the user again. `0`: read on every request | `30` |
+
+How revocation works:
+
+- Every user has a `tokenVersion` (database column, `0` at first). Tokens carry it in the `tv` claim; tokens without it (issued before this feature) count as version `0`, so upgrading logs nobody out.
+- A password change (profile page or reset link), an email change and the "Log out of all devices" button of the profile page (`POST /auth/logout-all`) raise the version: every token issued before stops working, copied API tokens included. After a password or email change from the profile page, the browser that made the change receives a new token and stays logged in.
+- Each authenticated request checks the token's version, and that the user still exists and has a confirmed email. Revocations made by the same backend process apply at once; with several backend processes, within `TOKEN_VERSION_CACHE_SECONDS`.
+- The admin flag cannot be changed through the API (it is set in the database). After changing it by hand, raise the user's version too: `UPDATE user SET _isAdmin = …, tokenVersion = tokenVersion + 1 WHERE id = …`.
+- Recommendation: since revocation now covers the cases above, `JWT_EXPIRES_IN` can stay at `24h`. A shorter lifetime (e.g. `8h`) narrows the window for a stolen token, but logs users out sooner and ends long assistant runs that started with an older token; there is no refresh token yet.
 
 ---
 
@@ -212,10 +238,25 @@ How it works:
 |---|---:|---|
 | `DB_USER` | Database username | `mirador` |
 | `DB_PASS` | Database password | REQUIRED (set in `.env`; do NOT commit) |
+| `DB_ROOT_PASSWORD` | MariaDB `root` password, set only when the database is first created. Keep it different from `DB_PASS`: the app and `just mysql` / `mysql_dump` / `mysql_restore` use `DB_USER`, never root | Empty: falls back to `DB_PASS` (old behaviour, `just check-env` warns). See [Root password](#mariadb-root-password) |
 | `DB_DATABASE` | Database name | `multiUsers` |
 | `DB_HOST` | Hostname of the database container | `db` |
-| `DB_EXPOSE_PORT` | Exposed DB port (for DBeaver, etc.) | `3306` |
+| `DB_EXPOSE_PORT` | DB port published by `port.yml` or `expose-maria-db.yml`, on `127.0.0.1` only (DBeaver etc. on the same machine, or through an SSH tunnel) | `3306` |
 | `DB_MIGRATIONS_RUN` | Apply pending migrations when the backend starts | `true` |
+
+#### MariaDB root password
+
+MariaDB reads `MARIADB_ROOT_PASSWORD` (from `DB_ROOT_PASSWORD`, or `DB_PASS` when it is empty) only when `mariaDB/data` is empty, at the first start. On an existing instance, setting or changing `DB_ROOT_PASSWORD` in `.env` changes nothing in the database: the root password stays `DB_PASS` until you change it by hand. To give root its own password on an existing instance:
+
+1. Open a root shell in the database container, from the MMU folder: `just db_bash`, then `mariadb -uroot -p` and type the current root password (the value of `DB_PASS`).
+2. In that shell, set the new password for every root account (list them with `SELECT user, host FROM mysql.user WHERE user = 'root';`):
+   ```sql
+   ALTER USER 'root'@'%' IDENTIFIED BY 'new-root-password';
+   ALTER USER 'root'@'localhost' IDENTIFIED BY 'new-root-password';
+   ```
+3. Put the same value in `DB_ROOT_PASSWORD` in `.env`, then `just up -d db` so the container's environment matches.
+
+The application, `just mysql`, `just mysql_dump`, `just mysql_restore` and `backup.sh` use `DB_USER` / `DB_PASS` only: they keep working whatever the root password is.
 
 ---
 
@@ -255,6 +296,21 @@ What the policy allows and why:
 - Workers from `'self'`, `blob:` and `data:` (Monaco); `object-src 'none'`; `base-uri 'self'`.
 
 To switch to `enforce`: run in `report-only` first, use the app (projects, Mirador with external manifests, video, annotation editor, media and manifest editors, assistant) and check the browser console for `Content-Security-Policy` reports. Add what your instance needs with `CSP_EXTRA_SOURCES` / `CSP_SCRIPT_SRC_EXTRA`, then set `CSP_MODE=enforce` and restart the frontend container.
+
+---
+
+### Backups (`backup.sh`)
+
+Not read from `.env`: set them in the cron line or the shell that runs `backup.sh` / `just backup`. Details in [docs/BACKUP.md](docs/BACKUP.md).
+
+| Key | Description | Default / Example |
+|---|---:|---|
+| `BACKUP_DIR` | Where snapshots are written | `./backups` |
+| `BACKUP_KEEP_DAILY` | Number of daily snapshots kept | `7` |
+| `BACKUP_KEEP_WEEKLY` | Number of weekly snapshots kept | `4` |
+| `BACKUP_UPLOAD_DIR` | Upload folder to save | `HTTP_FOLDER`, else the caddy container's `/srv` mount |
+| `BACKUP_EXCLUDE` | Space-separated rsync patterns not saved (regenerable caches) | empty |
+| `BACKUP_REMOTE` | rsync/ssh target for an off-site copy, only used when set | empty, e.g. `backup@host:/srv/backups/mmu` |
 
 ---
 

@@ -270,6 +270,7 @@ describe('ImpersonationService', () => {
         isEmailConfirmed: true,
         termsValidatedAt: null,
         impersonatedBy: 1,
+        tv: 0,
       });
     });
 

@@ -8,13 +8,14 @@ import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationModule } from '../impersonation/impersonation.module';
 import { LinkUserGroupModule } from '../LinkModules/link-user-group/link-user-group.module';
 import { SettingsModule } from '../BaseEntities/setting/setting.module';
+import { jwtExpiresIn } from './utils';
 
 @Module({
   imports: [
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: '24h' },
+      signOptions: { expiresIn: jwtExpiresIn() },
     }),
     UsersModule,
     ImpersonationModule,
