@@ -27,6 +27,7 @@
     "typeorm:create-migration": "npm run typeorm -- migration:create ./src/migrations/$npm_config_name",
     "typeorm:check-migrations": "npm run typeorm -- -d ./src/config/dataSource.ts migration:generate ./src/migrations/check --dryrun --check",
     "typeorm:revert-migration": "npm run typeorm -- -d ./src/config/dataSource.ts migration:revert",
+    "manifests:add-image-services": "node dist/manifest-image-services/cli.js",
     "updateSwaggerDocumentation": "npx ts-node src/generate-metadata.ts"
   },
   "dependencies": {
