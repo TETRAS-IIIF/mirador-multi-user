@@ -29,6 +29,7 @@ import { LinkUserGroupService } from '../link-user-group/link-user-group.service
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
+import { THUMBNAIL_FILE_NAME } from '../../utils/upload-urls';
 import { inUploadFolder } from '../../utils/upload-folder';
 
 @Injectable()
@@ -219,7 +220,7 @@ export class LinkMediaGroupService {
       };
 
       const removeThumbnailAndMaybeDir = (hash: string) => {
-        const thumb = byHash(hash, 'thumbnail.webp');
+        const thumb = byHash(hash, THUMBNAIL_FILE_NAME);
         safeUnlink(thumb);
         removeDirIfEmpty(byHash(hash));
       };
@@ -227,7 +228,7 @@ export class LinkMediaGroupService {
       if (mediaToRemove.origin === mediaOrigin.UPLOAD) {
         const { hash, path } = mediaToRemove;
         const filePath = byHash(hash, path);
-        const thumbPath = byHash(hash, 'thumbnail.webp');
+        const thumbPath = byHash(hash, THUMBNAIL_FILE_NAME);
 
         safeUnlink(filePath);
         safeUnlink(thumbPath);

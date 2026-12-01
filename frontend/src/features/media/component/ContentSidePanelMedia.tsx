@@ -16,7 +16,6 @@ import { DrawerLinkMedia } from './DrawerLinkMedia.tsx';
 import { UserGroup } from '../../user-group/types/types.ts';
 import { VisuallyHiddenInput } from './VisuallyHiddenInput.tsx';
 import { User } from '../../auth/types/types.ts';
-import { caddyUrl } from '../../../utils/utils.ts';
 import { useItemsPerPage } from '../../../utils/customHooks/useItemsPerPage.ts';
 import { MEDIA_TYPES, MEDIA_TYPES_TABS } from '../../../utils/mmu_types.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
@@ -142,7 +141,6 @@ export const ContentSidePanelMedia = ({
           <MediaImageBox
             key={media.id}
             media={media}
-            caddyUrl={caddyUrl}
             handleCopyToClipBoard={handleCopyToClipBoard}
           />
         ))}

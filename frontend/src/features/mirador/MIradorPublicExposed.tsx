@@ -7,6 +7,7 @@ import './style/mirador.css';
 import { Grid } from '@mui/material';
 import Mirador from 'mirador';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
+import { fileServerPathUrl } from '../../utils/mediaUrls.ts';
 
 export const MiradorPublicExposed = () => {
   const viewerRef = useRef<HTMLDivElement | null>(null);
@@ -19,7 +20,7 @@ export const MiradorPublicExposed = () => {
       const miradorIndex = url.indexOf('/mirador/');
       if (miradorIndex !== -1) {
         const newPath = url.substring(miradorIndex + 8);
-        updatedUrl = `${import.meta.env.VITE_CADDY_URL}/${newPath}`;
+        updatedUrl = fileServerPathUrl(newPath);
       }
       try {
         const response = await fetch(updatedUrl, { method: 'GET' });

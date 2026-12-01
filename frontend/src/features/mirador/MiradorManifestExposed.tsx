@@ -6,6 +6,7 @@ import '@fontsource/roboto/700.css';
 import './style/mirador.css';
 import { Grid } from '@mui/material';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils';
+import { fileServerPathUrl } from '../../utils/mediaUrls.ts';
 
 export const MiradorManifestExposed = () => {
   const viewerRef = useRef<HTMLDivElement | null>(null);
@@ -45,7 +46,7 @@ export const MiradorManifestExposed = () => {
         loadMirador(urlSuffix);
       } else {
         // In this case it's a manifest hosted on MMU (created or uplaoded)
-        const manifestURL = `${import.meta.env.VITE_CADDY_URL}/${urlSuffix}`;
+        const manifestURL = fileServerPathUrl(urlSuffix);
         loadMirador(manifestURL);
       }
     }

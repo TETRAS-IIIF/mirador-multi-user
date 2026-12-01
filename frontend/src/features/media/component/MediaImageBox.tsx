@@ -8,29 +8,28 @@ import otherPlaceHolder from '../../../assets/other_placeholder.webp';
 import { GetMediaLinkForAnnotation } from './GetMediaLinkForAnnotation.tsx';
 import { CustomImageItem } from './CustomImageItem.tsx';
 import { MEDIA_TYPES } from '../../../utils/mmu_types.ts';
+import { mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
 
 
 interface ImageBoxProps {
   media: Media;
-  caddyUrl: string;
   handleCopyToClipBoard: (path: string) => void;
 }
 
 export const MediaImageBox = ({
   media,
-  caddyUrl,
   handleCopyToClipBoard,
 }: ImageBoxProps) => {
 
   const thumbnailUrl = (): string | undefined => {
     if (media.mediaTypes === MEDIA_TYPES.IMAGE) {
       return media.hash
-        ? `${caddyUrl}/${media.hash}/thumbnail.webp`
+        ? mediaThumbnailUrl(media)
         : placeholder;
     }
     if (media.mediaTypes === MEDIA_TYPES.VIDEO) {
       return media.hash
-        ? `${caddyUrl}/${media.hash}/thumbnail.webp`
+        ? mediaThumbnailUrl(media)
         : videoPlaceHolder;
     }
     if (media.mediaTypes === MEDIA_TYPES.OTHER) {

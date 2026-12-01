@@ -10,7 +10,8 @@ import * as fs from 'fs';
 import { createWriteStream } from 'fs';
 import { join } from 'path';
 import { generateRandomHash } from '../hashGenerator';
-import { THUMBNAIL_FILE_SUFFIX, UPLOAD_FOLDER } from '../constants';
+import { THUMBNAIL_FILE_SUFFIX } from '../constants';
+import { THUMBNAIL_FILE_NAME, uploadDir } from '../upload-urls';
 import { isImage } from '../checkTypes/isImage';
 import { mediaTypes } from '../../enum/mediaTypes';
 import { isHtmlFile, postTreatmentOfHtmlFile } from './htmlFileTreatment';
@@ -33,7 +34,7 @@ export class SharpPipeInterceptor implements NestInterceptor {
           .webp({ effort: 3 })
           .toBuffer()
           .then((buffer) => {
-            const processedFilePath = `${file.destination}/thumbnail.webp`;
+            const processedFilePath = `${file.destination}/${THUMBNAIL_FILE_NAME}`;
             return sharp(buffer).toFile(processedFilePath);
           })
           .then(() => next.handle());
@@ -52,7 +53,7 @@ export class SharpPipeInterceptor implements NestInterceptor {
         const fileBuffer = Buffer.from(matches[2], 'base64');
 
         const hash = generateRandomHash();
-        const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+        const uploadPath = uploadDir(hash);
 
         fs.mkdirSync(uploadPath, { recursive: true });
 

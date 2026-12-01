@@ -2,9 +2,9 @@ import { Button, styled, Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Media } from '../types/types.ts';
-import { caddyUrl } from '../../../utils/utils.ts';
 import { isHTMLMediaFile } from '../utils/utils.ts';
 import { DraggableResizablePopover } from './DraggableResizablePopover';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 
 const OverlayActions = styled(Box)({
   position: 'absolute',
@@ -37,7 +37,7 @@ export const GetMediaLinkForAnnotation = ({
   const [open, setOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
-  const baseLink = media.path ? `${caddyUrl}/${media.hash}/${media.path}` : `${media.url}`;
+  const baseLink = media.path ? hostedFileUrl(media) : `${media.url}`;
   const previewLink = isHTMLMediaFile(media) ? `${baseLink}?mode=panel` : baseLink;
 
   const handleOpen = (e: React.MouseEvent<HTMLElement>) => {

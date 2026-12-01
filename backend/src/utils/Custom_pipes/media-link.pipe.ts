@@ -28,6 +28,7 @@ import {
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { CustomLogger } from '../Logger/CustomLogger.service';
+import { THUMBNAIL_FILE_NAME } from '../upload-urls';
 
 @Injectable()
 export class MediaLinkInterceptor implements NestInterceptor {
@@ -36,7 +37,7 @@ export class MediaLinkInterceptor implements NestInterceptor {
   constructor(private readonly settingsService: SettingsService) {}
 
   async processImage(buffer: Buffer, uploadPath: string): Promise<void> {
-    const processedFilePath = join(uploadPath, `thumbnail.webp`);
+    const processedFilePath = join(uploadPath, THUMBNAIL_FILE_NAME);
     const sharpBuffer = await sharp(buffer)
       .resize(200, 200)
       .webp({ effort: 3 })
@@ -147,6 +148,6 @@ export class MediaLinkInterceptor implements NestInterceptor {
     await this.processImage(thumbnailBuffer, uploadPath);
 
     request.generatedHash = hash;
-    request.processedFilePath = join(uploadPath, 'thumbnail.webp');
+    request.processedFilePath = join(uploadPath, THUMBNAIL_FILE_NAME);
   }
 }

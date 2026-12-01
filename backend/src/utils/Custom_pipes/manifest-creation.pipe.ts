@@ -12,6 +12,11 @@ import { promises as fsp } from 'fs';
 import { resolve, sep } from 'path';
 import { UPLOAD_FOLDER } from '../constants';
 import {
+  fileServerBaseUrl,
+  internalFileUrl,
+  uploadedFileUrl,
+} from '../upload-urls';
+import {
   computeCanvasSize,
   fetchYouTubeMeta,
   getPeerTubeVideoDetails,
@@ -127,9 +132,9 @@ export function buildCanvas(
 export function mmuFilePath(value: string): string | null {
   const local = value.match(/^https?:\/\/localhost:\d+\/(.*)$/);
   if (local) return local[1];
-  const caddyUrl = (process.env.CADDY_URL ?? '').replace(/\/+$/, '');
-  if (caddyUrl && value.startsWith(`${caddyUrl}/`)) {
-    return value.slice(caddyUrl.length + 1);
+  const baseUrl = fileServerBaseUrl();
+  if (baseUrl && value.startsWith(`${baseUrl}/`)) {
+    return value.slice(baseUrl.length + 1);
   }
   return null;
 }
@@ -202,10 +207,7 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
   const filePath = mmuFilePath(media.value);
   // Type checks of MMU's own files go to the internal file server, a
   // constant host on the private network: only it skips the address check.
-  const url =
-    filePath === null
-      ? media.value
-      : `http://${INTERNAL_FILE_SERVER_HOST}/${filePath}`;
+  const url = filePath === null ? media.value : internalFileUrl(filePath);
   const fetchOptions: MediaFetchOptions =
     filePath === null ? {} : { trustedHost: INTERNAL_FILE_SERVER_HOST };
   if (await isVideo(url, fetchOptions)) {
@@ -318,7 +320,7 @@ export class MediaInterceptor implements NestInterceptor {
     // The folder is always a new random one: a hash sent by the client is
     // never used, so a creation cannot write into another manifest's folder.
     const hash = generateRandomFolderName();
-    const manifestBase = `${process.env.CADDY_URL}/${hash}/${label}.json`;
+    const manifestBase = uploadedFileUrl(hash, `${label}.json`);
     // Create the initial structure for the manifest
     let manifestToCreate = {
       '@context': 'https://iiif.io/api/presentation/3/context.json',

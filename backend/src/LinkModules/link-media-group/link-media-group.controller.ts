@@ -31,7 +31,7 @@ import { ActionType } from '../../enum/actions';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { LinkMediaGroup } from './entities/link-media-group.entity';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
-import { UPLOAD_FOLDER } from '../../utils/constants';
+import { uploadDir } from '../../utils/upload-urls';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
 import { MediaGroupRights, User_UserGroupRights } from '../../enum/rights';
 import { assertCanShare } from '../../utils/sharing-rights';
@@ -85,7 +85,7 @@ export class LinkMediaGroupController {
   /** Drops the folder a refused request already wrote (file, thumbnail). */
   private removeUploadFolder(hash?: string) {
     if (hash && /^[A-Za-z0-9]+$/.test(hash)) {
-      fs.rmSync(`${UPLOAD_FOLDER}/${hash}`, { recursive: true, force: true });
+      fs.rmSync(uploadDir(hash), { recursive: true, force: true });
     }
   }
 
@@ -97,7 +97,7 @@ export class LinkMediaGroupController {
       storage: diskStorage({
         destination: (req, file, callback) => {
           const hash = generateRandomHash();
-          const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+          const uploadPath = uploadDir(hash);
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
           callback(null, uploadPath);

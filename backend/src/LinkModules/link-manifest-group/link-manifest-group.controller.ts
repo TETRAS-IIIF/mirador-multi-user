@@ -46,6 +46,7 @@ import { Manifest } from '../../BaseEntities/manifest/entities/manifest.entity';
 import { UpdateManifestJsonDto } from './dto/UpdateManifestJsonDto';
 import { fileFilterManifest } from './utils/fileFilterManifest';
 import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
+import { uploadDir } from '../../utils/upload-urls';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { assertCanShare } from '../../utils/sharing-rights';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
@@ -87,7 +88,7 @@ export class LinkManifestGroupController {
       storage: diskStorage({
         destination: (req, file, callback) => {
           const hash = generateRandomHash();
-          const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+          const uploadPath = uploadDir(hash);
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
           callback(null, uploadPath);
