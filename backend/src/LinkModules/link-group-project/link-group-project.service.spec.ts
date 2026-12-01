@@ -142,42 +142,48 @@ describe('LinkGroupProjectService', () => {
       expect(callback).not.toHaveBeenCalled();
     });
 
-    it('executes callback when READ and rights >= READER', async () => {
-      const linkEntity = {
-        rights: GroupProjectRights.READER,
-      } as LinkGroupProject;
+    const { READER, EDITOR, ADMIN } = GroupProjectRights;
 
+    it.each([
+      [ActionType.READ, READER, true],
+      [ActionType.READ, EDITOR, true],
+      [ActionType.READ, ADMIN, true],
+      [ActionType.UPDATE, READER, false],
+      [ActionType.UPDATE, EDITOR, true],
+      [ActionType.UPDATE, ADMIN, true],
+      [ActionType.DELETE, READER, false],
+      [ActionType.DELETE, EDITOR, false],
+      [ActionType.DELETE, ADMIN, true],
+    ])(
+      '%s with project rights %s: allowed=%s',
+      async (action, rights, allowed) => {
+        const linkEntity = { rights } as LinkGroupProject;
+        const highest = jest
+          .spyOn(service, 'getHighestRightForProject')
+          .mockResolvedValue(linkEntity);
+        const callback = jest.fn().mockResolvedValue('ok');
+
+        const result = service.checkPolicies(action, 1, 2, callback);
+
+        if (allowed) {
+          await expect(result).resolves.toBe('ok');
+          expect(callback).toHaveBeenCalledWith(linkEntity);
+        } else {
+          await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+          expect(callback).not.toHaveBeenCalled();
+        }
+        expect(highest).toHaveBeenCalledWith(1, 2);
+      },
+    );
+
+    it('never runs the callback for an action it does not know', async () => {
       jest
         .spyOn(service, 'getHighestRightForProject')
-        .mockResolvedValue(linkEntity);
-
-      const callback = jest.fn().mockResolvedValue('ok');
-
-      const result = await service.checkPolicies(
-        ActionType.READ,
-        1,
-        1,
-        callback,
-      );
-
-      expect(callback).toHaveBeenCalledWith(linkEntity);
-      expect(result).toBe('ok');
-    });
-
-    it('throws ForbiddenException when UPDATE and rights are only READER', async () => {
-      const linkEntity = {
-        rights: GroupProjectRights.READER,
-      } as LinkGroupProject;
-
-      jest
-        .spyOn(service, 'getHighestRightForProject')
-        .mockResolvedValue(linkEntity);
-
+        .mockResolvedValue({ rights: ADMIN } as LinkGroupProject);
       const callback = jest.fn();
-
       await expect(
-        service.checkPolicies(ActionType.UPDATE, 1, 1, callback),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+        service.checkPolicies(ActionType.ADMIN, 1, 2, callback),
+      ).rejects.toThrow();
       expect(callback).not.toHaveBeenCalled();
     });
   });
