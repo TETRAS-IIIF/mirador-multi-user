@@ -180,6 +180,8 @@
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copy Iframe Code",
+  "logoutEverywhere": "Log out of all devices",
+  "logoutEverywhereError": "Could not log out of all devices",
   "DeleteAccount": "Delete account",
   "Images": "Images",
   "MMUTooltipAdmin": "Admin: Can Access / Modify / Delete ",

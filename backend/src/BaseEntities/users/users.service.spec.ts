@@ -6,13 +6,16 @@ import { User } from './entities/user.entity';
 import { EmailServerService } from '../../utils/email/email.service';
 import * as bcrypt from 'bcrypt';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { TokenVersionService } from '../../token-version/token-version.service';
 
 describe('UsersService', () => {
   let service: UsersService;
   let repo: jest.Mocked<Repository<User>>;
   let email: { sendConfirmationEmail: jest.Mock };
+  let tokenVersions: { revoke: jest.Mock; forget: jest.Mock };
 
   beforeEach(async () => {
+    tokenVersions = { revoke: jest.fn(), forget: jest.fn() };
     const repoMock: Partial<jest.Mocked<Repository<User>>> = {
       findOne: jest.fn(),
       findOneBy: jest.fn(),
@@ -41,6 +44,7 @@ describe('UsersService', () => {
           provide: EmailServerService,
           useValue: { sendConfirmationEmail: jest.fn() },
         },
+        { provide: TokenVersionService, useValue: tokenVersions },
       ],
     }).compile();
 
@@ -62,6 +66,47 @@ describe('UsersService', () => {
 
     expect(repo.findOne).toHaveBeenCalledWith({ where: { id: 1 } });
     expect(result).toBe(user);
+  });
+
+  describe('token revocation', () => {
+    beforeEach(() => {
+      repo.findOne.mockResolvedValue({
+        id: 1,
+        mail: 'a@b.c',
+        password: 'hash',
+      } as User);
+      repo.update.mockResolvedValue({ affected: 1 } as any);
+    });
+
+    it('revokes the tokens when the password is set (reset)', async () => {
+      await service.updateUser(1, { password: 'new-hash' } as any);
+      expect(tokenVersions.revoke).toHaveBeenCalledWith(1);
+    });
+
+    it('revokes the tokens when the email changes', async () => {
+      repo.findOne.mockResolvedValue({
+        id: 1,
+        mail: 'a@b.c',
+        password: await bcrypt.hash('old-password', 4),
+      } as User);
+      await service.updateProfile(1, {
+        mail: 'new@b.c',
+        oldPassword: 'old-password',
+      });
+      expect(tokenVersions.revoke).toHaveBeenCalledWith(1);
+    });
+
+    it('keeps the tokens for an unchanged email or other fields', async () => {
+      await service.updateProfile(1, { mail: 'a@b.c', name: 'A' });
+      await service.updateUser(1, { lastConnectedAt: new Date() });
+      expect(tokenVersions.revoke).not.toHaveBeenCalled();
+    });
+
+    it('drops the cached state of a deleted user', async () => {
+      repo.delete.mockResolvedValue({ affected: 1 } as any);
+      await service.deleteUser(1);
+      expect(tokenVersions.forget).toHaveBeenCalledWith(1);
+    });
   });
 
   describe('updateProfile', () => {

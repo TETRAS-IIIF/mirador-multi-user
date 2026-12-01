@@ -55,6 +55,7 @@ import { MetadataService } from '../src/BaseEntities/metadata/metadata.service';
 import { UserGroupTypes } from '../src/enum/user-group-types';
 import { mediaOrigin, manifestOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Access control on reads, on identities taken from the body and on rights
@@ -132,6 +133,15 @@ describeDb('access control (e2e, real DB)', () => {
         ManifestController,
       ],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkMediaGroupService,
         LinkManifestGroupService,
         LinkGroupProjectService,

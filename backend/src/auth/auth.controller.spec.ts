@@ -10,10 +10,12 @@ import {
 } from '@nestjs/common';
 import * as request from 'supertest';
 import { encodeOidcLoginChecks, OidcLoginChecks } from './oidc-login-cookie';
+import { TokenVersionService } from '../token-version/token-version.service';
 
 describe('AuthController', () => {
   let controller: AuthController;
   let service: jest.Mocked<AuthService>;
+  const tokenVersions = { revoke: jest.fn() };
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<AuthService>> = {
@@ -22,6 +24,7 @@ describe('AuthController', () => {
       forgotPassword: jest.fn(),
       resetPassword: jest.fn(),
       exchangeOidcCode: jest.fn(),
+      gettingOidcDisconnectUrl: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -31,6 +34,7 @@ describe('AuthController', () => {
           provide: AuthService,
           useValue: serviceMock,
         },
+        { provide: TokenVersionService, useValue: tokenVersions },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -90,6 +94,16 @@ describe('AuthController', () => {
     expect(service.resetPassword).toHaveBeenCalledWith(token, password);
     expect(result).toBeUndefined();
   });
+
+  it('logoutEverywhere() revokes the tokens of req.user.sub', async () => {
+    service.gettingOidcDisconnectUrl.mockResolvedValue({
+      url: 'https://idp/out',
+    });
+    await expect(
+      controller.logoutEverywhere({ user: { sub: 4 } }),
+    ).resolves.toEqual({ url: 'https://idp/out' });
+    expect(tokenVersions.revoke).toHaveBeenCalledWith(4);
+  });
 });
 
 describe('AuthController (OIDC login over HTTP)', () => {
@@ -120,7 +134,13 @@ describe('AuthController (OIDC login over HTTP)', () => {
     };
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: service }],
+      providers: [
+        { provide: AuthService, useValue: service },
+        {
+          provide: TokenVersionService,
+          useValue: { revoke: jest.fn() },
+        },
+      ],
     })
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })

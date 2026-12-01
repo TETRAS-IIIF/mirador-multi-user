@@ -157,6 +157,7 @@ export class ImpersonationService {
         isEmailConfirmed: user.isEmailConfirmed,
         termsValidatedAt: user.termsValidatedAt,
         [IMPERSONATED_BY_CLAIM]: adminUser.id,
+        tv: user.tokenVersion ?? 0,
       };
 
       return {

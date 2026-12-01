@@ -1,11 +1,10 @@
 services:
     db:
       ports:
-        - "3306:3306"
+        - "127.0.0.1:3306:3306"
     backend:
       ports:
         - "3000:3000"
-        - "9229:9229"
       volumes:
         - ./backend/.:/app
     frontend:

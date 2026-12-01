@@ -10,6 +10,7 @@ import { User } from '../src/BaseEntities/users/entities/user.entity';
 import { UsersController } from '../src/BaseEntities/users/users.controller';
 import { UsersService } from '../src/BaseEntities/users/users.service';
 import { EmailServerService } from '../src/utils/email/email.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * PATCH /users/update against a real MariaDB. Needs a throwaway database:
@@ -75,6 +76,15 @@ describeDb('PATCH /users/update (e2e, real DB)', () => {
       ],
       controllers: [UsersController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         UsersService,
         { provide: EmailServerService, useValue: { sendConfirmationEmail } },
       ],
