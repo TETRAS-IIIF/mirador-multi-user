@@ -22,6 +22,7 @@ import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { NEUTRAL_EMAIL_ANSWER } from '../src/auth/dto/email-request.dto';
+import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 
 /**
  * Account enumeration and password policy against a real MariaDB:
@@ -100,6 +101,7 @@ describeDb('password policy and account enumeration (e2e, real DB)', () => {
       controllers: [AuthController, UsersController, LinkUserGroupController],
       providers: [
         AuthService,
+        SubscriptionCheckService,
         LinkUserGroupService,
         UsersService,
         UserGroupService,
