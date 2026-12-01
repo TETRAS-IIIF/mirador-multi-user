@@ -24,6 +24,7 @@ import { LinkGroupProject } from '../link-group-project/entities/link-group-proj
 import { LinkUserGroup } from './entities/link-user-group.entity';
 import { UpdateUserGroupDto } from './dto/update-user-group.dto';
 import { Language } from '../../utils/email/utils';
+import { AuthThrottle } from '../../config/throttle';
 
 @ApiBearerAuth()
 @Controller('link-user-group')
@@ -87,6 +88,7 @@ export class LinkUserGroupController {
     type: CreateUserDto,
     isArray: false,
   })
+  @AuthThrottle()
   @Post('/user')
   @HttpCode(201)
   async createUser(@Body() createUserDto: CreateUserDto) {
@@ -131,6 +133,7 @@ export class LinkUserGroupController {
   }
 
   @ApiOperation({ summary: 'Resend mail for confirmation to the user' })
+  @AuthThrottle()
   @Get('resend-confirmation-link/:email/:language')
   async resendConfirmationLink(
     @Param('email') email: string,

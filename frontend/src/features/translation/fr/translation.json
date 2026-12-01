@@ -563,6 +563,7 @@
   "uploadedMedia": "Stocké sur MMU",
   "urlIsNotValid": "L'URL n'est pas valide",
   "userLoginFailed": "Échec de la connexion de l'utilisateur. Veuillez vérifier votre adresse e-mail et votre mot de passe.",
+  "tooManyAttempts": "Trop de tentatives. Veuillez patienter une minute puis réessayer.",
   "userSuccessfullyUpdated": "Utilisateur mis à jour avec succès",
   "userValidated": "Le compte de l'utilisateur a été validé",
   "userValidationFail": "Échec de la validation de l'utilisateur",

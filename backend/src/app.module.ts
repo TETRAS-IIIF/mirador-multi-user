@@ -29,6 +29,9 @@ import { AnnotationModule } from './BaseEntities/annotation/annotation.module';
 import { SnapshotModule } from './BaseEntities/snapshot/snapshot.module';
 import { SettingsModule } from './BaseEntities/setting/setting.module';
 import { DatabaseModule } from './BaseEntities/database/database.module';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { throttlerOptions } from './config/throttle';
 
 @Module({
   imports: [
@@ -36,6 +39,7 @@ import { DatabaseModule } from './BaseEntities/database/database.module';
       isGlobal: true,
       load: [dbConfiguration],
     }),
+    ThrottlerModule.forRoot(throttlerOptions()),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
 
@@ -71,6 +75,7 @@ import { DatabaseModule } from './BaseEntities/database/database.module';
   controllers: [AppController],
   providers: [
     AppService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     {
       provide: Logger,
       useClass: CustomLogger,
