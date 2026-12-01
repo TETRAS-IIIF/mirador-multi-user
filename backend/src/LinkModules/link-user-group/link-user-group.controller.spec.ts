@@ -3,12 +3,21 @@ import { LinkUserGroupController } from './link-user-group.controller';
 import { LinkUserGroupService } from './link-user-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ActionType } from '../../enum/actions';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Language } from '../../utils/email/utils';
+import { SettingsService } from '../../BaseEntities/setting/setting.service';
+import { JwtService } from '@nestjs/jwt';
+import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 
 describe('LinkUserGroupController', () => {
   let controller: LinkUserGroupController;
   let service: jest.Mocked<LinkUserGroupService>;
+  let settings: Record<string, string>;
+  const settingsMock = {
+    get: jest.fn(async (key: string) => settings[key] ?? null),
+    isAdmin: jest.fn(async () => false),
+  };
+  const jwtMock = { verifyAsync: jest.fn() };
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<LinkUserGroupService>> = {
@@ -40,12 +49,20 @@ describe('LinkUserGroupController', () => {
           provide: LinkUserGroupService,
           useValue: serviceMock,
         },
+        { provide: SettingsService, useValue: settingsMock },
+        { provide: JwtService, useValue: jwtMock },
       ],
     })
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: jest.fn(() => true) })
       .compile();
 
+    settings = {
+      [SettingKeys.ALLOW_NEW_USER]: 'true',
+      [SettingKeys.CLASSIC_AUTHENTICATION]: 'true',
+    };
+    settingsMock.isAdmin.mockReset().mockResolvedValue(false);
+    jwtMock.verifyAsync.mockReset();
     controller = module.get<LinkUserGroupController>(LinkUserGroupController);
     service = module.get(
       LinkUserGroupService,
@@ -107,16 +124,85 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe('access');
   });
 
-  it('createUser() forwards dto to service', async () => {
-    const dto: any = { mail: 'test@test.com' };
-    const created = { id: 1 } as any;
+  describe('createUser()', () => {
+    const anonymous = { headers: {} } as any;
+    const withToken = { headers: { authorization: 'Bearer tok' } } as any;
+    const body = {
+      mail: 'test@test.com',
+      name: 'test',
+      password: 'password123',
+      preferredLanguage: 'fr',
+    };
 
-    service.createUser.mockResolvedValue(created);
+    it('passes only mail, name, password and language to the service', async () => {
+      const created = { id: 1 } as any;
+      service.createUser.mockResolvedValue(created);
 
-    const result = await controller.createUser(dto);
+      const result = await controller.createUser(
+        {
+          ...body,
+          isEmailConfirmed: true,
+          oidcCreation: true,
+          _isAdmin: true,
+          termsValidatedAt: new Date(),
+        } as any,
+        anonymous,
+      );
 
-    expect(service.createUser).toHaveBeenCalledWith(dto);
-    expect(result).toBe(created);
+      expect(service.createUser).toHaveBeenCalledWith({
+        mail: 'test@test.com',
+        name: 'test',
+        password: 'password123',
+        preferredLanguage: Language.FRENCH,
+      });
+      expect(result).toBe(created);
+    });
+
+    it('falls back to English for an unsupported language', async () => {
+      await controller.createUser(
+        { ...body, preferredLanguage: 'de' },
+        anonymous,
+      );
+      expect(service.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({ preferredLanguage: Language.ENGLISH }),
+      );
+    });
+
+    it.each([
+      [SettingKeys.ALLOW_NEW_USER, 'false'],
+      [SettingKeys.CLASSIC_AUTHENTICATION, 'false'],
+      [SettingKeys.ALLOW_NEW_USER, undefined],
+    ])('refuses sign-up when %s is %s', async (key, value) => {
+      settings[key] = value as any;
+      await expect(controller.createUser(body, anonymous)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(service.createUser).not.toHaveBeenCalled();
+    });
+
+    it('lets an admin create a user when sign-up is disabled', async () => {
+      settings[SettingKeys.ALLOW_NEW_USER] = 'false';
+      jwtMock.verifyAsync.mockResolvedValue({ sub: 7, isEmailConfirmed: true });
+      settingsMock.isAdmin.mockResolvedValue(true);
+
+      await controller.createUser(body, withToken);
+
+      expect(settingsMock.isAdmin).toHaveBeenCalledWith(7);
+      expect(service.createUser).toHaveBeenCalled();
+    });
+
+    it('treats a non-admin or invalid token as anonymous', async () => {
+      settings[SettingKeys.ALLOW_NEW_USER] = 'false';
+      jwtMock.verifyAsync.mockResolvedValue({ sub: 8, isEmailConfirmed: true });
+      await expect(controller.createUser(body, withToken)).rejects.toThrow(
+        ForbiddenException,
+      );
+      jwtMock.verifyAsync.mockRejectedValue(new Error('bad token'));
+      await expect(controller.createUser(body, withToken)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(service.createUser).not.toHaveBeenCalled();
+    });
   });
 
   it('createGroup() forwards dto to service', () => {

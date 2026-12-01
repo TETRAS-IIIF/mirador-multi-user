@@ -60,7 +60,7 @@ These variables control how the project is launched and what ports are used in l
 | `MAX_API_PAYLOAD_SIZE` | Max JSON payload size (in MB) | `50` |
 | `SALT` | Bcrypt salt rounds for password hashing | `10` |
 | `MAX_UPLOAD_SIZE` | Max file upload size (in MB) | `5` |
-| `ALLOW_CREATE_USER` | Enable/disable account creation | `true` |
+| `ALLOW_CREATE_USER` | Enable/disable public sign-up. Initial value of the `ALLOW_NEW_USER` setting (later changed in the admin panel). The backend refuses sign-up (403) unless both `ALLOW_NEW_USER` and `CLASSIC_AUTHENTICATION` are `true`; admins can still create accounts | `true` |
 | `ALLOW_YOUTUBE_MEDIA` | Allow adding YouTube videos as media | `true` |
 | `ALLOW_PEERTUBE_MEDIA` | Allow adding PeerTube videos as media | `true` |
 

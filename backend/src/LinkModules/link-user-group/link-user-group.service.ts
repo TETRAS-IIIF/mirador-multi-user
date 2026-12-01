@@ -30,6 +30,16 @@ import { Language } from '../../utils/email/utils';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 
+/** Fields a new account is created from; everything else is server-set. */
+export interface NewUser {
+  mail: string;
+  name: string;
+  password: string;
+  preferredLanguage: Language;
+  /** Set only by the OIDC login flow: the provider has checked the email. */
+  oidcCreation?: boolean;
+}
+
 @Injectable()
 export class LinkUserGroupService {
   private readonly logger = new CustomLogger();
@@ -112,11 +122,23 @@ export class LinkUserGroupService {
     }
   }
 
-  async createUser(createUserDto: CreateUserDto) {
+  /**
+   * Creates a user, its personal group and default metadata format. Only the
+   * fields of `newUser` are stored: the email confirmation flag is decided
+   * here (confirmed for OIDC accounts, or by `UsersService.create` when no
+   * SMTP server is configured), never taken from a request body.
+   */
+  async createUser(newUser: NewUser) {
     try {
-      const userToSave = createUserDto;
       const salt = await bcrypt.genSalt();
-      userToSave.password = await bcrypt.hash(createUserDto.password, salt);
+      const userToSave: CreateUserDto = {
+        mail: newUser.mail,
+        name: newUser.name,
+        password: await bcrypt.hash(newUser.password, salt),
+        preferredLanguage: newUser.preferredLanguage,
+        isEmailConfirmed: newUser.oidcCreation === true,
+        Projects: undefined,
+      };
       const savedUser = await this.userService.create(userToSave);
 
       const userPersonalGroup = await this.groupService.create({
@@ -140,7 +162,7 @@ export class LinkUserGroupService {
         creatorId: savedUser.id,
         metadata: dublinCoreSample,
       });
-      if (!createUserDto.oidcCreation) {
+      if (!newUser.oidcCreation) {
         await this.sendConfirmationLink(
           savedUser.mail,
           savedUser.preferredLanguage,
