@@ -96,7 +96,7 @@
       "next": "Next",
       "close": "Close",
       "open": "Open in project",
-      "shortcuts": "Keyboard: J / K next and previous, A accept, R reject, E edit, O open, X select, Esc close."
+      "shortcuts": "Keyboard: J / K next and previous, A accept, R reject, D edit the description, E edit, O open, X select, Esc close."
     },
     "changes": {
       "title": "What a person changed",
@@ -141,6 +141,12 @@
       }
     },
     "where": "Where",
+    "descriptionEdit": {
+      "start": "Edit the description",
+      "label": "Description",
+      "empty": "No description: click to add one",
+      "formatting": "Formatting (bold, lists, links) is simplified to paragraphs when saved here. Use \"Edit annotation\" (E) to keep it."
+    },
     "tagEdit": {
       "add": "Add a tag",
       "updated_one": "Tags changed on {{count}} annotation",
