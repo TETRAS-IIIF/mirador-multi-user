@@ -12,15 +12,13 @@ import {
 import { UsersService } from '../BaseEntities/users/users.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
 import { ImpersonateDto } from '../impersonation/dto/impersonateDto';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
-import {
-  allowedOidcRedirectUris,
-  defaultOidcRedirectUri,
-  PASSWORD_MINIMUM_LENGTH,
-} from './utils';
+import { allowedOidcRedirectUris, defaultOidcRedirectUri } from './utils';
+import { assertPasswordPolicy } from './password-policy';
 import { Language } from '../utils/email/utils';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
 import {
@@ -53,6 +51,19 @@ function oidcLoginRequired(message: string): UnauthorizedException {
     message,
     error: OIDC_LOGIN_REQUIRED,
   });
+}
+
+let dummyHash: Promise<string> | undefined;
+
+/**
+ * A bcrypt hash of a random password, with the default cost used for real
+ * accounts (`bcrypt.genSalt()`), computed once.
+ */
+function dummyPasswordHash(): Promise<string> {
+  dummyHash ??= bcrypt
+    .genSalt()
+    .then((salt) => bcrypt.hash(randomBytes(32).toString('hex'), salt));
+  return dummyHash;
 }
 
 @Injectable()
@@ -92,6 +103,9 @@ export class AuthService {
       const user = await this.usersService.findOneByMail(mail);
 
       if (!user) {
+        // Spend the same bcrypt time as for a real account, so the response
+        // time does not tell whether the email is registered.
+        await bcrypt.compare(pass, await dummyPasswordHash());
         throw new UnauthorizedException();
       }
 
@@ -157,41 +171,42 @@ export class AuthService {
     }
   }
 
-  async forgotPassword(email: string): Promise<void> {
-    try {
-      const user = await this.usersService.findOneByMail(email);
-      if (!user) {
-        throw new NotFoundException(`No user found for email: ${email}`);
-      }
-      const { mail, name } = user;
-
-      const payload = { mail, name };
-
-      const token = this.jwtService.sign(payload, {
-        secret: process.env.JWT_EMAIL_VERIFICATION_TOKEN_SECRET,
-        expiresIn: `900s`,
-      });
-      await this.usersService.updateUser(user.id, { resetToken: token });
-
-      await this.emailService.sendResetPasswordLink({
-        to: user.mail,
-        userName: user.name,
-        token: token,
-        language: user.preferredLanguage,
-      });
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error(error.message, error.stack);
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(
-        `an error occurred`,
-        error.message,
-      );
+  /**
+   * Public "forgot password" request. Returns at once, with nothing telling
+   * whether the address belongs to an account: the lookup, the token and the
+   * mail run in the background (so the response time does not depend on it
+   * either), and failures are only logged.
+   */
+  forgotPassword(email: unknown): void {
+    if (typeof email !== 'string' || email.length === 0) {
+      return;
     }
+    void this.sendResetLinkIfAccountExists(email).catch((error) =>
+      this.logger.error(error.message, error.stack),
+    );
+  }
+
+  async sendResetLinkIfAccountExists(email: string): Promise<void> {
+    const user = await this.usersService.findOneByMail(email);
+    if (!user) {
+      return;
+    }
+    const { mail, name } = user;
+
+    const payload = { mail, name };
+
+    const token = this.jwtService.sign(payload, {
+      secret: process.env.JWT_EMAIL_VERIFICATION_TOKEN_SECRET,
+      expiresIn: `900s`,
+    });
+    await this.usersService.updateUser(user.id, { resetToken: token });
+
+    await this.emailService.sendResetPasswordLink({
+      to: user.mail,
+      userName: user.name,
+      token: token,
+      language: user.preferredLanguage,
+    });
   }
 
   async decodeConfirmationToken(token: string) {
@@ -219,12 +234,11 @@ export class AuthService {
 
   async resetPassword(token: string, password: string): Promise<void> {
     try {
-      if (password.length < PASSWORD_MINIMUM_LENGTH) {
-        throw new BadRequestException(
-          `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
-        );
-      }
+      // Length rules first, so a bad password is reported before the token
+      // is checked; the "differs from the email" rule needs the token.
+      assertPasswordPolicy(password);
       const decodeData = await this.decodeConfirmationToken(token);
+      assertPasswordPolicy(password, decodeData.mail);
 
       const user = await this.usersService.findOneByMail(decodeData.mail);
       if (!user) {
@@ -244,7 +258,10 @@ export class AuthService {
         throw new UnauthorizedException('invalid token');
       }
     } catch (error) {
-      if (error instanceof BadRequestException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof UnauthorizedException
+      ) {
         throw error;
       }
       this.logger.error(error.message, error.stack);

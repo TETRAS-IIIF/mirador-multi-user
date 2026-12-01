@@ -17,7 +17,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { EmailServerService } from '../../utils/email/email.service';
 import * as bcrypt from 'bcrypt';
 import { Language } from '../../utils/email/utils';
-import { PASSWORD_MINIMUM_LENGTH } from '../../auth/utils';
+import { assertPasswordPolicy } from '../../auth/password-policy';
 
 @Injectable()
 export class UsersService {
@@ -107,11 +107,7 @@ export class UsersService {
       if (dto.confirmPassword !== dto.newPassword) {
         throw new BadRequestException("Passwords don't match");
       }
-      if (dto.newPassword.length < PASSWORD_MINIMUM_LENGTH) {
-        throw new BadRequestException(
-          `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
-        );
-      }
+      assertPasswordPolicy(dto.newPassword, changes.mail ?? user.mail);
       const salt = await bcrypt.genSalt();
       changes.password = await bcrypt.hash(dto.newPassword, salt);
     }
@@ -155,11 +151,9 @@ export class UsersService {
 
   async create(dto: CreateUserDto): Promise<User> {
     try {
-      if (dto.password.length < PASSWORD_MINIMUM_LENGTH) {
-        throw new BadRequestException(
-          `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
-        );
-      }
+      // `dto.password` is already a bcrypt hash here: the password policy
+      // is checked on the plain password by the callers
+      // (LinkUserGroupService.createUser).
       if ('_isAdmin' in dto || 'admin' in dto) {
         throw new InternalServerErrorException('Admin field cannot be set.');
       }

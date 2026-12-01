@@ -29,6 +29,7 @@ import { UpdateUserGroupDto } from './dto/update-user-group.dto';
 import { Language } from '../../utils/email/utils';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { assertPasswordPolicy } from '../../auth/password-policy';
 
 /** Fields a new account is created from; everything else is server-set. */
 export interface NewUser {
@@ -129,6 +130,10 @@ export class LinkUserGroupService {
    * SMTP server is configured), never taken from a request body.
    */
   async createUser(newUser: NewUser) {
+    // OIDC accounts get an empty password that can never be used to log in.
+    if (!newUser.oidcCreation) {
+      assertPasswordPolicy(newUser.password, newUser.mail);
+    }
     try {
       const salt = await bcrypt.genSalt();
       const userToSave: CreateUserDto = {
@@ -224,6 +229,37 @@ export class LinkUserGroupService {
         'An error occurred while resending the user mail',
       );
     }
+  }
+
+  /**
+   * Public "resend the confirmation mail" request. Always resolves without
+   * telling whether the address belongs to an account: the lookup and the
+   * mail run in the background, and failures are only logged.
+   */
+  requestConfirmationLink(email: unknown, language: unknown): void {
+    if (typeof email !== 'string' || email.length === 0) {
+      return;
+    }
+    const lang = typeof language === 'string' ? language : Language.ENGLISH;
+    void this.resendConfirmationLinkIfNeeded(email, lang).catch((error) =>
+      this.logger.error(error.message, error.stack),
+    );
+  }
+
+  private async resendConfirmationLinkIfNeeded(
+    email: string,
+    language: string,
+  ) {
+    const user = await this.userService.findOneByMail(email);
+    if (!user || (user.isEmailConfirmed && user.termsValidatedAt)) {
+      return;
+    }
+    await this.emailService.sendConfirmationEmail({
+      to: user.mail,
+      subject: 'Account creation',
+      userName: user.name,
+      language,
+    });
   }
 
   async createUserGroup(

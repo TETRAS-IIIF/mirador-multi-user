@@ -23,6 +23,10 @@ import {
 import { loginDto } from './dto/login.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from './auth.guard';
+import {
+  ForgotPasswordDto,
+  NEUTRAL_EMAIL_ANSWER,
+} from './dto/email-request.dto';
 
 @ApiBearerAuth()
 @Controller('auth')
@@ -47,11 +51,15 @@ export class AuthController {
     return this.authService.findProfile(req.user.sub);
   }
 
-  @ApiOperation({ summary: 'send recovery password link' })
+  @ApiOperation({
+    summary:
+      'Send a password reset link. Same answer whether or not the account exists',
+  })
   @HttpCode(200)
   @Post('forgot-password')
-  async forgotPassword(@Body() { email }: { email: string }): Promise<void> {
-    return this.authService.forgotPassword(email);
+  forgotPassword(@Body() { email }: ForgotPasswordDto) {
+    this.authService.forgotPassword(email);
+    return NEUTRAL_EMAIL_ANSWER;
   }
 
   @ApiOperation({ summary: 'reset password' })

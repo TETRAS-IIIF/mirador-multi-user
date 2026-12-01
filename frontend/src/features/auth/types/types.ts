@@ -1,6 +1,9 @@
 import { z, ZodType } from 'zod';
 import { UserGroup } from '../../user-group/types/types.ts';
-import { PASSWORD_MINIMUM_LENGTH } from '../../../utils/utils.ts';
+import {
+  DEFAULT_PASSWORD_MIN_LENGTH,
+  passwordPolicyError,
+} from '../../../utils/passwordPolicy.ts';
 
 export type User = {
   access_token: string;
@@ -47,27 +50,50 @@ export type LoginFormData = {
   password: string;
 };
 
-export const UserSchema: ZodType<RegisterFormData> = z
-  .object({
-    mail: z
-      .string({
-        required_error: 'email is required',
-        invalid_type_error: 'Email must be a string',
-      })
-      .email(),
-    name: z.string({
-      required_error: 'Name is required',
-      invalid_type_error: 'Name must be a string',
-    }),
-    password: z
-      .string()
-      .min(PASSWORD_MINIMUM_LENGTH, { message: 'Password is too short' }),
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+/**
+ * Sign-up / account creation form. `translate` turns a policy error key into
+ * the message shown under the field.
+ */
+export const makeUserSchema = (
+  minLength: number = DEFAULT_PASSWORD_MIN_LENGTH,
+  translate: (key: string, options?: Record<string, unknown>) => string = (
+    key,
+  ) => key,
+): ZodType<RegisterFormData> =>
+  z
+    .object({
+      mail: z
+        .string({
+          required_error: 'email is required',
+          invalid_type_error: 'Email must be a string',
+        })
+        .email(),
+      name: z.string({
+        required_error: 'Name is required',
+        invalid_type_error: 'Name must be a string',
+      }),
+      password: z.string(),
+      confirmPassword: z.string(),
+    })
+    .superRefine((data, ctx) => {
+      const error = passwordPolicyError(data.password, minLength, data.mail);
+      if (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: translate(error, { min: minLength }),
+          path: ['password'],
+        });
+      }
+      if (data.password !== data.confirmPassword) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: translate('passwordMismatch'),
+          path: ['confirmPassword'],
+        });
+      }
+    });
+
+export const UserSchema = makeUserSchema();
 
 export const LoginSchema: ZodType<LoginFormData> = z.object({
   mail: z

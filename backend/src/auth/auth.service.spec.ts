@@ -239,6 +239,8 @@ describe('AuthService', () => {
   });
 
   describe('forgotPassword', () => {
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+
     it('should send reset password email for valid user', async () => {
       const mockUser = {
         id: '1',
@@ -251,7 +253,8 @@ describe('AuthService', () => {
       usersServiceMock.updateUser.mockResolvedValue(undefined);
       emailServiceMock.sendResetPasswordLink.mockResolvedValue(undefined);
 
-      await service.forgotPassword('test@example.com');
+      expect(service.forgotPassword('test@example.com')).toBeUndefined();
+      await flush();
 
       expect(usersServiceMock.findOneByMail).toHaveBeenCalledWith(
         'test@example.com',
@@ -269,12 +272,93 @@ describe('AuthService', () => {
       expect(emailServiceMock.sendResetPasswordLink).toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException if user is not found', async () => {
+    it('does nothing, and throws nothing, when no user has the email', async () => {
       usersServiceMock.findOneByMail.mockResolvedValue(null);
 
-      await expect(
+      expect(() =>
         service.forgotPassword('nonexistent@example.com'),
-      ).rejects.toThrow('No user found for email: nonexistent@example.com');
+      ).not.toThrow();
+      await flush();
+
+      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+      expect(emailServiceMock.sendResetPasswordLink).not.toHaveBeenCalled();
+    });
+
+    it('swallows a mail failure instead of revealing the account', async () => {
+      usersServiceMock.findOneByMail.mockResolvedValue({
+        id: 1,
+        mail: 'a@b.c',
+        name: 'a',
+      });
+      jwtServiceMock.sign.mockReturnValue('reset-token');
+      emailServiceMock.sendResetPasswordLink.mockRejectedValue(
+        new Error('SMTP down'),
+      );
+
+      expect(() => service.forgotPassword('a@b.c')).not.toThrow();
+      await flush();
+      expect(emailServiceMock.sendResetPasswordLink).toHaveBeenCalled();
+    });
+
+    it('ignores a missing email', async () => {
+      service.forgotPassword(undefined);
+      await flush();
+      expect(usersServiceMock.findOneByMail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resetPassword', () => {
+    const mail = 'reset.me@example.org';
+
+    beforeEach(() => {
+      jwtServiceMock.verify.mockReturnValue({ mail, name: 'reset' });
+      usersServiceMock.findOneByMail.mockResolvedValue({
+        id: 7,
+        mail,
+        resetToken: 'the-token',
+      });
+    });
+
+    it('sets a valid new password', async () => {
+      await service.resetPassword('the-token', 'a long new password');
+      expect(usersServiceMock.updateUser).toHaveBeenCalledWith(7, {
+        password: expect.stringMatching(/^\$2[aby]\$/),
+        resetToken: null,
+      });
+    });
+
+    it.each([
+      ['too short', 'short-pass'],
+      ['too long', 'x'.repeat(73)],
+      ['equal to the email', mail],
+    ])('refuses a password %s with 400', async (_case, password) => {
+      await expect(
+        service.resetPassword('the-token', password),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('answers 401, not 500, to a token that is not the current one', async () => {
+      await expect(
+        service.resetPassword('other-token', 'a long new password'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+  });
+
+  describe('signIn timing', () => {
+    it('still runs a bcrypt comparison when the email is unknown', async () => {
+      usersServiceMock.findOneByMail.mockResolvedValue(null);
+      const compare = jest.spyOn(bcryptModule, 'compare');
+
+      await expect(
+        service.signIn('ghost@example.org', 'some password', undefined),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(compare).toHaveBeenCalledWith(
+        'some password',
+        expect.stringMatching(/^\$2[aby]\$10\$/),
+      );
     });
   });
 });
