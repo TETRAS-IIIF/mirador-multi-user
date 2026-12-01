@@ -73,6 +73,7 @@ Published ports per compose file:
 | `ALLOW_CREATE_USER` | Enable/disable public sign-up. Initial value of the `ALLOW_NEW_USER` setting (later changed in the admin panel). The backend refuses sign-up (403) unless both `ALLOW_NEW_USER` and `CLASSIC_AUTHENTICATION` are `true`; admins can still create accounts | `true` |
 | `ALLOW_YOUTUBE_MEDIA` | Allow adding YouTube videos as media | `true` |
 | `ALLOW_PEERTUBE_MEDIA` | Allow adding PeerTube videos as media | `true` |
+| `UPLOAD_FOLDER` | Folder where the backend stores uploads, created manifests and snapshots. Only for a backend run outside Docker or in tests: Docker Compose does not pass it, the image uses `/app/upload`, where `HTTP_FOLDER` is mounted | `<working directory>/upload` |
 
 Security / auth-related variables (secrets) — do NOT commit these:
 
@@ -264,10 +265,28 @@ The application, `just mysql`, `just mysql_dump`, `just mysql_restore` and `back
 
 | Key | Description | Default / Example |
 |---|---:|---|
-| `HTTP_FOLDER` | Path to public files served by Caddy | `./backend/upload` (dev), `./upload` (prod sample) |
+| `HTTP_FOLDER` | Upload folder on the host: the backend writes it (mounted at `/app/upload`), Caddy serves it (mounted at `/srv`). Absolute, or relative starting with `./` | `./backend/upload` (dev), `./upload` (prod sample) |
 | `LOG_FOLDER` | Path to Caddy logs | `./logs` |
 | `CORS_ALLOWED_HOSTS` | `Access-Control-Allow-Origin` sent with every uploaded file and manifest. Keep `*` if manifests and images must load in external IIIF viewers; set one origin (the frontend URL) to restrict it | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
+
+Every compose layer mounts `HTTP_FOLDER` at `/app/upload` in the backend
+(`docker-compose.yml`) and at `/srv` in Caddy. Another service that reads
+uploads mounts the same `${HTTP_FOLDER}`, read-only (for example the optional
+Cantaloupe layer: `${HTTP_FOLDER}:/images:ro`).
+
+**Dev setups with `HTTP_FOLDER` other than `./backend/upload`.** Before, the dev
+backend wrote into the bind-mounted `backend/upload` source folder whatever
+`HTTP_FOLDER` said. Now it writes into `HTTP_FOLDER`. Move the old files once
+(dry run first; never overwrites, skips entries already present):
+
+```bash
+just migrate_dev_uploads
+just migrate_dev_uploads --apply
+```
+
+Production (`prod.yml`) already mounted `HTTP_FOLDER` at `/app/upload`:
+nothing to move.
 
 Uploaded files and manifests are public: anyone with the URL can read them. `caddy/Caddyfile` sends `X-Content-Type-Options: nosniff` on every file, and `Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox` on every type except raster images, JSON and PDF: an uploaded HTML, SVG or XML file runs in an opaque origin, with no access to the Caddy host or the page that embeds it.
 

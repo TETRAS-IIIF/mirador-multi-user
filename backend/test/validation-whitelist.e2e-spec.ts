@@ -15,7 +15,6 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
@@ -45,6 +44,20 @@ import { MediaInterceptor } from '../src/utils/Custom_pipes/manifest-creation.pi
 import { MediaLinkInterceptor } from '../src/utils/Custom_pipes/media-link.pipe';
 import { GroupProjectRights } from '../src/enum/rights';
 import { TokenVersionService } from '../src/token-version/token-version.service';
+import { UPLOAD_FOLDER } from '../src/utils/constants';
+
+// UPLOAD_FOLDER is absolute, fixed when the module loads: point it at a
+// temporary folder before the app is built (the test works in its parent).
+jest.mock('../src/utils/constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-e2e-uploads-'));
+  return {
+    ...jest.requireActual('../src/utils/constants'),
+    UPLOAD_FOLDER: path.join(dir, 'upload'),
+  };
+});
 
 /**
  * The global ValidationPipe (whitelist) against the real controllers and
@@ -168,7 +181,7 @@ describe('global validation whitelist (e2e)', () => {
   beforeAll(async () => {
     // Manifest creation writes ./upload/<hash>/: keep it out of the repo.
     cwd = process.cwd();
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-whitelist-'));
+    tmp = path.dirname(UPLOAD_FOLDER);
     process.chdir(tmp);
 
     const moduleRef = await Test.createTestingModule({

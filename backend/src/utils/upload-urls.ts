@@ -14,7 +14,7 @@ export const THUMBNAIL_FILE_NAME = 'thumbnail.webp';
 /** Internal address of the file server inside the Docker network. */
 export const INTERNAL_FILE_SERVER_URL = 'http://caddy';
 
-/** Folder of one upload on disk: `./upload/<hash>`. */
+/** Folder of one upload on disk: `UPLOAD_FOLDER/<hash>` (absolute). */
 export function uploadDir(hash: string): string {
   return `${UPLOAD_FOLDER}/${hash}`;
 }
