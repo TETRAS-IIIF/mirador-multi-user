@@ -282,6 +282,21 @@ To switch to `enforce`: run in `report-only` first, use the app (projects, Mirad
 
 ---
 
+### Backups (`backup.sh`)
+
+Not read from `.env`: set them in the cron line or the shell that runs `backup.sh` / `just backup`. Details in [docs/BACKUP.md](docs/BACKUP.md).
+
+| Key | Description | Default / Example |
+|---|---:|---|
+| `BACKUP_DIR` | Where snapshots are written | `./backups` |
+| `BACKUP_KEEP_DAILY` | Number of daily snapshots kept | `7` |
+| `BACKUP_KEEP_WEEKLY` | Number of weekly snapshots kept | `4` |
+| `BACKUP_UPLOAD_DIR` | Upload folder to save | `HTTP_FOLDER`, else the caddy container's `/srv` mount |
+| `BACKUP_EXCLUDE` | Space-separated rsync patterns not saved (regenerable caches) | empty |
+| `BACKUP_REMOTE` | rsync/ssh target for an off-site copy, only used when set | empty, e.g. `backup@host:/srv/backups/mmu` |
+
+---
+
 ### Custom Assets
 
 Place custom UI assets in the `customAssets/` folder (frontend). Typical files:
