@@ -85,7 +85,7 @@ export class LinkMediaGroupController {
   /** Drops the folder a refused request already wrote (file, thumbnail). */
   private removeUploadFolder(hash?: string) {
     if (hash && /^[A-Za-z0-9]+$/.test(hash)) {
-      fs.rmSync(`${UPLOAD_FOLDER}/${hash}`, { recursive: true, force: true });
+      fs.rmSync(uploadDir(hash), { recursive: true, force: true });
     }
   }
 

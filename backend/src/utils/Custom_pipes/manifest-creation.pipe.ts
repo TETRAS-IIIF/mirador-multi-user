@@ -207,10 +207,7 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
   const filePath = mmuFilePath(media.value);
   // Type checks of MMU's own files go to the internal file server, a
   // constant host on the private network: only it skips the address check.
-  const url =
-    filePath === null
-      ? media.value
-      : internalFileUrl(filePath);
+  const url = filePath === null ? media.value : internalFileUrl(filePath);
   const fetchOptions: MediaFetchOptions =
     filePath === null ? {} : { trustedHost: INTERNAL_FILE_SERVER_HOST };
   if (await isVideo(url, fetchOptions)) {
