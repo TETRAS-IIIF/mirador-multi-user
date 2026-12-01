@@ -9,6 +9,7 @@ import { AssistantMarkdown } from './AssistantMarkdown.tsx';
 import { ConfirmCard } from './ConfirmCard.tsx';
 import { DraftCard } from './DraftCard.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
+import { MessageWithMentions } from './MessageWithMentions.tsx';
 
 interface AssistantChatItemProps {
   item: Item;
@@ -41,9 +42,7 @@ export function AssistantChatItem({
             maxWidth: '85%',
           }}
         >
-          <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-            {item.text}
-          </Typography>
+          <MessageWithMentions text={item.text} viewer={viewer} />
         </Box>
       );
     case 'assistant':

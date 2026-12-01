@@ -84,6 +84,8 @@ export function ProjectWorkspace({
             viewer={viewer}
             language={language}
             onClose={() => setAssistantOpen(false)}
+            userId={user.id}
+            medias={medias}
           />
         )}
         {isAssistantEnabled() && !assistantOpen && (
