@@ -57,7 +57,6 @@ import { LinkMediaGroupController } from './link-media-group.controller';
 import { LinkMediaGroupService } from './link-media-group.service';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { AuthGuard } from '../../auth/auth.guard';
-import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { UpdateMediaDto } from '../../BaseEntities/media/dto/update-media.dto';
 import { UpdateMediaGroupRelationDto } from './dto/updateMediaGroupRelationDto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
@@ -71,7 +70,6 @@ import { LinkUserGroupService } from '../link-user-group/link-user-group.service
 describe('LinkMediaGroupController', () => {
   let controller: LinkMediaGroupController;
   let service: jest.Mocked<LinkMediaGroupService>;
-  let settingsService: jest.Mocked<SettingsService>;
   const links = {
     getHighestRightForGroup: jest.fn(),
     findUserPersonalGroup: jest.fn(),
@@ -121,9 +119,6 @@ describe('LinkMediaGroupController', () => {
     service = module.get(
       LinkMediaGroupService,
     ) as jest.Mocked<LinkMediaGroupService>;
-    settingsService = module.get(
-      SettingsService,
-    ) as jest.Mocked<SettingsService>;
 
     links.getHighestRightForGroup.mockReset();
     links.findUserPersonalGroup.mockReset();
@@ -142,28 +137,18 @@ describe('LinkMediaGroupController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('uploadSingleFile() rejects when file size > MAX_UPLOAD_SIZE', async () => {
-    // 1 MB limit
-    settingsService.get.mockResolvedValue('1');
-
-    const file = { size: 2 * 1024 * 1024, originalname: 'big.png' } as any;
-    const body = {
-      user_group: JSON.stringify({ id: 1 }),
-      description: 'desc',
-      idCreator: 123,
-    } as any;
-    const req = { generatedHash: 'hash', fileType: 'image' } as any;
+  // The type and size of the file are checked before the handler runs, by
+  // the multer interceptor (see test/media-upload.e2e-spec.ts).
+  it('uploadSingleFile() rejects a request without a file', async () => {
+    const body = { user_group: JSON.stringify({ id: 1 }) } as any;
 
     await expect(
-      controller.uploadSingleFile(file, body, req),
+      controller.uploadSingleFile(undefined, body, {} as any),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(service.createMedia).not.toHaveBeenCalled();
   });
 
-  it('uploadSingleFile() creates media when file size <= MAX_UPLOAD_SIZE', async () => {
-    // 1 MB limit
-    settingsService.get.mockResolvedValue('1');
-
+  it('uploadSingleFile() creates the media from the stored file', async () => {
     const file = {
       size: 512 * 1024,
       originalname: 'image.png',
@@ -185,9 +170,6 @@ describe('LinkMediaGroupController', () => {
 
     const result = await controller.uploadSingleFile(file, body, req);
 
-    expect(settingsService.get).toHaveBeenCalledWith(
-      SettingKeys.MAX_UPLOAD_SIZE,
-    );
     expect(service.createMedia).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'image.png',
@@ -203,7 +185,6 @@ describe('LinkMediaGroupController', () => {
   });
 
   it('uploadSingleFile() refuses a group the caller cannot edit and drops the file', async () => {
-    settingsService.get.mockResolvedValue('1');
     links.getHighestRightForGroup.mockResolvedValue({
       rights: 'reader',
       user_group: { id: 1 },
@@ -223,7 +204,6 @@ describe('LinkMediaGroupController', () => {
   });
 
   it('uploadSingleFile() defaults to the personal group', async () => {
-    settingsService.get.mockResolvedValue('1');
     links.findUserPersonalGroup.mockResolvedValue({ id: 3, title: 'me' });
     const file = { size: 10, originalname: 'a.png', filename: 'a.png' } as any;
     const req = { generatedHash: 'abc', user: { sub: 7 } } as any;

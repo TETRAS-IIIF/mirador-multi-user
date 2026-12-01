@@ -59,7 +59,7 @@ These variables control how the project is launched and what ports are used in l
 | `LOG_LEVEL` | 0=ERROR, 1=WARN, 2=DEBUG, 3=LOG, 4=VERBOSE | `2` (dev), `0` (prod) |
 | `MAX_API_PAYLOAD_SIZE` | Max JSON payload size (in MB) | `50` |
 | `SALT` | Bcrypt salt rounds for password hashing | `10` |
-| `MAX_UPLOAD_SIZE` | Max file upload size (in MB) | `5` |
+| `MAX_UPLOAD_SIZE` | Max file upload size (in MB), default of the admin setting of the same name. Enforced while the file is received (413 above it), for media and manifest uploads | `5` |
 | `PASSWORD_MIN_LENGTH` | Minimum number of characters of a new password (sign-up, account created by an admin, password change, password reset). Passwords are also limited to 72 bytes (bcrypt limit) and must differ from the email. Only checked when a password is set: existing accounts with shorter passwords still log in. The forms read it from `GET /settings` | `12` |
 | `ALLOW_CREATE_USER` | Enable/disable public sign-up. Initial value of the `ALLOW_NEW_USER` setting (later changed in the admin panel). The backend refuses sign-up (403) unless both `ALLOW_NEW_USER` and `CLASSIC_AUTHENTICATION` are `true`; admins can still create accounts | `true` |
 | `ALLOW_YOUTUBE_MEDIA` | Allow adding YouTube videos as media | `true` |
@@ -203,8 +203,10 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 |---|---:|---|
 | `HTTP_FOLDER` | Path to public files served by Caddy | `./backend/upload` (dev), `./upload` (prod sample) |
 | `LOG_FOLDER` | Path to Caddy logs | `./logs` |
-| `CORS_ALLOWED_HOSTS` | Whitelisted origins for static file access | `*` (accept all) |
+| `CORS_ALLOWED_HOSTS` | `Access-Control-Allow-Origin` sent with every uploaded file and manifest. Keep `*` if manifests and images must load in external IIIF viewers; set one origin (the frontend URL) to restrict it | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
+
+Uploaded files and manifests are public: anyone with the URL can read them. `caddy/Caddyfile` sends `X-Content-Type-Options: nosniff` on every file, and `Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox` on every type except raster images, JSON and PDF: an uploaded HTML, SVG or XML file runs in an opaque origin, with no access to the Caddy host or the page that embeds it.
 
 ---
 

@@ -292,12 +292,12 @@ describeDb('media reupload (e2e, real DB)', () => {
     expect(original()).toBe('from editor');
   });
 
-  it('refuses a file over the size limit (400) and keeps the original', async () => {
+  it('refuses a file over the size limit (413) and keeps the original', async () => {
     maxUploadSizeMb = '1';
     await as(
       OWNER,
       reupload({ mediaId: String(ownerMedia.id) }, 'x'.repeat(1024 * 1024 + 1)),
-    ).expect(400);
+    ).expect(413);
     expect(original()).toBe('old content');
     expect(filesIn(upload(HASH))).toEqual(['notes.txt']);
   });

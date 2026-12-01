@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import { createWriteStream } from 'fs';
 import * as sharp from 'sharp';
 import { safeFetch } from '../safe-fetch/safe-fetch';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { generateRandomHash } from '../hashGenerator';
 import { mediaTypes } from '../../enum/mediaTypes';
 import {
   getPeerTubeThumbnail,
@@ -138,9 +138,7 @@ export class MediaLinkInterceptor implements NestInterceptor {
     request: any,
     thumbnailBuffer: Buffer,
   ): Promise<void> {
-    const hash = generateAlphanumericSHA1Hash(
-      `${Date.now().toString()}${Math.random().toString(36)}`,
-    );
+    const hash = generateRandomHash();
 
     const uploadBasePath = './upload';
     const uploadPath = join(uploadBasePath, hash);

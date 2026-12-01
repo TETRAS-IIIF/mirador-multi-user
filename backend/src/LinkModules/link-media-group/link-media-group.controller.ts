@@ -17,10 +17,10 @@ import {
 } from '@nestjs/common';
 import { LinkMediaGroupService } from './link-media-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
+import { generateRandomHash } from '../../utils/hashGenerator';
 import { SharpPipeInterceptor } from '../../utils/Custom_pipes/sharp.pipe';
+import { UploadFileInterceptor } from '../../utils/Custom_pipes/upload-file.interceptor';
 import { mediaOrigin } from '../../enum/origins';
 import { MediaLinkInterceptor } from '../../utils/Custom_pipes/media-link.pipe';
 import { UpdateMediaDto } from '../../BaseEntities/media/dto/update-media.dto';
@@ -33,8 +33,6 @@ import { LinkMediaGroup } from './entities/link-media-group.entity';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
-import { SettingsService } from '../../BaseEntities/setting/setting.service';
-import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { MediaGroupRights, User_UserGroupRights } from '../../enum/rights';
 import { assertCanShare } from '../../utils/sharing-rights';
 import {
@@ -51,7 +49,6 @@ import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
 export class LinkMediaGroupController {
   constructor(
     private readonly linkMediaGroupService: LinkMediaGroupService,
-    private readonly settingService: SettingsService,
     private readonly linkUserGroupService: LinkUserGroupService,
   ) {}
 
@@ -96,12 +93,10 @@ export class LinkMediaGroupController {
   @UseGuards(AuthGuard)
   @Post('/media/upload')
   @UseInterceptors(
-    FileInterceptor('file', {
+    UploadFileInterceptor('file', {
       storage: diskStorage({
         destination: (req, file, callback) => {
-          const hash = generateAlphanumericSHA1Hash(
-            `${file.originalname}${Date.now().toString()}`,
-          );
+          const hash = generateRandomHash();
           const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
@@ -121,19 +116,8 @@ export class LinkMediaGroupController {
     @Body() uploadMediaDto: UploadMediaDto,
     @Req() req,
   ) {
-    // We fetch MAX_UPLOAD_SIZE there to handle the potential updates of this value.
-    const maxUploadSize =
-      parseInt(
-        (await this.settingService.get(SettingKeys.MAX_UPLOAD_SIZE)) ??
-          process.env.MAX_UPLOAD_SIZE ??
-          '1000',
-        10,
-      ) *
-      1024 *
-      1024;
-
-    if (file.size > maxUploadSize) {
-      throw new BadRequestException('File size exceeds the maximum allowed.');
+    if (!file) {
+      throw new BadRequestException('No file uploaded.');
     }
     let userGroup: UserGroup;
     try {

@@ -1,7 +1,23 @@
 import { Settings } from '../features/admin/types/type.ts';
 
+/**
+ * Extensions a media upload may have. The backend enforces the same list
+ * (MEDIA_MIME_TYPES_BY_EXTENSION in
+ * backend/src/BaseEntities/media/utils/fileFilterMedia.ts): keep them in sync.
+ * SVG is not allowed (it can carry scripts); audio and video are added as links.
+ */
+export const MEDIA_UPLOAD_EXTENSIONS = [
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'tif', 'tiff',
+  'txt', 'md', 'csv', 'json', 'xml', 'html', 'htm', 'xhtml',
+  'pdf', 'rtf', 'odt', 'ods', 'odp', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+];
+
 export const isValidFileForUpload = (file: File) => {
-  return !isVideoOrAudioFile(file);
+  if (isVideoOrAudioFile(file)) return false;
+  const dot = file.name.lastIndexOf('.');
+  if (dot < 0) return false;
+  const extension = file.name.slice(dot + 1).toLowerCase();
+  return MEDIA_UPLOAD_EXTENSIONS.includes(extension);
 };
 
 export function isDataUrl(url: string | undefined): boolean {

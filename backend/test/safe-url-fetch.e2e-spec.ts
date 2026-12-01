@@ -80,7 +80,17 @@ describe('server-side fetch of user URLs (e2e)', () => {
           provide: UserGroupService,
           useValue: { findUserPersonalGroup: async () => ({ id: 7 }) },
         },
-        { provide: LinkUserGroupService, useValue: {} },
+        {
+          provide: LinkUserGroupService,
+          // The caller administers every group (rights checks pass).
+          useValue: {
+            getHighestRightForGroup: async (groupId: number) => ({
+              rights: 'admin',
+              user_group: { id: groupId },
+            }),
+            findUserPersonalGroup: async () => ({ id: 1 }),
+          },
+        },
         { provide: LinkMediaGroupService, useValue: mediaService },
         { provide: SettingsService, useValue: { get: async () => 'false' } },
       ],

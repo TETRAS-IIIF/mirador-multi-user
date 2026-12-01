@@ -20,9 +20,9 @@ import {
 } from '@nestjs/common';
 import { LinkManifestGroupService } from './link-manifest-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadFileInterceptor } from '../../utils/Custom_pipes/upload-file.interceptor';
 import { diskStorage } from 'multer';
-import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
+import { generateRandomHash } from '../../utils/hashGenerator';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ManifestGroupRights } from '../../enum/rights';
@@ -83,12 +83,10 @@ export class LinkManifestGroupController {
   @UseGuards(AuthGuard)
   @Post('/manifest/upload')
   @UseInterceptors(
-    FileInterceptor('file', {
+    UploadFileInterceptor('file', {
       storage: diskStorage({
         destination: (req, file, callback) => {
-          const hash = generateAlphanumericSHA1Hash(
-            `${file.originalname}${Date.now().toString()}`,
-          );
+          const hash = generateRandomHash();
           const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
