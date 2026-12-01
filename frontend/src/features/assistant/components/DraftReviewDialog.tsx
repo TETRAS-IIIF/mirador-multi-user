@@ -29,7 +29,8 @@ import {
   listBatches,
 } from '../../mirador/api/annotationApi.ts';
 import { draftTags, draftText } from '../draftContent.ts';
-import { refreshCanvas, runViewerAction } from '../viewerBridge.ts';
+import { refreshCanvas, showAnnotation } from '../viewerBridge.ts';
+import { setShowDrafts } from '../draftsState.ts';
 import { canvasLabel, canvasOfPage } from '../reviewQueue.ts';
 
 type Props = {
@@ -220,11 +221,23 @@ export function DraftReviewDialog({
     }
   };
 
-  const show = (draft: AnnotationRow) => {
-    runViewerAction(viewer, 'open_canvas', {
-      canvas_id: canvasOfPage(draft.annotationPageId),
-    });
+  /**
+   * Shows the draft in the viewer: drafts are displayed (the project's switch
+   * may hide them), its canvas is reloaded with them, then the viewer opens
+   * it, zooms on its region and selects it.
+   */
+  const show = async (draft: AnnotationRow) => {
+    const canvasId = canvasOfPage(draft.annotationPageId);
     onClose();
+    if (!showDrafts()) setShowDrafts(projectId, true);
+    await refreshCanvas(viewer, projectId, canvasId, () => true).catch(
+      console.error,
+    );
+    showAnnotation(viewer, {
+      id: draft.id,
+      canvasId,
+      target: draft.content?.target,
+    });
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

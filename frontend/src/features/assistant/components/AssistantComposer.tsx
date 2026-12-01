@@ -52,7 +52,8 @@ export function AssistantComposer({
 }: AssistantComposerProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const picking = Boolean(mentions?.open) && !running;
+  // Also while an answer runs: the note sent to it can mention elements.
+  const picking = Boolean(mentions?.open);
 
   const change = (value: string, caret: number) => {
     onInputChange(value);

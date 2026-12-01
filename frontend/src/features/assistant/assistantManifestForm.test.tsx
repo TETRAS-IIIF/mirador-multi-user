@@ -229,6 +229,48 @@ describe('the dock with the Manifests page form', () => {
     expect(screen.getByText('assistant.declined')).toBeTruthy();
   });
 
+  it('mentions elements while the assistant is answering, in the note sent to it', async () => {
+    // The answer keeps running until the test ends.
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r7', conversationId: 1, model: 'm' });
+      await new Promise(() => undefined);
+    });
+    vi.mocked(api.addNote).mockClear();
+    setManifestForm(null);
+    render(
+      <AssistantGeneralPanel
+        page="manifests"
+        language="en"
+        onClose={vi.fn()}
+        userId={3}
+        manifests={[{ id: 7, title: 'Codex Xolotl' }]}
+      />,
+    );
+    const field = screen.getByRole('textbox', {
+      name: 'assistant.placeholder',
+    }) as HTMLTextAreaElement;
+    const type = (value: string) =>
+      fireEvent.change(field, {
+        target: { value, selectionStart: value.length },
+      });
+    type('Look for dates');
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    await waitFor(() =>
+      expect(field).toHaveAttribute('placeholder', 'assistant.addWhileRunning'),
+    );
+
+    type('Also compare with @codex');
+    fireEvent.click(
+      await screen.findByRole('option', { name: /Codex Xolotl/ }),
+    );
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(api.addNote).toHaveBeenCalled());
+    expect(api.addNote).toHaveBeenCalledWith(
+      'r7',
+      'Also compare with @[Codex Xolotl](manifest:7)',
+    );
+  });
+
   it('mentions manifests, media, projects and formats with @, without a viewer', async () => {
     vi.mocked(api.streamChat).mockResolvedValue(undefined);
     setManifestForm({ page: 'manifest-create', onProposal: vi.fn() });

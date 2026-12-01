@@ -296,8 +296,11 @@ export function useAssistantChat({
   const submit = () => {
     if (running) {
       if (runId && input.trim()) {
-        addNote(runId, input.trim()).catch(console.error);
-        setItems((prev) => [...prev, { kind: 'user', text: input.trim() }]);
+        // Mentions stay as @[label](kind:id) tokens: the assistant reads the
+        // kind and id, and opens the element with its tools if needed.
+        const note = encodeInput ? encodeInput(input).message : input;
+        addNote(runId, note.trim()).catch(console.error);
+        setItems((prev) => [...prev, { kind: 'user', text: note.trim() }]);
         setInput('');
       }
       return;
