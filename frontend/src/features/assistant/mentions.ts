@@ -25,10 +25,27 @@ export type Mention = {
   canvasId?: string;
   /** As shown in the chip and typed after @ in the input. */
   label: string;
+  /** Display only, never sent: second line of the preview. */
+  detail?: string;
+  /** Display only: small image shown in the chip and its preview. */
+  thumbnail?: string;
+  /** Display only: the media a click opens in a new tab. */
+  href?: string;
 };
 
-/** A mention offered by the picker, with a second line to tell similar ones apart. */
-export type MentionCandidate = Mention & { detail?: string };
+/** What the assistant receives for each mention (no display-only fields). */
+export function requestMentions(mentions: Mention[]): Mention[] {
+  return mentions.map(({ kind, id, manifestId, canvasId, label }) => ({
+    kind,
+    id,
+    label,
+    ...(manifestId ? { manifestId } : {}),
+    ...(canvasId ? { canvasId } : {}),
+  }));
+}
+
+/** A mention offered by the picker (`detail` tells similar ones apart). */
+export type MentionCandidate = Mention;
 
 /** At most this many mentions in one message (the assistant's limit). */
 export const MAX_MENTIONS = 20;

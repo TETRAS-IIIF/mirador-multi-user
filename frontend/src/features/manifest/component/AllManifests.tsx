@@ -632,6 +632,9 @@ export const AllManifests = ({
                               setEditSuggestions(undefined);
                             }}
                             onSaved={handleAssistantSaved}
+                            userId={user.id}
+                            medias={medias}
+                            manifests={manifests}
                           />
                         ) : undefined
                       }
@@ -718,6 +721,9 @@ export const AllManifests = ({
                       }
                       onClose={() => setCreationAssistantOpen(false)}
                       onSaved={handleAssistantSaved}
+                      userId={user.id}
+                      medias={medias}
+                      manifests={manifests}
                     />
                   )}
                 </Grid>

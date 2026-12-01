@@ -614,6 +614,7 @@
     "placeholder": "Ask the assistant",
     "placeholderMentions": "Ask the assistant (type @ to mention a manifest, a page, an annotation…)",
     "mentionPicker": "Elements to mention",
+    "mentionOpen": "Click to open in a new tab",
     "removeMention": "Remove the mention {{label}}",
     "mentionKind": {
       "manifest": "Manifest",

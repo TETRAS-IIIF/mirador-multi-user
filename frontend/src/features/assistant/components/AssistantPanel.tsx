@@ -32,6 +32,7 @@ import { useDraftCount } from '../useDraftCount.ts';
 import { useDraftActions } from '../useDraftActions.ts';
 import { AssistantModelSelect } from './AssistantModelSelect.tsx';
 import { AssistantJobList } from './AssistantJobList.tsx';
+import { MentionLookupProvider } from './MentionChip.tsx';
 import { AssistantChatItem } from './AssistantChatItem.tsx';
 import { AssistantComposer } from './AssistantComposer.tsx';
 import { UsageLine } from './UsageLine.tsx';
@@ -222,21 +223,23 @@ export function AssistantPanel({
             {t('assistant.empty')}
           </Typography>
         )}
-        <Stack spacing={1}>
-          {items.map((item, index) => (
-            <AssistantChatItem
-              key={index}
-              item={item}
-              models={models}
-              viewer={viewer}
-              drafts={drafts}
-              onAnswerConfirm={(approved) =>
-                chat.answerConfirmAt(index, approved)
-              }
-            />
-          ))}
-          {running && <CircularProgress size={18} />}
-        </Stack>
+        <MentionLookupProvider lookup={mentions.lookup}>
+          <Stack spacing={1}>
+            {items.map((item, index) => (
+              <AssistantChatItem
+                key={index}
+                item={item}
+                models={models}
+                viewer={viewer}
+                drafts={drafts}
+                onAnswerConfirm={(approved) =>
+                  chat.answerConfirmAt(index, approved)
+                }
+              />
+            ))}
+            {running && <CircularProgress size={18} />}
+          </Stack>
+        </MentionLookupProvider>
       </Box>
       {chat.suggestions.length > 0 && !running && (
         <Stack
