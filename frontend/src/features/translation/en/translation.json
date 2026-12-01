@@ -811,7 +811,9 @@
     "stoppedShort_other": "Stopped · {{count}} drafts kept",
     "failedShort_one": "Ended early · {{count}} draft kept",
     "failedShort_other": "Ended early · {{count}} drafts kept",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "openProject": "Open the project",
+    "inProject": "In “{{project}}”"
   },
   "assistantFeedback": {
     "up": "Good answer",
