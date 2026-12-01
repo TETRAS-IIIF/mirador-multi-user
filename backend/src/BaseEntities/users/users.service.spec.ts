@@ -53,11 +53,6 @@ describe('UsersService', () => {
     email = module.get(EmailServerService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  // Optional: example of a simple behavior test
   it('findOne calls repository with id', async () => {
     const user = { id: 1, mail: 'a@b.c' } as User;
     repo.findOne.mockResolvedValue(user);
@@ -66,6 +61,17 @@ describe('UsersService', () => {
 
     expect(repo.findOne).toHaveBeenCalledWith({ where: { id: 1 } });
     expect(result).toBe(user);
+  });
+
+  it('findAdminUser only matches an admin account', async () => {
+    const admin = { id: 1, _isAdmin: true } as User;
+    repo.findOne.mockResolvedValue(admin);
+
+    await expect(service.findAdminUser(1)).resolves.toBe(admin);
+
+    expect(repo.findOne).toHaveBeenCalledWith({
+      where: { id: 1, _isAdmin: true },
+    });
   });
 
   describe('token revocation', () => {
@@ -163,6 +169,7 @@ describe('UsersService', () => {
       const changes = repo.update.mock.calls[0][1] as Partial<User>;
       expect(Object.keys(changes)).toEqual(['password']);
       expect(await bcrypt.compare('new-password', changes.password)).toBe(true);
+      expect(tokenVersions.revoke).toHaveBeenCalledWith(1);
     });
 
     it('copies only name, mail and password', async () => {
@@ -225,6 +232,7 @@ describe('UsersService', () => {
         expect.objectContaining({ to: 'new@example.org' }),
       );
       expect(result).toEqual({ updated: true, mailConfirmationRequired: true });
+      expect(tokenVersions.revoke).toHaveBeenCalledWith(1);
     });
 
     it('keeps the account confirmed when no SMTP is configured', async () => {
