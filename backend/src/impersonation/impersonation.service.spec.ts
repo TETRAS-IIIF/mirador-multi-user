@@ -213,14 +213,20 @@ describe('ImpersonationService', () => {
       mockRepo.update.mockResolvedValue({ affected: 1 } as any);
       mockRepo.findOne.mockResolvedValue(imp);
 
+      const before = Date.now();
       const result = await service.consumeToken('uuid-token');
+      const after = Date.now();
 
       expect(mockRepo.update).toHaveBeenCalledWith(
         expect.objectContaining({ token: 'uuid-token', used: false }),
         { used: true },
       );
+      // Only a token that expires after now may be consumed.
       const [criteria] = mockRepo.update.mock.calls[0] as any[];
-      expect(criteria.exchangeBefore).toBeDefined();
+      expect(criteria.exchangeBefore.type).toBe('moreThan');
+      const limit = (criteria.exchangeBefore.value as Date).getTime();
+      expect(limit).toBeGreaterThanOrEqual(before);
+      expect(limit).toBeLessThanOrEqual(after);
       expect(mockRepo.findOne).toHaveBeenCalledWith({
         where: { token: 'uuid-token' },
         relations: ['user', 'adminUser'],
@@ -236,6 +242,24 @@ describe('ImpersonationService', () => {
       );
       expect(mockRepo.findOne).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['target user', { user: null }],
+      ['admin user', { adminUser: null }],
+    ])(
+      'throws UnauthorizedException when the %s of the token is gone',
+      async (_label, missing) => {
+        mockRepo.update.mockResolvedValue({ affected: 1 } as any);
+        mockRepo.findOne.mockResolvedValue({
+          ...makeValidImpersonation(),
+          ...missing,
+        });
+
+        await expect(service.consumeToken('uuid-token')).rejects.toBeInstanceOf(
+          UnauthorizedException,
+        );
+      },
+    );
 
     it('throws BadRequestException without a token', async () => {
       await expect(

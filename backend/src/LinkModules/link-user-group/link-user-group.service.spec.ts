@@ -9,7 +9,9 @@ import { UsersService } from '../../BaseEntities/users/users.service';
 import { EmailServerService } from '../../utils/email/email.service';
 import { LinkMetadataFormatGroupService } from '../link-metadata-format-group/link-metadata-format-group.service';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ActionType } from '../../enum/actions';
+import { User_UserGroupRights } from '../../enum/rights';
 import { Language } from '../../utils/email/utils';
 import { User } from '../../BaseEntities/users/entities/user.entity';
 
@@ -176,6 +178,67 @@ describe('LinkUserGroupService', () => {
         service.requestConfirmationLink('a@b.c', 'en'),
       ).not.toThrow();
       await flush();
+    });
+  });
+
+  describe('checkPolicies', () => {
+    const { READER, EDITOR, ADMIN } = User_UserGroupRights;
+    const callerHas = (rights: User_UserGroupRights, isAdmin = false) =>
+      jest.spyOn(service, 'getHighestRightForGroup').mockResolvedValue({
+        rights,
+        user: { _isAdmin: isAdmin },
+      } as unknown as LinkUserGroup);
+
+    it.each([
+      [ActionType.READ, READER, true],
+      [ActionType.READ, EDITOR, true],
+      [ActionType.READ, ADMIN, true],
+      [ActionType.UPDATE, READER, false],
+      [ActionType.UPDATE, EDITOR, true],
+      [ActionType.UPDATE, ADMIN, true],
+      [ActionType.DELETE, READER, false],
+      [ActionType.DELETE, EDITOR, false],
+      [ActionType.DELETE, ADMIN, true],
+      [ActionType.ADMIN, READER, false],
+      [ActionType.ADMIN, EDITOR, false],
+      [ActionType.ADMIN, ADMIN, false],
+    ])(
+      '%s with group rights %s: allowed=%s',
+      async (action, rights, allowed) => {
+        const link = callerHas(rights);
+        const callback = jest.fn().mockResolvedValue('done');
+
+        const result = service.checkPolicies(action, 1, 2, callback);
+
+        if (allowed) {
+          await expect(result).resolves.toBe('done');
+          expect(callback).toHaveBeenCalledTimes(1);
+        } else {
+          await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+          expect(callback).not.toHaveBeenCalled();
+        }
+        expect(link).toHaveBeenCalledWith(2, 1);
+      },
+    );
+
+    it.each([READER, EDITOR, ADMIN])(
+      'allows the ADMIN action to a platform admin whatever the group rights (%s)',
+      async (rights) => {
+        callerHas(rights, true);
+        const callback = jest.fn().mockResolvedValue('done');
+        await expect(
+          service.checkPolicies(ActionType.ADMIN, 1, 2, callback),
+        ).resolves.toBe('done');
+      },
+    );
+
+    it('answers 403 to a user outside the group', async () => {
+      jest.spyOn(service, 'getHighestRightForGroup').mockResolvedValue(null);
+      const callback = jest.fn();
+      await expect(
+        service.checkPolicies(ActionType.READ, 1, 2, callback),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(callback).not.toHaveBeenCalled();
     });
   });
 });

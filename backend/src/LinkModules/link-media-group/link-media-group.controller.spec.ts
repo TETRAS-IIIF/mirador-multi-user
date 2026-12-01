@@ -402,6 +402,29 @@ describe('LinkMediaGroupController', () => {
     expect(service.addMediaToGroup).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['reader', MediaGroupRights.READER],
+    ['no', null],
+  ])(
+    'addMediaToGroup() refuses the whole list when the caller has %s rights on the second media',
+    async (_label, secondRights) => {
+      service.getHighestRightForMedia.mockImplementation(async (_user, id) =>
+        id === 1
+          ? ({ rights: MediaGroupRights.ADMIN } as any)
+          : secondRights && ({ rights: secondRights } as any),
+      );
+
+      await expect(
+        controller.addMediaToGroup(
+          { mediasId: [1, 2], userGroupId: 2, rights: MediaGroupRights.READER },
+          { user: { sub: 5 } },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(service.getHighestRightForMedia).toHaveBeenCalledWith(5, 2);
+      expect(service.addMediaToGroup).not.toHaveBeenCalled();
+    },
+  );
+
   it('deleteMediaById() removes the link on behalf of the caller', async () => {
     const mediaId = 8;
     const groupId = 4;

@@ -350,6 +350,52 @@ describe('AuthService (OIDC login)', () => {
         expect(jwt.sign).not.toHaveBeenCalled();
       });
     });
+
+    describe('existing account created by an OIDC login', () => {
+      const unverified = {
+        sub: 'user-1',
+        email: 'jane@example.org',
+        email_verified: false,
+      };
+
+      it('logs in without a verified email (its password is empty)', async () => {
+        users.findOneByMail.mockResolvedValue({
+          id: 3,
+          mail: 'jane@example.org',
+          password: bcrypt.hashSync('', 4),
+        });
+        const checks = await startLogin();
+        op.userinfo = unverified;
+        await expect(
+          service.exchangeOidcCode({ code: 'c', state: checks.state }, checks),
+        ).resolves.toBe('mmu-jwt');
+        expect(linkUserGroup.createUser).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['no password at all', null],
+        ['a password hash that is not the empty password', undefined],
+      ])(
+        'refuses an unverified email with 403 for an account with %s',
+        async (_label, password) => {
+          users.findOneByMail.mockResolvedValue({
+            id: 3,
+            mail: 'jane@example.org',
+            password:
+              password === undefined ? bcrypt.hashSync('x', 4) : password,
+          });
+          const checks = await startLogin();
+          op.userinfo = unverified;
+          await expect(
+            service.exchangeOidcCode(
+              { code: 'c', state: checks.state },
+              checks,
+            ),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+          expect(jwt.sign).not.toHaveBeenCalled();
+        },
+      );
+    });
   });
 
   describe('subscription check (SUBSCRIPTION_CHECK_URL)', () => {
@@ -373,6 +419,30 @@ describe('AuthService (OIDC login)', () => {
         }),
       );
     });
+
+    it.each([
+      ['an admin', true],
+      ['a regular user', false],
+    ])(
+      'tells the check whether an existing account is %s',
+      async (_label, isAdmin) => {
+        users.findOneByMail.mockResolvedValue({
+          id: 3,
+          mail: 'jane@example.org',
+          password: bcrypt.hashSync('', 4),
+          _isAdmin: isAdmin,
+        });
+        const checks = await startLogin();
+        await service.exchangeOidcCode(
+          { code: 'c', state: checks.state },
+          checks,
+        );
+        expect(subscriptionCheck.checkLogin).toHaveBeenCalledWith(
+          'jane@example.org',
+          isAdmin,
+        );
+      },
+    );
 
     it('refuses an inactive subscription before creating the account, without an error mail', async () => {
       const refused = new ForbiddenException('Subscription required');

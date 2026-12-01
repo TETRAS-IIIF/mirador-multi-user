@@ -18,7 +18,6 @@
     "src/BaseEntities/setting/utils.setting.ts",
     "src/LinkModules/link-manifest-group/dto/UpdateManifestJsonDto.ts",
     "src/LinkModules/link-media-group/dto/create-group-media.dto.ts",
-    "src/app.controller.spec.ts",
     "src/app.controller.ts",
     "src/app.service.ts",
     "src/auth/utils.ts",
