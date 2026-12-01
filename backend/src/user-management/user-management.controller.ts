@@ -1,14 +1,14 @@
 import {
   Controller,
   Delete,
+  ForbiddenException,
   Param,
+  ParseIntPipe,
   Req,
-  SetMetadata,
   UseGuards,
 } from '@nestjs/common';
 import { UserManagementService } from './user-management.service';
 import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { ActionType } from '../enum/actions';
 import { AuthGuard } from '../auth/auth.guard';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 
@@ -19,26 +19,28 @@ export class UserManagementController {
     private readonly settingsService: SettingsService,
   ) {}
 
-  @ApiOperation({ summary: 'Delete user' })
+  @ApiOperation({
+    summary: 'Delete a user: any user for an admin, otherwise only yourself',
+  })
   @ApiOkResponse({
     description: 'Delete user',
     isArray: false,
   })
-  @SetMetadata('action', ActionType.DELETE)
   @UseGuards(AuthGuard)
   @Delete('/delete/:userId')
-  async removeAccess(@Param('userId') userId: number, @Req() request) {
-    const isAdmin = await this.settingsService.isAdmin(request.user.sub);
-    if (isAdmin) {
+  async removeAccess(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Req() request,
+  ) {
+    const callerId = Number(request.user.sub);
+    if (await this.settingsService.isAdmin(callerId)) {
       return this.userManagementService.deleteUserProcess(userId);
-    } else {
-      return await this.userManagementService.checkPolicies(
-        request.metadata.action,
-        userId,
-        async () => {
-          return this.userManagementService.deleteUserProcess(request.user.sub);
-        },
-      );
     }
+    // Anyone else may only delete their own account. 403, not 401: the
+    // frontend logs the user out on any 401.
+    if (userId !== callerId) {
+      throw new ForbiddenException('You can only delete your own account');
+    }
+    return this.userManagementService.deleteUserProcess(callerId);
   }
 }
