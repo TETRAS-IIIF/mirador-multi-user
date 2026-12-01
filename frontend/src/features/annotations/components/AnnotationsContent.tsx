@@ -37,6 +37,7 @@ import { useTagActions } from '../hooks/useTagActions';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
+import { ConfirmBulkDeleteDialog } from './ConfirmBulkDeleteDialog';
 import { AnnotationTable } from './AnnotationTable';
 import { MMUModal } from '../../../components/elements/modal';
 import { ModalProjectAlreadyOpenByUser } from '../../projects/components/ModalProjectAlreadyOpenByUser';
@@ -182,6 +183,10 @@ export function AnnotationsContent({
     },
     [userProjects, openProject, t],
   );
+
+  // Deleting asks first: it cannot be undone.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const handleBulkDelete = async () => {
     const selectedAnnotations = annotations.filter((a, i) =>
@@ -408,9 +413,9 @@ export function AnnotationsContent({
           <BulkActionToolbar
             selectedCount={selected.size}
             draftCount={selectedDrafts.length}
-            busy={draftActions.busy}
+            busy={draftActions.busy || deleting}
             onDownload={handleBulkDownload}
-            onDelete={handleBulkDelete}
+            onDelete={() => setConfirmingDelete(true)}
             onAccept={async () => {
               await draftActions.accept(selectedDrafts);
               setSelected(new Set());
@@ -502,6 +507,25 @@ export function AnnotationsContent({
         onClose={() => setEditing(null)}
         // Stay on the edited annotation: accepting it is often next.
         onChanged={refresh}
+      />
+
+      <ConfirmBulkDeleteDialog
+        open={confirmingDelete}
+        count={selectedEditable.length}
+        projectCount={
+          new Set(selectedEditable.map((a) => String(a.projectId))).size
+        }
+        readOnlyCount={selected.size - selectedEditable.length}
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={async () => {
+          setConfirmingDelete(false);
+          setDeleting(true);
+          try {
+            await handleBulkDelete();
+          } finally {
+            setDeleting(false);
+          }
+        }}
       />
 
       <RejectDialog
