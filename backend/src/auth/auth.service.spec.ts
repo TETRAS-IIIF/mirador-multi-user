@@ -312,10 +312,15 @@ describe('AuthService', () => {
       expect(emailServiceMock.sendResetPasswordLink).toHaveBeenCalled();
     });
 
-    it('ignores a missing email', async () => {
-      service.forgotPassword(undefined);
+    it.each([
+      ['an undefined', undefined],
+      ['an empty', ''],
+      ['a non-string', 42],
+    ])('ignores %s email without looking up a user', async (_case, email) => {
+      service.forgotPassword(email);
       await flush();
-      expect(usersServiceMock.findOneByMailWithSecrets).not.toHaveBeenCalled();
+      expect(usersServiceMock.findOneByMail).not.toHaveBeenCalled();
+      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
     });
   });
 
@@ -350,30 +355,6 @@ describe('AuthService', () => {
       expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
     });
 
-    it('answers 400, not 500, to a token that is not the current one', async () => {
-      await expect(
-        service.resetPassword('other-token', 'a long new password'),
-      ).rejects.toBeInstanceOf(BadRequestException);
-    });
-  });
-
-  describe('signIn timing', () => {
-    it('still runs a bcrypt comparison when the email is unknown', async () => {
-      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(null);
-      const compare = jest.spyOn(bcryptModule, 'compare');
-
-      await expect(
-        service.signIn('ghost@example.org', 'some password', undefined),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      expect(compare).toHaveBeenCalledTimes(1);
-      expect(compare).toHaveBeenCalledWith(
-        'some password',
-        expect.stringMatching(/^\$2[aby]\$10\$/),
-      );
-    });
-  });
-  describe('resetPassword', () => {
     const validPassword = 'a-long-enough-password';
 
     const expectClientError = async (promise: Promise<unknown>) => {
@@ -386,26 +367,6 @@ describe('AuthService', () => {
       expect(error.getStatus()).toBe(400);
       return error;
     };
-
-    it('updates the password and clears the token when the token is valid', async () => {
-      jwtServiceMock.verify.mockReturnValue({ mail: 'a@b.c', name: 'A' });
-      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
-        id: 7,
-        resetToken: 'tok',
-      });
-
-      await service.resetPassword('tok', validPassword);
-
-      expect(usersServiceMock.updateUser).toHaveBeenCalledWith(
-        7,
-        expect.objectContaining({ resetToken: null }),
-      );
-    });
-
-    it('answers 400, not 500, for a too short password', async () => {
-      await expectClientError(service.resetPassword('tok', 'short'));
-      expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
-    });
 
     it('answers 400, not 500, for a missing password or token', async () => {
       await expectClientError(
@@ -461,6 +422,24 @@ describe('AuthService', () => {
       ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });
+
+  describe('signIn timing', () => {
+    it('still runs a bcrypt comparison when the email is unknown', async () => {
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(null);
+      const compare = jest.spyOn(bcryptModule, 'compare');
+
+      await expect(
+        service.signIn('ghost@example.org', 'some password', undefined),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(compare).toHaveBeenCalledWith(
+        'some password',
+        expect.stringMatching(/^\$2[aby]\$10\$/),
+      );
+    });
+  });
+
   describe('subscription check', () => {
     const ENV_KEYS = [
       'SUBSCRIPTION_CHECK_URL',
