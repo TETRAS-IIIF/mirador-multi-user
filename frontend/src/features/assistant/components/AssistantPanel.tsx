@@ -37,6 +37,7 @@ import { AssistantChatItem } from './AssistantChatItem.tsx';
 import { AssistantComposer } from './AssistantComposer.tsx';
 import { UsageLine } from './UsageLine.tsx';
 import { JobState } from '../jobs.ts';
+import { AssistantContextBar } from './AssistantContextBar.tsx';
 
 /** What the collapsed dock shows: drafts waiting for review, jobs. */
 export type AssistantStatus = { draftCount: number; jobs: JobState[] };
@@ -50,6 +51,8 @@ interface AssistantPanelProps {
   onClose: () => void;
   /** Drafts and jobs, for the collapsed dock's badges. */
   onStatusChange?: (status: AssistantStatus) => void;
+  /** What the assistant sees (shown under the header). */
+  contextText?: string;
   /** The signed-in user: their projects and metadata formats can be mentioned. */
   userId?: number;
   /** The user's media, already loaded by the page: they can be mentioned. */
@@ -63,6 +66,7 @@ export function AssistantPanel({
   language,
   onClose,
   onStatusChange,
+  contextText,
   userId,
   medias,
 }: AssistantPanelProps) {
@@ -205,7 +209,7 @@ export function AssistantPanel({
           </IconButton>
         </Tooltip>
       </Stack>
-      <Divider />
+      {contextText ? <AssistantContextBar text={contextText} /> : <Divider />}
       <AssistantJobList jobs={jobs} onDismiss={dismissJob} />
       <Box
         ref={messagesRef}

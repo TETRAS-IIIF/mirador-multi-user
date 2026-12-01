@@ -4,16 +4,16 @@ import {
   Box,
   CircularProgress,
   IconButton,
-  Paper,
   Stack,
   Tooltip,
   Typography,
 } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import { useTranslation } from 'react-i18next';
 import { AssistantPanel, AssistantStatus } from './AssistantPanel.tsx';
+import { AssistantGeneralPanel } from './AssistantGeneralPanel.tsx';
+import type { AssistantPage } from '../api.ts';
 import { countAnnotations } from '../../mirador/api/annotationApi.ts';
 
 const STORAGE_KEY = 'mmu.assistant.dockOpen';
@@ -39,11 +39,16 @@ function storeOpen(open: boolean) {
 interface AssistantDockProps {
   /** The open project, if any: the panel works on it. */
   projectId?: number;
+  /** Its title, for the context bar. */
+  projectTitle?: string;
+  /** Outside a project: the page the user is on. */
+  page: AssistantPage;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
   language: string;
   userId?: number;
   medias?: { id: number; title: string; mediaTypes?: string }[];
+  manifests?: { id: number; title: string; thumbnailUrl?: string }[];
 }
 
 const EMPTY_STATUS: AssistantStatus = { draftCount: 0, jobs: [] };
@@ -56,16 +61,24 @@ const EMPTY_STATUS: AssistantStatus = { draftCount: 0, jobs: [] };
  */
 export function AssistantDock({
   projectId,
+  projectTitle,
+  page,
   viewer,
   language,
   userId,
   medias,
+  manifests,
 }: AssistantDockProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(readOpen);
   // The project panel is mounted the first time the dock opens in a project.
   const [mountedFor, setMountedFor] = useState<number | undefined>(
     open ? projectId : undefined,
+  );
+  // The conversation outside projects, mounted the first time the dock
+  // opens outside a project, and kept while the user visits projects.
+  const [generalMounted, setGeneralMounted] = useState(
+    open && projectId === undefined,
   );
   const [status, setStatus] = useState<AssistantStatus>(EMPTY_STATUS);
 
@@ -78,6 +91,7 @@ export function AssistantDock({
 
   useEffect(() => {
     if (open && projectId) setMountedFor(projectId);
+    if (open && projectId === undefined) setGeneralMounted(true);
   }, [open, projectId]);
 
   // Another project (or none): its own counts.
@@ -232,49 +246,32 @@ export function AssistantDock({
             language={language}
             onClose={toggle}
             onStatusChange={setStatus}
+            contextText={
+              projectTitle
+                ? t('assistant.contextProject', { project: projectTitle })
+                : undefined
+            }
             userId={userId}
             medias={medias}
           />
         </Box>
       )}
-      {open && projectId === undefined && (
-        <Paper
-          square
-          elevation={0}
-          data-testid="assistant-dock-no-project"
+      {generalMounted && (
+        <Box
           sx={{
-            width: DOCK_PANEL_WIDTH,
-            display: 'flex',
-            flexDirection: 'column',
+            display: open && projectId === undefined ? 'flex' : 'none',
+            height: '100%',
           }}
         >
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{
-              px: 1.5,
-              height: 56,
-              borderBottom: 1,
-              borderColor: 'divider',
-              alignItems: 'center',
-            }}
-          >
-            <AutoAwesomeIcon color="primary" />
-            <Typography variant="subtitle1" sx={{ flex: 1 }}>
-              {t('assistant.title')}
-            </Typography>
-            <Tooltip
-              title={`${t('assistant.collapse')} (${t('assistant.shortcut')})`}
-            >
-              <IconButton aria-label={t('assistant.collapse')} onClick={toggle}>
-                <KeyboardDoubleArrowRightIcon />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-          <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
-            {t('assistant.dockNoProject')}
-          </Typography>
-        </Paper>
+          <AssistantGeneralPanel
+            page={page}
+            language={language}
+            onClose={toggle}
+            userId={userId}
+            medias={medias}
+            manifests={manifests}
+          />
+        </Box>
       )}
     </Box>
   );

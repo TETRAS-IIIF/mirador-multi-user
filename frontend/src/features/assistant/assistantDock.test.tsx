@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { useEffect } from 'react';
 import type { AssistantStatus } from './components/AssistantPanel.tsx';
+import type { AssistantPage } from './api.ts';
 
 const countAnnotations = vi.fn(async () => ({ count: 3 }));
 vi.mock('../mirador/api/annotationApi.ts', () => ({
@@ -53,10 +54,38 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
   },
 }));
 
+// The general panel (outside projects) needs the assistant backend: a fake.
+const generalMounts = vi.fn();
+vi.mock('./components/AssistantGeneralPanel.tsx', () => ({
+  AssistantGeneralPanel: ({
+    page,
+    onClose,
+  }: {
+    page: string;
+    onClose: () => void;
+  }) => {
+    useEffect(() => {
+      generalMounts();
+    }, []);
+    return (
+      <div data-testid="assistant-general-panel">
+        general on {page}
+        <button onClick={onClose}>Collapse the general assistant</button>
+      </div>
+    );
+  },
+}));
+
 import { AssistantDock } from './components/AssistantDock.tsx';
 
-const dock = (projectId?: number) => (
-  <AssistantDock projectId={projectId} viewer={null} language="en" />
+const dock = (projectId?: number, page: AssistantPage = 'projects') => (
+  <AssistantDock
+    projectId={projectId}
+    projectTitle={projectId ? `Project ${projectId}` : undefined}
+    page={page}
+    viewer={null}
+    language="en"
+  />
 );
 
 // Some test environments (CI) have no localStorage: use an in-memory one.
@@ -85,6 +114,7 @@ describe('AssistantDock', () => {
     window.localStorage.clear();
     document.documentElement.style.removeProperty('--mmu-dock-width');
     mounts.mockClear();
+    generalMounts.mockClear();
     countAnnotations.mockClear();
   });
 
@@ -100,11 +130,11 @@ describe('AssistantDock', () => {
     ).toBe('52px');
   });
 
-  it('outside a project, opens on a short note and collapses back', () => {
-    render(dock());
+  it('outside a project, opens the general conversation for the page and collapses back', () => {
+    const { rerender } = render(dock(undefined, 'media'));
     fireEvent.click(screen.getByRole('button', { name: 'assistant.open' }));
-    expect(screen.getByTestId('assistant-dock-no-project')).toHaveTextContent(
-      'assistant.dockNoProject',
+    expect(screen.getByTestId('assistant-general-panel')).toHaveTextContent(
+      'general on media',
     );
     expect(screen.queryByTestId('assistant-strip')).toBeNull();
     expect(
@@ -112,9 +142,30 @@ describe('AssistantDock', () => {
     ).toBe('380px');
     expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'assistant.collapse' }));
+    // Another page: the same conversation, told the new page.
+    rerender(dock(undefined, 'groups'));
+    expect(screen.getByTestId('assistant-general-panel')).toHaveTextContent(
+      'general on groups',
+    );
+    expect(generalMounts).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Collapse the general assistant' }),
+    );
     expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
     expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('false');
+  });
+
+  it('keeps the general conversation while the user visits a project', () => {
+    window.localStorage.setItem('mmu.assistant.dockOpen', 'true');
+    const { rerender } = render(dock(undefined, 'projects'));
+    expect(screen.getByTestId('assistant-general-panel')).toBeVisible();
+    rerender(dock(5));
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(screen.getByTestId('assistant-general-panel')).not.toBeVisible();
+    rerender(dock(undefined, 'projects'));
+    expect(screen.getByTestId('assistant-general-panel')).toBeVisible();
+    expect(generalMounts).toHaveBeenCalledTimes(1);
   });
 
   it('Ctrl + / toggles the dock', () => {
@@ -124,7 +175,7 @@ describe('AssistantDock', () => {
         new KeyboardEvent('keydown', { key: '/', ctrlKey: true }),
       );
     });
-    expect(screen.getByTestId('assistant-dock-no-project')).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-general-panel')).toBeInTheDocument();
     act(() => {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: '/', ctrlKey: true }),

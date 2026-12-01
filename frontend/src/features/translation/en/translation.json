@@ -605,7 +605,6 @@
     "close": "Close",
     "collapse": "Collapse the assistant",
     "shortcut": "Ctrl + /",
-    "dockNoProject": "Open a project to ask the assistant about its images and annotations: it can transcribe, describe, tag and translate them. To create or edit a manifest with the assistant, use the ✦ buttons on the Manifests page.",
     "jobProgress": "{{title}}: {{done}} of {{total}} pages",
     "newChat": "New chat",
     "suggestManifest": "Suggest manifest description",
@@ -683,7 +682,30 @@
     "approved": "Approved",
     "declined": "Declined: nothing saved",
     "savedInMmu_one": "Saved in MMU: {{count}} change",
-    "savedInMmu_other": "Saved in MMU: {{count}} changes"
+    "savedInMmu_other": "Saved in MMU: {{count}} changes",
+    "contextPage": "On {{page}}",
+    "contextProject": "Project: {{project}}",
+    "emptyOutsideProject": "Ask about your media and manifests, or how to do something in MMU. To work on a project's images and annotations, open the project.",
+    "pageName": {
+      "projects": "Projects",
+      "manifests": "Manifests",
+      "media": "Medias",
+      "groups": "Groups",
+      "annotations": "Annotations",
+      "settings": "Settings",
+      "admin": "Administration"
+    },
+    "pageSuggestion": {
+      "whatCanYouDo": "What can you do here?",
+      "shareProject": "How do I share a project with a group?",
+      "newProjectFromManifest": "How do I start a project from a manifest?",
+      "manifestFromMedia": "Build a manifest from my media",
+      "describeManifests": "Describe my manifests",
+      "uploadOrLink": "Should I upload or link a manifest?",
+      "describeMedia": "What is in my latest media?",
+      "groupRights": "What can each group right do?",
+      "reviewDrafts": "How do I review the assistant's drafts?"
+    }
   },
   "assistantUsage": {
     "title": "Assistant usage",
