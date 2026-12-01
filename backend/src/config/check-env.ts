@@ -47,7 +47,7 @@ export function checkEnv(env: Env): { errors: string[]; warnings: string[] } {
   if (
     isSet(env, 'JWT_EXPIRES_IN') &&
     jwtExpiresIn(env.JWT_EXPIRES_IN) === DEFAULT_JWT_EXPIRES_IN &&
-    env.JWT_EXPIRES_IN.trim() !== DEFAULT_JWT_EXPIRES_IN
+    (env.JWT_EXPIRES_IN ?? '').trim() !== DEFAULT_JWT_EXPIRES_IN
   ) {
     warnings.push(
       `JWT_EXPIRES_IN is not valid (e.g. 3600, 8h, 7d): login tokens last ${DEFAULT_JWT_EXPIRES_IN}`,
