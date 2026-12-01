@@ -3,7 +3,8 @@ import { LinkUserGroupController } from './link-user-group.controller';
 import { LinkUserGroupService } from './link-user-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ActionType } from '../../enum/actions';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { User_UserGroupRights } from '../../enum/rights';
 import { Language } from '../../utils/email/utils';
 
 describe('LinkUserGroupController', () => {
@@ -19,6 +20,7 @@ describe('LinkUserGroupController', () => {
       createUser: jest.fn(),
       createUserGroup: jest.fn(),
       GrantAccessToUserGroup: jest.fn(),
+      getHighestRightForGroup: jest.fn(),
       sendConfirmationLink: jest.fn(),
       searchForUserGroup: jest.fn(),
       searchForGroups: jest.fn(),
@@ -131,26 +133,38 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(created);
   });
 
-  it('grantAccess() calls checkPolicies then GrantAccessToUserGroup', async () => {
+  it('grantAccess() checks the caller right then calls GrantAccessToUserGroup', async () => {
     const dto: any = { user_groupId: 7, userId: 1 };
-    const req: any = {
-      user: { sub: 1 },
-      metadata: { action: ActionType.UPDATE },
-    };
+    const req: any = { user: { sub: 1 } };
     const returned = { id: 1 } as any;
 
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.EDITOR,
+    } as any);
     service.GrantAccessToUserGroup.mockResolvedValue(returned);
 
     const result = await controller.grantAccess(dto, req);
 
-    expect(service.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      1,
-      dto.user_groupId,
-      expect.any(Function),
-    );
-    expect(service.GrantAccessToUserGroup).toHaveBeenCalledWith(dto);
+    expect(service.getHighestRightForGroup).toHaveBeenCalledWith(7, 1);
+    expect(service.GrantAccessToUserGroup).toHaveBeenCalledWith({
+      ...dto,
+      rights: User_UserGroupRights.READER,
+    });
     expect(result).toBe(returned);
+  });
+
+  it('grantAccess() refuses an editor granting admin', async () => {
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.EDITOR,
+    } as any);
+
+    await expect(
+      controller.grantAccess(
+        { user_groupId: 7, userId: 2, rights: User_UserGroupRights.ADMIN },
+        { user: { sub: 1 } },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.GrantAccessToUserGroup).not.toHaveBeenCalled();
   });
 
   it('resendConfirmationLink() forwards email and language', async () => {

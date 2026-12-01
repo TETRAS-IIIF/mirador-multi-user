@@ -125,10 +125,10 @@ export class LinkManifestGroupService {
       const manifest = await this.manifestService.findOne(manifestId);
       const group = await this.groupService.findOne(userGroupId);
       if (!group) {
-        throw new NotFoundException(`group with id ${group.id} not found`);
+        throw new NotFoundException(`Group with id ${userGroupId} not found`);
       }
       if (!manifest) {
-        throw new NotFoundException(`Project with id ${manifestId} not found`);
+        throw new NotFoundException(`Manifest with id ${manifestId} not found`);
       }
       await this.create({
         rights: addManifestToGroupDto.rights
@@ -144,7 +144,7 @@ export class LinkManifestGroupService {
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof NotFoundException) {
-        return error;
+        throw error;
       }
       throw new InternalServerErrorException(
         `An Error occurred while adding manifests to userGroup with id ${userGroupId} : ${error.message}`,

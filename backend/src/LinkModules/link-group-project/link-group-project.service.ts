@@ -324,15 +324,11 @@ export class LinkGroupProjectService {
     try {
       const userGroup = await this.groupService.findOne(groupId);
       if (!userGroup) {
-        throw new InternalServerErrorException(
-          `Group with id ${groupId} not found`,
-        );
+        throw new NotFoundException(`Group with id ${groupId} not found`);
       }
       const project = await this.projectService.findOne(projectId);
       if (!project) {
-        throw new InternalServerErrorException(
-          `Project with id ${projectId} not found`,
-        );
+        throw new NotFoundException(`Project with id ${projectId} not found`);
       }
       await this.create({
         rights: dto.rights ? dto.rights : GroupProjectRights.READER,
@@ -342,6 +338,9 @@ export class LinkGroupProjectService {
       return await this.findAllGroupProjectByUserGroupId(projectId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to add project id ${dto.projectId} to group id: ${dto.groupId}`,
         error,

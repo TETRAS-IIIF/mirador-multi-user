@@ -83,15 +83,16 @@ export class LinkMediaGroupService {
     const { mediasId, userGroupId } = dto;
     try {
       const mediasForGroup = [];
+      const group = await this.groupService.findUserGroupById(userGroupId);
+      if (!group) {
+        throw new NotFoundException(`Group with id ${userGroupId} not found`);
+      }
       for (const mediaId of mediasId) {
         const media = await this.mediaService.findOne(mediaId);
         if (!media) {
-          throw new InternalServerErrorException(
-            `Project with id ${mediaId} not found`,
-          );
+          throw new NotFoundException(`Media with id ${mediaId} not found`);
         }
 
-        const group = await this.groupService.findUserGroupById(userGroupId);
         await this.create({
           rights: dto.rights ? dto.rights : MediaGroupRights.READER,
           user_group: group,
@@ -103,6 +104,9 @@ export class LinkMediaGroupService {
       return mediasForGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while adding media to Group',
         error,
