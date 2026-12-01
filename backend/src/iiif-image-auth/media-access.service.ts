@@ -18,8 +18,10 @@ export interface MediaAccessDecision {
  * else: other separators, more than two segments, `.` or `..`.
  */
 export function parseImageIdentifier(
-  identifier: string | undefined | null,
+  identifier: unknown,
 ): { hash: string; fileName: string } | null {
+  // A query parameter can also arrive as an array (`?id=a&id=b`).
+  if (typeof identifier !== 'string') return null;
   if (!identifier || identifier.length > 1024) return null;
   const parts = identifier.replace(/~/g, '/').split('/');
   if (parts.length !== 2) return null;
