@@ -18,6 +18,7 @@ import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-us
 import { LinkMediaGroupController } from '../src/LinkModules/link-media-group/link-media-group.controller';
 import { LinkMediaGroupService } from '../src/LinkModules/link-media-group/link-media-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * The routes that make the backend fetch a URL given by the user refuse
@@ -70,6 +71,15 @@ describe('server-side fetch of user URLs (e2e)', () => {
       imports: [JwtModule.register({})],
       controllers: [LinkManifestGroupController, LinkMediaGroupController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkManifestGroupService,
         {
           provide: getRepositoryToken(LinkManifestGroup),

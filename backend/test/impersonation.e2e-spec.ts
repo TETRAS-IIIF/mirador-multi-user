@@ -23,6 +23,7 @@ import { EmailServerService } from '../src/utils/email/email.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Admin impersonation against a real MariaDB:
@@ -110,6 +111,15 @@ describeDb('impersonation (e2e, real DB)', () => {
       ],
       controllers: [AuthController, ImpersonationController, UsersController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         AuthService,
         SubscriptionCheckService,
         ImpersonationService,

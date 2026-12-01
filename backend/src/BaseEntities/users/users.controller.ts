@@ -12,11 +12,15 @@ import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ForbidImpersonationGuard } from '../../auth/forbid-impersonation.guard';
+import { JwtService } from '@nestjs/jwt';
 
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   @ApiOperation({
     summary: 'Update your own name, mail or password',
@@ -37,8 +41,25 @@ export class UsersController {
       forbidNonWhitelisted: true,
     }),
   )
-  updateUser(@Body() updateProfileDto: UpdateProfileDto, @Req() request) {
-    return this.usersService.updateProfile(request.user.sub, updateProfileDto);
+  async updateUser(@Body() updateProfileDto: UpdateProfileDto, @Req() request) {
+    const result = await this.usersService.updateProfile(
+      request.user.sub,
+      updateProfileDto,
+    );
+    // A password or email change revokes every token of the user: give this
+    // session a new one so that only the other sessions are logged out.
+    const user = await this.usersService.findOne(request.user.sub);
+    if (user && user.tokenVersion !== (request.user.tv ?? 0)) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { iat, exp, ...claims } = request.user;
+      if (typeof claims.email === 'string') claims.email = user.mail;
+      const access_token = await this.jwtService.signAsync({
+        ...claims,
+        tv: user.tokenVersion,
+      });
+      return { ...result, access_token };
+    }
+    return result;
   }
 
   @UseGuards(AuthGuard)

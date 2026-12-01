@@ -19,6 +19,7 @@ import { EmailServerService } from '../../utils/email/email.service';
 import * as bcrypt from 'bcrypt';
 import { Language } from '../../utils/email/utils';
 import { assertPasswordPolicy } from '../../auth/password-policy';
+import { TokenVersionService } from '../../token-version/token-version.service';
 
 @Injectable()
 export class UsersService {
@@ -27,12 +28,18 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private readonly userRepository: Repository<User>,
     private readonly emailService: EmailServerService,
+    private readonly tokenVersions: TokenVersionService,
   ) {}
 
   /** Internal updates (login bookkeeping, password reset, admin validation). */
   async updateUser(userId: number, updateUserDto: UpdateUserDto) {
     try {
-      return await this.userRepository.update(userId, updateUserDto);
+      const result = await this.userRepository.update(userId, updateUserDto);
+      // A new password (reset) revokes the tokens issued before.
+      if (updateUserDto.password) {
+        await this.tokenVersions.revoke(userId);
+      }
+      return result;
     } catch (error) {
       this.logger.error(error.message, error.stack);
 
@@ -123,6 +130,10 @@ export class UsersService {
 
     try {
       await this.userRepository.update(userId, changes);
+      // A new password or email revokes the tokens issued before.
+      if (changes.password || mailChanged) {
+        await this.tokenVersions.revoke(userId);
+      }
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error.code === 'ER_DUP_ENTRY') {
@@ -286,7 +297,9 @@ export class UsersService {
 
   async deleteUser(userId: number) {
     try {
-      return await this.userRepository.delete(userId);
+      const result = await this.userRepository.delete(userId);
+      this.tokenVersions.forget(userId);
+      return result;
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {

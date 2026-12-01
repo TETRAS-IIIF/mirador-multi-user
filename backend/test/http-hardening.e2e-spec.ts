@@ -15,6 +15,7 @@ import { Setting } from '../src/BaseEntities/setting/Entities/setting.entity';
 import { SettingsController } from '../src/BaseEntities/setting/setting.controller';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { DatabaseService } from '../src/BaseEntities/database/database.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * HTTP hardening: security headers, CORS, rate limits, Swagger exposure and
@@ -45,6 +46,15 @@ async function authApp(env: Env) {
     ],
     controllers: [AuthController],
     providers: [
+      // Token revocation is covered by token-revocation.e2e-spec.ts.
+      {
+        provide: TokenVersionService,
+        useValue: {
+          checkToken: async () => undefined,
+          revoke: async () => 1,
+          forget: () => undefined,
+        },
+      },
       { provide: APP_GUARD, useClass: ThrottlerGuard },
       {
         provide: AuthService,
@@ -248,6 +258,15 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
       ],
       controllers: [SettingsController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         SettingsService,
         {
           provide: AuthService,
