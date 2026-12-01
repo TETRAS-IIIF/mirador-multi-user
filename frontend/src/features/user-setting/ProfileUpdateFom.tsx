@@ -5,7 +5,8 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { useUser } from '../../utils/auth.tsx';
 import { useUpdateUser } from '../../utils/customHooks/useUpdateProfile.ts';
-import { getSettingValue, PASSWORD_MINIMUM_LENGTH, SettingKeys, } from '../../utils/utils.ts';
+import { getSettingValue, SettingKeys } from '../../utils/utils.ts';
+import { getPasswordMinLength, passwordPolicyError, } from '../../utils/passwordPolicy.ts';
 import { useAdminSettings } from '../../utils/customHooks/useAdminSettings.ts';
 
 export const ProfileUpdateForm = () => {
@@ -15,6 +16,7 @@ export const ProfileUpdateForm = () => {
   const allowClassic =
     getSettingValue(SettingKeys.CLASSIC_AUTHENTICATION, settings) === 'true';
   const { t } = useTranslation();
+  const passwordMinLength = getPasswordMinLength(settings);
   const [formValues, setFormValues] = useState({
     name: '',
     mail: '',
@@ -36,6 +38,9 @@ export const ProfileUpdateForm = () => {
   });
 
   const updateUserMutation = useUpdateUser();
+  // Changing the mail needs the current password, like a password change.
+  const mailChanged =
+    !!user.data && formValues.mail.trim() !== user.data.mail;
   useEffect(() => {
     setFormValues((prev) => ({
       ...prev,
@@ -70,7 +75,8 @@ export const ProfileUpdateForm = () => {
 
     if (
       formValues.oldPassword.length > 0 &&
-      formValues.newPassword.length === 0
+      formValues.newPassword.length === 0 &&
+      !mailChanged
     ) {
       newErrors.newPassword = t('passwordIsEmpty');
       valid = false;
@@ -84,13 +90,20 @@ export const ProfileUpdateForm = () => {
       valid = false;
     }
 
-    if (
-      formValues.newPassword &&
-      formValues.newPassword.length < PASSWORD_MINIMUM_LENGTH
-    ) {
-      newErrors.newPassword = t('characterLimitForPassword', {
-        PASSWORD_MINIMUM_LENGTH: PASSWORD_MINIMUM_LENGTH,
-      });
+    if (mailChanged && formValues.oldPassword.length < 1) {
+      newErrors.oldPassword = t('currentPasswordRequiredForMail');
+      valid = false;
+    }
+
+    const policyError = formValues.newPassword
+      ? passwordPolicyError(
+          formValues.newPassword,
+          passwordMinLength,
+          formValues.mail || user.data?.mail,
+        )
+      : null;
+    if (policyError) {
+      newErrors.newPassword = t(policyError, { min: passwordMinLength });
       valid = false;
     }
 
@@ -107,12 +120,20 @@ export const ProfileUpdateForm = () => {
     e.preventDefault();
     if (validateForm()) {
       updateUserMutation.mutate(formValues, {
-        onSuccess: () => {
-          toast.success(t('userSuccessfullyUpdated'));
+        onSuccess: (data) => {
+          toast.success(
+            t(
+              data?.mailConfirmationRequired
+                ? 'userUpdatedConfirmNewMail'
+                : 'userSuccessfullyUpdated',
+            ),
+          );
         },
         onError: (error: any) => {
           if (error?.status === 409) {
             toast.error(t('usernameAlreadyTaken'));
+          } else if (error?.status === 401) {
+            toast.error(t('oldPasswordIncorrect'));
           } else {
             toast.error(t('toastErrorUpdateUser'));
           }
@@ -171,8 +192,7 @@ export const ProfileUpdateForm = () => {
         fullWidth
         sx={{ mb: 2 }}
       />
-      {allowClassic && (
-        <>
+      {(allowClassic || mailChanged) && (
           <TextField
             label={t('oldPassword')}
             name="oldPassword"
@@ -203,7 +223,9 @@ export const ProfileUpdateForm = () => {
               htmlInput: { maxLength: 255 },
             }}
           />
-
+      )}
+      {allowClassic && (
+        <>
           <TextField
             label={t('newPassword')}
             name="newPassword"
@@ -211,7 +233,10 @@ export const ProfileUpdateForm = () => {
             value={formValues.newPassword}
             onChange={handleChange}
             error={!!errors.newPassword}
-            helperText={errors.newPassword}
+            helperText={
+              errors.newPassword ||
+              t('passwordRule', { min: passwordMinLength })
+            }
             fullWidth
             sx={{ mb: 2 }}
             slotProps={{

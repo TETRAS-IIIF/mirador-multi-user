@@ -1,7 +1,9 @@
-import { UpdateUserDto } from '../types/types.ts';
+import { UpdateUserDto, UpdateUserResponse } from '../types/types.ts';
 import storage from '../../../utils/storage.ts';
 
-export const updateUser = async (updateUserDto: UpdateUserDto) => {
+export const updateUser = async (
+  updateUserDto: UpdateUserDto,
+): Promise<UpdateUserResponse> => {
   const token = storage.getToken();
   try {
     const response = await fetch(
@@ -20,7 +22,13 @@ export const updateUser = async (updateUserDto: UpdateUserDto) => {
       (error as any).status = response.status;
       throw error;
     }
-    return await response.json();
+    const data = await response.json();
+    // A password or email change revokes every token: the backend sends a
+    // new one for this session.
+    if (data?.access_token) {
+      storage.setToken(data.access_token);
+    }
+    return data;
   } catch (error) {
     console.error(error);
     throw error;

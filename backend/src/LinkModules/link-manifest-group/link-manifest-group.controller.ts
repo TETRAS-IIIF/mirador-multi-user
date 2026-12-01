@@ -16,13 +16,15 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  HttpException,
 } from '@nestjs/common';
 import { LinkManifestGroupService } from './link-manifest-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadFileInterceptor } from '../../utils/Custom_pipes/upload-file.interceptor';
 import { diskStorage } from 'multer';
-import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
+import { generateRandomHash } from '../../utils/hashGenerator';
 import * as fs from 'fs';
+import * as path from 'path';
 import { ManifestGroupRights } from '../../enum/rights';
 import { manifestOrigin } from '../../enum/origins';
 import { MediaInterceptor } from '../../utils/Custom_pipes/manifest-creation.pipe';
@@ -45,6 +47,8 @@ import { UpdateManifestJsonDto } from './dto/UpdateManifestJsonDto';
 import { fileFilterManifest } from './utils/fileFilterManifest';
 import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
 import { uploadDir } from '../../utils/upload-urls';
+import { UPLOAD_FOLDER } from '../../utils/constants';
+import { assertCanShare } from '../../utils/sharing-rights';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
 
 @ApiBearerAuth()
@@ -80,12 +84,10 @@ export class LinkManifestGroupController {
   @UseGuards(AuthGuard)
   @Post('/manifest/upload')
   @UseInterceptors(
-    FileInterceptor('file', {
+    UploadFileInterceptor('file', {
       storage: diskStorage({
         destination: (req, file, callback) => {
-          const hash = generateAlphanumericSHA1Hash(
-            `${file.originalname}${Date.now().toString()}`,
-          );
+          const hash = generateRandomHash();
           const uploadPath = uploadDir(hash);
           fs.mkdirSync(uploadPath, { recursive: true });
           (req as any).generatedHash = hash;
@@ -113,7 +115,7 @@ export class LinkManifestGroupController {
         ? createGroupManifestDto.description
         : 'your manifest description',
       title: file.originalname,
-      idCreator: createGroupManifestDto.idCreator,
+      idCreator: req.user.sub,
     };
     return this.linkManifestGroupService.createManifest(manifestToCreate);
   }
@@ -127,9 +129,16 @@ export class LinkManifestGroupController {
   @ApiBody({ type: CreateGroupManifestDto })
   @UseGuards(AuthGuard)
   @Post('/manifest/link')
-  linkManifest(@Body() createLinkDto: CreateLinkGroupManifestDto) {
+  linkManifest(@Body() createLinkDto: CreateLinkGroupManifestDto, @Req() req) {
+    // Picked fields: a linked manifest has no folder in MMU, so `hash` and
+    // the other stored fields are never taken from the body.
+    const { url, path: linkPath, title, rights } = createLinkDto;
     const manifestToCreate = {
-      ...createLinkDto,
+      url,
+      path: linkPath,
+      title,
+      rights,
+      idCreator: req.user.sub,
       description: 'your manifest description',
       origin: manifestOrigin.LINK,
     };
@@ -146,20 +155,33 @@ export class LinkManifestGroupController {
   @UseGuards(AuthGuard)
   @Post('/manifest/creation')
   @UseInterceptors(MediaInterceptor)
-  async createManifest(@Body() createManifestDto: manifestCreationDto) {
+  async createManifest(
+    @Body() createManifestDto: manifestCreationDto,
+    @Req() req,
+  ) {
     const label = createManifestDto.title;
     if (!label) {
       throw new BadRequestException('Manifest title is required');
     }
     const serializeLabel = serializeToValidUrl(label);
 
-    const hash = createManifestDto.hash;
-    const uploadPath = uploadDir(hash);
+    // Set by MediaInterceptor (a new random folder); the body's hash is
+    // ignored.
+    const hash: string | undefined = req.generatedManifestHash;
+    const root = path.resolve(UPLOAD_FOLDER);
+    const uploadPath = path.resolve(root, hash ?? '');
+    const filePath = path.resolve(uploadPath, `${serializeLabel}.json`);
+    if (
+      !hash ||
+      path.dirname(uploadPath) !== root ||
+      path.dirname(filePath) !== uploadPath
+    ) {
+      throw new BadRequestException('Invalid manifest location.');
+    }
     fs.mkdirSync(uploadPath, { recursive: true });
 
     try {
       const manifestJson = JSON.stringify(createManifestDto.processedManifest);
-      const filePath = `${uploadPath}/${serializeLabel}.json`;
       await fs.promises.writeFile(filePath, manifestJson);
 
       const manifestToCreate = {
@@ -167,7 +189,7 @@ export class LinkManifestGroupController {
         description: 'your manifest description',
         hash: hash,
         path: `${serializeLabel}.json`,
-        idCreator: createManifestDto.idCreator,
+        idCreator: req.user.sub,
         rights: ManifestGroupRights.ADMIN,
         origin: manifestOrigin.CREATE,
         thumbnailUrl: createManifestDto.manifestThumbnail,
@@ -178,6 +200,9 @@ export class LinkManifestGroupController {
       );
     } catch (error) {
       console.error(`Error occurred while creating manifest: ${error.message}`);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred: ${error.message}`,
       );
@@ -185,8 +210,8 @@ export class LinkManifestGroupController {
   }
 
   /**
-   * Runs `callback` when the user has `action` on the manifest; a real 403
-   * otherwise (checkPolicies returns its ForbiddenException, not throws it).
+   * Runs `callback` when the user has `action` on the manifest; a 403
+   * otherwise.
    */
   private async withRight<T>(
     action: ActionType,
@@ -316,21 +341,10 @@ export class LinkManifestGroupController {
     @Req() request,
   ) {
     const { manifestId, userGroupId, rights } = updateManifestGroupRelation;
-
-    return await this.linkManifestGroupService.checkPolicies(
-      request.metadata.action,
+    // Checks the caller's rights against the link being changed (403).
+    return this.linkManifestGroupService.updateAccessToManifest(
+      { manifestId, userGroupId, rights },
       request.user.sub,
-      manifestId,
-      async () => {
-        return this.linkManifestGroupService.updateAccessToManifest(
-          {
-            manifestId,
-            userGroupId,
-            rights,
-          },
-          request.user.sub,
-        );
-      },
     );
   }
 
@@ -343,8 +357,23 @@ export class LinkManifestGroupController {
   @ApiBody({ type: AddManifestToGroupDto })
   @UseGuards(AuthGuard)
   @Post('/manifest/add')
-  addManifestToGroup(@Body() addManifestToGroup: AddManifestToGroupDto) {
-    return this.linkManifestGroupService.addManifestToGroup(addManifestToGroup);
+  async addManifestToGroup(
+    @Body() addManifestToGroup: AddManifestToGroupDto,
+    @Req() request,
+  ) {
+    const link = await this.linkManifestGroupService.getHighestRightForManifest(
+      request.user.sub,
+      addManifestToGroup.manifestId,
+    );
+    const rights = assertCanShare(
+      link?.rights,
+      addManifestToGroup.rights,
+      ManifestGroupRights.READER,
+    );
+    return this.linkManifestGroupService.addManifestToGroup({
+      ...addManifestToGroup,
+      rights,
+    });
   }
 
   @ApiOperation({ summary: 'remove access to a manifest' })
@@ -356,16 +385,11 @@ export class LinkManifestGroupController {
     @Param('groupId') groupId: number,
     @Req() request,
   ) {
-    return await this.linkManifestGroupService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    // Checks the caller's rights against the link being removed (403).
+    return this.linkManifestGroupService.removeAccessAs(
       manifestId,
-      async () => {
-        return await this.linkManifestGroupService.removeAccessToManifest(
-          manifestId,
-          groupId,
-        );
-      },
+      groupId,
+      request.user.sub,
     );
   }
 

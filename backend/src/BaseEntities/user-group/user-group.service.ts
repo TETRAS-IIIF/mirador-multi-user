@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateUserGroupDto } from './dto/create-user-group.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -30,6 +31,9 @@ export class UserGroupService {
       return await this.userGroupRepository.save(groupToCreate);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating userGroup',
         error,
@@ -44,6 +48,9 @@ export class UserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while find userGroup with ID: ${userGroupId}`,
         error,
@@ -92,6 +99,9 @@ export class UserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while updating group with id: ${updateData.id}`,
       );
@@ -105,6 +115,9 @@ export class UserGroupService {
       return deleteData;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -117,6 +130,9 @@ export class UserGroupService {
       return toreturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -128,6 +144,9 @@ export class UserGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }

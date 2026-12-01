@@ -22,35 +22,35 @@ export class CustomLogger implements LoggerService {
   }
 
   error(message: string, trace: string) {
-    if (parseInt(process.env.LOG_LEVEL, RADIX) >= ERROR) {
+    if (parseInt(process.env.LOG_LEVEL ?? '', RADIX) >= ERROR) {
       this.writeToFile('ERROR', `${message} - ${trace}`);
     }
     console.error(message);
   }
 
   warn(message: string) {
-    if (parseInt(process.env.LOG_LEVEL, RADIX) >= WARN) {
+    if (parseInt(process.env.LOG_LEVEL ?? '', RADIX) >= WARN) {
       this.writeToFile('WARN', message);
     }
     console.warn(message);
   }
 
   debug(message: string) {
-    if (parseInt(process.env.LOG_LEVEL, RADIX) >= DEBUG) {
+    if (parseInt(process.env.LOG_LEVEL ?? '', RADIX) >= DEBUG) {
       this.writeToFile('DEBUG', message);
     }
     console.debug(message);
   }
 
   log(message: string) {
-    if (parseInt(process.env.LOG_LEVEL, RADIX) >= LOG) {
+    if (parseInt(process.env.LOG_LEVEL ?? '', RADIX) >= LOG) {
       this.writeToFile('LOG', message);
     }
     console.log(message);
   }
 
   verbose(message: string) {
-    if (parseInt(process.env.LOG_LEVEL, RADIX) >= VERBOSE) {
+    if (parseInt(process.env.LOG_LEVEL ?? '', RADIX) >= VERBOSE) {
       this.writeToFile('VERBOSE', message);
     }
     console.log(message);

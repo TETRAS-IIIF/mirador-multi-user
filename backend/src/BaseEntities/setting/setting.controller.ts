@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Req,
@@ -10,15 +11,28 @@ import {
 import { SettingsService } from './setting.service';
 import { SetSettingDto } from './dto/setSetting.dto';
 import { AuthGuard } from '../../auth/auth.guard';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 
 @ApiBearerAuth()
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
+  @ApiOperation({
+    summary: 'Settings the UI needs before login (public subset)',
+  })
   @Get()
   async getSetting() {
+    return await this.settingsService.getPublic();
+  }
+
+  @ApiOperation({ summary: 'Every setting and instance information (admin)' })
+  @UseGuards(AuthGuard)
+  @Get('admin')
+  async getAdminSettings(@Req() request) {
+    if (!(await this.settingsService.isAdmin(request.user.sub))) {
+      throw new ForbiddenException('You are not allowed to do this');
+    }
     return await this.settingsService.getAll();
   }
 
