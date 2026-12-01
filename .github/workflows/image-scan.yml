@@ -12,12 +12,24 @@ on:
     branches:
       - main
       - prod
+  # Pull requests: only when what goes into the images' OS layers or
+  # dependencies changes. Main, prod and the weekly run scan every time.
   pull_request:
     branches:
       - main
       - prod
+    paths:
+      - '*/Dockerfile'
+      - '*/.dockerignore'
+      - '*/package.json'
+      - '*/package-lock.json'
+      - '.github/workflows/image-scan.yml'
   schedule:
     - cron: '41 4 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Pinned by digest: the image runs with access to the built images.
