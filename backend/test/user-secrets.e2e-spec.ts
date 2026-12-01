@@ -229,6 +229,14 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
       .post('/auth/forgot-password')
       .send({ email: 'erin@example.org' })
       .expect(200);
+    // The neutral answer comes before the mail is sent: wait for it.
+    for (
+      let i = 0;
+      i < 50 && !email.sendResetPasswordLink.mock.calls.length;
+      i++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
     const { token } = email.sendResetPasswordLink.mock.calls[0][0];
 
     await http()

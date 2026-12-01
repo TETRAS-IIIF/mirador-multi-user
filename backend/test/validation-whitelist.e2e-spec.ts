@@ -80,6 +80,12 @@ describe('global validation whitelist (e2e)', () => {
     GrantAccessToUserGroup: jest.fn(async () => ({})),
     ChangeAccessToUserGroup: jest.fn(async () => ({})),
     updateGroup: jest.fn(async () => ({})),
+    // The caller administers every group (rights checks pass).
+    getHighestRightForGroup: jest.fn(async (groupId) => ({
+      rights: 'admin',
+      user_group: { id: groupId },
+    })),
+    findUserPersonalGroup: jest.fn(async () => ({ id: 3 })),
   };
   const manifests = {
     checkPolicies: passThroughPolicies,
@@ -88,6 +94,7 @@ describe('global validation whitelist (e2e)', () => {
     updateManifestJson: jest.fn(async () => ({})),
     updateAccessToManifest: jest.fn(async () => ({})),
     addManifestToGroup: jest.fn(async () => ({})),
+    getHighestRightForManifest: jest.fn(async () => ({ rights: 'admin' })),
   };
   const medias = {
     checkPolicies: passThroughPolicies,
@@ -95,6 +102,7 @@ describe('global validation whitelist (e2e)', () => {
     updateMedia: jest.fn(async () => ({})),
     updateMediaGroupRelation: jest.fn(async () => ({})),
     addMediaToGroup: jest.fn(async () => ({})),
+    getHighestRightForMedia: jest.fn(async () => ({ rights: 'admin' })),
   };
   const settings = {
     isAdmin: jest.fn(async () => true),
@@ -105,7 +113,10 @@ describe('global validation whitelist (e2e)', () => {
   const metadata = { create: jest.fn(async () => ({})) };
   const metadataAccess = { check: jest.fn(async () => undefined) };
   const metadataFormats = { createMetadataFormat: jest.fn(async () => ({})) };
-  const users = { updateUser: jest.fn(async () => ({})) };
+  const users = {
+    updateUser: jest.fn(async () => ({})),
+    updateProfile: jest.fn(async () => ({})),
+  };
   const auth = { signIn: jest.fn(async () => ({})) };
 
   const userGroup = {
@@ -205,6 +216,7 @@ describe('global validation whitelist (e2e)', () => {
             items: [{ id: 'c1', type: 'Canvas' }],
           };
           req.body.hash = 'abc123';
+          req.generatedManifestHash = 'abc123';
           return next.handle();
         },
       })
@@ -335,9 +347,11 @@ describe('global validation whitelist (e2e)', () => {
         .post('/link-group-project/project/add')
         .send({ projectId: 12, groupId: 4 })
         .expect(201);
+      // No rights in the body: READER by default.
       expect(lastArg(projects.addProjectToGroup)).toEqual({
         projectId: 12,
         groupId: 4,
+        rights: 'reader',
       });
 
       await http()
@@ -359,6 +373,7 @@ describe('global validation whitelist (e2e)', () => {
       expect(lastArg(manifests.addManifestToGroup)).toEqual({
         userGroupId: 4,
         manifestId: 5,
+        rights: 'reader',
       });
       await http()
         .patch('/link-manifest-group/relation')
@@ -377,6 +392,7 @@ describe('global validation whitelist (e2e)', () => {
       expect(lastArg(medias.addMediaToGroup)).toEqual({
         mediasId: [8],
         userGroupId: 4,
+        rights: 'reader',
       });
       await http()
         .patch('/link-media-group/relation')
@@ -396,7 +412,13 @@ describe('global validation whitelist (e2e)', () => {
         .send({ title: 'team', ownerId: USER, user, type: 'personal' })
         .expect(201);
       const created = lastArg(groups.createUserGroup);
-      expect(created).toEqual({ title: 'team', ownerId: USER, user });
+      // Owner and user come from the token, never from the body.
+      expect(created).toEqual({
+        title: 'team',
+        ownerId: USER,
+        type: undefined,
+        user: { id: USER },
+      });
 
       await http()
         .post('/link-user-group/access')
@@ -405,6 +427,7 @@ describe('global validation whitelist (e2e)', () => {
       expect(lastArg(groups.GrantAccessToUserGroup)).toEqual({
         userId: 9,
         user_groupId: 4,
+        rights: 'reader',
       });
 
       await http()
@@ -542,10 +565,11 @@ describe('global validation whitelist (e2e)', () => {
           metadata: { injected: true },
         })
         .expect(201);
+      // The group is the one the rights check returned, not the body's copy.
       expect(lastArg(medias.createMedia)).toEqual({
         url: 'https://example.org/img.jpg',
         idCreator: USER,
-        user_group: userGroup,
+        user_group: { id: userGroup.id },
         title: 'https://example.org/img.jpg',
         description: 'your media description',
         origin: 'link',
@@ -672,7 +696,7 @@ describe('global validation whitelist (e2e)', () => {
           resetToken: 'x',
         })
         .expect(200);
-      const dto = lastArg(users.updateUser, 1);
+      const dto = lastArg(users.updateProfile, 1);
       expect({ ...dto }).toEqual({
         name: 'alice',
         mail: 'alice@example.org',
