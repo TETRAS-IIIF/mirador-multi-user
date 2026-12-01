@@ -11,7 +11,6 @@ import { join } from 'path';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
 import * as sharp from 'sharp';
-import fetch from 'node-fetch';
 import { generateAlphanumericSHA1Hash } from '../hashGenerator';
 import { mediaTypes } from '../../enum/mediaTypes';
 import {

@@ -14,8 +14,7 @@ import { LinkMediaGroupModule } from './LinkModules/link-media-group/link-media-
 import { LinkUserGroupModule } from './LinkModules/link-user-group/link-user-group.module';
 import { ManifestModule } from './BaseEntities/manifest/manifest.module';
 import dbConfiguration from './config/db.config';
-import { MailerModule } from '@nestjs-modules/mailer';
-import { PugAdapter } from '@nestjs-modules/mailer/adapters/pug.adapter';
+import { MailTransportModule } from './utils/email/mail-transport.module';
 import { EmailServerModule } from './utils/email/email.module';
 import { CustomLogger } from './utils/Logger/CustomLogger.service';
 import { LinkManifestGroupModule } from './LinkModules/link-manifest-group/link-manifest-group.module';
@@ -48,31 +47,7 @@ import { throttlerOptions } from './config/throttle';
         ...configService.get('database'),
       }),
     }),
-    MailerModule.forRoot({
-      transport: {
-        host: String(process.env.SMTP_DOMAIN),
-        port: Number(process.env.SMTP_PORT),
-        ignoreTLS: process.env.SMTP_IGNORE_TLS === 'true',
-        secure: process.env.SMTP_SSL === 'true',
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASSWORD,
-        },
-        socketTimeout: 10000,
-        connectionTimeout: 10000,
-        debug: true,
-      },
-      defaults: {
-        from: `"${process.env.NAME_MAIL}" <${process.env.FROM_MAIL}>`,
-      },
-      template: {
-        dir: __dirname + './template/notification',
-        adapter: new PugAdapter({ inlineCssEnabled: true }),
-        options: {
-          strict: true,
-        },
-      },
-    }),
+    MailTransportModule,
     UsersModule,
     AuthModule,
     ProjectModule,
