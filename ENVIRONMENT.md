@@ -129,7 +129,7 @@ You can enable one or both authentication methods.
 
 | Key | Description | Values |
 |---|---:|---|
-| `OPENID_CONNECTION` | Enable OpenID Connect login. Initial value of the setting of the same name (later changed in the admin panel). While it is not `true`, `POST /auth/openid-exchange` answers 404 | `true`/`false` |
+| `OPENID_CONNECTION` | Enable OpenID Connect login. Initial value of the setting of the same name (later changed in the admin panel). While it is not `true`, `GET /auth/oidc/login` and `POST /auth/openid-exchange` answer 404 | `true`/`false` |
 | `CLASSIC_AUTHENTICATION` | Enable classic email/password login. Initial value of the setting of the same name (later changed in the admin panel). While it is not `true`, `POST /auth/login` refuses passwords (403) except for admins, so they cannot be locked out; impersonation keeps working | `true`/`false` |
 
 If using OpenID Connect, set these (OIDC values often differ between dev and prod):
@@ -140,9 +140,18 @@ If using OpenID Connect, set these (OIDC values often differ between dev and pro
 | `OIDC_CLIENT_ID` | OIDC client ID |
 | `OIDC_CLIENT_SECRET` | OIDC client secret (secret — do NOT commit) |
 | `OIDC_REDIRECT_URI` | Redirect URI for the OIDC callback: the frontend page `<frontend URL>/auth/openId-callback` |
-| `OIDC_ALLOWED_REDIRECT_URIS` | Optional, comma-separated. Extra redirect URIs accepted by the code exchange, compared exactly. Empty by default |
+| `OIDC_ALLOWED_REDIRECT_URIS` | Optional, comma-separated. Extra redirect URIs accepted by the login and the code exchange, compared exactly. Empty by default |
+| `OIDC_LOGIN_COOKIE_SAMESITE` | Optional. `SameSite` of the login cookie: `lax` (default) or `none`. Use `none` only when the frontend and the backend are on different sites (different registrable domains) |
 
-The code exchange (`POST /auth/openid-exchange`) only accepts a `redirectUri` equal to `OIDC_REDIRECT_URI`, to `FRONTEND_URL` + `/auth/openId-callback` (the page the frontend and the authorization app send users back to), or to an entry of `OIDC_ALLOWED_REDIRECT_URIS`; anything else gets 400. A refused code or provider error gets 401.
+The `VITE_OIDC_*` build arguments of the frontend are no longer used by the login: the frontend only needs `VITE_BACKEND_URL`.
+
+**Login flow.** The login buttons open `GET /auth/oidc/login` on the backend (optional `?redirect_uri=`, default `OIDC_REDIRECT_URI`, else `FRONTEND_URL` + `/auth/openId-callback`). It generates `state`, `nonce` and a PKCE (S256) verifier, keeps them with the redirect URI in a 10-minute httpOnly `SameSite=Lax` cookie on the backend host (`__Host-mmu_oidc_login`, Secure, when `BACKEND_URL` is HTTPS; `mmu_oidc_login` otherwise), and redirects to the provider. The provider sends the browser back to the frontend callback page, which posts `code`, `state` and `iss` to `POST /auth/openid-exchange` with the cookie (CORS with credentials is allowed for the origins of `FRONTEND_URL` and of the allowed redirect URIs only; other origins keep the previous CORS behaviour). The backend deletes the cookie, checks `state`, `iss` and the ID token `nonce` and sends the verifier with the code. The frontend and backend must be on the same site (e.g. `mmu.example.org` and `mmu-backend.example.org`) for the `Lax` cookie to be sent; otherwise set `OIDC_LOGIN_COOKIE_SAMESITE=none`.
+
+A code that arrives without login cookie (a login started outside MMU, such as the authorization app's `prompt=none` redirect, or an expired cookie) or that fails a check gets `401` with `error: "login_required"` and is not used. The callback page then starts a login from MMU once; with an open provider session this round trip is silent. A guard (one restart per 2 minutes, in sessionStorage) avoids a loop when cookies are blocked.
+
+Both endpoints answer 404 while OIDC login is disabled. They only accept a redirect URI equal to `OIDC_REDIRECT_URI`, to `FRONTEND_URL` + `/auth/openId-callback` (the page the frontend and the authorization app send users back to), or to an entry of `OIDC_ALLOWED_REDIRECT_URIS`; anything else gets 400. A refused code or provider error gets 401.
+
+**Keycloak.** Once this version is deployed, MMU always sends PKCE: you can set "Proof Key for Code Exchange Code Challenge Method" to `S256` in the advanced settings of MMU's client. Do this only if no other application starts logins with that same client without PKCE (the authorization app does, unless it uses its own client): a login it starts would then be refused by Keycloak.
 
 OIDC login matches MMU accounts by email. It opens an existing password account only when the provider marks the email as verified (`email_verified: true` in userinfo or the ID token); otherwise it answers 403. Keycloak sends `email_verified` by default (the `email` client scope, a default scope of every client); it is `true` once the user has verified the address, or when an admin set "Email verified" on the user. Accounts created by OIDC login, and first logins that create a new account, do not need it.
 

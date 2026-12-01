@@ -43,3 +43,34 @@ export function allowedOidcRedirectUris(
   }
   return [...uris];
 }
+
+/**
+ * Redirect URI of a login started by MMU without an explicit one:
+ * `OIDC_REDIRECT_URI`, else the frontend callback page under `FRONTEND_URL`.
+ */
+export function defaultOidcRedirectUri(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const configured = env.OIDC_REDIRECT_URI?.trim();
+  if (configured) return configured;
+  const frontendUrl = env.FRONTEND_URL?.trim().replace(/\/+$/, '');
+  return frontendUrl ? `${frontendUrl}${OIDC_CALLBACK_PATH}` : undefined;
+}
+
+/**
+ * Origins allowed to call the backend with credentials (the OIDC login
+ * cookie): the origin of `FRONTEND_URL` and of every allowed redirect URI.
+ */
+export function credentialedCorsOrigins(
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const origins = new Set<string>();
+  for (const uri of [env.FRONTEND_URL, ...allowedOidcRedirectUris(env)]) {
+    try {
+      if (uri?.trim()) origins.add(new URL(uri.trim()).origin);
+    } catch {
+      // not a URL: ignored
+    }
+  }
+  return [...origins];
+}

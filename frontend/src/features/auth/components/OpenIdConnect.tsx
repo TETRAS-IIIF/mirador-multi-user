@@ -4,6 +4,12 @@ import { LoadingSpinner } from '../../../components/elements/loadingSpinner.tsx'
 import { useOpenIdConnectLogin } from '../hooks/useOpenIdConnectLogin.ts';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import { OpenIdLoginError } from '../api/openIdLogin.ts';
+import {
+  claimOidcLoginRestart,
+  clearOidcLoginRestart,
+} from '../utils/oidcLoginRestart.ts';
+import { startOidcLogin } from '../../../utils/utils.ts';
 
 export const OpenIdConnect = () => {
   const navigate = useNavigate();
@@ -20,7 +26,8 @@ export const OpenIdConnect = () => {
 
       const params = new URLSearchParams(window.location.search);
       const code = params.get('code');
-      const redirectUri = `${window.location.origin}/auth/openId-callback`;
+      const state = params.get('state');
+      const iss = params.get('iss');
 
       if (!code) {
         navigate('/login');
@@ -28,9 +35,19 @@ export const OpenIdConnect = () => {
       }
 
       try {
-        await tryToConnectWithOpenIdConnect({ code, redirectUri });
+        await tryToConnectWithOpenIdConnect({ code, state, iss });
+        clearOidcLoginRestart();
         navigate('/app/my-projects');
       } catch (err) {
+        if (
+          err instanceof OpenIdLoginError &&
+          err.status === 401 &&
+          err.error === 'login_required' &&
+          claimOidcLoginRestart()
+        ) {
+          startOidcLogin();
+          return;
+        }
         toast.error(t('error_openIdConnect_failure'));
         console.error('❌ OIDC login failed:', err);
         navigate('/login');

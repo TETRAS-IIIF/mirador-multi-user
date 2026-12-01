@@ -6,7 +6,6 @@ import { DataSource } from 'typeorm';
 import * as path from 'path';
 import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
-import { Issuer } from 'openid-client';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
@@ -20,8 +19,7 @@ import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
-
-jest.mock('openid-client', () => ({ Issuer: { discover: jest.fn() } }));
+import { FakeOidcProvider } from './fake-oidc-provider';
 
 /**
  * Password login (`POST /auth/login`) and OIDC code exchange
@@ -30,8 +28,9 @@ jest.mock('openid-client', () => ({ Issuer: { discover: jest.fn() } }));
  *   E2E_DB_DATABASE=mmu_e2e npm run test:e2e -- login
  *
  * The schema of that database is dropped and recreated. Without the variable
- * the suite is skipped. The identity provider (openid-client), mail and
- * settings are mocked; controller, services and SQL are real.
+ * the suite is skipped. The identity provider is a fake one on 127.0.0.1
+ * used through the real openid-client; mail and settings are mocked;
+ * controller, services and SQL are real.
  */
 const DATABASE = process.env.E2E_DB_DATABASE;
 const describeDb = DATABASE ? describe : describe.skip;
@@ -43,14 +42,30 @@ describeDb('login (e2e, real DB)', () => {
   let app: INestApplication;
   let db: DataSource;
   let settings: Record<string, string | undefined>;
-  let providerUser: Record<string, unknown>;
-  const callback = jest.fn();
+  const op = new FakeOidcProvider();
   const impersonation = { validateToken: jest.fn() };
   const previousEnv = { ...process.env };
 
   const http = () => request(app.getHttpServer());
-  const exchange = (body: object) =>
-    http().post('/auth/openid-exchange').send(body);
+  /** `GET /auth/oidc/login`: the login cookie and the authorization URL. */
+  const startLogin = async (query: Record<string, string> = {}) => {
+    const res = await http().get('/auth/oidc/login').query(query).expect(302);
+    const cookie = (res.headers['set-cookie'] as unknown as string[])[0].split(
+      ';',
+    )[0];
+    const url = new URL(res.headers.location);
+    op.idTokenNonce = url.searchParams.get('nonce');
+    return { cookie, url, state: url.searchParams.get('state') };
+  };
+  /** Full login: start, then send the code back with the login cookie. */
+  const oidcLogin = async (override: object, status: number) => {
+    const { cookie, state } = await startLogin();
+    return http()
+      .post('/auth/openid-exchange')
+      .set('Cookie', cookie)
+      .send({ code: 'c', state, iss: op.issuer, ...override })
+      .expect(status);
+  };
   const login = (body: object) => http().post('/auth/login').send(body);
   const users = () => db.getRepository(User);
   const saveUser = async (
@@ -67,10 +82,12 @@ describeDb('login (e2e, real DB)', () => {
     });
 
   beforeAll(async () => {
+    await op.start();
     process.env.JWT_SECRET = 'e2e-login-secret';
     process.env.FRONTEND_URL = FRONTEND_URL;
-    process.env.OIDC_ISSUER = 'https://idp.example.org/realms/mmu';
-    process.env.OIDC_CLIENT_ID = 'mmu';
+    process.env.BACKEND_URL = 'http://127.0.0.1';
+    process.env.OIDC_ISSUER = op.issuer;
+    process.env.OIDC_CLIENT_ID = op.clientId;
     process.env.OIDC_CLIENT_SECRET = 'client-secret';
     delete process.env.OIDC_REDIRECT_URI;
     delete process.env.OIDC_ALLOWED_REDIRECT_URIS;
@@ -127,6 +144,7 @@ describeDb('login (e2e, real DB)', () => {
   afterAll(async () => {
     process.env = previousEnv;
     await app?.close();
+    await op.stop();
   });
 
   beforeEach(() => {
@@ -135,79 +153,118 @@ describeDb('login (e2e, real DB)', () => {
       [SettingKeys.OPENID_CONNECTION]: 'true',
       [SettingKeys.BUSINESS_ALERT_ACTIVATED]: 'false',
     };
-    providerUser = {
+    op.reset();
+    op.userinfo = {
       sub: 'kc-1',
       email: 'new@example.org',
       email_verified: true,
       name: 'newcomer',
     };
-    callback.mockReset().mockResolvedValue({
-      access_token: 'idp-access-token',
-      id_token: 'idp-id-token',
-      claims: () => ({}),
-    });
-    (Issuer.discover as jest.Mock).mockResolvedValue({
-      Client: jest.fn().mockImplementation(() => ({
-        callback,
-        userinfo: async () => providerUser,
-      })),
-    });
   });
 
-  describe('POST /auth/openid-exchange', () => {
-    it('creates the account and returns a token for an allowed redirect URI', async () => {
-      const res = await exchange({ code: 'c', redirectUri: CALLBACK }).expect(
-        201,
-      );
+  describe('OIDC login', () => {
+    it('starts a login with PKCE S256, state and nonce in an httpOnly cookie', async () => {
+      const { cookie, url } = await startLogin();
+      expect(cookie).toMatch(/^mmu_oidc_login=/);
+      expect(url.searchParams.get('redirect_uri')).toBe(CALLBACK);
+      expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(url.searchParams.get('code_challenge')).toBeTruthy();
+      expect(url.searchParams.get('state')).toBeTruthy();
+      expect(url.searchParams.get('nonce')).toBeTruthy();
+    });
+
+    it('creates the account, sends the PKCE verifier and clears the cookie', async () => {
+      const res = await oidcLogin({}, 201);
       expect(typeof res.body.access_token).toBe('string');
       const user = await users().findOneBy({ mail: 'new@example.org' });
       expect(user.isEmailConfirmed).toBe(true);
-      expect(callback).toHaveBeenCalledWith(CALLBACK, expect.anything());
+      expect(op.tokenRequests).toHaveLength(1);
+      expect(op.tokenRequests[0].get('code_verifier')).toBeTruthy();
+      expect(op.tokenRequests[0].get('redirect_uri')).toBe(CALLBACK);
+      expect((res.headers['set-cookie'] as unknown as string[])[0]).toMatch(
+        /^mmu_oidc_login=;/,
+      );
     });
 
-    it('answers 404 when OIDC login is disabled', async () => {
-      settings[SettingKeys.OPENID_CONNECTION] = 'false';
-      (Issuer.discover as jest.Mock).mockClear();
-      await exchange({ code: 'c', redirectUri: CALLBACK }).expect(404);
-      expect(Issuer.discover).not.toHaveBeenCalled();
+    it('answers 401 login_required to a code without login cookie (login started elsewhere)', async () => {
+      const res = await http()
+        .post('/auth/openid-exchange')
+        .send({ code: 'c', redirectUri: CALLBACK })
+        .expect(401);
+      expect(res.body.error).toBe('login_required');
+      expect(res.body.access_token).toBeUndefined();
+      expect(op.tokenRequests).toHaveLength(0);
     });
 
-    it('refuses a redirect URI outside the allowlist', async () => {
-      (Issuer.discover as jest.Mock).mockClear();
-      await exchange({
-        code: 'c',
-        redirectUri: 'https://evil.example.org/auth/openId-callback',
-      }).expect(400);
-      expect(Issuer.discover).not.toHaveBeenCalled();
+    it('answers 401 login_required to a state mismatch, without using the code', async () => {
+      const res = await oidcLogin({ state: 'forged' }, 401);
+      expect(res.body.error).toBe('login_required');
+      expect(op.tokenRequests).toHaveLength(0);
+    });
+
+    it('answers 401 login_required to an ID token with another nonce', async () => {
+      op.userinfo = { ...op.userinfo, email: 'nonce@example.org' };
+      const { cookie, state } = await startLogin();
+      op.idTokenNonce = 'other-nonce';
+      const res = await http()
+        .post('/auth/openid-exchange')
+        .set('Cookie', cookie)
+        .send({ code: 'c', state })
+        .expect(401);
+      expect(res.body.error).toBe('login_required');
+      expect(await users().findOneBy({ mail: 'nonce@example.org' })).toBeNull();
     });
 
     it('answers 401 when the provider refuses the code', async () => {
-      callback.mockRejectedValue(new Error('invalid_grant'));
-      const res = await exchange({ code: 'bad', redirectUri: CALLBACK });
-      expect(res.status).toBe(401);
+      op.tokenError = 'invalid_grant';
+      const res = await oidcLogin({}, 401);
       expect(res.body.access_token).toBeUndefined();
+    });
+
+    it('answers 404 while OIDC login is disabled', async () => {
+      settings[SettingKeys.OPENID_CONNECTION] = 'false';
+      await http().get('/auth/oidc/login').expect(404);
+      await http()
+        .post('/auth/openid-exchange')
+        .send({ code: 'c', redirectUri: CALLBACK })
+        .expect(404);
+      expect(op.discoveryCalls).toBe(0);
+    });
+
+    it('refuses a redirect URI outside the allowlist', async () => {
+      await http()
+        .get('/auth/oidc/login')
+        .query({
+          redirect_uri: 'https://evil.example.org/auth/openId-callback',
+        })
+        .expect(400);
+      await oidcLogin(
+        {
+          redirectUri: 'https://evil.example.org/auth/openId-callback',
+        },
+        400,
+      );
+      expect(op.tokenRequests).toHaveLength(0);
     });
 
     it('does not link an existing password account to an unverified email', async () => {
       await saveUser('victim@example.org', 'victim-password');
-      providerUser = {
+      op.userinfo = {
         sub: 'kc-2',
         email: 'victim@example.org',
         email_verified: false,
       };
-      await exchange({ code: 'c', redirectUri: CALLBACK }).expect(403);
+      await oidcLogin({}, 403);
     });
 
     it('logs into an existing password account when the email is verified', async () => {
       await saveUser('owner@example.org', 'owner-password');
-      providerUser = {
+      op.userinfo = {
         sub: 'kc-3',
         email: 'owner@example.org',
         email_verified: true,
       };
-      const res = await exchange({ code: 'c', redirectUri: CALLBACK }).expect(
-        201,
-      );
+      const res = await oidcLogin({}, 201);
       expect(res.body.access_token).toEqual(expect.any(String));
     });
   });
@@ -230,13 +287,13 @@ describeDb('login (e2e, real DB)', () => {
     });
 
     it('refuses an empty password on an account created by OIDC', async () => {
-      providerUser = {
+      op.userinfo = {
         sub: 'kc-4',
         email: 'oidc-only@example.org',
         email_verified: true,
         name: 'oidconly',
       };
-      await exchange({ code: 'c', redirectUri: CALLBACK }).expect(201);
+      await oidcLogin({}, 201);
       await login({ mail: 'oidc-only@example.org', password: '' }).expect(401);
     });
 
