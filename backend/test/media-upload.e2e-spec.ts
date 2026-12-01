@@ -13,6 +13,7 @@ import { LinkManifestGroupController } from '../src/LinkModules/link-manifest-gr
 import { LinkManifestGroupService } from '../src/LinkModules/link-manifest-group/link-manifest-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 // jsdom's ESM dependencies don't load under Jest: replace the HTML
 // post-treatment (unchanged, not under test here) by a marker, to check the
@@ -69,6 +70,15 @@ describe('media upload (e2e)', () => {
       imports: [JwtModule.register({})],
       controllers: [LinkMediaGroupController, LinkManifestGroupController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         {
           provide: LinkMediaGroupService,
           useValue: {

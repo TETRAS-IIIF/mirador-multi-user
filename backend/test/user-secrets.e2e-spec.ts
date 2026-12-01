@@ -23,6 +23,7 @@ import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * No route returns a user's password hash or reset token, while login,
@@ -124,6 +125,15 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
       ],
       controllers: [LinkUserGroupController, AuthController, UsersController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkUserGroupService,
         UsersService,
         UserGroupService,

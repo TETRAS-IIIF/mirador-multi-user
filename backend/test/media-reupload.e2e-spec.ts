@@ -28,6 +28,7 @@ import { MediaGroupRights } from '../src/enum/rights';
 import { mediaOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
 import { UserGroupTypes } from '../src/enum/user-group-types';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Media reupload against a real MariaDB. Needs a throwaway database:
@@ -106,6 +107,15 @@ describeDb('media reupload (e2e, real DB)', () => {
       ],
       controllers: [LinkMediaGroupController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: {
+            checkToken: async () => undefined,
+            revoke: async () => 1,
+            forget: () => undefined,
+          },
+        },
         LinkMediaGroupService,
         {
           provide: UserGroupService,

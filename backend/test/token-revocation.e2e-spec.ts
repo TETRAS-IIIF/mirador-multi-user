@@ -21,6 +21,7 @@ import { EmailServerService } from '../src/utils/email/email.service';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
+import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { SubscriptionCheckModule } from '../src/subscription-check/subscription-check.module';
 import { TokenVersionModule } from '../src/token-version/token-version.module';
 
@@ -133,7 +134,14 @@ describeDb('token revocation (e2e, real DB)', () => {
         },
         { provide: ImpersonationService, useValue: {} },
         { provide: LinkUserGroupService, useValue: {} },
-        { provide: SettingsService, useValue: { get: async () => 'false' } },
+        {
+          provide: SettingsService,
+          // Password login on, every other setting off.
+          useValue: {
+            get: async (key: string) =>
+              key === SettingKeys.CLASSIC_AUTHENTICATION ? 'true' : 'false',
+          },
+        },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -191,8 +199,8 @@ describeDb('token revocation (e2e, real DB)', () => {
       bobLaptop,
       http().patch('/users/update').send({
         oldPassword: 'password-1',
-        newPassword: 'password-2',
-        confirmPassword: 'password-2',
+        newPassword: 'password-number-2',
+        confirmPassword: 'password-number-2',
       }),
     ).expect(200);
     const renewed = res.body.access_token;
@@ -203,7 +211,7 @@ describeDb('token revocation (e2e, real DB)', () => {
     expect(await protectedStatus(renewed)).toBe(200);
     expect(await protectedStatus(carol)).toBe(200);
 
-    const fresh = await login('bob@example.org', 'password-2');
+    const fresh = await login('bob@example.org', 'password-number-2');
     expect(await protectedStatus(fresh)).toBe(200);
   });
 
@@ -226,7 +234,9 @@ describeDb('token revocation (e2e, real DB)', () => {
     const current = await login('erin@example.org', 'password-1');
     const res = await asToken(
       current,
-      http().patch('/users/update').send({ mail: 'erin2@example.org' }),
+      http()
+        .patch('/users/update')
+        .send({ mail: 'erin2@example.org', oldPassword: 'password-1' }),
     ).expect(200);
     expect(await protectedStatus(other)).toBe(401);
     expect(await protectedStatus(res.body.access_token)).toBe(200);
@@ -239,14 +249,20 @@ describeDb('token revocation (e2e, real DB)', () => {
       .post('/auth/forgot-password')
       .send({ email: 'frank@example.org' })
       .expect(200);
+    // The neutral answer comes before the mail is sent: wait for it.
+    for (let i = 0; i < 50 && resetMails.length === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
     expect(resetMails).toHaveLength(1);
     await http()
       .post('/auth/reset-password')
-      .send({ token: resetMails[0].token, password: 'password-3' })
+      .send({ token: resetMails[0].token, password: 'password-number-3' })
       .expect(200);
     expect(await protectedStatus(token)).toBe(401);
     expect(
-      await protectedStatus(await login('frank@example.org', 'password-3')),
+      await protectedStatus(
+        await login('frank@example.org', 'password-number-3'),
+      ),
     ).toBe(200);
   });
 
