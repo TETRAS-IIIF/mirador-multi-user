@@ -28,7 +28,6 @@ import {
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { CustomLogger } from '../Logger/CustomLogger.service';
-import { UPLOAD_FOLDER } from '../constants';
 import { THUMBNAIL_FILE_NAME } from '../upload-urls';
 
 @Injectable()
