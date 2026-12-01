@@ -60,9 +60,12 @@ import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { UpdateMediaDto } from '../../BaseEntities/media/dto/update-media.dto';
 import { UpdateMediaGroupRelationDto } from './dto/updateMediaGroupRelationDto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
+import { resolveReuploadTarget } from './media-reupload.interceptor';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { ActionType } from '../../enum/actions';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
-import * as fs from 'fs';
 
 describe('LinkMediaGroupController', () => {
   let controller: LinkMediaGroupController;
@@ -231,22 +234,51 @@ describe('LinkMediaGroupController', () => {
     );
   });
 
-  it('reuploadFile() throws when size > MAX_UPLOAD_SIZE', async () => {
-    settingsService.get.mockResolvedValue('1'); // 1 MB
+  it('reuploadFile() moves the upload over the file resolved from the media row', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-reupload-'));
+    const target = path.join(dir, 'image.png');
+    const temp = path.join(dir, '.reupload-tmp');
+    fs.writeFileSync(target, 'old');
+    fs.writeFileSync(temp, 'new');
 
-    const file = { size: 2 * 1024 * 1024 } as any;
+    await expect(
+      controller.reuploadFile({ path: temp } as any, {
+        reuploadTarget: { dir, file: target },
+      }),
+    ).resolves.toBeUndefined();
 
-    await expect(controller.reuploadFile(file)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    expect(fs.readFileSync(target, 'utf-8')).toBe('new');
+    expect(fs.existsSync(temp)).toBe(false);
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('reuploadFile() resolves when size <= MAX_UPLOAD_SIZE', async () => {
-    settingsService.get.mockResolvedValue('1'); // 1 MB
+  describe('resolveReuploadTarget()', () => {
+    const root = path.resolve('/srv/upload');
 
-    const file = { size: 512 * 1024 } as any;
+    it('resolves a plain hash and file name inside the upload folder', () => {
+      expect(
+        resolveReuploadTarget('abc123', 'image.png', '/srv/upload'),
+      ).toEqual({
+        dir: path.join(root, 'abc123'),
+        file: path.join(root, 'abc123', 'image.png'),
+      });
+    });
 
-    await expect(controller.reuploadFile(file)).resolves.toBeUndefined();
+    it.each([
+      ['..', 'image.png'],
+      ['../etc', 'passwd'],
+      ['abc/def', 'image.png'],
+      ['abc123', '../other/image.png'],
+      ['abc123', 'sub/image.png'],
+      ['abc123', '..'],
+      ['abc123', '.'],
+      ['', 'image.png'],
+      ['abc123', null],
+    ])('refuses hash %p with file name %p', (hash, fileName) => {
+      expect(() =>
+        resolveReuploadTarget(hash as any, fileName as any, '/srv/upload'),
+      ).toThrow(BadRequestException);
+    });
   });
 
   it('getUserMedias() forwards user.sub to service', async () => {
