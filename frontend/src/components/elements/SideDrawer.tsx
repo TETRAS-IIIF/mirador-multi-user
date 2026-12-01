@@ -35,6 +35,7 @@ import dayjs from 'dayjs';
 import { getUserManifests } from '../../features/manifest/api/getUserGroupManifests.ts';
 import { isAssistantEnabled } from '../../features/assistant/api.ts';
 import { hasStashedManifestProposal } from '../../features/assistant/manifestProposal.ts';
+import { AssistantDock } from '../../features/assistant/components/AssistantDock.tsx';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -99,13 +100,13 @@ export const SideDrawer = ({
         intervalRef.current = null;
       }
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [miradorViewerRef.current, isMiradorRunning]);
 
   useEffect(() => {
     fetchUserPersonalGroup();
     loadPreferredLanguage();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [user]);
 
   const HandleSetIsRunning = () => {
@@ -351,7 +352,7 @@ export const SideDrawer = ({
 
   useEffect(() => {
     initializedWorkspace();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [selectedProjectId]);
 
   const projectSelected = useMemo(() => {
@@ -419,6 +420,15 @@ export const SideDrawer = ({
           fetchProjects={fetchProjects}
         />
       </Box>
+      {isAssistantEnabled() && (
+        <AssistantDock
+          projectId={projectSelected?.id}
+          viewer={viewer}
+          language={user.preferredLanguage || navigator.language.split('-')[0]}
+          userId={user.id}
+          medias={medias}
+        />
+      )}
     </Box>
   );
 };
