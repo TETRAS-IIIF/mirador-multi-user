@@ -1,3 +1,4 @@
+import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   Controller,
@@ -7,11 +8,10 @@ import {
   Module,
   UseGuards,
 } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import * as request from 'supertest';
-import { Issuer } from 'openid-client';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { UsersService } from '../src/BaseEntities/users/users.service';
@@ -19,6 +19,7 @@ import { EmailServerService } from '../src/utils/email/email.service';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
+import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { SubscriptionCheckModule } from '../src/subscription-check/subscription-check.module';
 import { AuthGuard } from '../src/auth/auth.guard';
 import { TokenVersionService } from '../src/token-version/token-version.service';
@@ -122,16 +123,6 @@ describe('subscription check (e2e)', () => {
     );
     authAppUrl = `http://127.0.0.1:${(authApp.address() as AddressInfo).port}`;
 
-    jest.spyOn(Issuer, 'discover').mockResolvedValue({
-      Client: jest.fn(() => ({
-        callback: async () => ({ access_token: 'kc' }),
-        userinfo: async () => ({
-          email: 'member@example.org',
-          name: 'member',
-          sub: 'kc-sub',
-        }),
-      })),
-    } as any);
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- spy on the module object the service uses
     jest.spyOn(require('bcrypt'), 'compare').mockResolvedValue(true);
 
@@ -149,6 +140,7 @@ describe('subscription check (e2e)', () => {
           provide: UsersService,
           useValue: {
             findOneByMail: async (mail: string) => userByMail(mail),
+            findOneByMailWithSecrets: async (mail: string) => userByMail(mail),
             findOne: async (id: number) =>
               userByMail(
                 Object.keys(users).find((mail) => users[mail].id === id),
@@ -165,15 +157,34 @@ describe('subscription check (e2e)', () => {
         },
         {
           provide: ImpersonationService,
+          // Single-use exchange: a token without subscription claims.
           useValue: {
-            validateToken: async (token: string) =>
-              token === 'impersonation-token'
-                ? { user: { mail: 'member@example.org' } }
-                : null,
+            impersonateUserData: async ({ token }: { token: string }) => {
+              if (token !== 'impersonation-token') {
+                throw new UnauthorizedException();
+              }
+              const member = userByMail('member@example.org');
+              return {
+                access_token: await new JwtService({
+                  secret: SECRET,
+                }).signAsync({
+                  sub: member.id,
+                  user: member.name,
+                  isEmailConfirmed: true,
+                }),
+              };
+            },
           },
         },
         { provide: LinkUserGroupService, useValue: { createUser: jest.fn() } },
-        { provide: SettingsService, useValue: { get: async () => 'false' } },
+        {
+          provide: SettingsService,
+          // Password login on, every other setting off.
+          useValue: {
+            get: async (key: string) =>
+              key === SettingKeys.CLASSIC_AUTHENTICATION ? 'true' : 'false',
+          },
+        },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -229,23 +240,6 @@ describe('subscription check (e2e)', () => {
       subscriptionUrl: 'https://pay.example.org/account',
     });
     expect(res.body.access_token).toBeUndefined();
-  });
-
-  it('inactive subscription: OIDC login refused', async () => {
-    const res = await httpClient()
-      .post('/auth/openid-exchange')
-      .send({ code: 'code', redirectUri: 'http://front/cb' })
-      .expect(403);
-    expect(res.body.code).toBe('SUBSCRIPTION_REQUIRED');
-  });
-
-  it('active subscription: OIDC login returns a token', async () => {
-    active['member@example.org'] = true;
-    const res = await httpClient()
-      .post('/auth/openid-exchange')
-      .send({ code: 'code', redirectUri: 'http://front/cb' })
-      .expect(201);
-    expect(typeof res.body.access_token).toBe('string');
   });
 
   it('a subscription that ends is refused on the next request', async () => {

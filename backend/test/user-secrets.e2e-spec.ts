@@ -22,6 +22,7 @@ import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
 import { ImpersonationService } from '../src/impersonation/impersonation.service';
+import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 
 /**
  * No route returns a user's password hash or reset token, while login,
@@ -127,6 +128,7 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
         UsersService,
         UserGroupService,
         AuthService,
+        SubscriptionCheckService,
         { provide: EmailServerService, useValue: email },
         { provide: ImpersonationService, useValue: {} },
         {
