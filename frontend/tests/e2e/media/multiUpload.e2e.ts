@@ -80,11 +80,16 @@ test.describe('upload several media at once', () => {
         name: 'clip.mp4',
         mimeType: 'video/mp4',
         buffer: Buffer.from('video'),
+      }, {
+        name: 'logo.svg',
+        mimeType: 'image/svg+xml',
+        buffer: Buffer.from('<svg/>'),
       }]);
 
     await expect(page.getByText('2 media uploaded')).toBeVisible();
-    await expect(page.getByText('2 files not uploaded:')).toBeVisible();
+    await expect(page.getByText('3 files not uploaded:')).toBeVisible();
     await expect(page.getByText(/clip\.mp4: unsupported type/)).toBeVisible();
+    await expect(page.getByText(/logo\.svg: unsupported type/)).toBeVisible();
     await expect(page.getByText('refused.png: server error')).toBeVisible();
     expect(state.names).toEqual(['a.png', 'b.png', 'refused.png']);
     expect(state.maxRunning).toBe(1);
