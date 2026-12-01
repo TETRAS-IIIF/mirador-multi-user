@@ -154,7 +154,9 @@ test('an admin sees the assistant usage in the admin panel', async ({
   await expect(feedback).toContainText('It read the date as 1343.');
   await expect(feedback).toContainText('david (#3)');
   await dashboard.getByTestId('cost-chart').scrollIntoViewIfNeeded();
-  await dashboard.getByTestId('cost-bar').nth(3).hover();
+  // The default period is the current month: on its first day it has a
+  // single bar, so don't pick a bar by index.
+  await dashboard.getByTestId('cost-bar').last().hover();
   await expect(dashboard.getByTestId('cost-chart-detail')).toContainText('$');
   if (process.env.USAGE_SCREENSHOT) {
     await dashboard.screenshot({ path: process.env.USAGE_SCREENSHOT });

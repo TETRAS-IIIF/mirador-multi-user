@@ -1,11 +1,15 @@
 import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Impersonation } from './entities/impersonation.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 import { UsersService } from '../BaseEntities/users/users.service';
 import { v4 as uuidv4 } from 'uuid';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
@@ -13,6 +17,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ImpersonateDto } from './dto/impersonateDto';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
+import { IMPERSONATED_BY_CLAIM } from './impersonation.constants';
 
 @Injectable()
 export class ImpersonationService {
@@ -40,14 +45,21 @@ export class ImpersonationService {
     userId: number,
   ): Promise<{ oidcLogoutUrl?: string; access_token?: string }> {
     try {
-      const adminUser = await this.userService.findAdminUser(adminUserId);
-      if (!adminUser) {
-        throw new Error('Only admin users can create impersonation tokens');
+      const targetId = Number(userId);
+      if (!Number.isInteger(targetId) || targetId <= 0) {
+        throw new BadRequestException('targetUserId is required');
       }
 
-      const user = await this.userService.findOne(userId);
+      const adminUser = await this.userService.findAdminUser(adminUserId);
+      if (!adminUser) {
+        throw new ForbiddenException(
+          'Only admin users can create impersonation tokens',
+        );
+      }
+
+      const user = await this.userService.findOne(targetId);
       if (!user) {
-        throw new Error('User not found');
+        throw new NotFoundException('User not found');
       }
 
       const token = uuidv4();
@@ -70,14 +82,17 @@ export class ImpersonationService {
       if (!isOidcEnabled) {
         return await this.impersonateUserData({
           token,
-          userId,
+          userId: targetId,
         } as ImpersonateDto);
       }
 
-      const oidcLogoutUrl = this.buildOidcLogoutUrl(token, userId);
+      const oidcLogoutUrl = this.buildOidcLogoutUrl(token, targetId);
 
       return { oidcLogoutUrl };
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
         'An error occurred while creating impersonation',
@@ -85,64 +100,73 @@ export class ImpersonationService {
     }
   }
 
-  async validateToken(token: string): Promise<Impersonation> {
-    const impersonation = await this.impersonationRepository.findOne({
-      where: { token },
-      relations: ['user'],
-    });
-    if (!impersonation) {
-      throw new Error(`Token not found: ${token}`);
-    }
-    if (impersonation.used) {
-      throw new Error(`Token already used: ${token}`);
-    }
-    if (new Date() > impersonation.exchangeBefore) {
-      throw new Error(`Token expired: ${token}`);
+  /**
+   * Marks an impersonation token as used and returns its record, with the
+   * target user and the admin who created it.
+   *
+   * The token is consumed by a single conditional UPDATE (`used = false` and
+   * not expired): when two requests race for the same token, only the one
+   * whose UPDATE changes the row wins, the other gets a 401.
+   */
+  async consumeToken(token: string): Promise<Impersonation> {
+    if (typeof token !== 'string' || token.length === 0) {
+      throw new BadRequestException('Impersonation token is required');
     }
 
+    const result = await this.impersonationRepository.update(
+      { token, used: false, exchangeBefore: MoreThan(new Date()) },
+      { used: true },
+    );
+    if (!result.affected) {
+      throw new UnauthorizedException(
+        'Impersonation token is invalid, expired or already used',
+      );
+    }
+
+    const impersonation = await this.impersonationRepository.findOne({
+      where: { token },
+      relations: ['user', 'adminUser'],
+    });
+    if (!impersonation?.user || !impersonation.adminUser) {
+      throw new UnauthorizedException('Impersonation token is invalid');
+    }
     return impersonation;
   }
 
+  /**
+   * Exchanges a single-use impersonation token for a JWT of the target user.
+   * The JWT carries the admin's id in the `impersonatedBy` claim.
+   */
   async impersonateUserData(
     impersonateDto: ImpersonateDto,
   ): Promise<{ access_token: string }> {
     try {
-      const impersonation = await this.validateToken(impersonateDto.token);
-      if (!impersonation) {
-        throw new UnauthorizedException(
-          'You are not allowed to impersonate user',
-        );
-      }
-      impersonation.used = true;
-      await this.impersonationRepository.save(impersonation);
+      const impersonation = await this.consumeToken(impersonateDto?.token);
+      const { user, adminUser } = impersonation;
 
-      const user = impersonation.user;
+      this.logger.log(
+        `Impersonation started: admin user ${adminUser.id} acts as user ${user.id} at ${new Date().toISOString()}, impersonation ${impersonation.id}`,
+      );
+
       const payload = {
         sub: user.id,
         user: user.name,
         isEmailConfirmed: user.isEmailConfirmed,
+        termsValidatedAt: user.termsValidatedAt,
+        [IMPERSONATED_BY_CLAIM]: adminUser.id,
       };
 
       return {
         access_token: await this.jwtService.signAsync(payload),
       };
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
         'An error occurred while impersonating the user',
       );
     }
   }
-
-  // async revokeToken(impersonationId: string): Promise<void> {
-  //   const impersonation = await this.impersonationRepository.findOne({
-  //     where: { id: impersonationId },
-  //   });
-  //   if (!impersonation) {
-  //     throw new Error('Impersonation record not found');
-  //   }
-  //
-  //   impersonation.used = true;
-  //   await this.impersonationRepository.save(impersonation);
-  // }
 }

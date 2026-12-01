@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   forwardRef,
+  HttpException,
   Inject,
   Injectable,
   InternalServerErrorException,
@@ -11,19 +12,64 @@ import {
 import { UsersService } from '../BaseEntities/users/users.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 import { EmailServerService } from '../utils/email/email.service';
 import { ImpersonationService } from '../impersonation/impersonation.service';
+import { ImpersonateDto } from '../impersonation/dto/impersonateDto';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
-import { PASSWORD_MINIMUM_LENGTH } from './utils';
+import { allowedOidcRedirectUris, defaultOidcRedirectUri } from './utils';
+import { assertPasswordPolicy } from './password-policy';
 import { Language } from '../utils/email/utils';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
-import { Issuer, TokenSet } from 'openid-client';
+import {
+  BaseClient,
+  errors,
+  generators,
+  Issuer,
+  TokenSet,
+  UserinfoResponse,
+} from 'openid-client';
+import { OIDC_LOGIN_REQUIRED, OidcLoginChecks } from './oidc-login-cookie';
+import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
+
+/** Authorization response parameters forwarded by the frontend callback page. */
+export interface OidcCallbackParams {
+  code: string;
+  state?: string;
+  iss?: string;
+  redirectUri?: string;
+}
+
+export const OIDC_LOGIN_SCOPE = 'openid email profile';
+
+/** 401 answered when the frontend should start a new login from MMU. */
+function oidcLoginRequired(message: string): UnauthorizedException {
+  return new UnauthorizedException({
+    statusCode: 401,
+    message,
+    error: OIDC_LOGIN_REQUIRED,
+  });
+}
+
+let dummyHash: Promise<string> | undefined;
+
+/**
+ * A bcrypt hash of a random password, with the default cost used for real
+ * accounts (`bcrypt.genSalt()`), computed once.
+ */
+function dummyPasswordHash(): Promise<string> {
+  dummyHash ??= bcrypt
+    .genSalt()
+    .then((salt) => bcrypt.hash(randomBytes(32).toString('hex'), salt));
+  return dummyHash;
+}
 
 @Injectable()
 export class AuthService {
   private readonly logger = new CustomLogger();
+  private issuerCache: { url: string; issuer: Promise<Issuer> } | null = null;
 
   constructor(
     private readonly usersService: UsersService,
@@ -42,32 +88,24 @@ export class AuthService {
   ): Promise<{ access_token: string }> {
     try {
       if (isImpersonate != undefined) {
-        const impersonation =
-          await this.impersonationService.validateToken(isImpersonate);
-        if (!impersonation) {
-          throw new UnauthorizedException('token is invalid');
-        }
-        const user = await this.usersService.findOneByMail(
-          impersonation.user.mail,
-        );
-        if (!user) {
-          throw new ForbiddenException();
-        }
-        const payload = {
-          sub: user.id,
-          user: user.name,
-          isEmailConfirmed: user.isEmailConfirmed,
-          termsValidatedAt: user.termsValidatedAt,
-        };
-
-        return {
-          access_token: await this.jwtService.signAsync(payload),
-        };
+        // Same single-use exchange as POST /auth/impersonate/callback.
+        return await this.impersonationService.impersonateUserData({
+          token: isImpersonate,
+        } as ImpersonateDto);
       }
 
-      const user = await this.usersService.findOneByMail(mail);
+      // Accounts created by OIDC login store the hash of an empty password:
+      // an empty password must never open them.
+      if (typeof pass !== 'string' || pass.length === 0) {
+        throw new UnauthorizedException();
+      }
+
+      const user = await this.usersService.findOneByMailWithSecrets(mail);
 
       if (!user) {
+        // Spend the same bcrypt time as for a real account, so the response
+        // time does not tell whether the email is registered.
+        await bcrypt.compare(pass, await dummyPasswordHash());
         throw new UnauthorizedException();
       }
 
@@ -75,6 +113,15 @@ export class AuthService {
 
       if (!isMatch) {
         throw new UnauthorizedException();
+      }
+
+      // When password login is turned off, only admins may still use it, so
+      // that a misconfigured identity provider cannot lock them out.
+      const classicAuthentication = await this.settingsService.get(
+        SettingKeys.CLASSIC_AUTHENTICATION,
+      );
+      if (classicAuthentication !== 'true' && !user._isAdmin) {
+        throw new ForbiddenException('Password login is disabled');
       }
       await this.usersService.updateUser(user.id, {
         lastConnectedAt: new Date(),
@@ -113,7 +160,7 @@ export class AuthService {
     } catch (error) {
       const logger = new CustomLogger();
       logger.debug('Error on auth/login ' + error.message);
-      if (error instanceof UnauthorizedException) {
+      if (error instanceof HttpException) {
         throw error;
       } else {
         this.logger.error(error.message, error.stack);
@@ -124,41 +171,42 @@ export class AuthService {
     }
   }
 
-  async forgotPassword(email: string): Promise<void> {
-    try {
-      const user = await this.usersService.findOneByMail(email);
-      if (!user) {
-        throw new NotFoundException(`No user found for email: ${email}`);
-      }
-      const { mail, name } = user;
-
-      const payload = { mail, name };
-
-      const token = this.jwtService.sign(payload, {
-        secret: process.env.JWT_EMAIL_VERIFICATION_TOKEN_SECRET,
-        expiresIn: `900s`,
-      });
-      await this.usersService.updateUser(user.id, { resetToken: token });
-
-      await this.emailService.sendResetPasswordLink({
-        to: user.mail,
-        userName: user.name,
-        token: token,
-        language: user.preferredLanguage,
-      });
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error(error.message, error.stack);
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(
-        `an error occurred`,
-        error.message,
-      );
+  /**
+   * Public "forgot password" request. Returns at once, with nothing telling
+   * whether the address belongs to an account: the lookup, the token and the
+   * mail run in the background (so the response time does not depend on it
+   * either), and failures are only logged.
+   */
+  forgotPassword(email: unknown): void {
+    if (typeof email !== 'string' || email.length === 0) {
+      return;
     }
+    void this.sendResetLinkIfAccountExists(email).catch((error) =>
+      this.logger.error(error.message, error.stack),
+    );
+  }
+
+  async sendResetLinkIfAccountExists(email: string): Promise<void> {
+    const user = await this.usersService.findOneByMail(email);
+    if (!user) {
+      return;
+    }
+    const { mail, name } = user;
+
+    const payload = { mail, name };
+
+    const token = this.jwtService.sign(payload, {
+      secret: process.env.JWT_EMAIL_VERIFICATION_TOKEN_SECRET,
+      expiresIn: `900s`,
+    });
+    await this.usersService.updateUser(user.id, { resetToken: token });
+
+    await this.emailService.sendResetPasswordLink({
+      to: user.mail,
+      userName: user.name,
+      token: token,
+      language: user.preferredLanguage,
+    });
   }
 
   async decodeConfirmationToken(token: string) {
@@ -186,14 +234,15 @@ export class AuthService {
 
   async resetPassword(token: string, password: string): Promise<void> {
     try {
-      if (password.length < PASSWORD_MINIMUM_LENGTH) {
-        throw new BadRequestException(
-          `password must be at least ${PASSWORD_MINIMUM_LENGTH} characters`,
-        );
-      }
+      // Length rules first, so a bad password is reported before the token
+      // is checked; the "differs from the email" rule needs the token.
+      assertPasswordPolicy(password);
       const decodeData = await this.decodeConfirmationToken(token);
+      assertPasswordPolicy(password, decodeData.mail);
 
-      const user = await this.usersService.findOneByMail(decodeData.mail);
+      const user = await this.usersService.findOneByMailWithSecrets(
+        decodeData.mail,
+      );
       if (!user) {
         throw new NotFoundException(
           `No user found for email: ${decodeData.mail}`,
@@ -211,7 +260,10 @@ export class AuthService {
         throw new UnauthorizedException('invalid token');
       }
     } catch (error) {
-      if (error instanceof BadRequestException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof UnauthorizedException
+      ) {
         throw error;
       }
       this.logger.error(error.message, error.stack);
@@ -242,25 +294,188 @@ export class AuthService {
     }
   }
 
-  async exchangeOidcCode(code: string, redirectUri: string): Promise<string> {
+  /** OIDC login is offered only when enabled in settings and configured. */
+  async isOidcEnabled(): Promise<boolean> {
+    if (!process.env.OIDC_ISSUER || !process.env.OIDC_CLIENT_ID) {
+      return false;
+    }
+    return (
+      (await this.settingsService.get(SettingKeys.OPENID_CONNECTION)) === 'true'
+    );
+  }
+
+  /** True for an account created by OIDC login (its password is empty). */
+  private async isOidcCreatedAccount(user: User): Promise<boolean> {
     try {
-      const issuer = await Issuer.discover(process.env.OIDC_ISSUER);
-      const client = new issuer.Client({
-        client_id: process.env.OIDC_CLIENT_ID,
-        client_secret: process.env.OIDC_CLIENT_SECRET,
-        redirect_uris: [redirectUri],
-        response_types: ['code'],
+      return (
+        Boolean(user.password) && (await bcrypt.compare('', user.password))
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Discovers the provider once per issuer URL. A failed discovery is not
+   * cached, so the next login tries again.
+   */
+  private discoverIssuer(): Promise<Issuer> {
+    const url = process.env.OIDC_ISSUER;
+    if (this.issuerCache?.url !== url) {
+      const issuer = Issuer.discover(url).catch((error) => {
+        if (this.issuerCache?.issuer === issuer) this.issuerCache = null;
+        throw error;
       });
+      this.issuerCache = { url, issuer };
+    }
+    return this.issuerCache.issuer;
+  }
 
-      const params = {
-        code,
-        iss: process.env.OIDC_ISSUER,
-      };
+  private async oidcClient(redirectUri: string): Promise<BaseClient> {
+    const issuer = await this.discoverIssuer();
+    return new issuer.Client({
+      client_id: process.env.OIDC_CLIENT_ID,
+      client_secret: process.env.OIDC_CLIENT_SECRET,
+      redirect_uris: [redirectUri],
+      response_types: ['code'],
+    });
+  }
 
-      const tokenSet: TokenSet = await client.callback(redirectUri, params);
-      const userinfo = await client.userinfo(tokenSet.access_token);
+  /**
+   * Starts an OIDC login: authorization code flow with PKCE (S256), `state`
+   * and `nonce`. The returned checks must stay in the browser (httpOnly
+   * cookie) until the code exchange.
+   *
+   * - 404 when OIDC login is disabled or not configured.
+   * - 400 when `redirectUri` is given and not in `allowedOidcRedirectUris()`.
+   */
+  async buildOidcLoginRequest(
+    redirectUri?: string,
+  ): Promise<{ url: string; checks: OidcLoginChecks }> {
+    if (!(await this.isOidcEnabled())) {
+      throw new NotFoundException();
+    }
+    const allowed = allowedOidcRedirectUris();
+    const redirect_uri = redirectUri || defaultOidcRedirectUri();
+    if (!redirect_uri || !allowed.includes(redirect_uri)) {
+      throw new BadRequestException('redirect_uri is not allowed');
+    }
+    const client = await this.oidcClient(redirect_uri);
+    const checks: OidcLoginChecks = {
+      state: generators.state(),
+      nonce: generators.nonce(),
+      code_verifier: generators.codeVerifier(),
+      redirect_uri,
+    };
+    const url = client.authorizationUrl({
+      scope: OIDC_LOGIN_SCOPE,
+      redirect_uri,
+      response_type: 'code',
+      state: checks.state,
+      nonce: checks.nonce,
+      code_challenge: generators.codeChallenge(checks.code_verifier),
+      code_challenge_method: 'S256',
+    });
+    return { url, checks };
+  }
+
+  /**
+   * Exchanges an OIDC authorization code for an MMU access token.
+   *
+   * `checks` are the values stored in the login cookie by
+   * `buildOidcLoginRequest`; the code is exchanged with the redirect URI and
+   * PKCE verifier of that login, after openid-client checked `state` and
+   * `iss`, and the ID token's signature and `nonce`.
+   *
+   * - 404 when OIDC login is disabled or not configured.
+   * - 400 when `redirectUri` is given and is not one of
+   *   `allowedOidcRedirectUris()`.
+   * - 401 `login_required` when no login was started from this browser (no
+   *   cookie: e.g. a login started by the authorization app), when the
+   *   state, issuer or nonce do not match, or when the provider refuses the
+   *   code. The frontend then starts a new login once.
+   * - 401 when the provider returns no email.
+   * - 403 when the email matches an existing password account but the
+   *   provider does not say the email is verified (`email_verified`).
+   *   Accounts created by OIDC login, and new accounts, are not affected.
+   */
+  async exchangeOidcCode(
+    response: OidcCallbackParams,
+    checks: OidcLoginChecks | null,
+  ): Promise<string> {
+    if (!(await this.isOidcEnabled())) {
+      throw new NotFoundException();
+    }
+    const { code, state, iss, redirectUri } = response ?? ({} as never);
+    if (typeof code !== 'string' || code.length === 0) {
+      throw new BadRequestException('code is required');
+    }
+    if (
+      redirectUri !== undefined &&
+      (typeof redirectUri !== 'string' ||
+        !allowedOidcRedirectUris().includes(redirectUri))
+    ) {
+      throw new BadRequestException('redirectUri is not allowed');
+    }
+    if (!checks) {
+      // No login started by MMU in this browser (expired, cookies blocked, or
+      // a login started elsewhere): the code is not used.
+      throw oidcLoginRequired('No pending login. Please log in again.');
+    }
+
+    try {
+      const client = await this.oidcClient(checks.redirect_uri);
+
+      let tokenSet: TokenSet;
+      let userinfo: UserinfoResponse;
+      try {
+        tokenSet = await client.callback(
+          checks.redirect_uri,
+          {
+            code,
+            state: typeof state === 'string' ? state : undefined,
+            // Keycloak sends `iss` (RFC 9207) and advertises it, and then
+            // openid-client requires it. Fall back to the discovered issuer
+            // when the callback page did not forward it.
+            iss: typeof iss === 'string' ? iss : client.issuer.metadata.issuer,
+          },
+          {
+            state: checks.state,
+            nonce: checks.nonce,
+            code_verifier: checks.code_verifier,
+            response_type: 'code',
+          },
+        );
+        userinfo = await client.userinfo(tokenSet.access_token);
+      } catch (error) {
+        if (
+          error instanceof errors.RPError ||
+          error instanceof errors.OPError
+        ) {
+          this.logger.warn(`OIDC code exchange refused: ${error.message}`);
+          throw oidcLoginRequired(
+            'OpenID Connect login could not be verified. Please log in again.',
+          );
+        }
+        throw error;
+      }
+
+      if (typeof userinfo.email !== 'string' || !userinfo.email) {
+        throw new UnauthorizedException('The identity provider sent no email');
+      }
+      const idTokenClaims = tokenSet.id_token ? tokenSet.claims() : undefined;
+      const emailVerified =
+        (userinfo.email_verified ?? idTokenClaims?.email_verified) === true;
 
       let user = await this.usersService.findOneByMail(userinfo.email);
+      if (user && !emailVerified && !(await this.isOidcCreatedAccount(user))) {
+        this.logger.warn(
+          `OIDC login refused for existing account ${user.id}: email not verified by the provider`,
+        );
+        throw new ForbiddenException(
+          'Your email address is not verified by the identity provider',
+        );
+      }
       if (!user) {
         user = await this.linkUserGroupService.createUser({
           mail: userinfo.email,
@@ -270,8 +485,6 @@ export class AuthService {
             userinfo.locale === Language.FRENCH
               ? Language.FRENCH
               : Language.ENGLISH,
-          Projects: null,
-          isEmailConfirmed: true,
           oidcCreation: true,
         });
       }
@@ -306,17 +519,25 @@ export class AuthService {
         termsValidatedAt: user.termsValidatedAt,
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
-      await this.emailService.sendInternalServerErrorNotification({
-        body: undefined,
-        method: '',
-        stack: '',
-        timestamp: new Date().toISOString(),
-        url: '',
-        user: { email: '', id: 0, name: '' },
-        message: `an error occured while creating or login user with openIdConnect protocol with OIDC_CLIENT_ID : ${process.env.OIDC_CLIENT_ID}, redirectUri : ${redirectUri}
+      await this.emailService
+        .sendInternalServerErrorNotification({
+          body: undefined,
+          method: '',
+          stack: '',
+          timestamp: new Date().toISOString(),
+          url: '',
+          user: { email: '', id: 0, name: '' },
+          message: `an error occured while creating or login user with openIdConnect protocol with OIDC_CLIENT_ID : ${process.env.OIDC_CLIENT_ID}, redirectUri : ${checks.redirect_uri}
 , error : ${error}`,
-      });
+        })
+        .catch((mailError) =>
+          this.logger.error(mailError.message, mailError.stack),
+        );
+      throw new UnauthorizedException('OpenID Connect login failed');
     }
   }
 
