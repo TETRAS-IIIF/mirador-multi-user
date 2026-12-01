@@ -70,7 +70,6 @@ import { LinkUserGroupService } from '../link-user-group/link-user-group.service
 describe('LinkMediaGroupController', () => {
   let controller: LinkMediaGroupController;
   let service: jest.Mocked<LinkMediaGroupService>;
-  let settingsService: jest.Mocked<SettingsService>;
   const links = {
     getHighestRightForGroup: jest.fn(),
     findUserPersonalGroup: jest.fn(),
@@ -186,7 +185,6 @@ describe('LinkMediaGroupController', () => {
   });
 
   it('uploadSingleFile() refuses a group the caller cannot edit and drops the file', async () => {
-    settingsService.get.mockResolvedValue('1');
     links.getHighestRightForGroup.mockResolvedValue({
       rights: 'reader',
       user_group: { id: 1 },
@@ -206,7 +204,6 @@ describe('LinkMediaGroupController', () => {
   });
 
   it('uploadSingleFile() defaults to the personal group', async () => {
-    settingsService.get.mockResolvedValue('1');
     links.findUserPersonalGroup.mockResolvedValue({ id: 3, title: 'me' });
     const file = { size: 10, originalname: 'a.png', filename: 'a.png' } as any;
     const req = { generatedHash: 'abc', user: { sub: 7 } } as any;

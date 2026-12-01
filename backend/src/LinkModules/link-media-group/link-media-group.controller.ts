@@ -27,16 +27,12 @@ import { UpdateMediaDto } from '../../BaseEntities/media/dto/update-media.dto';
 import { UpdateMediaGroupRelationDto } from './dto/updateMediaGroupRelationDto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
 import * as fs from 'fs';
-import { join } from 'path';
-import { randomBytes } from 'crypto';
 import { ActionType } from '../../enum/actions';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { LinkMediaGroup } from './entities/link-media-group.entity';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
-import { SettingsService } from '../../BaseEntities/setting/setting.service';
-import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { MediaGroupRights, User_UserGroupRights } from '../../enum/rights';
 import { assertCanShare } from '../../utils/sharing-rights';
 import {
@@ -53,7 +49,6 @@ import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
 export class LinkMediaGroupController {
   constructor(
     private readonly linkMediaGroupService: LinkMediaGroupService,
-    private readonly settingService: SettingsService,
     private readonly linkUserGroupService: LinkUserGroupService,
   ) {}
 
