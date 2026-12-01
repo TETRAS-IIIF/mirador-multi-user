@@ -37,7 +37,7 @@ import { ListItem } from '../../../components/types.ts';
 import { updateAccessToManifest } from '../api/updateAccessToManifest.ts';
 import { useTranslation } from 'react-i18next';
 import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
-import { IIIFResource, ManifestResource } from 'manifesto.js';
+import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -315,24 +315,18 @@ export const AllManifests = ({
         }
 
         const manifest = await response.json();
-        if (!manifest?.['@context'] || !manifest?.['@id']) {
+        // IIIF Presentation 2 or 3.
+        if (!isIiifManifest(manifest)) {
           throw new Error('Invalid IIIF manifest structure');
         }
-        const resource = new ManifestResource(manifest, {
-          defaultLabel: 'mmu-default-label',
-          locale: 'mmu-default-label',
-          resource: manifest as unknown as IIIFResource,
-          pessimisticAccessControl: false,
-        });
-
-        const manifestLabel = resource.getLabel()[0]._value as string;
+        const label = manifestLabel(manifest);
 
         await mutateAsync({
           url: path,
           rights: ITEM_RIGHTS.ADMIN,
           idCreator: user.id,
           path,
-          title: manifestLabel ? manifestLabel : 'new manifest',
+          title: label ?? 'new manifest',
         });
 
         toast.success(t('manifestCreated'));
@@ -694,7 +688,7 @@ export const AllManifests = ({
                       metadata={manifest.metadata}
                       openModal={openModalManifestId === manifest.id}
                       rights={manifest.rights!}
-                      searchBarLabel={t('searchLabel')}
+                      searchBarLabel={t('searchUsersOrGroups')}
                       searchModalEditItem={handleLookingForUserGroups}
                       setItemList={setGroupList}
                       setItemToAdd={setUserToAdd}

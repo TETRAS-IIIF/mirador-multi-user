@@ -26,6 +26,7 @@ import { useLinkManifest } from '../hooks/useLinkManifest.ts';
 import { useItemsPerPage } from '../../../utils/customHooks/useItemsPerPage.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
 import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
+import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
 
 const CustomButton = styled(Button)({
   position: 'absolute',
@@ -124,11 +125,8 @@ export const ContentSidePanelManifest = ({
 
         const manifest = await response.json();
 
-        if (
-          !manifest?.['@context'] ||
-          !(manifest?.['@id'] || manifest?.id) ||
-          manifest?.type !== 'Manifest'
-        ) {
+        // IIIF Presentation 2 or 3.
+        if (!isIiifManifest(manifest)) {
           throw new Error('Invalid IIIF manifest structure');
         }
 
@@ -138,7 +136,7 @@ export const ContentSidePanelManifest = ({
           idCreator: user.id,
           user_group: userPersonalGroup!,
           path: path,
-          title: manifest.label?.en?.[0] ?? t('newManifest'),
+          title: manifestLabel(manifest) ?? t('newManifest'),
         });
 
         fetchManifestForUser();
