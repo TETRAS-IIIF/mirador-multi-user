@@ -704,8 +704,11 @@
       "uploadOrLink": "Should I upload or link a manifest?",
       "describeMedia": "What is in my latest media?",
       "groupRights": "What can each group right do?",
-      "reviewDrafts": "How do I review the assistant's drafts?"
-    }
+      "reviewDrafts": "How do I review the assistant's drafts?",
+      "describeThisManifest": "Suggest a title, a description and metadata for this manifest"
+    },
+    "contextManifestCreate": "Creating a manifest",
+    "contextManifestEdit": "Editing “{{title}}”"
   },
   "assistantUsage": {
     "title": "Assistant usage",

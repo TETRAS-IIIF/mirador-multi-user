@@ -15,12 +15,19 @@ import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArro
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useTranslation } from 'react-i18next';
 import { type AssistantPage, OUTSIDE_PROJECTS } from '../api.ts';
+import type { ManifestDiff } from '../manifestProposal.ts';
 import { useAssistantModels } from '../useAssistantModels.ts';
 import { useAssistantChat } from '../useAssistantChat.ts';
 import { useMentions } from '../useMentions.ts';
 import { useMyUsage } from '../useMyUsage.ts';
 import { useDraftActions } from '../useDraftActions.ts';
-import { PAGE_SUGGESTIONS } from '../pageContext.ts';
+import { FORM_SUGGESTIONS, PAGE_SUGGESTIONS } from '../pageContext.ts';
+import {
+  getManifestForm,
+  setManifestForm,
+  useManifestForm,
+  useManifestPage,
+} from '../manifestFormBridge.ts';
 import { AssistantModelSelect } from './AssistantModelSelect.tsx';
 import { AssistantChatItem } from './AssistantChatItem.tsx';
 import { AssistantComposer } from './AssistantComposer.tsx';
@@ -59,9 +66,18 @@ export function AssistantGeneralPanel({
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const { models, model, chooseModel } = useAssistantModels();
   const mentions = useMentions({ userId, medias, manifests });
+  // The manifest form open with the assistant (Manifests page), if any.
+  const form = useManifestForm();
+  const manifestPage = useManifestPage();
+  const onManifestSaved = useCallback(
+    (id: number) => getManifestForm()?.onSaved?.(id),
+    [],
+  );
   const chat = useAssistantChat({
     projectId: OUTSIDE_PROJECTS,
-    page,
+    page: form?.page ?? page,
+    mmuManifestId: form?.mmuManifestId,
+    onManifestSaved,
     viewer: undefined,
     language,
     model,
@@ -81,6 +97,45 @@ export function AssistantGeneralPanel({
     onDecided,
   });
 
+  // A proposal handed over by a project's assistant is already in the form.
+  const { setItems } = chat;
+  useEffect(() => {
+    if (!form?.initialProposal) return;
+    const diff = form.initialProposal;
+    setItems((prev) => [...prev, { kind: 'manifest', diff, applied: true }]);
+    setManifestForm({ ...form, initialProposal: null });
+  }, [form, setItems]);
+
+  const proposalAction = (index: number, diff: ManifestDiff) => {
+    if (form) {
+      return {
+        label: t(
+          form.page === 'manifest-edit'
+            ? 'assistant.showInForm'
+            : 'assistant.fillForm',
+        ),
+        onClick: () => {
+          form.onProposal(diff);
+          setItems((prev) =>
+            prev.map((item, i) =>
+              i === index && item.kind === 'manifest'
+                ? { ...item, applied: true }
+                : item,
+            ),
+          );
+        },
+      };
+    }
+    // On the Manifests page: open the creation form with it.
+    if (manifestPage && diff.newCanvases?.length) {
+      return {
+        label: t('assistant.reviewAndCreate'),
+        onClick: () => manifestPage.openCreation(diff),
+      };
+    }
+    return undefined;
+  };
+
   useEffect(() => {
     const list = messagesRef.current;
     if (list) list.scrollTop = list.scrollHeight;
@@ -90,9 +145,21 @@ export function AssistantGeneralPanel({
   const suggestions =
     chat.suggestions.length > 0
       ? chat.suggestions
-      : PAGE_SUGGESTIONS[page].map((key) =>
-          t(`assistant.pageSuggestion.${key}`),
+      : (form ? FORM_SUGGESTIONS[form.page] : PAGE_SUGGESTIONS[page]).map(
+          (key) => t(`assistant.pageSuggestion.${key}`),
         );
+  const contextText = !form
+    ? t('assistant.contextPage', { page: t(`assistant.pageName.${page}`) })
+    : form.page === 'manifest-edit'
+      ? t('assistant.contextManifestEdit', { title: form.title ?? '' })
+      : t('assistant.contextManifestCreate');
+  const emptyText = !form
+    ? t('assistant.emptyOutsideProject')
+    : t(
+        form.page === 'manifest-edit'
+          ? 'assistant.manifestEditIntro'
+          : 'assistant.manifestCreateIntro',
+      );
 
   return (
     <Paper
@@ -148,11 +215,7 @@ export function AssistantGeneralPanel({
           </IconButton>
         </Tooltip>
       </Stack>
-      <AssistantContextBar
-        text={t('assistant.contextPage', {
-          page: t(`assistant.pageName.${page}`),
-        })}
-      />
+      <AssistantContextBar text={contextText} />
       <Box
         ref={messagesRef}
         data-testid="assistant-messages"
@@ -166,7 +229,7 @@ export function AssistantGeneralPanel({
       >
         {items.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            {t('assistant.emptyOutsideProject')}
+            {emptyText}
           </Typography>
         )}
         <MentionLookupProvider lookup={mentions.lookup}>
@@ -180,6 +243,11 @@ export function AssistantGeneralPanel({
                 drafts={drafts}
                 onAnswerConfirm={(approved) =>
                   chat.answerConfirmAt(index, approved)
+                }
+                proposalAction={
+                  item.kind === 'manifest'
+                    ? proposalAction(index, item.diff)
+                    : undefined
                 }
               />
             ))}

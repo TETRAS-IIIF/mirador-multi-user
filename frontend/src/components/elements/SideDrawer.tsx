@@ -410,6 +410,7 @@ export const SideDrawer = ({
         It doesn't scroll itself, so they stay pinned while the page scrolls.
       */}
       <Box
+        id="mmu-page-column"
         data-testid="page-column"
         sx={{
           flex: 1,

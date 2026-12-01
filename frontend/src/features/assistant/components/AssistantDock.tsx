@@ -13,6 +13,7 @@ import RateReviewIcon from '@mui/icons-material/RateReview';
 import { useTranslation } from 'react-i18next';
 import { AssistantPanel, AssistantStatus } from './AssistantPanel.tsx';
 import { AssistantGeneralPanel } from './AssistantGeneralPanel.tsx';
+import { registerDockOpener } from '../manifestFormBridge.ts';
 import type { AssistantPage } from '../api.ts';
 import { countAnnotations } from '../../mirador/api/annotationApi.ts';
 
@@ -112,6 +113,16 @@ export function AssistantDock({
       cancelled = true;
     };
   }, [projectId, mountedFor]);
+
+  // "Create / Edit with the assistant" on the Manifests page opens the dock.
+  useEffect(
+    () =>
+      registerDockOpener(() => {
+        storeOpen(true);
+        setOpen(true);
+      }),
+    [],
+  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

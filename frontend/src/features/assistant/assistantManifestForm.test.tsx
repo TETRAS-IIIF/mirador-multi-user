@@ -18,6 +18,8 @@ vi.mock('./api.ts', async () => {
     addNote: vi.fn(async () => ({})),
     answerConfirm: vi.fn(async () => ({})),
     getModels: vi.fn(async () => null),
+    listRuns: vi.fn(async () => []),
+    getMyUsage: vi.fn(async () => null),
   };
 });
 vi.mock('./components/AnswerFeedback.tsx', () => ({
@@ -32,8 +34,13 @@ vi.mock('../metadata/api/getMetadataFormat.ts', () => ({
 
 import * as api from './api.ts';
 import type { AssistantEvent } from './api.ts';
-import { ManifestAssistantPanel } from './components/ManifestAssistantPanel.tsx';
-
+import { AssistantGeneralPanel } from './components/AssistantGeneralPanel.tsx';
+import {
+  getManifestForm,
+  registerManifestPage,
+  setManifestForm,
+  type ManifestForm,
+} from './manifestFormBridge.ts';
 const diff: Extract<AssistantEvent, { type: 'manifest_diff' }> = {
   type: 'manifest_diff',
   manifestId: null,
@@ -64,43 +71,60 @@ const diff: Extract<AssistantEvent, { type: 'manifest_diff' }> = {
   thumbnail: null,
 };
 
-describe('ManifestAssistantPanel', () => {
+/** The dock outside a project, with the Manifests page's form, if any. */
+function renderDock(form: Partial<ManifestForm> | null, extra = {}) {
+  setManifestForm(
+    form
+      ? ({
+          page: 'manifest-create',
+          onProposal: vi.fn(),
+          ...form,
+        } as ManifestForm)
+      : null,
+  );
+  return render(
+    <AssistantGeneralPanel
+      page="manifests"
+      language="en"
+      onClose={vi.fn()}
+      {...extra}
+    />,
+  );
+}
+
+const send = (text: string) => {
+  fireEvent.change(
+    screen.getByRole('textbox', { name: /assistant.placeholder/ }),
+    { target: { value: text } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+};
+
+describe('the dock with the Manifests page form', () => {
   beforeEach(() => {
     vi.mocked(api.streamChat).mockReset();
+    vi.mocked(api.answerConfirm).mockClear();
+    setManifestForm(null);
   });
 
-  it('chats without a project, and fills the form on request', async () => {
+  it('works on the creation form: context, intro, and fills the form on request', async () => {
     vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
       onEvent({ type: 'run', runId: 'r1', conversationId: 1, model: 'm' });
-      onEvent({
-        type: 'step',
-        id: 's1',
-        label: 'Listing your media',
-        status: 'done',
-      });
       onEvent(diff);
       onEvent({ type: 'done', stopReason: 'end_turn' });
     });
     const onProposal = vi.fn();
-    render(
-      <ManifestAssistantPanel
-        page="manifest-create"
-        language="fr"
-        onProposal={onProposal}
-        onClose={vi.fn()}
-      />,
-    );
+    renderDock({ page: 'manifest-create', onProposal });
     expect(api.getHistory).toHaveBeenCalledWith(0);
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'assistant.placeholder' }),
-      { target: { value: 'Build the Tlotzin manifest' } },
+    expect(screen.getByTestId('assistant-context')).toHaveTextContent(
+      'assistant.contextManifestCreate',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    expect(screen.getByText('assistant.manifestCreateIntro')).toBeTruthy();
+    send('Build the Tlotzin manifest');
 
     await screen.findByTestId('manifest-diff');
     const [body] = vi.mocked(api.streamChat).mock.calls[0];
-    expect(body.context).toEqual({ page: 'manifest-create', language: 'fr' });
-    expect(screen.getByText('✓ Listing your media')).toBeTruthy();
+    expect(body.context).toEqual({ page: 'manifest-create', language: 'en' });
     expect(screen.getByTestId('manifest-diff-canvases')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'assistant.fillForm' }));
@@ -110,23 +134,14 @@ describe('ManifestAssistantPanel', () => {
     );
   });
 
-  it('sends the manifest being edited', async () => {
+  it('works on the edit form: sends the manifest being edited', async () => {
     vi.mocked(api.streamChat).mockResolvedValue(undefined);
-    render(
-      <ManifestAssistantPanel
-        page="manifest-edit"
-        mmuManifestId={7}
-        language="en"
-        onProposal={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
+    renderDock({ page: 'manifest-edit', mmuManifestId: 7, title: 'Codex' });
     expect(screen.getByText('assistant.manifestEditIntro')).toBeTruthy();
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'assistant.placeholder' }),
-      { target: { value: 'Improve the description' } },
+    expect(screen.getByTestId('assistant-context')).toHaveTextContent(
+      'assistant.contextManifestEdit',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    send('Improve the description');
     await waitFor(() => expect(api.streamChat).toHaveBeenCalled());
     expect(vi.mocked(api.streamChat).mock.calls[0][0].context).toEqual({
       page: 'manifest-edit',
@@ -135,20 +150,30 @@ describe('ManifestAssistantPanel', () => {
     });
   });
 
-  it('shows a handed-over proposal as already in the form', () => {
-    render(
-      <ManifestAssistantPanel
-        page="manifest-create"
-        language="en"
-        initialProposal={diff}
-        onProposal={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
+  it('shows a handed-over proposal as already in the form, once', () => {
+    renderDock({ page: 'manifest-create', initialProposal: diff });
     expect(screen.getByText('assistant.applied')).toBeTruthy();
+    expect(getManifestForm()?.initialProposal).toBeNull();
   });
 
-  it('asks before saving, with each change, and reports the save', async () => {
+  it('without a form, "Review and create" opens the creation form on the Manifests page', async () => {
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r2', conversationId: 1, model: 'm' });
+      onEvent(diff);
+      onEvent({ type: 'done', stopReason: 'end_turn' });
+    });
+    const openCreation = vi.fn();
+    const unregister = registerManifestPage({ openCreation });
+    renderDock(null);
+    send('Build it');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'assistant.reviewAndCreate' }),
+    );
+    expect(openCreation).toHaveBeenCalledWith(diff);
+    unregister();
+  });
+
+  it('asks before saving, with each change, and reports the save to the form', async () => {
     const changes = [
       { field: 'title', before: 'Codex', after: 'Codex Xolotl' },
       { field: 'metadata.identifier', before: 'en', after: null },
@@ -167,30 +192,13 @@ describe('ManifestAssistantPanel', () => {
       onEvent({ type: 'manifest_saved', mmuManifestId: 12, changes });
     });
     const onSaved = vi.fn();
-    render(
-      <ManifestAssistantPanel
-        page="manifest-edit"
-        mmuManifestId={12}
-        language="en"
-        onProposal={vi.fn()}
-        onClose={vi.fn()}
-        onSaved={onSaved}
-      />,
-    );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'assistant.placeholder' }),
-      { target: { value: 'Save it' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    renderDock({ page: 'manifest-edit', mmuManifestId: 12, onSaved });
+    send('Save it');
 
     const confirm = await screen.findByTestId('assistant-confirm');
     expect(confirm.textContent).toContain('Codex Xolotl');
-    // A removed value is shown struck, with "removed".
-    expect(confirm.textContent).toContain('en');
     expect(confirm.textContent).toContain('assistant.removedValue');
-    // No cost line for a save.
     expect(confirm.textContent).not.toContain('assistant.estimate');
-
     fireEvent.click(
       screen.getByRole('button', { name: 'assistant.saveChanges' }),
     );
@@ -202,7 +210,6 @@ describe('ManifestAssistantPanel', () => {
   });
 
   it('declines a save', async () => {
-    vi.mocked(api.answerConfirm).mockClear();
     vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
       onEvent({ type: 'run', runId: 'r10', conversationId: 1, model: 'm' });
       onEvent({
@@ -214,19 +221,8 @@ describe('ManifestAssistantPanel', () => {
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    render(
-      <ManifestAssistantPanel
-        page="manifest-create"
-        language="en"
-        onProposal={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'assistant.placeholder' }),
-      { target: { value: 'Save it' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+    renderDock({ page: 'manifest-create' });
+    send('Save it');
     await screen.findByTestId('assistant-confirm');
     fireEvent.click(screen.getByRole('button', { name: 'assistant.no' }));
     expect(api.answerConfirm).toHaveBeenCalledWith('r10', 'c2', false);
@@ -235,14 +231,14 @@ describe('ManifestAssistantPanel', () => {
 
   it('mentions manifests, media, projects and formats with @, without a viewer', async () => {
     vi.mocked(api.streamChat).mockResolvedValue(undefined);
+    setManifestForm({ page: 'manifest-create', onProposal: vi.fn() });
     vi.mocked(api.getHistory).mockResolvedValueOnce({
       messages: [{ role: 'user', text: 'Like @[Codex](manifest:7)' }],
     });
     render(
-      <ManifestAssistantPanel
-        page="manifest-create"
+      <AssistantGeneralPanel
+        page="manifests"
         language="en"
-        onProposal={vi.fn()}
         onClose={vi.fn()}
         userId={3}
         manifests={[

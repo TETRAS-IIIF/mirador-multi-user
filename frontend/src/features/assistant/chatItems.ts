@@ -29,6 +29,8 @@ export type Item =
   | {
       kind: 'manifest';
       diff: Extract<AssistantEvent, { type: 'manifest_diff' }>;
+      /** Already put in the manifest form. */
+      applied?: boolean;
     }
   | { kind: 'error'; message: string };
 

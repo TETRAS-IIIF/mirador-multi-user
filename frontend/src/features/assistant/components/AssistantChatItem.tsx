@@ -18,6 +18,11 @@ interface AssistantChatItemProps {
   viewer: any;
   drafts: ReturnType<typeof useDraftActions>;
   onAnswerConfirm: (approved: boolean) => void;
+  /**
+   * The button of a manifest proposal: e.g. "Fill the form" beside the
+   * manifest form. Default: "Review and create" in a new tab (from a project).
+   */
+  proposalAction?: { label: string; onClick: () => void };
 }
 
 /** One entry of the conversation: message, step, draft, confirmation… */
@@ -27,6 +32,7 @@ export function AssistantChatItem({
   viewer,
   drafts,
   onAnswerConfirm,
+  proposalAction,
 }: AssistantChatItemProps) {
   const { t } = useTranslation();
   switch (item.kind) {
@@ -115,8 +121,10 @@ export function AssistantChatItem({
       return (
         <ManifestProposalCard
           diff={item.diff}
+          applied={item.applied}
           action={
-            item.diff.newCanvases?.length
+            proposalAction ??
+            (item.diff.newCanvases?.length
               ? {
                   label: t('assistant.reviewAndCreate'),
                   onClick: () => {
@@ -129,7 +137,7 @@ export function AssistantChatItem({
                     );
                   },
                 }
-              : undefined
+              : undefined)
           }
         />
       );

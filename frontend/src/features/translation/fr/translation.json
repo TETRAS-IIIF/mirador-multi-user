@@ -691,8 +691,11 @@
       "uploadOrLink": "Dois-je téléverser ou lier un manifeste ?",
       "describeMedia": "Que contiennent mes derniers médias ?",
       "groupRights": "Que permet chaque droit de groupe ?",
-      "reviewDrafts": "Comment relire les brouillons de l'assistant ?"
-    }
+      "reviewDrafts": "Comment relire les brouillons de l'assistant ?",
+      "describeThisManifest": "Propose un titre, une description et des métadonnées pour ce manifeste"
+    },
+    "contextManifestCreate": "Création d’un manifeste",
+    "contextManifestEdit": "Modification de « {{title}} »"
   },
   "assistantUsage": {
     "title": "Utilisation de l'assistant",

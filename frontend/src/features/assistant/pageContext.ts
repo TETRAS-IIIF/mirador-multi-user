@@ -30,6 +30,15 @@ export function pageOfMenu(selectedContent: string): AssistantPage {
  * `assistant.pageSuggestion`. Outside a project the assistant works with the
  * media library and manifests, and explains the rest.
  */
+/** Requests suggested beside the manifest form. */
+export const FORM_SUGGESTIONS: Record<
+  'manifest-create' | 'manifest-edit',
+  string[]
+> = {
+  'manifest-create': ['manifestFromMedia', 'uploadOrLink'],
+  'manifest-edit': ['describeThisManifest'],
+};
+
 export const PAGE_SUGGESTIONS: Record<AssistantPage, string[]> = {
   projects: ['whatCanYouDo', 'shareProject', 'newProjectFromManifest'],
   manifests: ['manifestFromMedia', 'describeManifests', 'uploadOrLink'],
