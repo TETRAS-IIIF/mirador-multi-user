@@ -11,11 +11,27 @@ export const isAssistantEnabled = () => ASSISTANT_URL !== '';
 
 export type Region = { x: number; y: number; w: number; h: number };
 
+/** MMU pages outside a project, where the assistant is docked. */
+export type AssistantPage =
+  | 'projects'
+  | 'manifests'
+  | 'media'
+  | 'groups'
+  | 'annotations'
+  | 'settings'
+  | 'admin';
+
+/**
+ * The conversation outside projects (Manifests page and the other pages):
+ * the assistant keeps it under this project id.
+ */
+export const OUTSIDE_PROJECTS = 0;
+
 export type ChatContext = {
-  /** The open project; absent on the Manifests page. */
+  /** The open project; absent outside a project. */
   projectId?: number;
-  /** Manifests page: creating or editing a manifest. */
-  page?: 'project' | 'manifest-create' | 'manifest-edit';
+  /** Where the user is: the manifest form, or another page outside a project. */
+  page?: 'project' | 'manifest-create' | 'manifest-edit' | AssistantPage;
   /** Manifests page: the manifest being edited. */
   mmuManifestId?: number;
   manifestId?: string;

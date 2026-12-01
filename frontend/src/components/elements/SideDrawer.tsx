@@ -36,6 +36,7 @@ import { getUserManifests } from '../../features/manifest/api/getUserGroupManife
 import { isAssistantEnabled } from '../../features/assistant/api.ts';
 import { hasStashedManifestProposal } from '../../features/assistant/manifestProposal.ts';
 import { AssistantDock } from '../../features/assistant/components/AssistantDock.tsx';
+import { pageOfMenu } from '../../features/assistant/pageContext.ts';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -423,10 +424,13 @@ export const SideDrawer = ({
       {isAssistantEnabled() && (
         <AssistantDock
           projectId={projectSelected?.id}
+          projectTitle={projectSelected?.title}
+          page={pageOfMenu(selectedContent)}
           viewer={viewer}
           language={user.preferredLanguage || navigator.language.split('-')[0]}
           userId={user.id}
           medias={medias}
+          manifests={manifests}
         />
       )}
     </Box>

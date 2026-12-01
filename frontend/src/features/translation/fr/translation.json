@@ -592,7 +592,6 @@
     "close": "Fermer",
     "collapse": "Replier l'assistant",
     "shortcut": "Ctrl + /",
-    "dockNoProject": "Ouvrez un projet pour interroger l'assistant sur ses images et ses annotations : il peut les transcrire, les décrire, les étiqueter et les traduire. Pour créer ou modifier un manifeste avec l'assistant, utilisez les boutons ✦ de la page Manifestes.",
     "jobProgress": "{{title}} : {{done}} pages sur {{total}}",
     "newChat": "Nouvelle discussion",
     "suggestManifest": "Suggérer la description du manifeste",
@@ -670,7 +669,30 @@
     "approved": "Approuvé",
     "declined": "Refusé : rien n'a été enregistré",
     "savedInMmu_one": "Enregistré dans MMU : {{count}} modification",
-    "savedInMmu_other": "Enregistré dans MMU : {{count}} modifications"
+    "savedInMmu_other": "Enregistré dans MMU : {{count}} modifications",
+    "contextPage": "Page {{page}}",
+    "contextProject": "Projet : {{project}}",
+    "emptyOutsideProject": "Posez une question sur vos médias et vos manifestes, ou sur la façon de faire quelque chose dans MMU. Pour travailler sur les images et les annotations d'un projet, ouvrez le projet.",
+    "pageName": {
+      "projects": "Projets",
+      "manifests": "Manifestes",
+      "media": "Médias",
+      "groups": "Groupes",
+      "annotations": "Annotations",
+      "settings": "Paramètres",
+      "admin": "Administration"
+    },
+    "pageSuggestion": {
+      "whatCanYouDo": "Que peux-tu faire ici ?",
+      "shareProject": "Comment partager un projet avec un groupe ?",
+      "newProjectFromManifest": "Comment créer un projet à partir d'un manifeste ?",
+      "manifestFromMedia": "Construis un manifeste à partir de mes médias",
+      "describeManifests": "Décris mes manifestes",
+      "uploadOrLink": "Dois-je téléverser ou lier un manifeste ?",
+      "describeMedia": "Que contiennent mes derniers médias ?",
+      "groupRights": "Que permet chaque droit de groupe ?",
+      "reviewDrafts": "Comment relire les brouillons de l'assistant ?"
+    }
   },
   "assistantUsage": {
     "title": "Utilisation de l'assistant",

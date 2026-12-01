@@ -12,6 +12,8 @@ import {
   resetHistory,
   stopRun,
   streamChat,
+  type AssistantPage,
+  OUTSIDE_PROJECTS,
 } from './api.ts';
 import { type Item, withStep, withTextDelta } from './chatItems.ts';
 import { type Mention, requestMentions } from './mentions.ts';
@@ -23,7 +25,10 @@ import {
 } from './viewerBridge.ts';
 
 interface UseAssistantChatOptions {
+  /** The open project, or OUTSIDE_PROJECTS for the conversation outside projects. */
   projectId: number;
+  /** Outside projects: the page the user is on. */
+  page?: AssistantPage;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
   language: string;
@@ -44,6 +49,7 @@ interface UseAssistantChatOptions {
  */
 export function useAssistantChat({
   projectId,
+  page,
   viewer,
   language,
   model,
@@ -183,13 +189,16 @@ export function useAssistantChat({
           mode,
           // "Quick" tasks keep the instance's fast model.
           ...(mode === 'careful' && model ? { model } : {}),
-          context: {
-            projectId,
-            ...context,
-            ...(region ? { region } : {}),
-            ...(selected ? { annotationId: selected } : {}),
-            language,
-          },
+          context:
+            projectId === OUTSIDE_PROJECTS
+              ? { ...(page ? { page } : {}), language }
+              : {
+                  projectId,
+                  ...context,
+                  ...(region ? { region } : {}),
+                  ...(selected ? { annotationId: selected } : {}),
+                  language,
+                },
           ...(mentions.length ? { mentions: requestMentions(mentions) } : {}),
         },
         onEvent,
