@@ -164,6 +164,18 @@
       "waiting": "En attente",
       "rate": "Gardées",
       "reasons": "Principales raisons de rejet"
+    },
+    "confirmDelete": {
+      "title_one": "Supprimer {{count}} annotation ?",
+      "title_other": "Supprimer {{count}} annotations ?",
+      "projects_one": "Elles sont dans {{count}} projet.",
+      "projects_other": "Elles sont dans {{count}} projets.",
+      "warning": "Cette action est irréversible.",
+      "readOnly_one": "{{count}} annotation sélectionnée est dans un projet que vous pouvez seulement consulter : elle sera conservée.",
+      "readOnly_other": "{{count}} annotations sélectionnées sont dans des projets que vous pouvez seulement consulter : elles seront conservées.",
+      "cancel": "Annuler",
+      "confirm_one": "Supprimer {{count}} annotation",
+      "confirm_other": "Supprimer {{count}} annotations"
     }
   },
   "annotTitle": "Annotations",

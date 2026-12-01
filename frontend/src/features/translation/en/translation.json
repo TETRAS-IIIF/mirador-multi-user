@@ -176,6 +176,18 @@
       "waiting": "Waiting",
       "rate": "Kept",
       "reasons": "Main reasons for rejecting"
+    },
+    "confirmDelete": {
+      "title_one": "Delete {{count}} annotation?",
+      "title_other": "Delete {{count}} annotations?",
+      "projects_one": "They are in {{count}} project.",
+      "projects_other": "They are in {{count}} projects.",
+      "warning": "This cannot be undone.",
+      "readOnly_one": "{{count}} selected annotation is in a project you can only read: it will be kept.",
+      "readOnly_other": "{{count}} selected annotations are in projects you can only read: they will be kept.",
+      "cancel": "Cancel",
+      "confirm_one": "Delete {{count}} annotation",
+      "confirm_other": "Delete {{count}} annotations"
     }
   },
   "annotTitle": "Annotations",
