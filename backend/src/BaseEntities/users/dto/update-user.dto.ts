@@ -1,12 +1,14 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateUserDto } from './create-user.dto';
 import { Language } from '../../../utils/email/utils';
 
-export class UpdateUserDto extends PartialType(CreateUserDto) {
-  oldPassword?: string;
-  newPassword?: string;
-  confirmPassword?: string;
-  resetToken?: string;
+/**
+ * Fields the backend itself may change on a user (login bookkeeping, password
+ * reset, admin validation). Not exposed to clients: a user updating their own
+ * profile goes through UpdateProfileDto.
+ */
+export class UpdateUserDto {
+  /** Already hashed. */
+  password?: string;
+  resetToken?: string | null;
   lastConnectedAt?: Date;
   preferredLanguage?: Language;
   isEmailConfirmed?: boolean;

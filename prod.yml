@@ -3,6 +3,9 @@ services:
     environment:
       - ENV=PROD
   backend:
+    environment:
+      # Turns Swagger off (unless SWAGGER_ENABLED=true).
+      NODE_ENV: production
     volumes:
       - ${HTTP_FOLDER}:/app/upload
       - ${LOG_FOLDER}:/app/logs

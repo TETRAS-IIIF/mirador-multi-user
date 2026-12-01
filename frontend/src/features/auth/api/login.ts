@@ -34,9 +34,11 @@ export const login = async (
     }
     toast.error(
       t(
-        data?.code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE
-          ? "subscriptionCheckUnavailable"
-          : "userLoginFailed",
+        response.status === 429
+          ? "tooManyAttempts"
+          : data?.code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE
+            ? "subscriptionCheckUnavailable"
+            : "userLoginFailed",
       ),
     );
     throw new Error("Failed to log user");

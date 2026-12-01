@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateManifestDto } from './dto/create-manifest.dto';
 import { UpdateManifestDto } from './dto/update-manifest.dto';
@@ -25,6 +26,9 @@ export class ManifestService {
       return await this.manifestRepository.save(manifest);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while creating manifest, ${error.message}`,
       );
@@ -40,6 +44,9 @@ export class ManifestService {
       return await this.manifestRepository.findOneBy({ id: manifestId });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while finding manifest with id ${manifestId}`,
         error.message,
@@ -54,6 +61,9 @@ export class ManifestService {
       return this.findOne(id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while updating the manifest with id ${id}`,
         error.message,
@@ -67,6 +77,9 @@ export class ManifestService {
       if (done.affected != 1) throw new NotFoundException(id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occured while removing manifest with id : ${id}`,
         error.message,
@@ -81,6 +94,9 @@ export class ManifestService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -105,6 +121,9 @@ export class ManifestService {
         .getMany();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred: ${error.message}`,
       );
