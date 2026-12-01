@@ -36,6 +36,11 @@ import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia'
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { MediaGroupRights, User_UserGroupRights } from '../../enum/rights';
+import {
+  MediaReuploadInterceptor,
+  ReuploadTarget,
+} from './media-reupload.interceptor';
+import { MediaGroupRights } from '../../enum/rights';
 import { assertCanShare } from '../../utils/sharing-rights';
 import { assertGroupRight } from '../../utils/group-rights';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
@@ -157,56 +162,18 @@ export class LinkMediaGroupController {
     return await this.linkMediaGroupService.createMedia(mediaToCreate);
   }
 
-  @ApiOperation({ summary: 'Replace a media' })
+  @ApiOperation({
+    summary: 'Replace the file of an uploaded media',
+    description:
+      'Multipart form: `mediaId` first, then `file`. Needs admin or editor rights on the media. The file keeps its URL.',
+  })
   @UseGuards(AuthGuard)
   @Post('/media/reupload')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (req, file, callback) => {
-          const body = (req as any).body as {
-            hash?: string;
-          };
-          const hash = body.hash;
-          if (!hash) {
-            return callback(new Error('Missing hash'), '');
-          }
-          const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
-          fs.mkdirSync(uploadPath, { recursive: true });
-          (req as any).generatedHash = hash;
-          callback(null, uploadPath);
-        },
-        filename: (req, file, cb) => {
-          const body = (req as any).body as {
-            fileName?: string;
-          };
-          const fileName = body.fileName;
-          if (!fileName) {
-            return cb(new Error('Missing fileName'), '');
-          }
-          cb(null, fileName);
-        },
-      }),
-      fileFilter: fileFilterMedia,
-    }),
-    SharpPipeInterceptor,
-  )
+  @UseInterceptors(MediaReuploadInterceptor, SharpPipeInterceptor)
   @HttpCode(201)
-  async reuploadFile(@UploadedFile() file) {
-    // We fetch MAX_UPLOAD_SIZE there to handle the potential updates of this value.
-    const maxUploadSize =
-      parseInt(
-        (await this.settingService.get(SettingKeys.MAX_UPLOAD_SIZE)) ??
-          process.env.MAX_UPLOAD_SIZE ??
-          '1000',
-        10,
-      ) *
-      1024 *
-      1024;
-
-    if (file.size > maxUploadSize) {
-      throw new BadRequestException('File size exceeds the maximum allowed.');
-    }
+  async reuploadFile(@UploadedFile() file, @Req() req) {
+    const target: ReuploadTarget = req.reuploadTarget;
+    await fs.promises.rename(file.path, target.file);
     return;
   }
 
