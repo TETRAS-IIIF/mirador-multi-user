@@ -3,7 +3,7 @@ import { LinkUserGroupController } from './link-user-group.controller';
 import { LinkUserGroupService } from './link-user-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ActionType } from '../../enum/actions';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { User_UserGroupRights } from '../../enum/rights';
 import { Language } from '../../utils/email/utils';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
@@ -330,12 +330,13 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(group);
   });
 
-  it('getUserPersonalGroup() returns UnauthorizedException when userId differs', async () => {
+  it('getUserPersonalGroup() throws 403 when userId differs', () => {
     const req: any = { user: { sub: 10 } };
 
-    const result = await controller.getUserPersonalGroup(11 as any, req);
-
-    expect(result).toBeInstanceOf(UnauthorizedException);
+    expect(() => controller.getUserPersonalGroup(11 as any, req)).toThrow(
+      ForbiddenException,
+    );
+    expect(service.findUserPersonalGroup).not.toHaveBeenCalled();
   });
 
   it('changeAccess() calls checkPolicies then ChangeAccessToUserGroup', async () => {

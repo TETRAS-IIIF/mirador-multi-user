@@ -11,7 +11,6 @@ import {
   Post,
   Req,
   SetMetadata,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { LinkUserGroupService } from './link-user-group.service';
@@ -286,7 +285,7 @@ export class LinkUserGroupController {
     if (userId == request.user.sub) {
       return this.linkUserGroupService.findUserPersonalGroup(userId);
     }
-    return new UnauthorizedException(
+    throw new ForbiddenException(
       'you are not allowed to access to this information',
     );
   }
