@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { UsersService } from '../BaseEntities/users/users.service';
 import { JwtService } from '@nestjs/jwt';
@@ -160,7 +164,7 @@ describe('AuthService', () => {
       expect(impersonationServiceMock.impersonateUserData).toHaveBeenCalledWith(
         { token: 'impersonation-token' },
       );
-      expect(usersServiceMock.findOneByMail).not.toHaveBeenCalled();
+      expect(usersServiceMock.findOneByMailWithSecrets).not.toHaveBeenCalled();
     });
 
     it('passes on the 401 of a used or invalid impersonation token', async () => {
@@ -185,7 +189,7 @@ describe('AuthService', () => {
     };
 
     beforeEach(() => {
-      usersServiceMock.findOneByMail.mockResolvedValue({ ...user });
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({ ...user });
       jwtServiceMock.signAsync.mockResolvedValue('jwt');
     });
 
@@ -195,7 +199,9 @@ describe('AuthService', () => {
         await expect(
           service.signIn('test@example.com', password, undefined),
         ).rejects.toBeInstanceOf(UnauthorizedException);
-        expect(usersServiceMock.findOneByMail).not.toHaveBeenCalled();
+        expect(
+          usersServiceMock.findOneByMailWithSecrets,
+        ).not.toHaveBeenCalled();
       },
     );
 
@@ -210,7 +216,7 @@ describe('AuthService', () => {
 
     it('still lets an admin log in with a password when CLASSIC_AUTHENTICATION is off', async () => {
       jest.spyOn(bcryptModule, 'compare').mockResolvedValue(true as never);
-      usersServiceMock.findOneByMail.mockResolvedValue({
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
         ...user,
         _isAdmin: true,
       });
@@ -304,7 +310,7 @@ describe('AuthService', () => {
     it('ignores a missing email', async () => {
       service.forgotPassword(undefined);
       await flush();
-      expect(usersServiceMock.findOneByMail).not.toHaveBeenCalled();
+      expect(usersServiceMock.findOneByMailWithSecrets).not.toHaveBeenCalled();
     });
   });
 
@@ -313,7 +319,7 @@ describe('AuthService', () => {
 
     beforeEach(() => {
       jwtServiceMock.verify.mockReturnValue({ mail, name: 'reset' });
-      usersServiceMock.findOneByMail.mockResolvedValue({
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue({
         id: 7,
         mail,
         resetToken: 'the-token',
@@ -348,7 +354,7 @@ describe('AuthService', () => {
 
   describe('signIn timing', () => {
     it('still runs a bcrypt comparison when the email is unknown', async () => {
-      usersServiceMock.findOneByMail.mockResolvedValue(null);
+      usersServiceMock.findOneByMailWithSecrets.mockResolvedValue(null);
       const compare = jest.spyOn(bcryptModule, 'compare');
 
       await expect(

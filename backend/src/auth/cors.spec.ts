@@ -3,7 +3,8 @@ import { withCredentialedFrontend } from './cors';
 describe('withCredentialedFrontend', () => {
   const env = {
     FRONTEND_URL: 'https://mmu.example.org',
-    OIDC_ALLOWED_REDIRECT_URIS: 'https://other.example.org/auth/openId-callback',
+    OIDC_ALLOWED_REDIRECT_URIS:
+      'https://other.example.org/auth/openId-callback',
   } as NodeJS.ProcessEnv;
   const base = { origin: ['https://mmu.example.org'] };
 

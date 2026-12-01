@@ -1,4 +1,4 @@
-import { IsEnum } from 'class-validator';
+import { Allow, IsEnum } from 'class-validator';
 import { GroupProjectRights } from '../../../enum/rights';
 import { ApiProperty } from '@nestjs/swagger';
 
