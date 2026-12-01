@@ -1,13 +1,14 @@
+import { usePasswordMinLength } from '../../../utils/passwordPolicy.ts';
 import { Button, Grid, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import FormField from '../../../components/elements/FormField.tsx';
 import { useRegister } from '../../../utils/auth.tsx';
 import { useForm } from 'react-hook-form';
-import { RegisterFormData, UserSchema } from '../../auth/types/types.ts';
+import { makeUserSchema, RegisterFormData } from '../../auth/types/types.ts';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RegisterCredentialsDTO } from '../../auth/api/register.ts';
 import toast from 'react-hot-toast';
-import { Dispatch, SetStateAction } from 'react';
+import { Dispatch, SetStateAction, useMemo } from 'react';
 
 interface ICreateUserFormProps {
   setopenAddUserModal: Dispatch<SetStateAction<boolean>>;
@@ -17,13 +18,18 @@ export const CreateUserForm = ({
   setopenAddUserModal,
 }: ICreateUserFormProps) => {
   const { t } = useTranslation();
+  const passwordMinLength = usePasswordMinLength();
+  const userSchema = useMemo(
+    () => makeUserSchema(passwordMinLength, t),
+    [passwordMinLength, t],
+  );
   const { mutateAsync: createUser } = useRegister();
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<RegisterFormData>({
-    resolver: zodResolver(UserSchema),
+    resolver: zodResolver(userSchema),
   });
 
   const onSubmit = async (data: RegisterCredentialsDTO) => {
@@ -86,6 +92,7 @@ export const CreateUserForm = ({
               type="password"
               placeholder={t('password')}
               name="password"
+              helperText={t('passwordRule', { min: passwordMinLength })}
               register={register}
               required={true}
               error={errors.password}

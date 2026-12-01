@@ -1,7 +1,9 @@
-import { UpdateUserDto } from '../types/types.ts';
+import { UpdateUserDto, UpdateUserResponse } from '../types/types.ts';
 import storage from '../../../utils/storage.ts';
 
-export const updateUser = async (updateUserDto: UpdateUserDto) => {
+export const updateUser = async (
+  updateUserDto: UpdateUserDto,
+): Promise<UpdateUserResponse> => {
   const token = storage.getToken();
   try {
     const response = await fetch(

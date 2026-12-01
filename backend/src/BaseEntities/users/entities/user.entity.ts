@@ -22,12 +22,14 @@ export class User {
   @Column({ length: 300 })
   name: string;
 
+  // Secret columns are never loaded unless asked for explicitly (see
+  // UsersService.findOneByMailWithSecrets), so no route can return them.
   @Index()
-  @Column({ type: 'text', nullable: true })
+  @Column({ type: 'text', nullable: true, select: false })
   resetToken: string;
 
   @Index()
-  @Column({ length: 300 })
+  @Column({ length: 300, select: false })
   password: string;
 
   @Index()
@@ -67,4 +69,11 @@ export class User {
   /** Raised to revoke every login token issued so far (`tv` claim). */
   @Column({ type: 'int', default: 0 })
   tokenVersion: number;
+
+  /** Never serialize secrets, even when a caller loaded them. */
+  toJSON() {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password, resetToken, ...rest } = this;
+    return rest;
+  }
 }

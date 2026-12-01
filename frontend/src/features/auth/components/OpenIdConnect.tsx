@@ -7,6 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { BackendError, ErrorCode } from '../../../utils/error.code.ts';
 import { Layout } from './Layout.tsx';
 import { SubscriptionRequired } from './SubscriptionRequired.tsx';
+import { OpenIdLoginError } from '../api/openIdLogin.ts';
+import {
+  claimOidcLoginRestart,
+  clearOidcLoginRestart,
+} from '../utils/oidcLoginRestart.ts';
+import { startOidcLogin } from '../../../utils/utils.ts';
 
 export const OpenIdConnect = () => {
   const navigate = useNavigate();
@@ -27,7 +33,8 @@ export const OpenIdConnect = () => {
 
       const params = new URLSearchParams(window.location.search);
       const code = params.get('code');
-      const redirectUri = `${window.location.origin}/auth/openId-callback`;
+      const state = params.get('state');
+      const iss = params.get('iss');
 
       if (!code) {
         navigate('/login');
@@ -35,9 +42,19 @@ export const OpenIdConnect = () => {
       }
 
       try {
-        await tryToConnectWithOpenIdConnect({ code, redirectUri });
+        await tryToConnectWithOpenIdConnect({ code, state, iss });
+        clearOidcLoginRestart();
         navigate('/app/my-projects');
       } catch (err) {
+        if (
+          err instanceof OpenIdLoginError &&
+          err.status === 401 &&
+          err.error === 'login_required' &&
+          claimOidcLoginRestart()
+        ) {
+          startOidcLogin();
+          return;
+        }
         const code = (err as BackendError)?.code;
         if (code === ErrorCode.SUBSCRIPTION_REQUIRED) {
           setSubscriptionUrl((err as BackendError).subscriptionUrl ?? null);
@@ -56,7 +73,7 @@ export const OpenIdConnect = () => {
     };
 
     tryToIdentify();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once: the login/impersonation token is single-use
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once: the login/impersonation token is single-use
   }, []);
 
   if (subscriptionUrl !== undefined) {
