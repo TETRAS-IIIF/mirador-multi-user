@@ -1,9 +1,4 @@
-import { useState } from 'react';
-import { Box, Fab, Grid, Tooltip } from '@mui/material';
-import ChatIcon from '@mui/icons-material/Chat';
-import { useTranslation } from 'react-i18next';
-import { AssistantPanel } from '../../../features/assistant/components/AssistantPanel.tsx';
-import { isAssistantEnabled } from '../../../features/assistant/api.ts';
+import { Box, Grid } from '@mui/material';
 import MiradorViewer from '../../../features/mirador/Mirador';
 import { UserGroup } from '../../../features/user-group/types/types';
 import { SidePanel } from '../SidePanel/SidePanel.tsx';
@@ -46,8 +41,6 @@ export function ProjectWorkspace({
   fetchMediaForUser,
 }: ProjectWorkspaceProps) {
   const isEditor = projectSelected.rights !== ITEM_RIGHTS.READER;
-  const { t } = useTranslation();
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const language = user.preferredLanguage
     ? user.preferredLanguage
     : navigator.language.split('-')[0];
@@ -78,29 +71,6 @@ export function ProjectWorkspace({
             user={user}
           />
         </Grid>
-        {isAssistantEnabled() && assistantOpen && (
-          <AssistantPanel
-            projectId={projectSelected.id}
-            viewer={viewer}
-            language={language}
-            onClose={() => setAssistantOpen(false)}
-            userId={user.id}
-            medias={medias}
-          />
-        )}
-        {isAssistantEnabled() && !assistantOpen && (
-          <Tooltip title={t('assistant.open')}>
-            <Fab
-              color="primary"
-              size="medium"
-              aria-label={t('assistant.open')}
-              onClick={() => setAssistantOpen(true)}
-              sx={{ position: 'absolute', bottom: 96, right: 64, zIndex: 1100 }}
-            >
-              <ChatIcon />
-            </Fab>
-          </Tooltip>
-        )}
       </Box>
     </SidePanel>
   );

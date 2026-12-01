@@ -11,7 +11,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
+import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
@@ -36,13 +36,20 @@ import { MentionLookupProvider } from './MentionChip.tsx';
 import { AssistantChatItem } from './AssistantChatItem.tsx';
 import { AssistantComposer } from './AssistantComposer.tsx';
 import { UsageLine } from './UsageLine.tsx';
+import { JobState } from '../jobs.ts';
+
+/** What the collapsed dock shows: drafts waiting for review, jobs. */
+export type AssistantStatus = { draftCount: number; jobs: JobState[] };
 
 interface AssistantPanelProps {
   projectId: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
   language: string;
+  /** Collapses the dock (the panel stays mounted). */
   onClose: () => void;
+  /** Drafts and jobs, for the collapsed dock's badges. */
+  onStatusChange?: (status: AssistantStatus) => void;
   /** The signed-in user: their projects and metadata formats can be mentioned. */
   userId?: number;
   /** The user's media, already loaded by the page: they can be mentioned. */
@@ -55,6 +62,7 @@ export function AssistantPanel({
   viewer,
   language,
   onClose,
+  onStatusChange,
   userId,
   medias,
 }: AssistantPanelProps) {
@@ -96,6 +104,10 @@ export function AssistantPanel({
   });
 
   useEffect(() => {
+    onStatusChange?.({ draftCount, jobs });
+  }, [onStatusChange, draftCount, jobs]);
+
+  useEffect(() => {
     // Scroll the message list only (scrollIntoView would also scroll the page).
     const list = messagesRef.current;
     if (list) list.scrollTop = list.scrollHeight;
@@ -122,7 +134,16 @@ export function AssistantPanel({
         width: 380,
       }}
     >
-      <Stack direction="row" sx={{ alignItems: 'center', px: 1.5, py: 1 }}>
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: 'center',
+          px: 1,
+          py: 1,
+          // Every header button fits the panel's width.
+          '& .MuiIconButton-root': { p: 0.75 },
+        }}
+      >
         <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
           {t('assistant.title')}
         </Typography>
@@ -176,9 +197,13 @@ export function AssistantPanel({
             </IconButton>
           </span>
         </Tooltip>
-        <IconButton aria-label={t('assistant.close')} onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
+        <Tooltip
+          title={`${t('assistant.collapse')} (${t('assistant.shortcut')})`}
+        >
+          <IconButton aria-label={t('assistant.collapse')} onClick={onClose}>
+            <KeyboardDoubleArrowRightIcon />
+          </IconButton>
+        </Tooltip>
       </Stack>
       <Divider />
       <AssistantJobList jobs={jobs} onDismiss={dismissJob} />
