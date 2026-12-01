@@ -31,6 +31,20 @@ export const unMutableSettings = new Map<string, string | undefined>([
   ['PASSWORD_MIN_LENGTH', String(passwordMinLength())],
 ]);
 
+/**
+ * Settings the frontend needs before or without admin rights (login page,
+ * upload size, project lock). `GET /settings` returns only these; everything
+ * else (sizes, dates, log level, URLs) is for admins (`GET /settings/admin`).
+ */
+export const publicMutableSettingKeys: readonly string[] = [
+  'ALLOW_NEW_USER',
+  'CLASSIC_AUTHENTICATION',
+  'DISABLE_PROJECT_LOCK',
+  'MAX_UPLOAD_SIZE',
+  'OPENID_CONNECTION',
+];
+export const publicUnMutableSettingKeys: readonly string[] = ['INSTANCE_NAME'];
+
 export enum SettingKeys {
   ALLOW_NEW_USER = 'ALLOW_NEW_USER',
   ALLOW_PEERTUBE_MEDIA = 'ALLOW_PEERTUBE_MEDIA',

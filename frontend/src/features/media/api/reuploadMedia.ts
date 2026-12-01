@@ -4,7 +4,6 @@ export const reuploadMedia = async (
   file: File,
   mediaId: number,
   fileName: string,
-  hash: string,
 ) => {
   const prevExt = fileName.split('.').pop()?.toLowerCase();
 
@@ -19,9 +18,8 @@ export const reuploadMedia = async (
   const token = storage.getToken();
   const formData = new FormData();
 
-  formData.append('fileName', fileName);
+  // The backend reads mediaId before accepting the file: keep it first.
   formData.append('mediaId', mediaId.toString());
-  formData.append('hash', hash);
   formData.append('file', file);
 
   try {

@@ -22,7 +22,7 @@ import {
   isYouTubeVideo,
   getYouTubeVideoID,
 } from './utils';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { generateRandomFolderName } from '../hashGenerator';
 import { serializeToValidUrl } from '../serializeToValideUrl';
 
 /** One media of a canvas, as sent by the creation form. */
@@ -305,9 +305,9 @@ export class MediaInterceptor implements NestInterceptor {
       throw new BadRequestException('Manifest title is required.');
     }
     const label = serializeToValidUrl(title);
-    const hash = generateAlphanumericSHA1Hash(
-      `${label}${Date.now().toString()}`,
-    );
+    // The folder is always a new random one: a hash sent by the client is
+    // never used, so a creation cannot write into another manifest's folder.
+    const hash = generateRandomFolderName();
     const manifestBase = `${process.env.CADDY_URL}/${hash}/${label}.json`;
     // Create the initial structure for the manifest
     let manifestToCreate = {
@@ -357,6 +357,7 @@ export class MediaInterceptor implements NestInterceptor {
 
     request.body.processedManifest = manifestToCreate;
     request.body.hash = hash;
+    request.generatedManifestHash = hash;
     return next.handle();
   }
 }

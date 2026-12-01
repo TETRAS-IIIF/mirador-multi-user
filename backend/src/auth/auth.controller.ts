@@ -23,6 +23,7 @@ import {
 import { loginDto } from './dto/login.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from './auth.guard';
+import { AuthThrottle } from '../config/throttle';
 import {
   ForgotPasswordDto,
   NEUTRAL_EMAIL_ANSWER,
@@ -35,6 +36,7 @@ export class AuthController {
 
   @ApiOperation({ summary: 'Login with your credentials' })
   @HttpCode(HttpStatus.OK)
+  @AuthThrottle()
   @Post('login')
   async signIn(@Body() signInDto: loginDto) {
     return this.authService.signIn(
@@ -56,6 +58,7 @@ export class AuthController {
       'Send a password reset link. Same answer whether or not the account exists',
   })
   @HttpCode(200)
+  @AuthThrottle()
   @Post('forgot-password')
   forgotPassword(@Body() { email }: ForgotPasswordDto) {
     this.authService.forgotPassword(email);
@@ -64,6 +67,7 @@ export class AuthController {
 
   @ApiOperation({ summary: 'reset password' })
   @HttpCode(200)
+  @AuthThrottle()
   @Post('reset-password')
   async resetPassword(
     @Body() { token, password }: { token: string; password: string },
@@ -82,6 +86,7 @@ export class AuthController {
     summary:
       'Start an OpenID Connect login (PKCE, state, nonce) and redirect to the provider',
   })
+  @AuthThrottle()
   @Get('oidc/login')
   async startOidcLogin(
     @Query('redirect_uri') redirectUri: string | undefined,
@@ -102,6 +107,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Exchange the OpenID Connect code of a login started by MMU',
   })
+  @AuthThrottle()
   @Post('openid-exchange')
   async exchangeCode(
     @Body() body: OidcCallbackParams,

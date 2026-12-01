@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -12,6 +13,10 @@ import { LinkGroupProject } from './entities/link-group-project.entity';
 import { Repository } from 'typeorm';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { GroupProjectRights, ITEM_RIGHTS_PRIORITY } from '../../enum/rights';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { ProjectService } from '../../BaseEntities/project/project.service';
@@ -272,48 +277,39 @@ export class LinkGroupProjectService {
     updateAccessToProjectDto: UpdateAccessToProjectDto,
     userId: number,
   ) {
+    const { projectId, groupId, rights } = updateAccessToProjectDto;
     try {
       const userRightOnProject = await this.getHighestRightForProject(
         userId,
-        updateAccessToProjectDto.projectId,
-      );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightOnProject.rights] <
-        ITEM_RIGHTS_PRIORITY[updateAccessToProjectDto.rights]
-      ) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
-      }
-      const projectToUpdate = await this.projectService.findOne(
-        updateAccessToProjectDto.projectId,
-      );
-      const groupToUpdate = await this.groupService.findOne(
-        updateAccessToProjectDto.groupId,
+        projectId,
       );
       const linkGroupToUpdate = await this.linkGroupProjectRepository.findOne({
         where: {
-          project: { id: projectToUpdate.id },
-          user_group: { id: groupToUpdate.id },
+          project: { id: projectId },
+          user_group: { id: groupId },
         },
       });
+      if (!linkGroupToUpdate) {
+        throw new NotFoundException(
+          `No access to project ${projectId} for group ${groupId}`,
+        );
+      }
+      assertCanChangeLink(
+        userRightOnProject?.rights,
+        linkGroupToUpdate.rights,
+        rights,
+      );
       return await this.linkGroupProjectRepository.update(
         linkGroupToUpdate.id,
-        {
-          user_group: groupToUpdate,
-          project: projectToUpdate,
-          rights: updateAccessToProjectDto.rights,
-        },
+        { rights },
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
       }
       throw new InternalServerErrorException(
-        `an error occurred while trying to update access to project with id ${updateAccessToProjectDto.projectId} to group with id: ${updateAccessToProjectDto.groupId}`,
+        `an error occurred while trying to update access to project with id ${projectId} to group with id: ${groupId}`,
         error,
       );
     }
@@ -324,15 +320,11 @@ export class LinkGroupProjectService {
     try {
       const userGroup = await this.groupService.findOne(groupId);
       if (!userGroup) {
-        throw new InternalServerErrorException(
-          `Group with id ${groupId} not found`,
-        );
+        throw new NotFoundException(`Group with id ${groupId} not found`);
       }
       const project = await this.projectService.findOne(projectId);
       if (!project) {
-        throw new InternalServerErrorException(
-          `Project with id ${projectId} not found`,
-        );
+        throw new NotFoundException(`Project with id ${projectId} not found`);
       }
       await this.create({
         rights: dto.rights ? dto.rights : GroupProjectRights.READER,
@@ -342,6 +334,9 @@ export class LinkGroupProjectService {
       return await this.findAllGroupProjectByUserGroupId(projectId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to add project id ${dto.projectId} to group id: ${dto.groupId}`,
         error,
@@ -552,6 +547,31 @@ export class LinkGroupProjectService {
     }, linkEntities[0]);
   }
 
+  /**
+   * Removes the access of a group to a project on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the project gives a 404.
+   */
+  async removeAccessAs(projectId: number, groupId: number, userId: number) {
+    const id = Number(projectId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForProject(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkGroupProjectRepository.findOne({
+      where: { project: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to project ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeProjectGroupRelation(id, { id: groupId } as UserGroup);
+  }
+
   async checkPolicies(
     action: string,
     userId: number,
@@ -565,7 +585,7 @@ export class LinkGroupProjectService {
       );
 
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this project or the project does not exist',
         );
       }
@@ -599,8 +619,11 @@ export class LinkGroupProjectService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(`an error occurred`, error);
     }

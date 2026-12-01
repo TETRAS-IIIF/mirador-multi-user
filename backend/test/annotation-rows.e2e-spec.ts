@@ -33,6 +33,8 @@ describeDb('annotation rows (e2e, real DB)', () => {
   const SECRET = 'e2e-annotation-secret';
   const PROJECT = 1;
   const OTHER_PROJECT = 2;
+  /** A project on which nobody has any right. */
+  const FOREIGN_PROJECT = 3;
   const EDITOR = 10;
   const READER = 11;
   const OUTSIDER = 12;
@@ -143,8 +145,13 @@ describeDb('annotation rows (e2e, real DB)', () => {
         {
           provide: LinkGroupProjectService,
           useValue: {
-            getHighestRightForProject: async (userId: number) =>
-              rights[userId] ? { rights: rights[userId] } : null,
+            getHighestRightForProject: async (
+              userId: number,
+              projectId: number,
+            ) =>
+              rights[userId] && projectId !== FOREIGN_PROJECT
+                ? { rights: rights[userId] }
+                : null,
             // Search scope: project 1 as above; on project 2 the editor
             // only reads.
             findAllUserProjects: async (userId: number) => [
@@ -612,6 +619,125 @@ describeDb('annotation rows (e2e, real DB)', () => {
       ).expect(403);
     }
     await http().get(`/annotation?projectId=${PROJECT}`).expect(401);
+  });
+
+  describe('annotation-page routes: authentication and project rights', () => {
+    const pageUrl = `/annotation-page/${encodeURIComponent(PAGE)}/${PROJECT}`;
+    const allUrl = (userId: number) =>
+      `/annotation-page/all/${PROJECT}/${userId}`;
+    const pageBody = (items: any[]) => ({
+      projectId: PROJECT,
+      annotationPageId: PAGE,
+      content: { id: PAGE, type: 'AnnotationPage', items },
+    });
+    const ids = (pages: any[]) =>
+      pages.flatMap((p) => p.content.items.map((i: any) => i.id));
+
+    beforeEach(async () => {
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation-page')
+          .send(pageBody([anno('seed')])),
+      ).expect(201);
+    });
+
+    it('answers 401 on every route without a token', async () => {
+      await http().get(pageUrl).expect(401);
+      await http().get(allUrl(EDITOR)).expect(401);
+      await http()
+        .post('/annotation-page')
+        .send(pageBody([anno('anon')]))
+        .expect(401);
+      await http().delete(pageUrl).expect(401);
+      expect(ids(await service.getProjectPages(PROJECT))).toEqual(['seed']);
+    });
+
+    it('answers 401 with a forged token', async () => {
+      await http()
+        .delete(pageUrl)
+        .set('Authorization', 'Bearer not-a-jwt')
+        .expect(401);
+      expect(ids(await service.getProjectPages(PROJECT))).toEqual(['seed']);
+    });
+
+    it('answers 403 on every route to a user without access to the project', async () => {
+      await as(OUTSIDER, http().get(pageUrl)).expect(403);
+      // The userId in the path is not who the caller is.
+      await as(OUTSIDER, http().get(allUrl(EDITOR))).expect(403);
+      await as(
+        OUTSIDER,
+        http()
+          .post('/annotation-page')
+          .send(pageBody([anno('outsider')])),
+      ).expect(403);
+      await as(OUTSIDER, http().delete(pageUrl)).expect(403);
+      expect(ids(await service.getProjectPages(PROJECT))).toEqual(['seed']);
+    });
+
+    it('lets a reader read but answers 403 to its writes', async () => {
+      expect(
+        ids((await as(READER, http().get(pageUrl)).expect(200)).body),
+      ).toEqual(['seed']);
+      expect(
+        ids((await as(READER, http().get(allUrl(READER))).expect(200)).body),
+      ).toEqual(['seed']);
+      await as(
+        READER,
+        http()
+          .post('/annotation-page')
+          .send(pageBody([anno('reader')])),
+      ).expect(403);
+      await as(READER, http().delete(pageUrl)).expect(403);
+      expect(ids(await service.getProjectPages(PROJECT))).toEqual(['seed']);
+    });
+
+    it('refuses a POST whose projectId is missing or not one the user can write', async () => {
+      const { projectId, ...noProject } = pageBody([anno('np')]);
+      expect(projectId).toBe(PROJECT);
+      await as(EDITOR, http().post('/annotation-page').send(noProject)).expect(
+        (res) => expect([400, 403]).toContain(res.status),
+      );
+      // Editing one project gives no right on another one.
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation-page')
+          .send({ ...pageBody([anno('x')]), projectId: FOREIGN_PROJECT }),
+      ).expect(403);
+      await as(
+        EDITOR,
+        http().delete(
+          `/annotation-page/${encodeURIComponent(PAGE)}/${FOREIGN_PROJECT}`,
+        ),
+      ).expect(403);
+      await as(
+        EDITOR,
+        http().get(`/annotation-page/all/${FOREIGN_PROJECT}/${EDITOR}`),
+      ).expect(403);
+      expect(ids(await service.getProjectPages(FOREIGN_PROJECT))).toEqual([]);
+    });
+
+    it('lets an editor read, write and delete', async () => {
+      expect(
+        ids((await as(EDITOR, http().get(pageUrl)).expect(200)).body),
+      ).toEqual(['seed']);
+      expect(
+        ids((await as(EDITOR, http().get(allUrl(EDITOR))).expect(200)).body),
+      ).toEqual(['seed']);
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation-page')
+          .send(pageBody([anno('seed'), anno('more')])),
+      ).expect(201);
+      expect(ids(await service.getProjectPages(PROJECT))).toEqual([
+        'seed',
+        'more',
+      ]);
+      await as(EDITOR, http().delete(pageUrl)).expect(200);
+      expect(ids(await service.getProjectPages(PROJECT))).toEqual([]);
+    });
   });
 
   describe('search across projects (annotations page)', () => {

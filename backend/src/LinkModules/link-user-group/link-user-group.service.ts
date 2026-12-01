@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -332,9 +333,19 @@ export class LinkUserGroupService {
       const userToLink = await this.userService.findOne(
         createUserGroupDto.userId,
       );
+      if (!userToLink) {
+        throw new NotFoundException(
+          `User with id ${createUserGroupDto.userId} not found`,
+        );
+      }
       const groupToLink = await this.groupService.findOne(
         createUserGroupDto.user_groupId,
       );
+      if (!groupToLink) {
+        throw new NotFoundException(
+          `Group with id ${createUserGroupDto.user_groupId} not found`,
+        );
+      }
       const linkUserToUserGroup = this.linkUserGroupRepository.create({
         user: userToLink,
         user_group: groupToLink,
@@ -348,6 +359,9 @@ export class LinkUserGroupService {
       return linkUserToUserGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `Granting access to userId : ${createUserGroupDto.user_groupId} to group with id ${createUserGroupDto.user_groupId} failed`,
         error,
@@ -389,7 +403,9 @@ export class LinkUserGroupService {
 
       if (
         ITEM_RIGHTS_PRIORITY[userRightOnGroup.rights] <
-        ITEM_RIGHTS_PRIORITY[userToUpdateRights.rights]
+          ITEM_RIGHTS_PRIORITY[userToUpdateRights.rights] ||
+        ITEM_RIGHTS_PRIORITY[userRightOnGroup.rights] <
+          ITEM_RIGHTS_PRIORITY[rights]
       ) {
         throw new ForbiddenException(
           'You cannot modify a user with higher privileges.',
@@ -606,10 +622,9 @@ export class LinkUserGroupService {
     if (linkEntities.length === 0) {
       return;
     }
-    const rightsPriority = { Admin: 3, Editor: 2, Reader: 1 };
     return linkEntities.reduce((prev, current) => {
-      const prevRight = rightsPriority[prev.rights] || 0;
-      const currentRight = rightsPriority[current.rights] || 0;
+      const prevRight = ITEM_RIGHTS_PRIORITY[prev.rights] || 0;
+      const currentRight = ITEM_RIGHTS_PRIORITY[current.rights] || 0;
       return currentRight > prevRight ? current : prev;
     });
   }
@@ -634,7 +649,7 @@ export class LinkUserGroupService {
     try {
       const linkEntity = await this.getHighestRightForGroup(groupId, userId);
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this userGroup or the userGroup does not exist',
         );
       }
@@ -672,8 +687,11 @@ export class LinkUserGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(`an error occurred`, error);
     }

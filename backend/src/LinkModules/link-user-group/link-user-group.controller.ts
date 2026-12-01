@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  NotFoundException,
   Get,
   HttpCode,
   Param,
@@ -20,6 +21,13 @@ import { AuthGuard } from '../../auth/auth.guard';
 import { CreateUserGroupDto } from '../../BaseEntities/user-group/dto/create-user-group.dto';
 import { SignUpDto } from './dto/sign-up.dto';
 import { ActionType } from '../../enum/actions';
+import { User_UserGroupRights } from '../../enum/rights';
+import {
+  assertCanRemoveLink,
+  assertCanShare,
+} from '../../utils/sharing-rights';
+import { assertGroupRight } from '../../utils/group-rights';
+import { User } from '../../BaseEntities/users/entities/user.entity';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -34,6 +42,7 @@ import { LinkGroupProject } from '../link-group-project/entities/link-group-proj
 import { LinkUserGroup } from './entities/link-user-group.entity';
 import { UpdateUserGroupDto } from './dto/update-user-group.dto';
 import { Language } from '../../utils/email/utils';
+import { AuthThrottle } from '../../config/throttle';
 import {
   NEUTRAL_EMAIL_ANSWER,
   ResendConfirmationLinkDto,
@@ -92,10 +101,16 @@ export class LinkUserGroupController {
   })
   @UseGuards(AuthGuard)
   @Get('/access/:userId/:groupId')
-  getAccessToGroup(
+  async getAccessToGroup(
     @Param('userId') userId: number,
     @Param('groupId') groupId: number,
+    @Req() request,
   ) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      groupId,
+    );
     return this.linkUserGroupService.getAccessForUserToGroup(userId, groupId);
   }
 
@@ -107,6 +122,7 @@ export class LinkUserGroupController {
     type: SignUpDto,
     isArray: false,
   })
+  @AuthThrottle()
   @ApiForbiddenResponse({ description: 'Account creation is disabled' })
   @Post('/user')
   @HttpCode(201)
@@ -164,8 +180,15 @@ export class LinkUserGroupController {
   })
   @UseGuards(AuthGuard)
   @Post('/group')
-  createGroup(@Body() createUserGroupDto: CreateUserGroupDto) {
-    return this.linkUserGroupService.createUserGroup(createUserGroupDto);
+  createGroup(@Body() createUserGroupDto: CreateUserGroupDto, @Req() request) {
+    // Only the title comes from the body: the owner and first admin is the
+    // caller, and an `id` in the body must not turn this into an update.
+    return this.linkUserGroupService.createUserGroup({
+      title: createUserGroupDto.title,
+      type: createUserGroupDto.type,
+      ownerId: request.user.sub,
+      user: { id: request.user.sub } as User,
+    });
   }
 
   @ApiOperation({ summary: 'Grant access to a group to a user' })
@@ -174,29 +197,32 @@ export class LinkUserGroupController {
     type: LinkGroupProject,
     isArray: false,
   })
-  @SetMetadata('action', ActionType.UPDATE)
   @UseGuards(AuthGuard)
   @Post('/access')
   async grantAccess(
     @Body() grantAccessToGroupDto: CreateLinkUserGroupDto,
     @Req() request,
   ) {
-    return await this.linkUserGroupService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    const link = await this.linkUserGroupService.getHighestRightForGroup(
       grantAccessToGroupDto.user_groupId,
-      async () => {
-        return this.linkUserGroupService.GrantAccessToUserGroup(
-          grantAccessToGroupDto,
-        );
-      },
+      request.user.sub,
     );
+    const rights = assertCanShare(
+      link?.rights,
+      grantAccessToGroupDto.rights,
+      User_UserGroupRights.READER,
+    );
+    return this.linkUserGroupService.GrantAccessToUserGroup({
+      ...grantAccessToGroupDto,
+      rights,
+    });
   }
 
   @ApiOperation({
     summary:
       'Resend the confirmation mail. Same answer whether or not the account exists',
   })
+  @AuthThrottle()
   @Post('resend-confirmation-link')
   @HttpCode(200)
   resendConfirmationLink(@Body() body: ResendConfirmationLinkDto) {
@@ -211,6 +237,7 @@ export class LinkUserGroupController {
     summary: 'Deprecated: use POST resend-confirmation-link',
     deprecated: true,
   })
+  @AuthThrottle()
   @Get('resend-confirmation-link/:email/:language')
   resendConfirmationLinkDeprecated(
     @Param('email') email: string,
@@ -305,7 +332,18 @@ export class LinkUserGroupController {
       request.user.sub,
       updateGroupDto.id,
       async () => {
-        return this.linkUserGroupService.updateGroup(updateGroupDto);
+        // Only the descriptive fields: owner, type and rights are not
+        // editable here (no ownership transfer through this route).
+        const { id, title, description, thumbnailUrl } = updateGroupDto;
+        const changes = Object.fromEntries(
+          Object.entries({ title, description, thumbnailUrl }).filter(
+            ([, value]) => value !== undefined,
+          ),
+        );
+        return this.linkUserGroupService.updateGroup({
+          ...changes,
+          id,
+        } as UpdateUserGroupDto);
       },
     );
   }
@@ -327,7 +365,22 @@ export class LinkUserGroupController {
       request.metadata.action,
       request.user.sub,
       groupId,
-      async () => {
+      async (callerLink) => {
+        // An editor cannot remove an admin; removing yourself is leaving.
+        const member = await this.linkUserGroupService.getHighestRightForGroup(
+          groupId,
+          userId,
+        );
+        if (!member) {
+          throw new NotFoundException(
+            `User ${userId} is not a member of group ${groupId}`,
+          );
+        }
+        assertCanRemoveLink(
+          callerLink.rights,
+          member.rights,
+          Number(userId) === Number(request.user.sub),
+        );
         return this.linkUserGroupService.RemoveAccessToUserGroup(
           groupId,
           userId,
@@ -384,6 +437,9 @@ export class LinkUserGroupController {
     @Req() request,
     @Body() preferredLanguageDto: { preferredLanguage: Language },
   ) {
+    if (Number(userId) !== Number(request.user.sub)) {
+      throw new ForbiddenException('You can only change your own language.');
+    }
     const userPersonalGroup =
       await this.linkUserGroupService.findUserPersonalGroup(request.user.sub);
     return await this.linkUserGroupService.checkPolicies(

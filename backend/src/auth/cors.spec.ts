@@ -1,20 +1,17 @@
-import { corsOptionsDelegate } from './cors';
+import { withCredentialedFrontend } from './cors';
 
-describe('corsOptionsDelegate', () => {
-  const previousEnv = { ...process.env };
-
-  beforeEach(() => {
-    process.env.FRONTEND_URL = 'https://mmu.example.org';
-    process.env.OIDC_ALLOWED_REDIRECT_URIS =
-      'https://other.example.org/auth/openId-callback';
-    delete process.env.OIDC_REDIRECT_URI;
-  });
-  afterAll(() => (process.env = previousEnv));
+describe('withCredentialedFrontend', () => {
+  const env = {
+    FRONTEND_URL: 'https://mmu.example.org',
+    OIDC_ALLOWED_REDIRECT_URIS: 'https://other.example.org/auth/openId-callback',
+  } as NodeJS.ProcessEnv;
+  const base = { origin: ['https://mmu.example.org'] };
 
   const optionsFor = (origin?: string) =>
     new Promise((resolve) =>
-      corsOptionsDelegate({ headers: { origin } }, (_err, options) =>
-        resolve(options),
+      withCredentialedFrontend(base, env)(
+        { headers: { origin } },
+        (_err, options) => resolve(options),
       ),
     );
 
@@ -29,8 +26,8 @@ describe('corsOptionsDelegate', () => {
     });
   });
 
-  it('keeps the default (any origin, no credentials) for other callers', async () => {
-    await expect(optionsFor('https://evil.example.org')).resolves.toEqual({});
-    await expect(optionsFor(undefined)).resolves.toEqual({});
+  it('keeps the base options for other callers', async () => {
+    await expect(optionsFor('https://evil.example.org')).resolves.toBe(base);
+    await expect(optionsFor(undefined)).resolves.toBe(base);
   });
 });

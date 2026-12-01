@@ -50,6 +50,18 @@ export type LoginFormData = {
   password: string;
 };
 
+// Zod 4 replaced required_error / invalid_type_error with a single error
+// function, which also receives the issues of chained checks (.email(), ...).
+// Only override the type issue so those checks keep their own message.
+const typeErrorMessage = (
+  issue: { code?: string; input?: unknown },
+  requiredMessage: string,
+  typeMessage: string,
+) => {
+  if (issue.code !== 'invalid_type') return undefined;
+  return issue.input === undefined ? requiredMessage : typeMessage;
+};
+
 /**
  * Sign-up / account creation form. `translate` turns a policy error key into
  * the message shown under the field.
@@ -59,18 +71,16 @@ export const makeUserSchema = (
   translate: (key: string, options?: Record<string, unknown>) => string = (
     key,
   ) => key,
-): ZodType<RegisterFormData> =>
+): ZodType<RegisterFormData, RegisterFormData> =>
   z
     .object({
       mail: z
         .string({
-          required_error: 'email is required',
-          invalid_type_error: 'Email must be a string',
+          error: (issue) => typeErrorMessage(issue, 'email is required', 'Email must be a string'),
         })
         .email(),
       name: z.string({
-        required_error: 'Name is required',
-        invalid_type_error: 'Name must be a string',
+        error: (issue) => typeErrorMessage(issue, 'Name is required', 'Name must be a string'),
       }),
       password: z.string(),
       confirmPassword: z.string(),
@@ -79,14 +89,14 @@ export const makeUserSchema = (
       const error = passwordPolicyError(data.password, minLength, data.mail);
       if (error) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: translate(error, { min: minLength }),
           path: ['password'],
         });
       }
       if (data.password !== data.confirmPassword) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: translate('passwordMismatch'),
           path: ['confirmPassword'],
         });
@@ -95,11 +105,10 @@ export const makeUserSchema = (
 
 export const UserSchema = makeUserSchema();
 
-export const LoginSchema: ZodType<LoginFormData> = z.object({
+export const LoginSchema: ZodType<LoginFormData, LoginFormData> = z.object({
   mail: z
     .string({
-      required_error: 'email is required',
-      invalid_type_error: 'Email must be a string',
+      error: (issue) => typeErrorMessage(issue, 'email is required', 'Email must be a string'),
     })
     .email(),
   password: z.string(),

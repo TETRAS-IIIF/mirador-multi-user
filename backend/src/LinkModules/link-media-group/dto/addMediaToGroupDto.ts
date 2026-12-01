@@ -1,13 +1,22 @@
-import { Allow, IsOptional } from 'class-validator';
 import { MediaGroupRights } from '../../../enum/rights';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+} from 'class-validator';
 
 export class AddMediaToGroupDto {
-  @Allow()
+  @IsNumber()
   userGroupId: number;
 
-  @Allow()
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsNumber({}, { each: true })
   mediasId: number[];
 
   @IsOptional()
+  @IsEnum(MediaGroupRights)
   rights?: MediaGroupRights;
 }
