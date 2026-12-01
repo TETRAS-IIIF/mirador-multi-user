@@ -59,8 +59,29 @@ const dock = (projectId?: number) => (
   <AssistantDock projectId={projectId} viewer={null} language="en" />
 );
 
+// Some test environments (CI) have no localStorage: use an in-memory one.
+const memoryStorage = (() => {
+  let items: Record<string, string> = {};
+  return {
+    getItem: (key: string) => (key in items ? items[key] : null),
+    setItem: (key: string, value: string) => {
+      items[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete items[key];
+    },
+    clear: () => {
+      items = {};
+    },
+  };
+})();
+
 describe('AssistantDock', () => {
   beforeEach(() => {
+    Object.defineProperty(window, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+    });
     window.localStorage.clear();
     document.documentElement.style.removeProperty('--mmu-dock-width');
     mounts.mockClear();
@@ -91,9 +112,7 @@ describe('AssistantDock', () => {
     ).toBe('380px');
     expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('true');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'assistant.collapse' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.collapse' }));
     expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
     expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('false');
   });
@@ -122,7 +141,9 @@ describe('AssistantDock', () => {
 
   it('in a project, shows the draft count before the panel was opened', async () => {
     render(dock(5));
-    expect(await screen.findByLabelText('assistant.reviewDrafts')).toBeVisible();
+    expect(
+      await screen.findByLabelText('assistant.reviewDrafts'),
+    ).toBeVisible();
     expect(countAnnotations).toHaveBeenCalledWith({
       projectId: 5,
       status: 'draft',
