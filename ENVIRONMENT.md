@@ -333,6 +333,20 @@ Not read from `.env`: set them in the cron line or the shell that runs `backup.s
 
 ---
 
+### IIIF Image server (Cantaloupe, optional)
+
+Off by default. Enable it by adding `cantaloupe.yml` and either `cantaloupe-port.yml` (published port) or `cantaloupe-traefik.yml` (Traefik) to `COMPOSE_FILE`. See [`cantaloupe/README.md`](cantaloupe/README.md).
+
+| Key | Description | Default / Example |
+|---|---:|---|
+| `IIIF_IMAGE_SERVER_URL` | Public base URL of the IIIF Image server, without trailing slash and without `/iiif/3`. Empty: no image server is used. Also used by Cantaloupe for the ids in `info.json` | empty (disabled) / `http://localhost:8182` (dev) / `https://mmu-iiif.your-domain.com` (prod) |
+| `CANTALOUPE_PORT` | Published port of Cantaloupe (`cantaloupe-port.yml` only) | `8182` |
+| `CANTALOUPE_NAME` | Traefik router name (`cantaloupe-traefik.yml` only) | `mmu-iiif` (prod sample) |
+| `CANTALOUPE_HOST` | Public host of Cantaloupe (`cantaloupe-traefik.yml` only) | `mmu-iiif.your-domain.com` (prod sample) |
+| `CANTALOUPE_JAVA_OPTS` | JVM options, heap size first | `-Xms128m -Xmx1g` |
+
+---
+
 ### Custom Assets
 
 Place custom UI assets in the `customAssets/` folder (frontend). Typical files:

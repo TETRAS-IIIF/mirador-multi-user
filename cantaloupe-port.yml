@@ -1,0 +1,6 @@
+# Publishes the Cantaloupe IIIF Image server on CANTALOUPE_PORT (requires cantaloupe.yml).
+services:
+
+  cantaloupe:
+    ports:
+      - "${CANTALOUPE_PORT:-8182}:8182"
