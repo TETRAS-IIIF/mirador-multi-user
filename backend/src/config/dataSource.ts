@@ -1,3 +1,4 @@
+import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { MARIA_DB_PORT } from '../utils/constants';
 
@@ -8,6 +9,8 @@ export default new DataSource({
   username: process.env.DB_USER,
   password: process.env.DB_PASS,
   database: process.env.DB_DATABASE,
-  entities: ['src/**/*.entity.{ts,js}'],
-  migrations: ['src/migrations/*.{ts,js}'],
+  // Relative to this file, so the same data source works from the sources
+  // (ts-node, dev) and from the compiled dist (production image).
+  entities: [join(__dirname, '..', '**', '*.entity.{ts,js}')],
+  migrations: [join(__dirname, '..', 'migrations', '*.{ts,js}')],
 });

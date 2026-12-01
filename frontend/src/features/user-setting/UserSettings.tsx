@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { User } from '../auth/types/types.ts';
 import { ProfileUpdateForm } from './ProfileUpdateFom.tsx';
 import { deleteAccount } from '../auth/api/deleteAccount.ts';
+import { logoutEverywhere } from '../auth/api/logoutEverywhere.ts';
 import { useState } from 'react';
 import { ModalConfirmDelete } from '../projects/components/ModalConfirmDelete.tsx';
 import { MMUModal } from '../../components/elements/modal.tsx';
@@ -37,6 +38,15 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
     const responseDelete = await deleteAccount(user.id);
     if (responseDelete) {
       window.location.reload();
+    }
+  };
+
+  const handleLogoutEverywhere = async () => {
+    try {
+      await logoutEverywhere();
+    } catch (error) {
+      console.error(error);
+      toast.error(t('logoutEverywhereError'));
     }
   };
 
@@ -124,6 +134,11 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
         </Grid>
         <Grid>
           <ProfileUpdateForm />
+        </Grid>
+        <Grid>
+          <Button variant="outlined" onClick={handleLogoutEverywhere}>
+            {t('logoutEverywhere')}
+          </Button>
         </Grid>
         <Grid spacing={2}>
           <Button

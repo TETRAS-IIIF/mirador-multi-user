@@ -15,6 +15,10 @@ dump_path := "dumps"
 # set from .env (single-quoted so the host shell never parses the password).
 mariadb := "sh -c 'exec mariadb -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\" \"$MARIADB_DATABASE\"'"
 mariadb_dump := "sh -c 'exec mariadb-dump --databases \"$MARIADB_DATABASE\" -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\"'"
+# TypeORM CLI in the backend container: the TypeScript sources with ts-node in
+# dev, the compiled data source in the production image (no sources, no ts-node).
+typeorm := "sh -c 'if [ -d src ]; then exec npm run --silent typeorm -- -d ./src/config/dataSource.ts \"$@\"; else exec node node_modules/typeorm/cli.js -d dist/config/dataSource.js \"$@\"; fi' typeorm"
+typeorm_check := "migration:generate ./src/migrations/check --dryrun --check"
 
 [private]
 default:
@@ -138,7 +142,7 @@ update_prod:
     log "Update process completed."
 
     # Migrations run when the backend starts; this only reports leftovers.
-    if {{ compose }} exec -T {{ backend_service }} npm run --silent typeorm:check-migrations >/dev/null 2>&1; then
+    if {{ compose }} exec -T {{ backend_service }} {{ typeorm }} {{ typeorm_check }} >/dev/null 2>&1; then
       log "Database schema matches the code."
     else
       log "WARNING: the database schema differs from the code. See 'just migration check'."
@@ -148,6 +152,11 @@ update_prod:
 [group('deploy')]
 manifests-image-services *args:
     {{ compose }} exec -T {{ backend_service }} npm run --silent manifests:add-image-services -- {{ args }}
+
+# Back up the database and the upload folder with rotation (see docs/BACKUP.md)
+[group('deploy')]
+backup:
+    @./backup.sh
 
 # ─── Shell access and logs ───────────────────────────────────────────────────
 
@@ -200,13 +209,13 @@ migration action name="":
         echo "Review the file in backend/src/migrations and commit it with the entity change."
         ;;
       run)
-        {{ compose }} exec {{ backend_service }} npm run typeorm:run-migrations
+        {{ compose }} exec {{ backend_service }} {{ typeorm }} migration:run
         ;;
       check)
-        {{ compose }} exec -T {{ backend_service }} npm run --silent typeorm:check-migrations
+        {{ compose }} exec -T {{ backend_service }} {{ typeorm }} {{ typeorm_check }}
         ;;
       sync)
-        out=$({{ compose }} exec -T {{ backend_service }} npm run --silent typeorm:check-migrations 2>&1) && {
+        out=$({{ compose }} exec -T {{ backend_service }} {{ typeorm }} {{ typeorm_check }} 2>&1) && {
           echo "The database already matches the code."; exit 0; }
         # Only the "up" part: what would run (the "down" part always drops).
         up=$(echo "$out" | sed -n '/async up(/,/async down(/p' | grep 'queryRunner.query')
@@ -219,8 +228,8 @@ migration action name="":
         fi
         read -r -p "Apply these changes to the database? (y/n) " yn
         [[ "$yn" =~ ^[Yy] ]] || exit 1
-        {{ compose }} exec {{ backend_service }} npm run typeorm -- -d ./src/config/dataSource.ts schema:sync
-        {{ compose }} exec -T {{ backend_service }} npm run --silent typeorm:check-migrations
+        {{ compose }} exec {{ backend_service }} {{ typeorm }} schema:sync
+        {{ compose }} exec -T {{ backend_service }} {{ typeorm }} {{ typeorm_check }}
         ;;
       *)
         echo "Unknown migration command: {{ action }} (expected: create <name> | run | check | sync)" >&2
@@ -233,13 +242,16 @@ migration action name="":
 mysql:
     @{{ compose }} exec {{ db_service }} {{ mariadb }}
 
-# Dump the database (gzip) into dumps/
+# Dump the database (gzip) into dumps/, or into the given file
 [group('db')]
-mysql_dump:
+mysql_dump out="":
     #!/usr/bin/env bash
     set -euo pipefail
-    mkdir -p {{ dump_path }}
-    out="{{ dump_path }}/{{ database }}_$(date +%Y%m%d_%H%M%S).sql.gz"
+    out="{{ out }}"
+    if [[ -z "$out" ]]; then
+      mkdir -p {{ dump_path }}
+      out="{{ dump_path }}/{{ database }}_$(date +%Y%m%d_%H%M%S).sql.gz"
+    fi
     if ! {{ compose }} exec -T {{ db_service }} {{ mariadb_dump }} | gzip > "$out"; then
       rm -f "$out"
       echo "Database dump failed" >&2

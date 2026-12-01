@@ -9,7 +9,7 @@ import { Observable } from 'rxjs';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
 import { join } from 'path';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { generateRandomHash } from '../hashGenerator';
 import { THUMBNAIL_FILE_SUFFIX } from '../constants';
 import { THUMBNAIL_FILE_NAME, uploadDir } from '../upload-urls';
 import { isImage } from '../checkTypes/isImage';
@@ -52,9 +52,7 @@ export class SharpPipeInterceptor implements NestInterceptor {
         const fileExtension = mimeType.split('/')[1];
         const fileBuffer = Buffer.from(matches[2], 'base64');
 
-        const hash = generateAlphanumericSHA1Hash(
-          `${Date.now().toString()}${Math.random().toString(36)}`,
-        );
+        const hash = generateRandomHash();
         const uploadPath = uploadDir(hash);
 
         fs.mkdirSync(uploadPath, { recursive: true });

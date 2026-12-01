@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  HttpException,
+} from '@nestjs/common';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Snapshot } from './entities/snapshot.entity';
@@ -22,6 +26,9 @@ export class SnapshotService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating snapshot with error',
         error,
@@ -36,6 +43,9 @@ export class SnapshotService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding snapshot with id ${snapshotId} with error`,
         error,
@@ -54,6 +64,9 @@ export class SnapshotService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding snapshot with id ${snapshotId}`,
         error,
@@ -70,6 +83,9 @@ export class SnapshotService {
       return this.findOne(snapshotId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while updating snapshot with id ${snapshotId} with error`,
         error,
@@ -82,6 +98,9 @@ export class SnapshotService {
       await this.snapshotRepository.delete(snapshotId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while deleting snapshot with id ${snapshotId} with error`,
         error,
@@ -96,6 +115,9 @@ export class SnapshotService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding all project snapshot with projectid ${projectId} with error`,
         error,

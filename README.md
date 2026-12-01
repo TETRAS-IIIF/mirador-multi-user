@@ -19,6 +19,7 @@
             - [Logs](#-logs)
             - [External Dashboard](#-external-dashboard)
             - [Check if all your service are up](#-Check-if-you're-installation-is-ready-to-use-:)
+            - [Backups](#backups)
     - [Documentation](#documentation)
         - [Wiki](#wiki)
         - [Roadmap](#Roadmap)
@@ -118,6 +119,10 @@ Once `docker compose ps` shows every service healthy:
 
 See wiki page there : https://github.com/TETRAS-IIIF/mirador-multi-user/wiki/Admin-manual#post-deployment-checks
 
+### Backups
+
+`just backup` (or `backup.sh` from cron) saves the database and the upload folder into dated snapshots with daily/weekly rotation and an optional off-site copy. Setup and the restore procedure: [docs/BACKUP.md](docs/BACKUP.md).
+
 # Logs
 
 Mirador Multi User provides logging for both the backend and Caddy server.
@@ -171,7 +176,6 @@ Mirador Multi User utilise :
 |----------------------|--------------------------------------------------------------------------|
 | `npm test`           | Exécute les tests unitaires avec Vitest (mode watch)                     |
 | `npm run test:ci`    | Exécute les tests unitaires avec couverture de code (mode CI)            |
-| `npm run test:watch` | Exécute les tests unitaires en mode watch (rafraîchissement automatique) |
 
 #### Tests End-to-End (Playwright)
 

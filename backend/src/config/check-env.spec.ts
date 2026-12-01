@@ -47,6 +47,17 @@ describe('checkEnv', () => {
     ).toEqual([]);
   });
 
+  it('warns about an invalid JWT_EXPIRES_IN only', () => {
+    for (const value of ['24h', '8h', '3600', '']) {
+      expect(checkEnv({ ...complete, JWT_EXPIRES_IN: value }).warnings).toEqual(
+        [],
+      );
+    }
+    expect(
+      checkEnv({ ...complete, JWT_EXPIRES_IN: 'one day' }).warnings,
+    ).toHaveLength(1);
+  });
+
   it('never reports a value', () => {
     const { errors, warnings } = checkEnv({
       ...complete,

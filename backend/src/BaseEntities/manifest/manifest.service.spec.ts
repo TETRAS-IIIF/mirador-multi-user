@@ -3,7 +3,10 @@ import { ManifestService } from './manifest.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Manifest } from './entities/manifest.entity';
 import { Repository } from 'typeorm';
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 
 const mockManifestRepository = {
   create: jest.fn(),
@@ -103,12 +106,12 @@ describe('ManifestService', () => {
       expect(result).toBe(manifest);
     });
 
-    it('should wrap not found into InternalServerErrorException when affected != 1', async () => {
+    it('should keep the 404 when affected != 1', async () => {
       mockManifestRepository.update.mockResolvedValue({ affected: 0 } as any);
 
       await expect(
         service.update(1, { title: 'x' } as any),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('should wrap errors into InternalServerErrorException', async () => {
@@ -129,12 +132,10 @@ describe('ManifestService', () => {
       expect(mockManifestRepository.delete).toHaveBeenCalledWith(1);
     });
 
-    it('should wrap not found into InternalServerErrorException when affected != 1', async () => {
+    it('should keep the 404 when affected != 1', async () => {
       mockManifestRepository.delete.mockResolvedValue({ affected: 0 } as any);
 
-      await expect(service.remove(1)).rejects.toBeInstanceOf(
-        InternalServerErrorException,
-      );
+      await expect(service.remove(1)).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('should wrap errors into InternalServerErrorException', async () => {

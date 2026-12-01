@@ -1,6 +1,22 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateManifestDto } from './create-manifest.dto';
+import { Allow, IsOptional } from 'class-validator';
 
-export class UpdateManifestDto extends PartialType(CreateManifestDto) {
+/**
+ * Manifest fields a client may change. The UI sends the whole manifest:
+ * where the file is (hash, path, url), its origin and creator are dropped.
+ */
+export class UpdateManifestDto {
+  @Allow()
   id: number;
+
+  @IsOptional()
+  title?: string;
+
+  @IsOptional()
+  description?: string;
+
+  @IsOptional()
+  thumbnailUrl?: string;
+
+  @IsOptional()
+  metadata?: any;
 }

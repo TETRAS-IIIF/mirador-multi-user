@@ -1,3 +1,5 @@
+import { Allow } from 'class-validator';
+
 export interface AnnotationBodyItem {
   type?: string;
   value?: string;
@@ -31,7 +33,13 @@ export interface AnnotationPageContent {
 }
 
 export class CreateAnnotationPageDto {
+  @Allow()
   annotationPageId: string;
+
+  /** IIIF annotation page, stored as sent. */
+  @Allow()
   content: AnnotationPageContent;
+
+  @Allow()
   projectId: number;
 }
