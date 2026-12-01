@@ -82,12 +82,16 @@ test('an admin sees the assistant usage in the admin panel', async ({
   await context.route(`${BACKEND}/link-user-group/users`, (route) =>
     route.fulfill({ status: 200, json: [admin] }),
   );
-  await context.route(`${BACKEND}/settings`, (route) =>
-    route.fulfill({
-      status: 200,
-      json: { mutableSettings: [], unMutableSettings: [] },
-    }),
-  );
+  // Public settings, and the admin-only ones the admin panel loads: the
+  // backend would answer 401 to the fake token, which logs the user out.
+  for (const path of ['settings', 'settings/admin']) {
+    await context.route(`${BACKEND}/${path}`, (route) =>
+      route.fulfill({
+        status: 200,
+        json: { mutableSettings: [], unMutableSettings: [] },
+      }),
+    );
+  }
   const asked: string[] = [];
   await context.route(`${ASSISTANT}/**`, (route) => {
     const req = route.request();
