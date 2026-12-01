@@ -60,7 +60,8 @@ These variables control how the project is launched and what ports are used in l
 | `MAX_API_PAYLOAD_SIZE` | Max JSON payload size (in MB) | `50` |
 | `SALT` | Bcrypt salt rounds for password hashing | `10` |
 | `MAX_UPLOAD_SIZE` | Max file upload size (in MB) | `5` |
-| `ALLOW_CREATE_USER` | Enable/disable account creation | `true` |
+| `PASSWORD_MIN_LENGTH` | Minimum number of characters of a new password (sign-up, account created by an admin, password change, password reset). Passwords are also limited to 72 bytes (bcrypt limit) and must differ from the email. Only checked when a password is set: existing accounts with shorter passwords still log in. The forms read it from `GET /settings` | `12` |
+| `ALLOW_CREATE_USER` | Enable/disable public sign-up. Initial value of the `ALLOW_NEW_USER` setting (later changed in the admin panel). The backend refuses sign-up (403) unless both `ALLOW_NEW_USER` and `CLASSIC_AUTHENTICATION` are `true`; admins can still create accounts | `true` |
 | `ALLOW_YOUTUBE_MEDIA` | Allow adding YouTube videos as media | `true` |
 | `ALLOW_PEERTUBE_MEDIA` | Allow adding PeerTube videos as media | `true` |
 
@@ -71,6 +72,24 @@ Security / auth-related variables (secrets) — do NOT commit these:
 | `JWT_SECRET` | Secret used to sign authentication tokens | REQUIRED for production; set a strong secret in `.env` (masked in docs) |
 | `JWT_EMAIL_VERIFICATION_TOKEN_SECRET` | Secret used to sign email verification tokens | REQUIRED for production |
 | `SESSION_SECRET` | Session secret (used for OIDC/session security) | Set when using sessions / OIDC |
+
+---
+
+### HTTP hardening (backend)
+
+Security headers (helmet), CORS, rate limits and proxy trust of the API. All optional: the defaults suit the provided Compose files (Traefik in production).
+
+| Key | Description | Default |
+|---|---:|---|
+| `API_CORS_ORIGINS` | Extra origins allowed to call the API from a browser, comma-separated. The frontend (`FRONTEND_URL`, i.e. `HTTP_PROTOCOL://HOST`) is always allowed. `*` accepts any origin (the behaviour before this setting existed). Calls without an `Origin` header (server to server, e.g. the assistant backend) are not affected | empty |
+| `TRUST_PROXY` | Express `trust proxy`: how many reverse proxies sit in front of the backend, so that `req.ip` is the client's address (taken from `X-Forwarded-For`). `1` = Traefik, `false` = none, or a list of addresses/subnets (`loopback, 172.16.0.0/12`). Wrong value: every client is counted as the proxy and shares one rate limit | `1` |
+| `THROTTLE_ENABLED` | `false` turns every rate limit off (load tests, local end-to-end runs) | `true` |
+| `THROTTLE_TTL` / `THROTTLE_LIMIT` | Every route: at most `LIMIT` requests per route per `TTL` seconds, per signed-in user (per address when anonymous). Well above what a page load sends | `60` / `300` |
+| `AUTH_THROTTLE_TTL` / `AUTH_THROTTLE_LIMIT` | Authentication routes (login, sign-up, forgot/reset password, resend/confirm e-mail, OpenID code exchange, impersonation callback): at most `LIMIT` requests per route per `TTL` seconds, per client address. Then `429 Too Many Requests` | `60` / `20` |
+
+`CORS_ALLOWED_HOSTS` (Caddy, below) only concerns the uploaded files; it does not open the API.
+
+Security headers are helmet's defaults (`X-Content-Type-Options`, `X-Frame-Options`, a same-origin `Content-Security-Policy`, no `X-Powered-By`, ...), except `Cross-Origin-Resource-Policy`, left out because the frontend is usually served from another host than the API (CORS decides who may read responses).
 
 ---
 
@@ -106,6 +125,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | `SWAGGER_TITLE` | Title of the API docs | `Mirador MultiUsers API` |
 | `SWAGGER_DESCRIPTION` | Description shown in Swagger | `API Documentation for Mirador MultiUsers (MMU)` |
 | `SWAGGER_VERSION` | API version | `0.1` |
+| `SWAGGER_ENABLED` | Serve Swagger UI and the OpenAPI document. Empty: on, except when `NODE_ENV=production` (set for the backend by `prod.yml`). `true`/`false` forces it | empty |
 
 ---
 
@@ -124,6 +144,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | Key | Description | Example |
 |---|---:|---|
 | `YOUTUBE_API_KEY` | API key needed to add YouTube videos as media | (optional) |
+| `URL_FETCH_ALLOWED_HOSTS` | Comma-separated hosts (`host` or `host:port`) the backend may fetch from although they resolve to a private, loopback or link-local address. When a user links a media or a manifest by URL, the backend downloads it (type check, thumbnail, manifest check) and refuses internal addresses, so that users cannot make it reach internal services. List here the internal IIIF or media servers of a self-hosted setup. Only exact host names match; redirects to unlisted internal hosts are still refused. MMU's own file server (the exact origin of `CADDY_URL`) is always allowed. | empty (only public hosts), e.g. `iiif.intranet.example,10.0.0.12:8182` |
 
 ---
 
@@ -133,8 +154,8 @@ You can enable one or both authentication methods.
 
 | Key | Description | Values |
 |---|---:|---|
-| `OPENID_CONNECTION` | Enable OpenID Connect login | `true`/`false` |
-| `CLASSIC_AUTHENTICATION` | Enable classic email/password login | `true`/`false` |
+| `OPENID_CONNECTION` | Enable OpenID Connect login. Initial value of the setting of the same name (later changed in the admin panel). While it is not `true`, `GET /auth/oidc/login` and `POST /auth/openid-exchange` answer 404 | `true`/`false` |
+| `CLASSIC_AUTHENTICATION` | Enable classic email/password login. Initial value of the setting of the same name (later changed in the admin panel). While it is not `true`, `POST /auth/login` refuses passwords (403) except for admins, so they cannot be locked out; impersonation keeps working | `true`/`false` |
 
 If using OpenID Connect, set these (OIDC values often differ between dev and prod):
 
@@ -143,7 +164,21 @@ If using OpenID Connect, set these (OIDC values often differ between dev and pro
 | `OIDC_ISSUER` | URL of your OIDC identity provider |
 | `OIDC_CLIENT_ID` | OIDC client ID |
 | `OIDC_CLIENT_SECRET` | OIDC client secret (secret — do NOT commit) |
-| `OIDC_REDIRECT_URI` | Redirect URI for the OIDC callback |
+| `OIDC_REDIRECT_URI` | Redirect URI for the OIDC callback: the frontend page `<frontend URL>/auth/openId-callback` |
+| `OIDC_ALLOWED_REDIRECT_URIS` | Optional, comma-separated. Extra redirect URIs accepted by the login and the code exchange, compared exactly. Empty by default |
+| `OIDC_LOGIN_COOKIE_SAMESITE` | Optional. `SameSite` of the login cookie: `lax` (default) or `none`. Use `none` only when the frontend and the backend are on different sites (different registrable domains) |
+
+The `VITE_OIDC_*` build arguments of the frontend are no longer used by the login: the frontend only needs `VITE_BACKEND_URL`.
+
+**Login flow.** The login buttons open `GET /auth/oidc/login` on the backend (optional `?redirect_uri=`, default `OIDC_REDIRECT_URI`, else `FRONTEND_URL` + `/auth/openId-callback`). It generates `state`, `nonce` and a PKCE (S256) verifier, keeps them with the redirect URI in a 10-minute httpOnly `SameSite=Lax` cookie on the backend host (`__Host-mmu_oidc_login`, Secure, when `BACKEND_URL` is HTTPS; `mmu_oidc_login` otherwise), and redirects to the provider. The provider sends the browser back to the frontend callback page, which posts `code`, `state` and `iss` to `POST /auth/openid-exchange` with the cookie (CORS with credentials is allowed for the origins of `FRONTEND_URL` and of the allowed redirect URIs only; other origins keep the previous CORS behaviour). The backend deletes the cookie, checks `state`, `iss` and the ID token `nonce` and sends the verifier with the code. The frontend and backend must be on the same site (e.g. `mmu.example.org` and `mmu-backend.example.org`) for the `Lax` cookie to be sent; otherwise set `OIDC_LOGIN_COOKIE_SAMESITE=none`.
+
+A code that arrives without login cookie (a login started outside MMU, such as the authorization app's `prompt=none` redirect, or an expired cookie) or that fails a check gets `401` with `error: "login_required"` and is not used. The callback page then starts a login from MMU once; with an open provider session this round trip is silent. A guard (one restart per 2 minutes, in sessionStorage) avoids a loop when cookies are blocked.
+
+Both endpoints answer 404 while OIDC login is disabled. They only accept a redirect URI equal to `OIDC_REDIRECT_URI`, to `FRONTEND_URL` + `/auth/openId-callback` (the page the frontend and the authorization app send users back to), or to an entry of `OIDC_ALLOWED_REDIRECT_URIS`; anything else gets 400. A refused code or provider error gets 401.
+
+**Keycloak.** Once this version is deployed, MMU always sends PKCE: you can set "Proof Key for Code Exchange Code Challenge Method" to `S256` in the advanced settings of MMU's client. Do this only if no other application starts logins with that same client without PKCE (the authorization app does, unless it uses its own client): a login it starts would then be refused by Keycloak.
+
+OIDC login matches MMU accounts by email. It opens an existing password account only when the provider marks the email as verified (`email_verified: true` in userinfo or the ID token); otherwise it answers 403. Keycloak sends `email_verified` by default (the `email` client scope, a default scope of every client); it is `true` once the user has verified the address, or when an admin set "Email verified" on the user. Accounts created by OIDC login, and first logins that create a new account, do not need it.
 
 The repository dev `.env` contains a test Keycloak issuer and client id for local testing; replace these when deploying to production.
 
@@ -170,6 +205,32 @@ The repository dev `.env` contains a test Keycloak issuer and client id for loca
 | `LOG_FOLDER` | Path to Caddy logs | `./logs` |
 | `CORS_ALLOWED_HOSTS` | Whitelisted origins for static file access | `*` (accept all) |
 | `CADDY_HTTP_PROTOCOL` | HTTP or HTTPS for Caddy | `http` (dev) / `https` (prod) |
+
+---
+
+### Content Security Policy (frontend)
+
+The frontend sends a Content Security Policy header, built by `frontend/csp.mjs`:
+by `serve` in production (written to `serve.json` when the container starts) and by
+the Vite dev server. A change needs a restart of the frontend container, not a rebuild.
+The policy derives from `BACKEND_HOST`, `CADDY_HOST`, `ASSISTANT_URL` and `OIDC_ISSUER`.
+
+| Key | Description | Default |
+|---|---:|---|
+| `CSP_MODE` | `report-only`: the browser only reports violations (console, `CSP_REPORT_URI`) and blocks nothing. `enforce`: violations are blocked. `off`: no header | `report-only` |
+| `CSP_FRAME_ANCESTORS` | Sites allowed to embed the frontend in an iframe (`frame-ancestors`), space separated. The public viewer (`/mirador/…`, `/manifest/…`) is meant to be embedded anywhere with the snapshot iframe code, so the default allows every site. Set `'self'` if you don't publish embeds | `*` |
+| `CSP_EXTRA_SOURCES` | Extra sources added to `img-src`, `media-src`, `connect-src` and `frame-src`, space separated | (empty) |
+| `CSP_SCRIPT_SRC_EXTRA` | Extra script hosts (`script-src`), space separated | (empty) |
+| `CSP_REPORT_URI` | Optional URL receiving violation reports (`report-uri`) | (empty) |
+
+What the policy allows and why:
+
+- Scripts: the app itself, plus the hosts players and editors load code from at runtime: `www.youtube.com` (YouTube player API), `unpkg.com` (PeerTube embed API), `cdn.jsdelivr.net` (Monaco editor, hls.js, flv.js) and `cdnjs.cloudflare.com` (dash.js). No `'unsafe-eval'` (not needed). The dev server also allows inline scripts (React Refresh preamble) and websockets (hot reload).
+- Images, media, `fetch` and iframes: any `https:` host, because IIIF manifests, images and videos come from any server, and PeerTube videos and IIIF login windows are iframes on any host. `http:` is added when one of the instance's own URLs is plain `http` (local setups).
+- Styles: `'unsafe-inline'` (MUI/emotion and Mirador inject styles); styles and fonts from `cdn.jsdelivr.net` (Monaco).
+- Workers from `'self'`, `blob:` and `data:` (Monaco); `object-src 'none'`; `base-uri 'self'`.
+
+To switch to `enforce`: run in `report-only` first, use the app (projects, Mirador with external manifests, video, annotation editor, media and manifest editors, assistant) and check the browser console for `Content-Security-Policy` reports. Add what your instance needs with `CSP_EXTRA_SOURCES` / `CSP_SCRIPT_SRC_EXTRA`, then set `CSP_MODE=enforce` and restart the frontend container.
 
 ---
 

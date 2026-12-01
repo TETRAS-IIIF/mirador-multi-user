@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 
 import { SettingsController } from './setting.controller';
 import { SettingsService } from './setting.service';
@@ -15,6 +15,7 @@ describe('SettingsController', () => {
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<SettingsService>> = {
       getAll: jest.fn(),
+      getPublic: jest.fn(),
       isAdmin: jest.fn(),
       set: jest.fn(),
       getLogs: jest.fn(),
@@ -57,14 +58,38 @@ describe('SettingsController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('getSetting() returns SettingsService.getAll()', async () => {
-    const settings = [{ key: 'LOG_LEVEL', value: 'debug' }];
-    service.getAll.mockResolvedValue(settings as any);
+  it('getSetting() returns only the public settings', async () => {
+    const settings = {
+      mutableSettings: [{ key: 'ALLOW_NEW_USER', value: 'true' }],
+      unMutableSettings: [['INSTANCE_NAME', 'MMU']],
+    };
+    service.getPublic.mockResolvedValue(settings as any);
 
     const result = await controller.getSetting();
 
-    expect(service.getAll).toHaveBeenCalled();
+    expect(service.getPublic).toHaveBeenCalled();
+    expect(service.getAll).not.toHaveBeenCalled();
     expect(result).toBe(settings);
+  });
+
+  it('getAdminSettings() returns every setting to an admin', async () => {
+    const settings = { mutableSettings: [], unMutableSettings: [] };
+    service.isAdmin.mockResolvedValue(true);
+    service.getAll.mockResolvedValue(settings as any);
+
+    const result = await controller.getAdminSettings({ user: { sub: 1 } });
+
+    expect(service.isAdmin).toHaveBeenCalledWith(1);
+    expect(result).toBe(settings);
+  });
+
+  it('getAdminSettings() refuses a non-admin', async () => {
+    service.isAdmin.mockResolvedValue(false);
+
+    await expect(
+      controller.getAdminSettings({ user: { sub: 2 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.getAll).not.toHaveBeenCalled();
   });
 
   it('setSetting() updates setting when user is admin', async () => {

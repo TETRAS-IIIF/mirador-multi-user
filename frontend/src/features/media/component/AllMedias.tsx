@@ -299,10 +299,9 @@ export const AllMedias = ({
     file: File,
     itemId: number,
     itemName: string,
-    hash: string,
   ) => {
     try {
-      const result = await reuploadMedia(file, itemId, itemName, hash);
+      const result = await reuploadMedia(file, itemId, itemName);
 
       if (!result.ok) {
         toast.error(t('unmatchingExtensionError'));

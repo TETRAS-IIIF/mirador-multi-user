@@ -3,7 +3,6 @@ import {
   InternalServerErrorException,
   HttpException,
 } from '@nestjs/common';
-import { MailerService as MailerMain } from '@nestjs-modules/mailer';
 import { MailService } from './IMailService';
 import { CustomLogger } from '../Logger/CustomLogger.service';
 import { ConfirmationEmailDto } from './Dto/ConfirmationEmailDto';
@@ -23,6 +22,7 @@ import {
   redactUrl,
   sharedErrorNotificationThrottle,
 } from '../ErrorFilters/error-notification.utils';
+import { MailTransportService } from './mail-transport.service';
 
 const MAX_MAILED_BODY_LENGTH = 20000;
 
@@ -33,7 +33,7 @@ export class EmailServerService implements MailService {
     sharedErrorNotificationThrottle();
 
   constructor(
-    private readonly mailerMain: MailerMain,
+    private readonly mailTransport: MailTransportService,
     private readonly jwtService: JwtService,
   ) {}
 
@@ -279,7 +279,7 @@ If you're seeing this, then your mail service is working properly ✅
     body: string;
   }): Promise<void> {
     try {
-      await this.mailerMain.sendMail({
+      await this.mailTransport.sendMail({
         to: content.to,
         subject: `[${process.env.INSTANCE_NAME}] ${content.subject}`,
         text: content.text,

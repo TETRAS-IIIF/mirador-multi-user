@@ -1,4 +1,4 @@
-import { IsString } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 export class loginDto {
   @IsString()
@@ -7,5 +7,6 @@ export class loginDto {
   @IsString()
   password: string;
 
+  @IsOptional()
   isImpersonate?: string;
 }

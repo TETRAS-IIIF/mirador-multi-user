@@ -13,6 +13,10 @@ import { LinkManifestGroup } from './entities/link-manifest-group.entity';
 import { Repository } from 'typeorm';
 import { ITEM_RIGHTS_PRIORITY, ManifestGroupRights } from '../../enum/rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { Manifest } from '../../BaseEntities/manifest/entities/manifest.entity';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { ManifestService } from '../../BaseEntities/manifest/manifest.service';
@@ -28,6 +32,7 @@ import { manifestOrigin } from '../../enum/origins';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroupTypes } from '../../enum/user-group-types';
+import { safeFetch } from '../../utils/safe-fetch/safe-fetch';
 
 @Injectable()
 export class LinkManifestGroupService {
@@ -48,11 +53,11 @@ export class LinkManifestGroupService {
       if (url) {
         let manifestData: any;
         try {
-          const response = await fetch(url, { method: 'GET' });
+          const response = await safeFetch(url);
           if (!response.ok) {
-            throw new BadRequestException(`Received status ${response.status}`);
+            throw new Error(`Received status ${response.status}`);
           }
-          manifestData = await response.json();
+          manifestData = response.json();
           if (
             createManifestDto.origin === manifestOrigin.CREATE &&
             (!manifestData?.['@context'] ||
@@ -64,8 +69,14 @@ export class LinkManifestGroupService {
             );
           }
         } catch (error) {
+          if (error instanceof BadRequestException) throw error;
+          // Details stay in the logs: they may describe internal hosts.
+          this.logger.error(
+            `Manifest URL could not be fetched: ${error.detail ?? error.message}`,
+            error.stack,
+          );
           throw new BadRequestException(
-            `Invalid IIIF manifest URL: ${error.message}`,
+            'Invalid IIIF manifest URL: it could not be fetched or is not JSON.',
           );
         }
       }
@@ -131,10 +142,10 @@ export class LinkManifestGroupService {
       const manifest = await this.manifestService.findOne(manifestId);
       const group = await this.groupService.findOne(userGroupId);
       if (!group) {
-        throw new NotFoundException(`group with id ${group.id} not found`);
+        throw new NotFoundException(`Group with id ${userGroupId} not found`);
       }
       if (!manifest) {
-        throw new NotFoundException(`Project with id ${manifestId} not found`);
+        throw new NotFoundException(`Manifest with id ${manifestId} not found`);
       }
       await this.create({
         rights: addManifestToGroupDto.rights
@@ -150,7 +161,7 @@ export class LinkManifestGroupService {
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof NotFoundException) {
-        return error;
+        throw error;
       }
       if (error instanceof HttpException) {
         throw error;
@@ -297,39 +308,43 @@ export class LinkManifestGroupService {
     updateManifestGroupRelation: UpdateManifestGroupRelation,
     userId: number,
   ) {
+    const { manifestId, userGroupId, rights } = updateManifestGroupRelation;
     try {
       const userRightsOnManifest = await this.getHighestRightForManifest(
         userId,
-        updateManifestGroupRelation.manifestId,
+        manifestId,
       );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightsOnManifest.rights] <
-        ITEM_RIGHTS_PRIORITY[updateManifestGroupRelation.rights]
-      ) {
-        throw new ForbiddenException(
-          'ou cannot modify a user with higher privileges.',
+      // Only an existing link can be changed here; sharing goes through
+      // /manifest/add, which caps the granted rights.
+      const linkToUpdate = await this.linkManifestGroupRepository.findOne({
+        where: {
+          manifest: { id: manifestId },
+          user_group: { id: userGroupId },
+        },
+      });
+      if (!linkToUpdate) {
+        throw new NotFoundException(
+          `No access to manifest ${manifestId} for group ${userGroupId}`,
         );
       }
-      const { manifestId, userGroupId, rights } = updateManifestGroupRelation;
-      const manifestToUpdate = await this.manifestService.findOne(manifestId);
-      const groupToUpdate = await this.groupService.findOne(userGroupId);
-      return this.updateManifestGroupRelation(
-        manifestToUpdate,
-        groupToUpdate,
+      assertCanChangeLink(
+        userRightsOnManifest?.rights,
+        linkToUpdate.rights,
         rights,
       );
+      return await this.linkManifestGroupRepository.update(linkToUpdate.id, {
+        rights,
+      });
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
       }
       if (error instanceof HttpException) {
         throw error;
       }
       throw new InternalServerErrorException(
-        `an error occurred while updating access to manifest with id ${updateManifestGroupRelation.manifestId}, for the group with id ${updateManifestGroupRelation.userGroupId}`,
+        `an error occurred while updating access to manifest with id ${manifestId}, for the group with id ${userGroupId}`,
         error.message,
       );
     }
@@ -551,6 +566,31 @@ export class LinkManifestGroupService {
     }, linkEntities[0]);
   }
 
+  /**
+   * Removes the access of a group to a manifest on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the manifest gives a 404.
+   */
+  async removeAccessAs(manifestId: number, groupId: number, userId: number) {
+    const id = Number(manifestId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForManifest(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkManifestGroupRepository.findOne({
+      where: { manifest: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to manifest ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeManifestGroupRelation(id, groupId);
+  }
+
   async checkPolicies(
     action: string,
     userId: number,
@@ -564,7 +604,7 @@ export class LinkManifestGroupService {
       );
 
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this manifest or the manifest does not exist',
         );
       }
@@ -598,8 +638,11 @@ export class LinkManifestGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
         throw error;

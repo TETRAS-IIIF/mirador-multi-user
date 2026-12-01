@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -30,6 +31,17 @@ import { UpdateUserGroupDto } from './dto/update-user-group.dto';
 import { Language } from '../../utils/email/utils';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { assertPasswordPolicy } from '../../auth/password-policy';
+
+/** Fields a new account is created from; everything else is server-set. */
+export interface NewUser {
+  mail: string;
+  name: string;
+  password: string;
+  preferredLanguage: Language;
+  /** Set only by the OIDC login flow: the provider has checked the email. */
+  oidcCreation?: boolean;
+}
 
 @Injectable()
 export class LinkUserGroupService {
@@ -125,11 +137,27 @@ export class LinkUserGroupService {
     }
   }
 
-  async createUser(createUserDto: CreateUserDto) {
+  /**
+   * Creates a user, its personal group and default metadata format. Only the
+   * fields of `newUser` are stored: the email confirmation flag is decided
+   * here (confirmed for OIDC accounts, or by `UsersService.create` when no
+   * SMTP server is configured), never taken from a request body.
+   */
+  async createUser(newUser: NewUser) {
+    // OIDC accounts get an empty password that can never be used to log in.
+    if (!newUser.oidcCreation) {
+      assertPasswordPolicy(newUser.password, newUser.mail);
+    }
     try {
-      const userToSave = createUserDto;
       const salt = await bcrypt.genSalt();
-      userToSave.password = await bcrypt.hash(createUserDto.password, salt);
+      const userToSave: CreateUserDto = {
+        mail: newUser.mail,
+        name: newUser.name,
+        password: await bcrypt.hash(newUser.password, salt),
+        preferredLanguage: newUser.preferredLanguage,
+        isEmailConfirmed: newUser.oidcCreation === true,
+        Projects: undefined,
+      };
       const savedUser = await this.userService.create(userToSave);
 
       const userPersonalGroup = await this.groupService.create({
@@ -153,7 +181,7 @@ export class LinkUserGroupService {
         creatorId: savedUser.id,
         metadata: dublinCoreSample,
       });
-      if (!createUserDto.oidcCreation) {
+      if (!newUser.oidcCreation) {
         await this.sendConfirmationLink(
           savedUser.mail,
           savedUser.preferredLanguage,
@@ -220,6 +248,37 @@ export class LinkUserGroupService {
         'An error occurred while resending the user mail',
       );
     }
+  }
+
+  /**
+   * Public "resend the confirmation mail" request. Always resolves without
+   * telling whether the address belongs to an account: the lookup and the
+   * mail run in the background, and failures are only logged.
+   */
+  requestConfirmationLink(email: unknown, language: unknown): void {
+    if (typeof email !== 'string' || email.length === 0) {
+      return;
+    }
+    const lang = typeof language === 'string' ? language : Language.ENGLISH;
+    void this.resendConfirmationLinkIfNeeded(email, lang).catch((error) =>
+      this.logger.error(error.message, error.stack),
+    );
+  }
+
+  private async resendConfirmationLinkIfNeeded(
+    email: string,
+    language: string,
+  ) {
+    const user = await this.userService.findOneByMail(email);
+    if (!user || (user.isEmailConfirmed && user.termsValidatedAt)) {
+      return;
+    }
+    await this.emailService.sendConfirmationEmail({
+      to: user.mail,
+      subject: 'Account creation',
+      userName: user.name,
+      language,
+    });
   }
 
   async createUserGroup(
@@ -301,9 +360,19 @@ export class LinkUserGroupService {
       const userToLink = await this.userService.findOne(
         createUserGroupDto.userId,
       );
+      if (!userToLink) {
+        throw new NotFoundException(
+          `User with id ${createUserGroupDto.userId} not found`,
+        );
+      }
       const groupToLink = await this.groupService.findOne(
         createUserGroupDto.user_groupId,
       );
+      if (!groupToLink) {
+        throw new NotFoundException(
+          `Group with id ${createUserGroupDto.user_groupId} not found`,
+        );
+      }
       const linkUserToUserGroup = this.linkUserGroupRepository.create({
         user: userToLink,
         user_group: groupToLink,
@@ -364,7 +433,9 @@ export class LinkUserGroupService {
 
       if (
         ITEM_RIGHTS_PRIORITY[userRightOnGroup.rights] <
-        ITEM_RIGHTS_PRIORITY[userToUpdateRights.rights]
+          ITEM_RIGHTS_PRIORITY[userToUpdateRights.rights] ||
+        ITEM_RIGHTS_PRIORITY[userRightOnGroup.rights] <
+          ITEM_RIGHTS_PRIORITY[rights]
       ) {
         throw new ForbiddenException(
           'You cannot modify a user with higher privileges.',
@@ -605,10 +676,9 @@ export class LinkUserGroupService {
     if (linkEntities.length === 0) {
       return;
     }
-    const rightsPriority = { Admin: 3, Editor: 2, Reader: 1 };
     return linkEntities.reduce((prev, current) => {
-      const prevRight = rightsPriority[prev.rights] || 0;
-      const currentRight = rightsPriority[current.rights] || 0;
+      const prevRight = ITEM_RIGHTS_PRIORITY[prev.rights] || 0;
+      const currentRight = ITEM_RIGHTS_PRIORITY[current.rights] || 0;
       return currentRight > prevRight ? current : prev;
     });
   }
@@ -636,7 +706,7 @@ export class LinkUserGroupService {
     try {
       const linkEntity = await this.getHighestRightForGroup(groupId, userId);
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this userGroup or the userGroup does not exist',
         );
       }
@@ -674,8 +744,11 @@ export class LinkUserGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
         throw error;
