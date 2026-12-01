@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@casl/ability": "^6.8.0",
-    "@nestjs/common": "^11.2.12",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.2.12",
     "@nestjs/jwt": "^11.0.1",
