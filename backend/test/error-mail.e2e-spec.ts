@@ -41,6 +41,7 @@ describe('error notification mails (e2e)', () => {
   const mailer = { sendMail: jest.fn() };
   const users = {
     findOneByMail: jest.fn(),
+    findOneByMailWithSecrets: jest.fn(),
     findOne: jest.fn(),
     updateUser: jest.fn(),
   };
@@ -91,6 +92,7 @@ describe('error notification mails (e2e)', () => {
 
   beforeEach(() => {
     mailer.sendMail.mockReset().mockResolvedValue(undefined);
+    users.findOneByMailWithSecrets.mockReset();
     users.findOneByMail.mockReset();
     users.updateUser.mockReset();
   });
@@ -112,13 +114,16 @@ describe('error notification mails (e2e)', () => {
     it('answers 400 for an unknown user, a replaced token or a short password', async () => {
       const token = resetToken('a@b.c');
 
-      users.findOneByMail.mockResolvedValue(null);
+      users.findOneByMailWithSecrets.mockResolvedValue(null);
       await http()
         .post('/auth/reset-password')
         .send({ token, password })
         .expect(400);
 
-      users.findOneByMail.mockResolvedValue({ id: 1, resetToken: 'newer' });
+      users.findOneByMailWithSecrets.mockResolvedValue({
+        id: 1,
+        resetToken: 'newer',
+      });
       await http()
         .post('/auth/reset-password')
         .send({ token, password })
@@ -137,7 +142,10 @@ describe('error notification mails (e2e)', () => {
 
     it('answers 200 for the rightful token', async () => {
       const token = resetToken('a@b.c');
-      users.findOneByMail.mockResolvedValue({ id: 1, resetToken: token });
+      users.findOneByMailWithSecrets.mockResolvedValue({
+        id: 1,
+        resetToken: token,
+      });
       await http()
         .post('/auth/reset-password')
         .send({ token, password })
@@ -150,7 +158,7 @@ describe('error notification mails (e2e)', () => {
 
     it('mails a redacted body when the reset really fails with a 500', async () => {
       const token = resetToken('a@b.c');
-      users.findOneByMail.mockRejectedValue(new Error('db down'));
+      users.findOneByMailWithSecrets.mockRejectedValue(new Error('db down'));
       await http()
         .post('/auth/reset-password?token=in-query')
         .set('Authorization', 'Bearer header-secret')

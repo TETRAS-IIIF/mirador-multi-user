@@ -70,9 +70,9 @@ export function UploadFileInterceptor(
       const maxBytes = await getMaxUploadSizeBytes(this.settingsService);
       const upload = multer({
         ...options,
-        // busboy flags a file that reaches `fileSize`: + 1 keeps a file of
-        // exactly MAX_UPLOAD_SIZE allowed, as before.
-        limits: { fileSize: maxBytes + 1, files: 1 },
+        // Multer (2.5+) refuses a file over `fileSize` and keeps one of
+        // exactly MAX_UPLOAD_SIZE, as before.
+        limits: { fileSize: maxBytes, files: 1 },
       }).single(fieldName);
 
       await new Promise<void>((resolve, reject) =>

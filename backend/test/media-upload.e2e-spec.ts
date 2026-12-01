@@ -8,6 +8,7 @@ import * as path from 'path';
 import * as sharp from 'sharp';
 import { LinkMediaGroupController } from '../src/LinkModules/link-media-group/link-media-group.controller';
 import { LinkMediaGroupService } from '../src/LinkModules/link-media-group/link-media-group.service';
+import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
 import { LinkManifestGroupController } from '../src/LinkModules/link-manifest-group/link-manifest-group.controller';
 import { LinkManifestGroupService } from '../src/LinkModules/link-manifest-group/link-manifest-group.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
@@ -75,6 +76,27 @@ describe('media upload (e2e)', () => {
               created.push(dto);
               return dto;
             },
+            // Re-upload: the caller administers media 1, whose file is
+            // edit.html in the folder of the last upload.
+            getHighestRightForMedia: async () => ({
+              rights: 'admin',
+              media: {
+                hash: created[created.length - 1]?.hash,
+                path: 'edit.html',
+                origin: 'upload',
+              },
+            }),
+          },
+        },
+        {
+          provide: LinkUserGroupService,
+          // The caller administers every group (rights checks pass).
+          useValue: {
+            getHighestRightForGroup: async (groupId: number) => ({
+              rights: 'admin',
+              user_group: { id: groupId },
+            }),
+            findUserPersonalGroup: async () => ({ id: 1 }),
           },
         },
         {
@@ -235,8 +257,7 @@ describe('media upload (e2e)', () => {
       await http()
         .post('/link-media-group/media/reupload')
         .set('Authorization', `Bearer ${token}`)
-        .field('fileName', 'edit.html')
-        .field('hash', hash)
+        .field('mediaId', '1')
         .attach('file', Buffer.from('<svg/>'), {
           filename: 'edit.svg',
           contentType: 'image/svg+xml',

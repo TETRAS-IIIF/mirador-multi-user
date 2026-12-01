@@ -6,6 +6,7 @@ import {
   HttpException,
   Injectable,
   NestInterceptor,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
@@ -161,7 +162,10 @@ function removeQuietly(filePath?: string) {
 function toHttpException(error: any): Error {
   if (error instanceof HttpException) return error;
   if (error?.code === 'LIMIT_FILE_SIZE') {
-    return new BadRequestException('File size exceeds the maximum allowed.');
+    // Same status as the first upload (UploadFileInterceptor).
+    return new PayloadTooLargeException(
+      'File size exceeds the maximum allowed.',
+    );
   }
   if (error instanceof multer.MulterError) {
     return new BadRequestException(error.message);
