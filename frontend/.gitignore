@@ -30,3 +30,6 @@ customAssets/
 
 # Test coverage (npm run test:ci)
 /coverage
+
+# Generated at container start by csp.mjs (entrypoint.sh)
+/serve.json

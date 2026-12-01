@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockSettings } from '../helpers/settings';
 
 const mockUser = { name: 'oo', mail: 'test@example.com' };
 
@@ -11,13 +12,21 @@ const isRegisterEndpoint = (url: string) => {
 };
 
 test.describe('Auth / register', () => {
+  // The sign-up page only exists when the instance allows new accounts.
+  test.beforeEach(async ({ page }) => {
+    await mockSettings(page, {
+      CLASSIC_AUTHENTICATION: 'true',
+      ALLOW_NEW_USER: 'true',
+    });
+  });
+
   test('success shows success card', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('i18nextLng', 'fr'));
 
     await page.route('**/*', async (route) => {
       const req = route.request();
-      if (req.method() !== 'POST') return route.continue();
-      if (!isRegisterEndpoint(req.url())) return route.continue();
+      if (req.method() !== 'POST') return route.fallback();
+      if (!isRegisterEndpoint(req.url())) return route.fallback();
 
       return route.fulfill({
         status: 200,
@@ -53,8 +62,8 @@ test.describe('Auth / register', () => {
 
     await page.route('**/*', async (route) => {
       const req = route.request();
-      if (req.method() !== 'POST') return route.continue();
-      if (!isRegisterEndpoint(req.url())) return route.continue();
+      if (req.method() !== 'POST') return route.fallback();
+      if (!isRegisterEndpoint(req.url())) return route.fallback();
 
       return route.fulfill({
         status: 409,
@@ -73,7 +82,8 @@ test.describe('Auth / register', () => {
     await page.locator('button[type="submit"]').click();
 
     await expect(
-      page.getByText(/a user with this email or username already exists/i),
+      // French message: the 409 is translated, not the raw API error.
+      page.getByText(/un utilisateur avec cet email ou ce nom existe déjà/i),
     ).toBeVisible({ timeout: 30_000 });
 
     await expect(

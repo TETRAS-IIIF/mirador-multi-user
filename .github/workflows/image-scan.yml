@@ -1,0 +1,75 @@
+name: Image scan
+
+# Builds the backend and frontend images and scans them with Trivy.
+# Report only: findings go to the Security tab as SARIF, the job does not
+# fail on them.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+      - prod
+  # Pull requests: only when what goes into the images' OS layers or
+  # dependencies changes. Main, prod and the weekly run scan every time.
+  pull_request:
+    branches:
+      - main
+      - prod
+    paths:
+      - '*/Dockerfile'
+      - '*/.dockerignore'
+      - '*/package.json'
+      - '*/package-lock.json'
+      - '.github/workflows/image-scan.yml'
+  schedule:
+    - cron: '41 4 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned by digest: the image runs with access to the built images.
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+
+jobs:
+  trivy:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, frontend]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build the ${{ matrix.image }} image
+        run: docker build -t mmu-${{ matrix.image }}:ci ${{ matrix.image }}
+
+      - name: Scan with Trivy
+        run: |
+          docker save mmu-${{ matrix.image }}:ci -o image.tar
+          trivy() { docker run --rm --user "$(id -u)" -e HOME=/tmp -v "$PWD:/work" -w /work "$TRIVY_IMAGE" "$@"; }
+          trivy image --input image.tar --scanners vuln --ignore-unfixed \
+            --format json --output trivy.json
+          trivy convert --severity HIGH,CRITICAL \
+            --format sarif --output trivy-${{ matrix.image }}.sarif trivy.json
+          trivy convert --severity HIGH,CRITICAL --scanners vuln \
+            --format table trivy.json
+
+      - name: Upload the results
+        # Pull requests from forks get a read-only token: skip the upload.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.image }}.sarif
+          category: trivy-${{ matrix.image }}

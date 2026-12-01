@@ -1,7 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { LinkManifestGroupService } from './link-manifest-group.service';
 import { LinkManifestGroup } from './entities/link-manifest-group.entity';
@@ -56,12 +59,12 @@ describe('LinkManifestGroupService', () => {
     expect(service).toBeDefined();
   });
 
-  it('removeManifestGroupRelation throws InternalServerErrorException when nothing deleted', async () => {
+  it('removeManifestGroupRelation throws NotFoundException when nothing deleted', async () => {
     (repo.delete as jest.Mock).mockResolvedValue({ affected: 0 } as any);
 
     await expect(
       service.removeManifestGroupRelation(1, 2),
-    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('removeManifestGroupRelation returns delete result when one row deleted', async () => {
