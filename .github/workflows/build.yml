@@ -7,7 +7,6 @@ on:
     branches:
       - main
       - prod
-      - 699-create-integration-tests
   pull_request:
 
 jobs:
@@ -22,35 +21,54 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
 
       # FRONTEND
       - name: Install frontend dependencies
-        run: |
-          cd frontend
-          npm install
-
-      - name: Audit frontend dependencies (non-blocking)
-        run: |
-          cd frontend
-          npm audit || echo "::warning::npm audit found vulnerabilities in frontend (see logs above)"
+        working-directory: frontend
+        run: npm ci
 
       - name: Build frontend
-        run: |
-          cd frontend
-          npm run build
+        working-directory: frontend
+        run: npm run build
 
       # BACKEND
       - name: Install backend dependencies
-        run: |
-          cd backend
-          npm install
-
-      - name: Audit backend dependencies (non-blocking)
-        run: |
-          cd backend
-          npm audit || echo "::warning::npm audit found vulnerabilities in backend (see logs above)"
+        working-directory: backend
+        run: npm ci
 
       - name: Build backend
-        run: |
-          cd backend
-          npm run build
+        working-directory: backend
+        run: npm run build
+
+  audit:
+    # Runtime dependencies only, high and critical advisories fail the job.
+    # TODO: remove continue-on-error once the frontend (#908) and backend
+    # (#910) dependency updates are merged and this job passes on main.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [frontend, backend]
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      # npm audit only reads package-lock.json: no install needed.
+      - name: Audit ${{ matrix.package }} dependencies
+        run: npm audit --omit=dev --audit-level=high

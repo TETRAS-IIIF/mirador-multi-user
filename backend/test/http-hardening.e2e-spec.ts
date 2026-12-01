@@ -185,7 +185,16 @@ describe('HTTP hardening (e2e)', () => {
       );
       expect(scripts.length).toBeGreaterThan(0);
       for (const src of scripts) expect(src).not.toMatch(/^https?:/);
-      expect(res.text).not.toMatch(/<script\b[^>]*>\s*[^<]/i);
+      // No inline script (the CSP would block it): every <script> element has
+      // a src and nothing but whitespace inside.
+      const elements = [
+        ...res.text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi),
+      ];
+      expect(elements.length).toBe(scripts.length);
+      for (const [, attributes, body] of elements) {
+        expect(attributes).toMatch(/\bsrc=/i);
+        expect(body.trim()).toBe('');
+      }
       await request(app.getHttpServer()).get('/api-json').expect(200);
     });
 
