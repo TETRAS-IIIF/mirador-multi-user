@@ -12,7 +12,10 @@ import { Layout } from './Layout.tsx';
 import { resetPassword } from '../api/resetPassword.ts';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { PASSWORD_MINIMUM_LENGTH } from '../../../utils/utils.ts';
+import {
+  passwordPolicyError,
+  usePasswordMinLength,
+} from '../../../utils/passwordPolicy.ts';
 
 export const ResetPassword = () => {
   const [password, setPassword] = useState('');
@@ -21,6 +24,7 @@ export const ResetPassword = () => {
   const [success, setSuccess] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const { t } = useTranslation();
+  const passwordMinLength = usePasswordMinLength();
 
   useEffect(() => {
     try {
@@ -41,8 +45,10 @@ export const ResetPassword = () => {
     setError('');
     setSuccess('');
 
-    if (password.length < PASSWORD_MINIMUM_LENGTH) {
-      setError(t('passwordTooShort'));
+    // The email is not known here: the backend checks that rule.
+    const policyError = passwordPolicyError(password, passwordMinLength);
+    if (policyError) {
+      setError(t(policyError, { min: passwordMinLength }));
       return;
     }
     if (password !== confirmPassword) {
@@ -61,7 +67,7 @@ export const ResetPassword = () => {
 
   const isCompleted = Boolean(success);
   const canSubmit =
-    password.length >= PASSWORD_MINIMUM_LENGTH && confirmPassword.length > 0;
+    password.length > 0 && confirmPassword.length > 0;
 
   return (
     <Layout
@@ -91,6 +97,7 @@ export const ResetPassword = () => {
             onChange={(e) => setPassword(e.target.value)}
             required
             disabled={isCompleted}
+            helperText={t('passwordRule', { min: passwordMinLength })}
           />
 
           <TextField

@@ -11,8 +11,8 @@ import { join } from 'path';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
 import * as sharp from 'sharp';
-import fetch from 'node-fetch';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { safeFetch } from '../safe-fetch/safe-fetch';
+import { generateRandomHash } from '../hashGenerator';
 import { UPLOAD_FOLDER } from '../constants';
 import { mediaTypes } from '../../enum/mediaTypes';
 import {
@@ -86,18 +86,21 @@ export class MediaLinkInterceptor implements NestInterceptor {
         this.logger.error(error.message, error.stack);
         throw error;
       }
+      // Details stay in the logs: they may describe internal hosts.
       this.logger.error(
-        `Error processing image: ${error.message}`,
+        `Error processing media link: ${error.detail ?? error.message}`,
         error.stack,
       );
-      throw new BadRequestException(`Error processing image: ${error.message}`);
+      throw new BadRequestException(
+        'Error processing media link: the URL could not be fetched or is not a supported media.',
+      );
     }
   }
-  D;
+
   private async fetchBuffer(url: string): Promise<Buffer> {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Failed to fetch media');
-    return Buffer.from(await res.arrayBuffer());
+    const res = await safeFetch(url);
+    if (!res.ok) throw new Error(`Failed to fetch media (${res.status})`);
+    return res.body;
   }
 
   private async handleYouTube(url: string): Promise<Buffer | null> {
@@ -136,9 +139,7 @@ export class MediaLinkInterceptor implements NestInterceptor {
     request: any,
     thumbnailBuffer: Buffer,
   ): Promise<void> {
-    const hash = generateAlphanumericSHA1Hash(
-      `${Date.now().toString()}${Math.random().toString(36)}`,
-    );
+    const hash = generateRandomHash();
 
     const uploadPath = join(UPLOAD_FOLDER, hash);
     fs.mkdirSync(uploadPath, { recursive: true });

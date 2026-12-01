@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
@@ -28,6 +29,9 @@ export class MediaService {
       return await this.mediaRepository.save(media);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the media',
         error,
@@ -40,6 +44,9 @@ export class MediaService {
       return await this.mediaRepository.find();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while finding all medias',
         error,
@@ -52,6 +59,9 @@ export class MediaService {
       return await this.mediaRepository.findOneBy({ id });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while finding the media',
         error,
@@ -74,6 +84,9 @@ export class MediaService {
       return this.findOne(id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while updating the media',
         error,
@@ -87,6 +100,9 @@ export class MediaService {
       if (done.affected != 1) throw new NotFoundException(id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while removing the media',
         error,
@@ -114,6 +130,9 @@ export class MediaService {
         .getMany();
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred: ${error.message}`,
       );
@@ -127,6 +146,9 @@ export class MediaService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }

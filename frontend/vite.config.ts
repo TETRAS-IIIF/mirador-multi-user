@@ -1,8 +1,16 @@
 import { defineConfig } from 'vitest/config';
-import { transformWithEsbuild } from 'vite';
+import { loadEnv, transformWithEsbuild } from 'vite';
 import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
 import { fileURLToPath } from 'node:url';
+import { cspHeaders } from './csp.mjs';
+
+// Same Content Security Policy as production (see csp.mjs), built from the
+// process environment (Docker) and Vite's env files.
+const cspEnv = {
+  ...loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), ''),
+  ...process.env,
+};
 
 export default defineConfig({
   define: { global: 'window' },
@@ -68,9 +76,13 @@ export default defineConfig({
   server: {
     host: true,
     port: 4000,
+    headers: cspHeaders(cspEnv, { dev: true }),
     watch: {
       usePolling: true,
     },
+  },
+  preview: {
+    headers: cspHeaders(cspEnv),
   },
   test: {
     environment: 'jsdom',
