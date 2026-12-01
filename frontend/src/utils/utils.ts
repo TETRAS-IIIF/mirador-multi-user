@@ -55,9 +55,6 @@ export const getSettingValue = (
   );
 };
 
-// Note : you need to update also constant in backend/src/auth/utils.ts
-export const PASSWORD_MINIMUM_LENGTH = 8;
-
 export enum SettingKeys {
   ALLOW_NEW_USER = 'ALLOW_NEW_USER',
   ALLOW_PEERTUBE_MEDIA = 'ALLOW_PEERTUBE_MEDIA',
@@ -71,13 +68,20 @@ export enum SettingKeys {
   INSTANCE_NAME = 'INSTANCE_NAME',
   MAX_UPLOAD_SIZE = 'MAX_UPLOAD_SIZE',
   OPENID_CONNECTION = 'OPENID_CONNECTION',
+  PASSWORD_MIN_LENGTH = 'PASSWORD_MIN_LENGTH',
   SWAGGER_URL = 'SWAGGER_URL',
   UPLOAD_FOLDER_SIZE = 'UPLOAD_FOLDER_SIZE',
 }
 
-export const OPEN_ID_CONNECT_URL = import.meta.env.VITE_OIDC_ISSUER;
-export const OIDC_CLIENT_ID = import.meta.env.VITE_OIDC_CLIENT_ID;
-export const OIDC_REDIRECT_URI = import.meta.env.VITE_OIDC_REDIRECT_URI;
+/**
+ * Backend endpoint that starts an OpenID Connect login (PKCE, state and nonce
+ * kept in an httpOnly cookie) and redirects to the identity provider.
+ */
+export const OIDC_LOGIN_URL = `${import.meta.env.VITE_BACKEND_URL}/auth/oidc/login`;
+
+export function startOidcLogin() {
+  window.location.assign(OIDC_LOGIN_URL);
+}
 
 export function isValidUrl(string: string) {
   try {

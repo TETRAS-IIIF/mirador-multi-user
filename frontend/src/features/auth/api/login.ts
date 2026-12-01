@@ -26,7 +26,9 @@ export const login = async (
     },
   );
   if (!response.ok) {
-    toast.error(t("userLoginFailed"));
+    toast.error(
+      t(response.status === 429 ? "tooManyAttempts" : "userLoginFailed"),
+    );
     throw new Error("Failed to log user");
   }
 

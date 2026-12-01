@@ -23,11 +23,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     >
       {' '}
       <QueryClientProvider client={queryClient}>
-        <Router
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
-          {children}
-        </Router>
+        <Router>{children}</Router>
       </QueryClientProvider>
     </Suspense>
   );

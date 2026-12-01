@@ -9,6 +9,7 @@ import {
 import { EmailConfirmationService } from './email-confirmation.service';
 import { ConfirmEmailDto } from './dto/ConfirmEmailDto';
 import { ApiOperation } from '@nestjs/swagger';
+import { AuthThrottle } from '../config/throttle';
 
 @Controller('email-confirmation')
 @UseInterceptors(ClassSerializerInterceptor)
@@ -17,6 +18,7 @@ export class EmailConfirmationController {
     private readonly emailConfirmationService: EmailConfirmationService,
   ) {}
   @ApiOperation({ summary: 'Confirm the userMail with token' })
+  @AuthThrottle()
   @Post('confirm')
   @HttpCode(201)
   async confirm(@Body() confirmationData: ConfirmEmailDto) {
