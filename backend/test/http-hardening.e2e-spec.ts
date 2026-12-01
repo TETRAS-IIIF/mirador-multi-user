@@ -185,7 +185,7 @@ describe('HTTP hardening (e2e)', () => {
       );
       expect(scripts.length).toBeGreaterThan(0);
       for (const src of scripts) expect(src).not.toMatch(/^https?:/);
-      expect(res.text).not.toMatch(/<script>[^<]/);
+      expect(res.text).not.toMatch(/<script\b[^>]*>\s*[^<]/i);
       await request(app.getHttpServer()).get('/api-json').expect(200);
     });
 
