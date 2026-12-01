@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Mirador's Redux state and IIIF JSON are untyped. */
 import { cleanLabel, type MentionCandidate } from './mentions.ts';
 import { activeWindow } from './viewerBridge.ts';
+import { hostedFileUrl, mediaThumbnailUrl } from '../../utils/mediaUrls.ts';
 
 type Viewer = { store: { getState: () => any } } | undefined;
 
@@ -33,6 +34,56 @@ function canvasesOf(json: any): any[] {
 
 const idOf = (resource: any): string | undefined =>
   resource?.id ?? resource?.['@id'];
+
+/** Only web URLs end up in an <img> or a link (no javascript:, data:…). */
+export const webUrl = (value: unknown): string | undefined =>
+  typeof value === 'string' && /^https?:\/\//i.test(value) ? value : undefined;
+
+/** `thumbnail` of a IIIF resource (string, object or list; v2 or v3). */
+function thumbnailOf(resource: any): string | undefined {
+  const thumbnail = resource?.thumbnail;
+  const first = Array.isArray(thumbnail) ? thumbnail[0] : thumbnail;
+  return webUrl(typeof first === 'string' ? first : idOf(first));
+}
+
+/** Image of a canvas: its first painted image (the default one of a Choice). */
+function canvasImage(canvas: any): { url?: string; service?: any } {
+  let body = canvas?.items?.[0]?.items?.[0]?.body;
+  if (body?.type === 'Choice') body = body.items?.[0];
+  if (body) {
+    const service = Array.isArray(body.service)
+      ? body.service[0]
+      : body.service;
+    return { url: idOf(body), service };
+  }
+  let resource = canvas?.images?.[0]?.resource;
+  if (resource?.['@type'] === 'oa:Choice') resource = resource.default;
+  const service = Array.isArray(resource?.service)
+    ? resource.service[0]
+    : resource?.service;
+  return { url: idOf(resource), service };
+}
+
+/** Small and full-size images of a canvas, when it has some. */
+export function canvasPreview(canvas: any): {
+  thumbnail?: string;
+  href?: string;
+} {
+  const { url, service } = canvasImage(canvas);
+  const base = webUrl(idOf(service)?.replace(/\/+$/, ''));
+  const v3 =
+    service?.type === 'ImageService3' ||
+    String(service?.['@context'] ?? '').includes('/image/3');
+  const full = base
+    ? `${base}/full/${v3 ? 'max' : 'full'}/0/default.jpg`
+    : undefined;
+  return {
+    thumbnail:
+      thumbnailOf(canvas) ??
+      (base ? `${base}/full/!240,240/0/default.jpg` : webUrl(url)),
+    href: full ?? webUrl(url) ?? thumbnailOf(canvas),
+  };
+}
 
 /** Short label of an annotation: start of its text, else its tags. */
 export function annotationLabel(annotation: any): string {
@@ -68,8 +119,17 @@ export function viewerCandidates(viewer: Viewer): MentionCandidate[] {
     const json = entry?.json;
     if (!json) continue;
     const manifestLabel = cleanLabel(iiifText(json.label)) || manifestId;
-    candidates.push({ kind: 'manifest', id: manifestId, label: manifestLabel });
-    canvasesOf(json).forEach((canvas: any, index: number) => {
+    const canvases = canvasesOf(json);
+    const cover = thumbnailOf(json);
+    const firstPage = canvases[0] ? canvasPreview(canvases[0]) : {};
+    candidates.push({
+      kind: 'manifest',
+      id: manifestId,
+      label: manifestLabel,
+      thumbnail: cover ?? firstPage.thumbnail,
+      href: cover ?? firstPage.href,
+    });
+    canvases.forEach((canvas: any, index: number) => {
       const id = idOf(canvas);
       if (!id) return;
       candidates.push({
@@ -78,6 +138,7 @@ export function viewerCandidates(viewer: Viewer): MentionCandidate[] {
         manifestId,
         label: cleanLabel(iiifText(canvas.label)) || `#${index + 1}`,
         detail: manifestLabel,
+        ...canvasPreview(canvas),
       });
     });
   }
@@ -101,22 +162,65 @@ export function viewerCandidates(viewer: Viewer): MentionCandidate[] {
   return candidates;
 }
 
-/** The user's MMU media, projects and metadata formats. */
+/** A media of the user's library, as the MMU API returns it. */
+export type MediaLike = {
+  id: number;
+  title: string;
+  mediaTypes?: string;
+  hash?: string;
+  path?: string;
+  url?: string;
+  thumbnailUrl?: string;
+};
+
+/** Thumbnail and file of a media: uploaded (file server) or linked. */
+export function mediaPreview(media: MediaLike): {
+  thumbnail?: string;
+  href?: string;
+} {
+  const visual = media.mediaTypes === 'image' || media.mediaTypes === 'video';
+  if (media.hash) {
+    return {
+      thumbnail: visual ? webUrl(mediaThumbnailUrl(media)) : undefined,
+      href: media.path ? webUrl(hostedFileUrl(media)) : undefined,
+    };
+  }
+  const href = webUrl(media.url);
+  return {
+    thumbnail:
+      webUrl(media.thumbnailUrl) ??
+      (media.mediaTypes === 'image' ? href : undefined),
+    href,
+  };
+}
+
+/** The user's MMU manifests, media, projects and metadata formats. */
 export function libraryCandidates({
+  manifests = [],
   medias = [],
   projects = [],
   metadataFormats = [],
 }: {
-  medias?: { id: number; title: string; mediaTypes?: string }[];
+  /** MMU manifests, mentioned by MMU id (Manifests page: no viewer). */
+  manifests?: { id: number; title: string; thumbnailUrl?: string }[];
+  medias?: MediaLike[];
   projects?: { id: number; title?: string; name?: string }[];
   metadataFormats?: { title: string }[];
 }): MentionCandidate[] {
   return [
+    ...manifests.map((m) => ({
+      kind: 'manifest' as const,
+      id: String(m.id),
+      label: cleanLabel(m.title ?? '') || `#${m.id}`,
+      thumbnail: webUrl(m.thumbnailUrl),
+      href: webUrl(m.thumbnailUrl),
+    })),
     ...medias.map((m) => ({
       kind: 'media' as const,
       id: String(m.id),
       label: cleanLabel(m.title ?? '') || `#${m.id}`,
       detail: m.mediaTypes,
+      ...mediaPreview(m),
     })),
     ...projects.map((p) => ({
       kind: 'project' as const,

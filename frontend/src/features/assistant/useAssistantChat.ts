@@ -14,7 +14,7 @@ import {
   streamChat,
 } from './api.ts';
 import { type Item, withStep, withTextDelta } from './chatItems.ts';
-import type { Mention } from './mentions.ts';
+import { type Mention, requestMentions } from './mentions.ts';
 import {
   activeWindow,
   refreshCanvas,
@@ -190,19 +190,7 @@ export function useAssistantChat({
             ...(selected ? { annotationId: selected } : {}),
             language,
           },
-          ...(mentions.length
-            ? {
-                mentions: mentions.map(
-                  ({ kind, id, manifestId, canvasId, label }) => ({
-                    kind,
-                    id,
-                    label,
-                    ...(manifestId ? { manifestId } : {}),
-                    ...(canvasId ? { canvasId } : {}),
-                  }),
-                ),
-              }
-            : {}),
+          ...(mentions.length ? { mentions: requestMentions(mentions) } : {}),
         },
         onEvent,
         controller.signal,

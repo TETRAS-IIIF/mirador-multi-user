@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 vi.mock('./api.ts', async () => {
   const actual = await vi.importActual<object>('./api.ts');
@@ -16,6 +22,12 @@ vi.mock('./api.ts', async () => {
 });
 vi.mock('./components/AnswerFeedback.tsx', () => ({
   AnswerFeedback: () => null,
+}));
+vi.mock('../projects/api/Project/getUserAllProjects.ts', () => ({
+  getUserAllProjects: vi.fn(async () => [{ id: 12, title: 'Mapas' }]),
+}));
+vi.mock('../metadata/api/getMetadataFormat.ts', () => ({
+  getMetadataFormat: vi.fn(async () => [{ title: 'Dublin Core' }]),
 }));
 
 import * as api from './api.ts';
@@ -219,5 +231,68 @@ describe('ManifestAssistantPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'assistant.no' }));
     expect(api.answerConfirm).toHaveBeenCalledWith('r10', 'c2', false);
     expect(screen.getByText('assistant.declined')).toBeTruthy();
+  });
+
+  it('mentions manifests, media, projects and formats with @, without a viewer', async () => {
+    vi.mocked(api.streamChat).mockResolvedValue(undefined);
+    vi.mocked(api.getHistory).mockResolvedValueOnce({
+      messages: [{ role: 'user', text: 'Like @[Codex](manifest:7)' }],
+    });
+    render(
+      <ManifestAssistantPanel
+        page="manifest-create"
+        language="en"
+        onProposal={vi.fn()}
+        onClose={vi.fn()}
+        userId={3}
+        manifests={[
+          {
+            id: 7,
+            title: 'Codex Xolotl',
+            thumbnailUrl: 'https://e.org/codex.jpg',
+          },
+        ]}
+        medias={[{ id: 5, title: 'tl_01_vis', mediaTypes: 'image' }]}
+      />,
+    );
+    // History shows mentions as chips, with the manifest's thumbnail.
+    const chip = await screen.findByTestId('assistant-message-mention');
+    expect(chip).toHaveTextContent('Codex');
+    expect(
+      within(chip).getByTestId('mention-thumbnail').querySelector('img'),
+    ).toHaveAttribute('src', 'https://e.org/codex.jpg');
+    // No viewer: no region button.
+    expect(screen.queryByLabelText('assistant.selectRegion')).toBeNull();
+
+    const field = screen.getByRole('textbox', {
+      name: 'assistant.placeholder',
+    }) as HTMLTextAreaElement;
+    const type = (value: string) =>
+      fireEvent.change(field, {
+        target: { value, selectionStart: value.length },
+      });
+    type('Like @codex');
+    fireEvent.click(
+      await screen.findByRole('option', { name: /Codex Xolotl/ }),
+    );
+    type(`${field.value}from @tl_01`);
+    fireEvent.click(await screen.findByRole('option', { name: /tl_01_vis/ }));
+    type(`${field.value}in @mapas`);
+    expect(
+      await screen.findByRole('option', { name: /Mapas/ }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.send' }));
+
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalled());
+    const [body] = vi.mocked(api.streamChat).mock.calls[0];
+    expect(body.message).toBe(
+      'Like @[Codex Xolotl](manifest:7) from @[tl_01_vis](media:5) in @mapas',
+    );
+    expect(body.mentions).toEqual([
+      { kind: 'manifest', id: '7', label: 'Codex Xolotl' },
+      { kind: 'media', id: '5', label: 'tl_01_vis' },
+    ]);
+    expect(body.context).toEqual({ page: 'manifest-create', language: 'en' });
   });
 });

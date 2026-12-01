@@ -10,12 +10,9 @@ import {
   Paper,
   Select,
   Stack,
-  TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
-import SendIcon from '@mui/icons-material/Send';
-import StopIcon from '@mui/icons-material/Stop';
 import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +35,12 @@ import { AnswerFeedback } from './AnswerFeedback.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
 import { ConfirmCard } from './ConfirmCard.tsx';
 import type { ManifestDiff } from '../manifestProposal.ts';
+import { type Mention, requestMentions } from '../mentions.ts';
+import { useMentions } from '../useMentions.ts';
+import type { MediaLike } from '../mentionCandidates.ts';
+import { AssistantComposer } from './AssistantComposer.tsx';
+import { MessageWithMentions } from './MessageWithMentions.tsx';
+import { MentionLookupProvider } from './MentionChip.tsx';
 
 /** Conversations of the Manifests page are kept under this project id. */
 export const MANIFESTS_PAGE_ID = 0;
@@ -74,6 +77,11 @@ interface ManifestAssistantPanelProps {
   initialProposal?: ManifestDiff | null;
   /** The assistant saved a manifest (after the user approved). */
   onSaved?: (mmuManifestId: number) => void;
+  /** The signed-in user: their projects and metadata formats can be mentioned. */
+  userId?: number;
+  /** The user's media and MMU manifests: they can be mentioned with @. */
+  medias?: MediaLike[];
+  manifests?: { id: number; title: string; thumbnailUrl?: string }[];
 }
 
 /** The assistant on the Manifests page: no project, no viewer. */
@@ -86,8 +94,13 @@ export function ManifestAssistantPanel({
   layout = 'viewport',
   initialProposal,
   onSaved,
+  userId,
+  medias,
+  manifests,
 }: ManifestAssistantPanelProps) {
   const { t } = useTranslation();
+  // No viewer here: manifests, media, projects and metadata formats.
+  const mentions = useMentions({ userId, medias, manifests });
   const [items, setItems] = useState<Item[]>(() =>
     initialProposal
       ? [{ kind: 'manifest', diff: initialProposal, applied: true }]
@@ -222,7 +235,7 @@ export function ManifestAssistantPanel({
     }
   }, []);
 
-  const send = async (message: string) => {
+  const send = async (message: string, picked: Mention[] = []) => {
     const text = message.trim();
     if (!text || running) return;
     setInput('');
@@ -242,6 +255,7 @@ export function ManifestAssistantPanel({
             ...(mmuManifestId ? { mmuManifestId } : {}),
             language,
           },
+          ...(picked.length ? { mentions: requestMentions(picked) } : {}),
         },
         onEvent,
         controller.signal,
@@ -270,7 +284,8 @@ export function ManifestAssistantPanel({
       }
       return;
     }
-    send(input);
+    const { message, mentions: picked } = mentions.encode(input);
+    send(message, picked);
   };
 
   const stop = () => {
@@ -377,103 +392,103 @@ export function ManifestAssistantPanel({
             )}
           </Typography>
         )}
-        <Stack spacing={1}>
-          {items.map((item, index) => {
-            switch (item.kind) {
-              case 'user':
-                return (
-                  <Box
-                    key={index}
-                    sx={{
-                      alignSelf: 'flex-end',
-                      bgcolor: 'action.selected',
-                      borderRadius: 2,
-                      px: 1.5,
-                      py: 1,
-                      maxWidth: '85%',
-                    }}
-                  >
-                    <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                      {item.text}
+        <MentionLookupProvider lookup={mentions.lookup}>
+          <Stack spacing={1}>
+            {items.map((item, index) => {
+              switch (item.kind) {
+                case 'user':
+                  return (
+                    <Box
+                      key={index}
+                      sx={{
+                        alignSelf: 'flex-end',
+                        bgcolor: 'action.selected',
+                        borderRadius: 2,
+                        px: 1.5,
+                        py: 1,
+                        maxWidth: '85%',
+                      }}
+                    >
+                      <MessageWithMentions text={item.text} />
+                    </Box>
+                  );
+                case 'assistant':
+                  return <AssistantMarkdown key={index} text={item.text} />;
+                case 'run':
+                  return null;
+                case 'feedback':
+                  return <AnswerFeedback key={index} runId={item.runId} />;
+                case 'step':
+                  return (
+                    <Typography
+                      key={index}
+                      variant="caption"
+                      color={item.status === 'error' ? 'error' : 'text.secondary'}
+                    >
+                      {item.status === 'running'
+                        ? '… '
+                        : item.status === 'error'
+                          ? '✗ '
+                          : '✓ '}
+                      {item.label}
                     </Typography>
-                  </Box>
-                );
-              case 'assistant':
-                return <AssistantMarkdown key={index} text={item.text} />;
-              case 'run':
-                return null;
-              case 'feedback':
-                return <AnswerFeedback key={index} runId={item.runId} />;
-              case 'step':
-                return (
-                  <Typography
-                    key={index}
-                    variant="caption"
-                    color={item.status === 'error' ? 'error' : 'text.secondary'}
-                  >
-                    {item.status === 'running'
-                      ? '… '
-                      : item.status === 'error'
-                        ? '✗ '
-                        : '✓ '}
-                    {item.label}
-                  </Typography>
-                );
-              case 'manifest':
-                return (
-                  <ManifestProposalCard
-                    key={index}
-                    diff={item.diff}
-                    applied={item.applied}
-                    action={{
-                      label: t(
-                        page === 'manifest-edit'
-                          ? 'assistant.showInForm'
-                          : 'assistant.fillForm',
-                      ),
-                      onClick: () => apply(index, item.diff),
-                    }}
-                  />
-                );
-              case 'confirm':
-                return (
-                  <ConfirmCard
-                    key={index}
-                    message={item.message}
-                    costUsd={item.costUsd}
-                    changes={item.changes}
-                    answer={item.answer}
-                    onAnswer={(approved) => {
-                      if (runId)
-                        answerConfirm(runId, item.callId, approved).catch(
-                          console.error,
-                        );
-                      setItems((prev) =>
-                        prev.map((i, j) =>
-                          j === index ? { ...item, answer: approved } : i,
+                  );
+                case 'manifest':
+                  return (
+                    <ManifestProposalCard
+                      key={index}
+                      diff={item.diff}
+                      applied={item.applied}
+                      action={{
+                        label: t(
+                          page === 'manifest-edit'
+                            ? 'assistant.showInForm'
+                            : 'assistant.fillForm',
                         ),
-                      );
-                    }}
-                  />
-                );
-              case 'saved':
-                return (
-                  <Alert key={index} severity="success">
-                    {t('assistant.savedInMmu', { count: item.changes.length })}
-                  </Alert>
-                );
-              case 'error':
-                return (
-                  <Alert key={index} severity="error">
-                    {item.message}
-                  </Alert>
-                );
-              default:
-                return null;
-            }
-          })}
-          {running && <CircularProgress size={18} />}
-        </Stack>
+                        onClick: () => apply(index, item.diff),
+                      }}
+                    />
+                  );
+                case 'confirm':
+                  return (
+                    <ConfirmCard
+                      key={index}
+                      message={item.message}
+                      costUsd={item.costUsd}
+                      changes={item.changes}
+                      answer={item.answer}
+                      onAnswer={(approved) => {
+                        if (runId)
+                          answerConfirm(runId, item.callId, approved).catch(
+                            console.error,
+                          );
+                        setItems((prev) =>
+                          prev.map((i, j) =>
+                            j === index ? { ...item, answer: approved } : i,
+                          ),
+                        );
+                      }}
+                    />
+                  );
+                case 'saved':
+                  return (
+                    <Alert key={index} severity="success">
+                      {t('assistant.savedInMmu', { count: item.changes.length })}
+                    </Alert>
+                  );
+                case 'error':
+                  return (
+                    <Alert key={index} severity="error">
+                      {item.message}
+                    </Alert>
+                  );
+                default:
+                  return null;
+              }
+            })}
+            {running && <CircularProgress size={18} />}
+          </Stack>
+        </MentionLookupProvider>
       </Box>
       {suggestions.length > 0 && !running && (
         <Stack
@@ -494,51 +509,14 @@ export function ManifestAssistantPanel({
         </Stack>
       )}
       <Divider />
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ alignItems: 'flex-end', p: 1.5 }}
-      >
-        <TextField
-          fullWidth
-          multiline
-          maxRows={6}
-          size="small"
-          value={input}
-          placeholder={
-            running
-              ? t('assistant.addWhileRunning')
-              : t('assistant.placeholder')
-          }
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          slotProps={{
-            htmlInput: { 'aria-label': t('assistant.placeholder') },
-          }}
-        />
-        {running ? (
-          <IconButton
-            aria-label={t('assistant.stop')}
-            onClick={stop}
-            color="error"
-          >
-            <StopIcon />
-          </IconButton>
-        ) : (
-          <IconButton
-            aria-label={t('assistant.send')}
-            onClick={submit}
-            color="primary"
-          >
-            <SendIcon />
-          </IconButton>
-        )}
-      </Stack>
+      <AssistantComposer
+        input={input}
+        onInputChange={setInput}
+        running={running}
+        onSubmit={submit}
+        onStop={stop}
+        mentions={mentions}
+      />
       {costUsd > 0 && (
         <Typography
           variant="caption"
