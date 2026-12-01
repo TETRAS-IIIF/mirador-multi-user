@@ -1,6 +1,7 @@
 // tests/helpers/auth.ts
 import { BrowserContext, Page } from '@playwright/test';
 import { mockUser, mockUserWithTerms } from './data';
+import { guardBackend } from './backend';
 
 type LoginOptions = {
   withTermsValidated?: boolean;
@@ -12,6 +13,9 @@ export async function mockLogin(
   options: LoginOptions = {},
 ) {
   const backendUrl = process.env.VITE_BACKEND_URL || 'http://localhost:3000';
+  // First, so that every mock registered after it wins: a backend call the
+  // test did not mock answers 599 instead of reaching the real backend.
+  const backend = await guardBackend(context);
 
   let profileCallCount = 0;
 
@@ -28,9 +32,7 @@ export async function mockLogin(
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          options.withTermsValidated ? mockUserWithTerms : mockUserWithTerms,
-        ),
+        body: JSON.stringify(mockUserWithTerms),
       });
     }
   });
@@ -54,4 +56,5 @@ export async function mockLogin(
       JSON.stringify('mock-token-12345'),
     );
   });
+  return backend;
 }

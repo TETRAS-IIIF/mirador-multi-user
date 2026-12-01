@@ -156,7 +156,7 @@ describe('rows', () => {
         },
       }),
     );
-    const { container, unmount } = renderWithProviders(
+    const { unmount } = renderWithProviders(
       <AnnotationOriginCell anno={draft} />,
     );
     expect(screen.getByTestId('origin-chip').textContent).toBe('Draft');
@@ -176,7 +176,6 @@ describe('rows', () => {
       <AnnotationOriginCell anno={toTableAnnotation(row())} />,
     );
     expect(human.container.querySelector('[data-testid]')).toBeNull();
-    expect(container).toBeTruthy();
   });
 });
 
