@@ -14,6 +14,7 @@ import { Media } from '../src/BaseEntities/media/entities/media.entity';
 import { Manifest } from '../src/BaseEntities/manifest/entities/manifest.entity';
 import { mediaOrigin, manifestOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * Image tokens and the internal access check of the IIIF Image server,
@@ -64,6 +65,23 @@ describeDb('IIIF image access control (e2e, real DB)', () => {
           dropSchema: true,
         }),
         IiifImageAuthModule,
+        // AuthGuard needs token versions (revocation is covered by
+        // token-revocation.e2e-spec.ts): a neutral fake, globally.
+        {
+          module: class FakeTokenVersionModule {},
+          global: true,
+          providers: [
+            {
+              provide: TokenVersionService,
+              useValue: {
+                checkToken: async () => undefined,
+                revoke: async () => 1,
+                forget: () => undefined,
+              },
+            },
+          ],
+          exports: [TokenVersionService],
+        },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
