@@ -624,8 +624,11 @@ describe('region selection', () => {
         onClose={() => undefined}
       />,
     );
+    // At the top, in the context bar, next to what the assistant sees.
     fireEvent.click(
-      screen.getByRole('button', { name: 'assistant.selectRegion' }),
+      within(screen.getByTestId('assistant-context')).getByRole('button', {
+        name: 'assistant.selectRegion',
+      }),
     );
     expect(screen.getByText('assistant.selectingRegion')).toBeInTheDocument();
     osd.fire('canvas-press', { x: 10, y: 20 });

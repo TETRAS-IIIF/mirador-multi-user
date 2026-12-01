@@ -12,7 +12,8 @@ import {
   Typography,
 } from '@mui/material';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import AddCommentOutlinedIcon from '@mui/icons-material/AddCommentOutlined';
+import CropFreeIcon from '@mui/icons-material/CropFree';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
 import RateReviewIcon from '@mui/icons-material/RateReview';
@@ -107,6 +108,12 @@ export function AssistantPanel({
     onDecided: updateDraftCount,
   });
 
+  const regionLabel = t(
+    region.regionSelection
+      ? 'assistant.removeRegion'
+      : 'assistant.selectRegion',
+  );
+
   useEffect(() => {
     onStatusChange?.({ draftCount, jobs });
   }, [onStatusChange, draftCount, jobs]);
@@ -197,7 +204,7 @@ export function AssistantPanel({
               disabled={running}
               onClick={chat.newChat}
             >
-              <RestartAltIcon />
+              <AddCommentOutlinedIcon />
             </IconButton>
           </span>
         </Tooltip>
@@ -209,7 +216,30 @@ export function AssistantPanel({
           </IconButton>
         </Tooltip>
       </Stack>
-      {contextText ? <AssistantContextBar text={contextText} /> : <Divider />}
+      {/* What the assistant sees, and asking about a region of it. */}
+      <AssistantContextBar
+        text={contextText ?? ''}
+        action={
+          <Tooltip title={regionLabel}>
+            <span>
+              <IconButton
+                size="small"
+                aria-label={regionLabel}
+                aria-pressed={region.selectingRegion}
+                color={
+                  region.selectingRegion || region.regionSelection
+                    ? 'primary'
+                    : 'default'
+                }
+                disabled={running}
+                onClick={region.toggleRegionSelection}
+              >
+                <CropFreeIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        }
+      />
       <AssistantJobList jobs={jobs} onDismiss={dismissJob} />
       <Box
         ref={messagesRef}
@@ -270,7 +300,6 @@ export function AssistantPanel({
         running={running}
         regionSelection={region.regionSelection}
         selectingRegion={region.selectingRegion}
-        onToggleRegion={region.toggleRegionSelection}
         onClearRegion={region.clearRegion}
         onSubmit={chat.submit}
         onStop={chat.stop}
