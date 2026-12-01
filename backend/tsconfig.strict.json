@@ -21,7 +21,6 @@
     "src/app.controller.spec.ts",
     "src/app.controller.ts",
     "src/app.service.ts",
-    "src/auth/auth.guard.ts",
     "src/auth/utils.ts",
     "src/config/check-env.spec.ts",
     "src/config/check-env.ts",
@@ -40,8 +39,6 @@
     "src/migrations/1795995731474-AnnotationOriginalContent.ts",
     "src/migrations/1795996775853-AnnotationRejection.ts",
     "src/migrations/1796100000000-ImpersonationCascadeOnUserDelete.ts",
-    "src/utils/casl/enum/Action.ts",
-    "src/utils/casl/enum/role.enum.ts",
     "src/utils/checkTypes/isImage.ts",
     "src/utils/constants.ts",
     "src/utils/email/IMailService.ts",
@@ -57,10 +54,6 @@
     "src/utils/error.code.ts",
     "src/utils/hashGenerator.ts",
     "src/utils/metadataSample/dublinCoreSample.ts",
-    "src/utils/policy/interface/policy.interface.ts",
-    "src/utils/policy/policies.guard.ts",
-    "src/utils/policy/policies/delete-resource.policy.ts",
-    "src/utils/policy/policy.factory.ts",
     "test/jest.env.setup.ts"
   ]
 }
