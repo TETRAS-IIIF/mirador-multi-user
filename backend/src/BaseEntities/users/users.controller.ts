@@ -41,10 +41,7 @@ export class UsersController {
       forbidNonWhitelisted: true,
     }),
   )
-  async updateUser(
-    @Body() updateProfileDto: UpdateProfileDto,
-    @Req() request,
-  ) {
+  async updateUser(@Body() updateProfileDto: UpdateProfileDto, @Req() request) {
     const result = await this.usersService.updateProfile(
       request.user.sub,
       updateProfileDto,

@@ -94,6 +94,16 @@ describe('AuthController', () => {
     expect(service.resetPassword).toHaveBeenCalledWith(token, password);
     expect(result).toBeUndefined();
   });
+
+  it('logoutEverywhere() revokes the tokens of req.user.sub', async () => {
+    service.gettingOidcDisconnectUrl.mockResolvedValue({
+      url: 'https://idp/out',
+    });
+    await expect(
+      controller.logoutEverywhere({ user: { sub: 4 } }),
+    ).resolves.toEqual({ url: 'https://idp/out' });
+    expect(tokenVersions.revoke).toHaveBeenCalledWith(4);
+  });
 });
 
 describe('AuthController (OIDC login over HTTP)', () => {
@@ -124,7 +134,13 @@ describe('AuthController (OIDC login over HTTP)', () => {
     };
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: service }],
+      providers: [
+        { provide: AuthService, useValue: service },
+        {
+          provide: TokenVersionService,
+          useValue: { revoke: jest.fn() },
+        },
+      ],
     })
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
@@ -257,15 +273,5 @@ describe('AuthController (OIDC login over HTTP)', () => {
         true,
       );
     });
-  });
-
-  it('logoutEverywhere() revokes the tokens of req.user.sub', async () => {
-    service.gettingOidcDisconnectUrl.mockResolvedValue({
-      url: 'https://idp/out',
-    });
-    await expect(
-      controller.logoutEverywhere({ user: { sub: 4 } }),
-    ).resolves.toEqual({ url: 'https://idp/out' });
-    expect(tokenVersions.revoke).toHaveBeenCalledWith(4);
   });
 });

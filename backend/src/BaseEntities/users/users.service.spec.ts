@@ -106,6 +106,9 @@ describe('UsersService', () => {
       repo.delete.mockResolvedValue({ affected: 1 } as any);
       await service.deleteUser(1);
       expect(tokenVersions.forget).toHaveBeenCalledWith(1);
+    });
+  });
+
   describe('updateProfile', () => {
     const OLD = 'old-password';
     let user: User;
