@@ -254,7 +254,7 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
     await http()
       .post('/auth/reset-password')
       .send({ token: 'not-the-token', password: 'brand-new-password' })
-      .expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
+      .expect(400);
     await http()
       .post('/auth/reset-password')
       .send({ token, password: 'brand-new-password' })
