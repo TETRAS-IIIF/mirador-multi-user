@@ -4,6 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Settings } from '../../features/admin/types/type.ts';
 import { fetchBackendAPIConnected } from '../fetchBackendAPI.ts';
 
+/**
+ * The public settings (login methods, sign-up, upload size, project lock),
+ * readable before login. The admin page reads every setting from
+ * `settings/admin` instead.
+ */
 export const useAdminSettings = () => {
   const { t } = useTranslation();
 

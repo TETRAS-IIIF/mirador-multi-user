@@ -13,6 +13,7 @@ Easy issues are tagged as "Good_first_issue"
 - Follow the existing code style and structure.
 - Write clear, concise, and commented code.
 - Format your code with Prettier or the project formatter.
+- Backend: strict TypeScript is enabled file by file, see [backend/docs/TYPESCRIPT.md](backend/docs/TYPESCRIPT.md).
 
 ### Commit Messages
 
