@@ -50,6 +50,25 @@ describe('splitFilesForUpload', () => {
     ]);
   });
 
+  it('rejects file types the backend refuses (SVG, executables, no extension)', () => {
+    const { accepted, rejected } = splitFilesForUpload(
+      [
+        makeFile('page.HTML', 'text/html'),
+        makeFile('notes.md', ''),
+        makeFile('logo.svg', 'image/svg+xml'),
+        makeFile('run.exe', 'application/octet-stream'),
+        makeFile('README', ''),
+      ],
+      10,
+    );
+    expect(accepted.map((f) => f.name)).toEqual(['page.HTML', 'notes.md']);
+    expect(rejected.map((r) => r.name)).toEqual([
+      'logo.svg',
+      'run.exe',
+      'README',
+    ]);
+  });
+
   it('skips the size check when the limit is unknown', () => {
     const { accepted } = splitFilesForUpload(
       [makeFile('huge.tif', 'image/tiff', 5000)],

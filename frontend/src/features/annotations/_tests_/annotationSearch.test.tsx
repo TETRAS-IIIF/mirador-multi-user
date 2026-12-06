@@ -15,6 +15,7 @@ import {
 } from '../hooks/useAnnotationSearch';
 import { toContent } from '../annotationUtils';
 import { AnnotationOriginCell } from '../components/AnnotationOriginCell';
+import { AnnotationTableRow } from '../components/AnnotationTableRow';
 import { AnnotationsContent } from '../components/AnnotationsContent';
 import { Project } from '../../projects/types/types';
 import { configure as configureTestingLibrary } from '@testing-library/react';
@@ -156,7 +157,7 @@ describe('rows', () => {
         },
       }),
     );
-    const { container, unmount } = renderWithProviders(
+    const { unmount } = renderWithProviders(
       <AnnotationOriginCell anno={draft} />,
     );
     expect(screen.getByTestId('origin-chip').textContent).toBe('Draft');
@@ -176,7 +177,52 @@ describe('rows', () => {
       <AnnotationOriginCell anno={toTableAnnotation(row())} />,
     );
     expect(human.container.querySelector('[data-testid]')).toBeNull();
-    expect(container).toBeTruthy();
+  });
+});
+
+describe('dense rows', () => {
+  it('shows the day only, and keeps long names on one line', async () => {
+    const anno = toTableAnnotation(
+      row({
+        content: {
+          ...row().content,
+          creator: 'a.very.long.creator.name@example.org',
+          creationDate: '29/11/2026 14:03',
+        },
+      }),
+      'A project with a rather long title',
+    );
+    renderWithProviders(
+      <table>
+        <tbody>
+          <AnnotationTableRow
+            anno={anno}
+            id="1"
+            canEdit={false}
+            isSelected={false}
+            searchQuery=""
+            onToggleSelect={() => undefined}
+            onProjectClick={() => undefined}
+            onEdit={() => undefined}
+          />
+        </tbody>
+      </table>,
+    );
+    const date = screen.getByTestId('date-cell');
+    expect(date.textContent).toBe('29/11/2026');
+    fireEvent.mouseOver(date);
+    expect((await screen.findByRole('tooltip')).textContent).toBe(
+      '29/11/2026 14:03',
+    );
+    const creator = screen.getByTestId('creator-cell');
+    expect(creator.className).toContain('MuiTypography-noWrap');
+    expect(creator.textContent).toBe('a.very.long.creator.name@example.org');
+    // The project link keeps the full name as its accessible name.
+    expect(
+      screen.getByRole('button', {
+        name: 'A project with a rather long title',
+      }),
+    ).toBeTruthy();
   });
 });
 
@@ -269,7 +315,9 @@ describe('annotations page', () => {
     );
     await screen.findAllByTestId('origin-chip');
 
-    fireEvent.mouseDown(screen.getByLabelText('Status'));
+    // The full filter panel is folded by default.
+    fireEvent.click(screen.getByTestId('annotation-filters-toggle'));
+    fireEvent.mouseDown(await screen.findByLabelText('Status'));
     const listbox = await screen.findByRole('listbox');
     fireEvent.click(within(listbox).getByText(/Draft/));
 

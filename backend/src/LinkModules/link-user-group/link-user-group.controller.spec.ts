@@ -3,12 +3,23 @@ import { LinkUserGroupController } from './link-user-group.controller';
 import { LinkUserGroupService } from './link-user-group.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ActionType } from '../../enum/actions';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
+import { User_UserGroupRights } from '../../enum/rights';
 import { Language } from '../../utils/email/utils';
+import { SettingsService } from '../../BaseEntities/setting/setting.service';
+import { JwtService } from '@nestjs/jwt';
+import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { NEUTRAL_EMAIL_ANSWER } from '../../auth/dto/email-request.dto';
 
 describe('LinkUserGroupController', () => {
   let controller: LinkUserGroupController;
   let service: jest.Mocked<LinkUserGroupService>;
+  let settings: Record<string, string>;
+  const settingsMock = {
+    get: jest.fn(async (key: string) => settings[key] ?? null),
+    isAdmin: jest.fn(async () => false),
+  };
+  const jwtMock = { verifyAsync: jest.fn() };
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<LinkUserGroupService>> = {
@@ -19,7 +30,9 @@ describe('LinkUserGroupController', () => {
       createUser: jest.fn(),
       createUserGroup: jest.fn(),
       GrantAccessToUserGroup: jest.fn(),
+      getHighestRightForGroup: jest.fn(),
       sendConfirmationLink: jest.fn(),
+      requestConfirmationLink: jest.fn(),
       searchForUserGroup: jest.fn(),
       searchForGroups: jest.fn(),
       findUserPersonalGroup: jest.fn(),
@@ -40,12 +53,20 @@ describe('LinkUserGroupController', () => {
           provide: LinkUserGroupService,
           useValue: serviceMock,
         },
+        { provide: SettingsService, useValue: settingsMock },
+        { provide: JwtService, useValue: jwtMock },
       ],
     })
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: jest.fn(() => true) })
       .compile();
 
+    settings = {
+      [SettingKeys.ALLOW_NEW_USER]: 'true',
+      [SettingKeys.CLASSIC_AUTHENTICATION]: 'true',
+    };
+    settingsMock.isAdmin.mockReset().mockResolvedValue(false);
+    jwtMock.verifyAsync.mockReset();
     controller = module.get<LinkUserGroupController>(LinkUserGroupController);
     service = module.get(
       LinkUserGroupService,
@@ -98,70 +119,186 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(groups);
   });
 
-  it('getAccessToGroup() forwards to service', () => {
-    service.getAccessForUserToGroup.mockReturnValue('access' as any);
+  it('getAccessToGroup() forwards to service for a group member', async () => {
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.READER,
+    } as any);
+    service.getAccessForUserToGroup.mockResolvedValue('access' as any);
 
-    const result = controller.getAccessToGroup(1 as any, 2 as any);
+    const result = await controller.getAccessToGroup(1 as any, 2 as any, {
+      user: { sub: 9 },
+    });
 
+    expect(service.getHighestRightForGroup).toHaveBeenCalledWith(2, 9);
     expect(service.getAccessForUserToGroup).toHaveBeenCalledWith(1, 2);
     expect(result).toBe('access');
   });
 
-  it('createUser() forwards dto to service', async () => {
-    const dto: any = { mail: 'test@test.com' };
-    const created = { id: 1 } as any;
+  it('getAccessToGroup() refuses a caller outside the group', async () => {
+    service.getHighestRightForGroup.mockResolvedValue(undefined);
 
-    service.createUser.mockResolvedValue(created);
-
-    const result = await controller.createUser(dto);
-
-    expect(service.createUser).toHaveBeenCalledWith(dto);
-    expect(result).toBe(created);
+    await expect(
+      controller.getAccessToGroup(1 as any, 2 as any, { user: { sub: 9 } }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.getAccessForUserToGroup).not.toHaveBeenCalled();
   });
 
-  it('createGroup() forwards dto to service', () => {
-    const dto: any = { title: 'grp' };
+  describe('createUser()', () => {
+    const anonymous = { headers: {} } as any;
+    const withToken = { headers: { authorization: 'Bearer tok' } } as any;
+    const body = {
+      mail: 'test@test.com',
+      name: 'test',
+      password: 'password123',
+      preferredLanguage: 'fr',
+    };
+
+    it('passes only mail, name, password and language to the service', async () => {
+      const created = { id: 1 } as any;
+      service.createUser.mockResolvedValue(created);
+
+      const result = await controller.createUser(
+        {
+          ...body,
+          isEmailConfirmed: true,
+          oidcCreation: true,
+          _isAdmin: true,
+          termsValidatedAt: new Date(),
+        } as any,
+        anonymous,
+      );
+
+      expect(service.createUser).toHaveBeenCalledWith({
+        mail: 'test@test.com',
+        name: 'test',
+        password: 'password123',
+        preferredLanguage: Language.FRENCH,
+      });
+      expect(result).toBe(created);
+    });
+
+    it('falls back to English for an unsupported language', async () => {
+      await controller.createUser(
+        { ...body, preferredLanguage: 'de' },
+        anonymous,
+      );
+      expect(service.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({ preferredLanguage: Language.ENGLISH }),
+      );
+    });
+
+    it.each([
+      [SettingKeys.ALLOW_NEW_USER, 'false'],
+      [SettingKeys.CLASSIC_AUTHENTICATION, 'false'],
+      [SettingKeys.ALLOW_NEW_USER, undefined],
+    ])('refuses sign-up when %s is %s', async (key, value) => {
+      settings[key] = value as any;
+      await expect(controller.createUser(body, anonymous)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(service.createUser).not.toHaveBeenCalled();
+    });
+
+    it('lets an admin create a user when sign-up is disabled', async () => {
+      settings[SettingKeys.ALLOW_NEW_USER] = 'false';
+      jwtMock.verifyAsync.mockResolvedValue({ sub: 7, isEmailConfirmed: true });
+      settingsMock.isAdmin.mockResolvedValue(true);
+
+      await controller.createUser(body, withToken);
+
+      expect(settingsMock.isAdmin).toHaveBeenCalledWith(7);
+      expect(service.createUser).toHaveBeenCalled();
+    });
+
+    it('treats a non-admin or invalid token as anonymous', async () => {
+      settings[SettingKeys.ALLOW_NEW_USER] = 'false';
+      jwtMock.verifyAsync.mockResolvedValue({ sub: 8, isEmailConfirmed: true });
+      await expect(controller.createUser(body, withToken)).rejects.toThrow(
+        ForbiddenException,
+      );
+      jwtMock.verifyAsync.mockRejectedValue(new Error('bad token'));
+      await expect(controller.createUser(body, withToken)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(service.createUser).not.toHaveBeenCalled();
+    });
+  });
+
+  it('createGroup() makes the caller the owner, whatever the body says', () => {
+    const dto: any = { id: 55, title: 'grp', ownerId: 2, user: { id: 2 } };
     const created = { id: 1 } as any;
 
     service.createUserGroup.mockReturnValue(created);
 
-    const result = controller.createGroup(dto);
+    const result = controller.createGroup(dto, { user: { sub: 9 } });
 
-    expect(service.createUserGroup).toHaveBeenCalledWith(dto);
+    expect(service.createUserGroup).toHaveBeenCalledWith({
+      title: 'grp',
+      type: undefined,
+      ownerId: 9,
+      user: { id: 9 },
+    });
     expect(result).toBe(created);
   });
 
-  it('grantAccess() calls checkPolicies then GrantAccessToUserGroup', async () => {
+  it('grantAccess() checks the caller right then calls GrantAccessToUserGroup', async () => {
     const dto: any = { user_groupId: 7, userId: 1 };
-    const req: any = {
-      user: { sub: 1 },
-      metadata: { action: ActionType.UPDATE },
-    };
+    const req: any = { user: { sub: 1 } };
     const returned = { id: 1 } as any;
 
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.EDITOR,
+    } as any);
     service.GrantAccessToUserGroup.mockResolvedValue(returned);
 
     const result = await controller.grantAccess(dto, req);
 
-    expect(service.checkPolicies).toHaveBeenCalledWith(
-      ActionType.UPDATE,
-      1,
-      dto.user_groupId,
-      expect.any(Function),
-    );
-    expect(service.GrantAccessToUserGroup).toHaveBeenCalledWith(dto);
+    expect(service.getHighestRightForGroup).toHaveBeenCalledWith(7, 1);
+    expect(service.GrantAccessToUserGroup).toHaveBeenCalledWith({
+      ...dto,
+      rights: User_UserGroupRights.READER,
+    });
     expect(result).toBe(returned);
   });
 
-  it('resendConfirmationLink() forwards email and language', async () => {
-    service.sendConfirmationLink.mockResolvedValue(undefined);
+  it('grantAccess() refuses an editor granting admin', async () => {
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.EDITOR,
+    } as any);
 
-    await controller.resendConfirmationLink('mail@test.com', 'fr');
+    await expect(
+      controller.grantAccess(
+        { user_groupId: 7, userId: 2, rights: User_UserGroupRights.ADMIN },
+        { user: { sub: 1 } },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.GrantAccessToUserGroup).not.toHaveBeenCalled();
+  });
 
-    expect(service.sendConfirmationLink).toHaveBeenCalledWith(
+  it('resendConfirmationLink() forwards email and language and answers neutrally', () => {
+    const result = controller.resendConfirmationLink({
+      email: 'mail@test.com',
+      language: 'fr',
+    });
+
+    expect(service.requestConfirmationLink).toHaveBeenCalledWith(
       'mail@test.com',
       'fr',
     );
+    expect(result).toEqual(NEUTRAL_EMAIL_ANSWER);
+  });
+
+  it('the deprecated GET resendConfirmationLink gives the same answer', () => {
+    const result = controller.resendConfirmationLinkDeprecated(
+      'mail@test.com',
+      'fr',
+    );
+
+    expect(service.requestConfirmationLink).toHaveBeenCalledWith(
+      'mail@test.com',
+      'fr',
+    );
+    expect(result).toEqual(NEUTRAL_EMAIL_ANSWER);
   });
 
   it('lookingForUser() uses service.searchForUserGroup', () => {
@@ -193,12 +330,13 @@ describe('LinkUserGroupController', () => {
     expect(result).toBe(group);
   });
 
-  it('getUserPersonalGroup() returns UnauthorizedException when userId differs', async () => {
+  it('getUserPersonalGroup() throws 403 when userId differs', () => {
     const req: any = { user: { sub: 10 } };
 
-    const result = await controller.getUserPersonalGroup(11 as any, req);
-
-    expect(result).toBeInstanceOf(UnauthorizedException);
+    expect(() => controller.getUserPersonalGroup(11 as any, req)).toThrow(
+      ForbiddenException,
+    );
+    expect(service.findUserPersonalGroup).not.toHaveBeenCalled();
   });
 
   it('changeAccess() calls checkPolicies then ChangeAccessToUserGroup', async () => {
@@ -257,6 +395,13 @@ describe('LinkUserGroupController', () => {
     };
     const returned = { ok: true } as any;
 
+    service.checkPolicies.mockImplementationOnce(
+      async (_action, _userId, _groupId, cb: (link: any) => Promise<any>) =>
+        cb({ rights: User_UserGroupRights.ADMIN }),
+    );
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.EDITOR,
+    } as any);
     service.RemoveAccessToUserGroup.mockResolvedValue(returned);
 
     const result = await controller.removeAccess(7 as any, 2 as any, req);
@@ -269,6 +414,25 @@ describe('LinkUserGroupController', () => {
     );
     expect(service.RemoveAccessToUserGroup).toHaveBeenCalledWith(7, 2);
     expect(result).toBe(returned);
+  });
+
+  it('removeAccess() refuses an editor removing an admin (403)', async () => {
+    const req: any = {
+      user: { sub: 1 },
+      metadata: { action: ActionType.UPDATE },
+    };
+    service.checkPolicies.mockImplementationOnce(
+      async (_action, _userId, _groupId, cb: (link: any) => Promise<any>) =>
+        cb({ rights: User_UserGroupRights.EDITOR }),
+    );
+    service.getHighestRightForGroup.mockResolvedValue({
+      rights: User_UserGroupRights.ADMIN,
+    } as any);
+
+    await expect(
+      controller.removeAccess(7 as any, 2 as any, req),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.RemoveAccessToUserGroup).not.toHaveBeenCalled();
   });
 
   it('remove() calls checkPolicies then removeGroupFromLinkEntity', async () => {
@@ -337,7 +501,7 @@ describe('LinkUserGroupController', () => {
     service.findUserPersonalGroup.mockResolvedValue(personalGroup);
     service.updateUserLanguage.mockResolvedValue(returned);
 
-    const result = await controller.updateUserLanguage(5 as any, req, dto);
+    const result = await controller.updateUserLanguage(1 as any, req, dto);
 
     expect(service.findUserPersonalGroup).toHaveBeenCalledWith(1);
     expect(service.checkPolicies).toHaveBeenCalledWith(
@@ -347,10 +511,23 @@ describe('LinkUserGroupController', () => {
       expect.any(Function),
     );
     expect(service.updateUserLanguage).toHaveBeenCalledWith(
-      5,
+      1,
       dto.preferredLanguage,
     );
     expect(result).toBe(returned);
+  });
+
+  it("updateUserLanguage() refuses to change another user's language", async () => {
+    const req: any = {
+      user: { sub: 1 },
+      metadata: { action: ActionType.UPDATE },
+    };
+    await expect(
+      controller.updateUserLanguage(5 as any, req, {
+        preferredLanguage: Language.FRENCH,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.updateUserLanguage).not.toHaveBeenCalled();
   });
 
   it('leavingGroup() calls RemoveAccessToUserGroup with groupId and user.sub', async () => {

@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   OnModuleInit,
   StreamableFile,
+  HttpException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -20,7 +21,7 @@ import {
 } from './utils.setting';
 import { AuthService } from '../../auth/auth.service';
 import { DatabaseService } from '../database/database.service';
-import { UPLOAD_FOLDER } from '../../utils/constants';
+import { LOGS_FOLDER, UPLOAD_FOLDER } from '../../utils/constants';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'node:path';
@@ -46,6 +47,9 @@ export class SettingsService implements OnModuleInit {
       await this.syncSettingsWithEnv(requiredSettings);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while initializing the settings',
         error,
@@ -109,6 +113,9 @@ export class SettingsService implements OnModuleInit {
       };
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while getting settings}`,
         error,
@@ -148,6 +155,9 @@ export class SettingsService implements OnModuleInit {
       return await this.settingsRepository.save(setting);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while trying to set: ${key}, ${value}`,
         error,
@@ -160,6 +170,9 @@ export class SettingsService implements OnModuleInit {
       await this.settingsRepository.delete({ key });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while deleting settings: ${key}`,
         error,
@@ -173,6 +186,9 @@ export class SettingsService implements OnModuleInit {
       return user._isAdmin;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while checking admin rights of user with id: ${userId}`,
         error,
@@ -188,6 +204,9 @@ export class SettingsService implements OnModuleInit {
       return dbSetting?.value ?? unMutableSettings.get(key) ?? null;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding setting with key: ${key}`,
         error,
@@ -197,7 +216,7 @@ export class SettingsService implements OnModuleInit {
 
   async getLogs() {
     try {
-      const logFilePath = path.join('./', process.env.LOG_FOLDER, 'app.log');
+      const logFilePath = path.join(LOGS_FOLDER, 'app.log');
 
       const fileStream = fs.createReadStream(logFilePath);
       return new StreamableFile(fileStream, {
@@ -206,6 +225,9 @@ export class SettingsService implements OnModuleInit {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while getting app logs`,
         error,

@@ -1,0 +1,23 @@
+# Routes CANTALOUPE_HOST to the Cantaloupe IIIF Image server through Traefik
+# (requires cantaloupe.yml). Set IIIF_IMAGE_SERVER_URL to
+# https://${CANTALOUPE_HOST} so the ids in info.json use the public URL.
+services:
+
+  cantaloupe:
+    networks:
+      - app-network
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.${CANTALOUPE_NAME}.rule=Host(`${CANTALOUPE_HOST}`)"
+      - "traefik.http.routers.${CANTALOUPE_NAME}.tls.certresolver=myresolver"
+      - "traefik.http.routers.${CANTALOUPE_NAME}.entrypoints=web,websecure"
+      - "traefik.http.services.${CANTALOUPE_NAME}.loadbalancer.server.port=8182"
+      # Same headers middleware as Caddy, which serves the same files.
+      - "traefik.http.routers.${CANTALOUPE_NAME}.middlewares=hardening-${CANTALOUPE_NAME}@docker"
+      - "traefik.http.middlewares.hardening-${CANTALOUPE_NAME}.headers.customResponseHeaders.X-Frame-Options="
+
+networks:
+  traefik:
+    external: true

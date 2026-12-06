@@ -3,6 +3,8 @@ name: Frontend Vitest
 permissions:
   contents: read
 
+# Pull requests run this only when the frontend can be affected; pushes to
+# main and prod always run it.
 on:
   push:
     branches:
@@ -12,9 +14,20 @@ on:
     branches:
       - main
       - prod
+    paths:
+      - 'frontend/**'
+      - '.nvmrc'
+      - '.github/workflows/frontend_integration.yml'
 
+# A new push to a pull request cancels its previous run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Lint, tests and build run as parallel jobs; the tests are split in two
+# shards (coverage is printed per shard).
 jobs:
-  frontend-tests:
+  lint:
     runs-on: ubuntu-latest
 
     defaults:
@@ -30,8 +43,7 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
-          cache-dependency-path: |
-            frontend/package-lock.json
+          cache-dependency-path: 'frontend/package-lock.json'
 
       - name: Install dependencies
         run: npm ci
@@ -39,5 +51,55 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Run Vitest in CI mode
-        run: npm run test:ci
+  frontend-tests:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Use Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest in CI mode (shard ${{ matrix.shard }}/2)
+        run: npm run test:ci -- --shard=${{ matrix.shard }}/2
+
+  build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Use Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build

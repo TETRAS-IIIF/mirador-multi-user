@@ -6,7 +6,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from './BaseEntities/users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { ProjectModule } from './BaseEntities/project/project.module';
-import { CaslModule } from './utils/casl/casl.module';
 import { MediaModule } from './BaseEntities/media/media.module';
 import { UserGroupModule } from './BaseEntities/user-group/user-group.module';
 import { LinkGroupProjectModule } from './LinkModules/link-group-project/link-group-project.module';
@@ -32,6 +31,9 @@ import { DatabaseModule } from './BaseEntities/database/database.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { throttlerOptions } from './config/throttle';
+import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
+import { TokenVersionModule } from './token-version/token-version.module';
+import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 
 @Module({
   imports: [
@@ -51,7 +53,6 @@ import { throttlerOptions } from './config/throttle';
     UsersModule,
     AuthModule,
     ProjectModule,
-    CaslModule,
     MediaModule,
     UserGroupModule,
     LinkGroupProjectModule,
@@ -71,6 +72,9 @@ import { throttlerOptions } from './config/throttle';
     SnapshotModule,
     SettingsModule,
     DatabaseModule,
+    SubscriptionCheckModule,
+    TokenVersionModule,
+    IiifImageAuthModule,
   ],
   controllers: [AppController],
   providers: [

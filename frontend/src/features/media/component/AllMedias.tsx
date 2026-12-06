@@ -43,7 +43,6 @@ import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeMediaFromList } from '../api/removeManifestFromList.ts';
 import { MediaFooter } from '../../../../customAssets/MediaFooter.tsx';
-import { caddyUrl } from '../../../utils/utils.ts';
 import {
   TITLE,
   UPDATED_AT,
@@ -62,6 +61,7 @@ import { reuploadMedia } from '../api/reuploadMedia.ts';
 import { updateMedia } from '../api/updateMedia.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { MediaDropZone } from './MediaDropZone.tsx';
+import { mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
 
 interface IAllMediasProps {
   user: User;
@@ -299,10 +299,9 @@ export const AllMedias = ({
     file: File,
     itemId: number,
     itemName: string,
-    hash: string,
   ) => {
     try {
-      const result = await reuploadMedia(file, itemId, itemName, hash);
+      const result = await reuploadMedia(file, itemId, itemName);
 
       if (!result.ok) {
         toast.error(t('unmatchingExtensionError'));
@@ -338,7 +337,7 @@ export const AllMedias = ({
   return (
     <Box sx={{ padding: 2 }}>
       <MediaDropZone onFilesDropped={uploadFiles}>
-      <Grid container sx={{ flexDirection: 'column' }} spacing={1}>
+      <Grid container wrap="nowrap" sx={{ flexDirection: 'column' }} spacing={1}>
         <Grid
           container
           sx={{
@@ -416,9 +415,15 @@ export const AllMedias = ({
         <Grid
           container
           spacing={1}
+          wrap="nowrap"
           sx={{ flexDirection: 'column', marginBottom: '70px' }}
         >
-          <Grid container spacing={1} sx={{ flexDirection: 'column' }}>
+          <Grid
+            container
+            spacing={1}
+            wrap="nowrap"
+            sx={{ flexDirection: 'column' }}
+          >
             {medias.length > 0 &&
               (currentPageData.length > 0 ? (
                 currentPageData.map((media: Media) => (
@@ -429,7 +434,7 @@ export const AllMedias = ({
                         thumbnailUrl: media.thumbnailUrl
                           ? media.thumbnailUrl
                           : media.hash && media.mediaTypes === MEDIA_TYPES.IMAGE
-                            ? `${caddyUrl}/${media.hash}/thumbnail.webp`
+                            ? mediaThumbnailUrl(media)
                             : undefined,
                       }}
                       thumbnailRefreshKey={thumbRefreshKey}
@@ -443,7 +448,6 @@ export const AllMedias = ({
                       HandleCopyToClipBoard={HandleCopyToClipBoard}
                       handleReplaceItem={handleReplaceItem}
                       HandleUpdateMedia={HandleUpdateMedia}
-                      caddyUrl={caddyUrl}
                       handleChangeRights={handleChangeRights}
                       handleLookingForUserGroups={handleLookingForUserGroups}
                       handleRemoveAccessToMedia={handleRemoveAccessToMedia}
@@ -482,7 +486,7 @@ export const AllMedias = ({
         <Grid
           sx={{ position: 'fixed', right: '10px', bottom: '3px', zIndex: 999 }}
         >
-          <SpeedDialTooltipOpen actions={actions} />
+          <SpeedDialTooltipOpen actions={actions} assistantControl="media-add" />
         </Grid>
       </Grid>
       </MediaDropZone>

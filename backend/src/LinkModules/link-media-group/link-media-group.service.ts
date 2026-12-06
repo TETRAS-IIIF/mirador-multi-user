@@ -16,9 +16,12 @@ import { UserGroupService } from '../../BaseEntities/user-group/user-group.servi
 import { MediaService } from '../../BaseEntities/media/media.service';
 import { ITEM_RIGHTS_PRIORITY, MediaGroupRights } from '../../enum/rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { CreateMediaDto } from '../../BaseEntities/media/dto/create-media.dto';
 import { AddMediaToGroupDto } from './dto/addMediaToGroupDto';
-import { join } from 'path';
 import * as fs from 'fs';
 import { ActionType } from '../../enum/actions';
 import { mediaOrigin } from '../../enum/origins';
@@ -26,6 +29,8 @@ import { LinkUserGroupService } from '../link-user-group/link-user-group.service
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { Media } from '../../BaseEntities/media/entities/media.entity';
+import { THUMBNAIL_FILE_NAME } from '../../utils/upload-urls';
+import { inUploadFolder } from '../../utils/upload-folder';
 
 @Injectable()
 export class LinkMediaGroupService {
@@ -49,6 +54,9 @@ export class LinkMediaGroupService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the linkMediaGroup',
         error,
@@ -72,6 +80,9 @@ export class LinkMediaGroupService {
       return toReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the media',
         error,
@@ -83,15 +94,16 @@ export class LinkMediaGroupService {
     const { mediasId, userGroupId } = dto;
     try {
       const mediasForGroup = [];
+      const group = await this.groupService.findUserGroupById(userGroupId);
+      if (!group) {
+        throw new NotFoundException(`Group with id ${userGroupId} not found`);
+      }
       for (const mediaId of mediasId) {
         const media = await this.mediaService.findOne(mediaId);
         if (!media) {
-          throw new InternalServerErrorException(
-            `Project with id ${mediaId} not found`,
-          );
+          throw new NotFoundException(`Media with id ${mediaId} not found`);
         }
 
-        const group = await this.groupService.findUserGroupById(userGroupId);
         await this.create({
           rights: dto.rights ? dto.rights : MediaGroupRights.READER,
           user_group: group,
@@ -103,6 +115,9 @@ export class LinkMediaGroupService {
       return mediasForGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while adding media to Group',
         error,
@@ -116,6 +131,9 @@ export class LinkMediaGroupService {
       return media.find((linkMediaGroup) => linkMediaGroup.media.id == mediaId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting media rights for user',
         error,
@@ -129,6 +147,9 @@ export class LinkMediaGroupService {
       return toReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while getting all group for media : ${mediaId}`,
         error,
@@ -173,6 +194,9 @@ export class LinkMediaGroupService {
       return Array.from(mediasMap.values());
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while getting all medias for user',
         error,
@@ -187,9 +211,8 @@ export class LinkMediaGroupService {
         throw new HttpException('Media not found', HttpStatus.NOT_FOUND);
       }
 
-      const uploadRoot = join(__dirname, '..', '..', '..', '..', 'upload');
       const byHash = (hash: string, ...rest: string[]) =>
-        join(uploadRoot, hash, ...rest);
+        inUploadFolder(hash, ...rest);
       const safeUnlink = (p: string) => fs.existsSync(p) && fs.unlinkSync(p);
       const removeDirIfEmpty = (dir: string) => {
         if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0)
@@ -197,7 +220,7 @@ export class LinkMediaGroupService {
       };
 
       const removeThumbnailAndMaybeDir = (hash: string) => {
-        const thumb = byHash(hash, 'thumbnail.webp');
+        const thumb = byHash(hash, THUMBNAIL_FILE_NAME);
         safeUnlink(thumb);
         removeDirIfEmpty(byHash(hash));
       };
@@ -205,7 +228,7 @@ export class LinkMediaGroupService {
       if (mediaToRemove.origin === mediaOrigin.UPLOAD) {
         const { hash, path } = mediaToRemove;
         const filePath = byHash(hash, path);
-        const thumbPath = byHash(hash, 'thumbnail.webp');
+        const thumbPath = byHash(hash, THUMBNAIL_FILE_NAME);
 
         safeUnlink(filePath);
         safeUnlink(thumbPath);
@@ -266,6 +289,9 @@ export class LinkMediaGroupService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing link between media and group : ${error.message}`,
       );
@@ -283,6 +309,9 @@ export class LinkMediaGroupService {
       }));
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding all Project for this Group id : ${id}`,
         error,
@@ -299,6 +328,9 @@ export class LinkMediaGroupService {
       return request.map((linkGroup: LinkMediaGroup) => linkGroup);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding all Group for this media id : ${mediaId}`,
         error,
@@ -313,6 +345,9 @@ export class LinkMediaGroupService {
         relations: ['media'],
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred whild finding all MediaGroup for this userGroup : ${userGroupId}`,
         error,
@@ -331,14 +366,6 @@ export class LinkMediaGroupService {
         requestUserId,
         mediaId,
       );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightOnMedia.rights] <
-        ITEM_RIGHTS_PRIORITY[rightsToAssign]
-      ) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
-      }
       const linkMediaGroupToUpdate =
         await this.linkMediaGroupRepository.findOne({
           where: {
@@ -349,16 +376,22 @@ export class LinkMediaGroupService {
       if (!linkMediaGroupToUpdate) {
         throw new NotFoundException('no matching LinkMediaGroup found');
       }
+      assertCanChangeLink(
+        userRightOnMedia?.rights,
+        linkMediaGroupToUpdate.rights,
+        rightsToAssign,
+      );
 
       linkMediaGroupToUpdate.rights = rightsToAssign;
 
       return await this.linkMediaGroupRepository.save(linkMediaGroupToUpdate);
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      if (error instanceof HttpException) {
+        throw error;
       }
       throw new InternalServerErrorException(
         'An error occurred while updating the linkMediaGroup',
@@ -377,6 +410,9 @@ export class LinkMediaGroupService {
       return done;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while removing the linkMediaGroup',
         error,
@@ -419,6 +455,31 @@ export class LinkMediaGroupService {
       const currentRight = ITEM_RIGHTS_PRIORITY[current.rights] || 0;
       return currentRight > prevRight ? current : prev;
     }, linkEntities[0]);
+  }
+
+  /**
+   * Removes the access of a group to a media on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the media gives a 404.
+   */
+  async removeAccessAs(mediaId: number, groupId: number, userId: number) {
+    const id = Number(mediaId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForMedia(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkMediaGroupRepository.findOne({
+      where: { media: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to media ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeMediaGroupRelation(id, groupId);
   }
 
   async checkPolicies(
@@ -465,9 +526,15 @@ export class LinkMediaGroupService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -479,6 +546,9 @@ export class LinkMediaGroupService {
       return await this.removeAccessToMedia(mediaId, personalGroup.id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }

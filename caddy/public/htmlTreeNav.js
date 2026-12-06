@@ -214,6 +214,33 @@
 
     panel.appendChild(treeContainer);
 
+    /**
+     * Copy text to the clipboard. The file is served in a CSP sandbox
+     * (opaque origin), where the async Clipboard API can be refused: fall
+     * back to a hidden textarea and execCommand("copy").
+     * @param {string} text
+     */
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (e) {
+        // fall through to the legacy method
+      }
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        area.remove();
+      }
+    }
+
     function makeCopyBtn(id) {
       const btn = document.createElement("button");
       const img = document.createElement("img");
@@ -238,7 +265,7 @@
         const url = new URL(window.location);
         url.searchParams.set("mode", "full");
         url.searchParams.set("id", id);
-        await navigator.clipboard?.writeText(url.toString());
+        await copyText(url.toString());
         status.textContent = "Copied!";
         setTimeout(() => (status.textContent = ""), 1500);
         window.parent.postMessage("close-annotation-popover", "*");

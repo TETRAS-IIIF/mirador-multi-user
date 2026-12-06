@@ -1,16 +1,18 @@
-import { Grid, IconButton, styled, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, styled, Tooltip, Typography } from '@mui/material';
 import {
   ChangeEvent,
   ReactNode,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import { User } from '../../auth/types/types.ts';
 import { Manifest, ManifestCanvases } from '../types/types.ts';
 import { uploadManifest } from '../api/uploadManifest.ts';
+import { registerManifestCreation } from '../../library/libraryBridge.ts';
 import MMUCard from '../../../components/elements/MMUCard.tsx';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
 import { ModalButton } from '../../../components/elements/ModalButton.tsx';
@@ -19,7 +21,6 @@ import toast from 'react-hot-toast';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
 import { ManifestCreationForm } from './ManifestCreationForm.tsx';
-import { Media } from '../../media/types/types.ts';
 import SpeedDialTooltipOpen from '../../../components/elements/SpeedDial.tsx';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import AddLinkIcon from '@mui/icons-material/AddLink';
@@ -36,7 +37,7 @@ import { ListItem } from '../../../components/types.ts';
 import { updateAccessToManifest } from '../api/updateAccessToManifest.ts';
 import { useTranslation } from 'react-i18next';
 import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
-import { IIIFResource, ManifestResource } from 'manifesto.js';
+import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -47,7 +48,6 @@ import {
   useCurrentPageData,
 } from '../../../utils/customHooks/filterHook.ts';
 import { removeManifestToGroup } from '../api/removeManifestToGroup.ts';
-import { SidePanel } from '../../../components/elements/SidePanel/SidePanel.tsx';
 import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
 import {
   getSettingValue,
@@ -63,7 +63,12 @@ import {
 } from '../../../utils/mmu_types.ts';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { isAssistantEnabled } from '../../assistant/api.ts';
-import { ManifestAssistantPanel } from '../../assistant/components/ManifestAssistantPanel.tsx';
+import {
+  openAssistantDock,
+  getManifestForm,
+  registerManifestPage,
+  setManifestForm,
+} from '../../assistant/manifestFormBridge.ts';
 import {
   type CreationProposal,
   type EditSuggestions,
@@ -72,6 +77,7 @@ import {
   toCreationProposal,
   toEditSuggestions,
 } from '../../assistant/manifestProposal.ts';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -86,23 +92,15 @@ const VisuallyHiddenInput = styled('input')({
 });
 
 interface IAllManifests {
-  userPersonalGroup: UserGroup;
   user: User;
   fetchManifestForUser: () => void;
   manifests: Manifest[];
-  medias: Media[];
-  fetchMediaForUser: () => void;
 }
-
-const caddyUrl = import.meta.env.VITE_CADDY_URL;
 
 export const AllManifests = ({
   manifests,
   fetchManifestForUser,
-  userPersonalGroup,
   user,
-  medias,
-  fetchMediaForUser,
 }: IAllManifests) => {
   const [createManifestIsOpen, setCreateManifestIsOpen] = useState(false);
   const [openModalManifestId, setOpenModalManifestId] = useState<number | null>(
@@ -122,14 +120,11 @@ export const AllManifests = ({
     Number(getSettingValue(SettingKeys.MAX_UPLOAD_SIZE, settings)),
   );
 
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const assistantEnabled = isAssistantEnabled();
-  // Assistant next to the creation form, and what it proposed.
-  const [creationAssistantOpen, setCreationAssistantOpen] = useState(false);
+  // What the assistant proposed for the creation form (it works in the dock).
   const [creationProposal, setCreationProposal] = useState<CreationProposal>();
-  const [handedOverProposal, setHandedOverProposal] =
-    useState<ManifestDiff | null>(null);
-  // Assistant in the edit modal of one manifest, and its suggestions.
+  // Assistant working on the edit modal of one manifest, and its suggestions.
   const [assistantEditId, setAssistantEditId] = useState<number | null>(null);
   const [editSuggestions, setEditSuggestions] = useState<EditSuggestions>();
   // Bumped when the assistant saved the manifest being edited: the edit
@@ -141,6 +136,15 @@ export const AllManifests = ({
       setEditSuggestions(undefined);
       setEditFormVersion((version) => version + 1);
     }
+  };
+  // Latest version, for the callbacks given to the dock.
+  const handleAssistantSavedRef = useRef(handleAssistantSaved);
+  handleAssistantSavedRef.current = handleAssistantSaved;
+  const onAssistantSaved = (mmuManifestId: number) =>
+    handleAssistantSavedRef.current(mmuManifestId);
+  /** The dock stops working on a form that closed. */
+  const closeAssistantForm = (page: 'manifest-create' | 'manifest-edit') => {
+    if (getManifestForm()?.page === page) setManifestForm(null);
   };
 
   const itemsPerPage = 10;
@@ -191,28 +195,65 @@ export const AllManifests = ({
 
   const HandleCreateManifestIsOpen = () => {
     setCreateManifestIsOpen(!createManifestIsOpen);
-    setCreationAssistantOpen(false);
+    closeAssistantForm('manifest-create');
   };
 
-  const openCreationWithAssistant = () => {
+  /** The creation form, with the assistant (in the dock) working on it. */
+  const openCreationWithAssistant = (proposal?: ManifestDiff) => {
     setCreateManifestIsOpen(true);
-    setCreationAssistantOpen(true);
+    if (proposal) setCreationProposal(toCreationProposal(proposal));
+    setManifestForm({
+      page: 'manifest-create',
+      onProposal: (diff) => setCreationProposal(toCreationProposal(diff)),
+      onSaved: onAssistantSaved,
+      initialProposal: proposal ?? null,
+    });
+    openAssistantDock();
   };
 
-  const openEditWithAssistant = (manifestId: number) => {
+  /**
+   * The assistant, docked on every page, works on the edit modal that is
+   * open: no separate "Edit with the assistant" button.
+   */
+  const attachEditForm = (manifestId: number) => {
     setAssistantEditId(manifestId);
     setEditSuggestions(undefined);
-    setOpenModalManifestId(manifestId);
+    setManifestForm({
+      page: 'manifest-edit',
+      mmuManifestId: manifestId,
+      title: manifests.find((m) => m.id === manifestId)?.title,
+      onProposal: (diff) => setEditSuggestions(toEditSuggestions(diff)),
+      onSaved: onAssistantSaved,
+    });
   };
+
+  // The Library's "Create a manifest" opens the creation form here.
+  useEffect(
+    () => registerManifestCreation(() => setCreateManifestIsOpen(true)),
+    [],
+  );
+
+  // The dock's "Review and create" opens the creation form here.
+  const openCreationRef = useRef(openCreationWithAssistant);
+  openCreationRef.current = openCreationWithAssistant;
+  useEffect(() => {
+    if (!assistantEnabled) return;
+    const unregister = registerManifestPage({
+      openCreation: (diff) => openCreationRef.current(diff),
+    });
+    return () => {
+      unregister();
+      // Leaving the page: no form left for the dock.
+      setManifestForm(null);
+    };
+  }, [assistantEnabled]);
 
   // A proposal handed over by a project's assistant ("Review and create").
   useEffect(() => {
     if (!assistantEnabled) return;
     const diff = takeManifestProposal();
     if (!diff) return;
-    setHandedOverProposal(diff);
-    setCreationProposal(toCreationProposal(diff));
-    openCreationWithAssistant();
+    openCreationWithAssistant(diff);
     // Once, when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only
   }, []);
@@ -222,8 +263,19 @@ export const AllManifests = ({
     if (assistantEditId !== null && openModalManifestId !== assistantEditId) {
       setAssistantEditId(null);
       setEditSuggestions(undefined);
+      closeAssistantForm('manifest-edit');
     }
   }, [openModalManifestId, assistantEditId]);
+
+  // An edit modal that opens gets the assistant (after the effect above
+  // cleared the previous one).
+  useEffect(() => {
+    if (!assistantEnabled || openModalManifestId === null) return;
+    if (openModalManifestId !== assistantEditId) {
+      attachEditForm(openModalManifestId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when another modal opens; attachEditForm only sets state
+  }, [openModalManifestId, assistantEnabled]);
 
   const actions = [
     {
@@ -248,7 +300,7 @@ export const AllManifests = ({
           {
             icon: (<AutoAwesomeIcon />) as ReactNode,
             name: t('assistant.createWithAssistant'),
-            onClick: openCreationWithAssistant,
+            onClick: () => openCreationWithAssistant(),
           },
         ]
       : []),
@@ -273,24 +325,18 @@ export const AllManifests = ({
         }
 
         const manifest = await response.json();
-        if (!manifest?.['@context'] || !manifest?.['@id']) {
+        // IIIF Presentation 2 or 3.
+        if (!isIiifManifest(manifest)) {
           throw new Error('Invalid IIIF manifest structure');
         }
-        const resource = new ManifestResource(manifest, {
-          defaultLabel: 'mmu-default-label',
-          locale: 'mmu-default-label',
-          resource: manifest as unknown as IIIFResource,
-          pessimisticAccessControl: false,
-        });
-
-        const manifestLabel = resource.getLabel()[0]._value as string;
+        const label = manifestLabel(manifest);
 
         await mutateAsync({
           url: path,
           rights: ITEM_RIGHTS.ADMIN,
           idCreator: user.id,
           path,
-          title: manifestLabel ? manifestLabel : 'new manifest',
+          title: label ?? 'new manifest',
         });
 
         toast.success(t('manifestCreated'));
@@ -323,9 +369,8 @@ export const AllManifests = ({
       });
       fetchManifestForUser();
       setCreateManifestIsOpen(false);
-      setCreationAssistantOpen(false);
       setCreationProposal(undefined);
-      setHandedOverProposal(null);
+      closeAssistantForm('manifest-create');
     } catch (error) {
       toast.error('Error processing media: ' + error);
     }
@@ -450,18 +495,11 @@ export const AllManifests = ({
 
   return (
     <>
-      <SidePanel
-        medias={medias}
-        manifests={manifests}
-        userPersonalGroup={userPersonalGroup}
-        user={user}
-        fetchMediaForUser={fetchMediaForUser}
-        fetchManifestForUser={fetchManifestForUser}
-        display={!!openModalManifestId}
-      >
+      <Box sx={{ flexGrow: 1, padding: 2 }}>
         <Grid
           container
           spacing={1}
+          wrap="nowrap"
           sx={{ flexDirection: 'column', paddingTop: 0 }}
         >
           <Grid
@@ -521,7 +559,10 @@ export const AllManifests = ({
                     zIndex: 999,
                   }}
                 >
-                  <SpeedDialTooltipOpen actions={actions} />
+                  <SpeedDialTooltipOpen
+                    actions={actions}
+                    assistantControl="manifest-add"
+                  />
                 </Grid>
               )}
               <Grid>
@@ -546,6 +587,7 @@ export const AllManifests = ({
               <Grid
                 container
                 spacing={1}
+                wrap="nowrap"
                 sx={{ flexDirection: 'column', marginBottom: '70px' }}
               >
                 {currentPageData.map((manifest: Manifest) => (
@@ -567,7 +609,7 @@ export const AllManifests = ({
                                 manifest.hash
                                   ? () =>
                                       HandleCopyToClipBoard(
-                                        `${caddyUrl}/${manifest.hash}/${manifest.path}`,
+                                        hostedFileUrl(manifest),
                                       )
                                   : () => HandleCopyToClipBoard(manifest.path)
                               }
@@ -575,18 +617,6 @@ export const AllManifests = ({
                               icon={<ContentCopyIcon />}
                             />
                           </Grid>
-                          {assistantEnabled && (
-                            <Grid>
-                              <ModalButton
-                                tooltipButton={t('assistant.editWithAssistant')}
-                                onClickFunction={() =>
-                                  openEditWithAssistant(manifest.id)
-                                }
-                                disabled={false}
-                                icon={<AutoAwesomeIcon />}
-                              />
-                            </Grid>
-                          )}
                           <Grid>
                             <ModalButton
                               tooltipButton={t('OpenInMirador')}
@@ -618,24 +648,7 @@ export const AllManifests = ({
                         />
                       }
                       HandleOpenModal={() => HandleOpenModal(manifest.id)}
-                      assistantPanel={
-                        assistantEditId === manifest.id ? (
-                          <ManifestAssistantPanel
-                            page="manifest-edit"
-                            mmuManifestId={manifest.id}
-                            language={i18n.language}
-                            layout="fill"
-                            onProposal={(diff) =>
-                              setEditSuggestions(toEditSuggestions(diff))
-                            }
-                            onClose={() => {
-                              setAssistantEditId(null);
-                              setEditSuggestions(undefined);
-                            }}
-                            onSaved={handleAssistantSaved}
-                          />
-                        ) : undefined
-                      }
+                      besideAssistant={assistantEditId === manifest.id}
                       editFormKey={
                         assistantEditId === manifest.id
                           ? editFormVersion
@@ -665,7 +678,7 @@ export const AllManifests = ({
                       metadata={manifest.metadata}
                       openModal={openModalManifestId === manifest.id}
                       rights={manifest.rights!}
-                      searchBarLabel={t('searchLabel')}
+                      searchBarLabel={t('searchUsersOrGroups')}
                       searchModalEditItem={handleLookingForUserGroups}
                       setItemList={setGroupList}
                       setItemToAdd={setUserToAdd}
@@ -692,15 +705,7 @@ export const AllManifests = ({
                 width: '100%',
               }}
             >
-              <SidePanel
-                medias={medias}
-                manifests={manifests}
-                userPersonalGroup={userPersonalGroup}
-                user={user}
-                fetchMediaForUser={fetchMediaForUser}
-                fetchManifestForUser={fetchManifestForUser}
-                display={true}
-              >
+              <Box sx={{ flexGrow: 1, padding: 2 }}>
                 <Grid container wrap="nowrap" spacing={2}>
                   <Grid size="grow" sx={{ minWidth: 0 }}>
                     <ManifestCreationForm
@@ -709,20 +714,8 @@ export const AllManifests = ({
                       proposal={creationProposal}
                     />
                   </Grid>
-                  {assistantEnabled && creationAssistantOpen && (
-                    <ManifestAssistantPanel
-                      page="manifest-create"
-                      language={i18n.language}
-                      initialProposal={handedOverProposal}
-                      onProposal={(diff) =>
-                        setCreationProposal(toCreationProposal(diff))
-                      }
-                      onClose={() => setCreationAssistantOpen(false)}
-                      onSaved={handleAssistantSaved}
-                    />
-                  )}
                 </Grid>
-              </SidePanel>
+              </Box>
             </Grid>
           )}
           <Grid>
@@ -743,7 +736,7 @@ export const AllManifests = ({
             />
           )}
         </Grid>
-      </SidePanel>
+      </Box>
     </>
   );
 };

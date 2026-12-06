@@ -12,6 +12,13 @@ import { promises as fsp } from 'fs';
 import { resolve, sep } from 'path';
 import { UPLOAD_FOLDER } from '../constants';
 import {
+  fileServerBaseUrl,
+  imageServiceId,
+  internalFileUrl,
+  uploadedFileUrl,
+} from '../upload-urls';
+import { imageFileSize, imageTypeFromName, validSize } from '../uploaded-image';
+import {
   computeCanvasSize,
   fetchYouTubeMeta,
   getPeerTubeVideoDetails,
@@ -21,8 +28,12 @@ import {
   isVideo,
   isYouTubeVideo,
   getYouTubeVideoID,
+  MediaFetchOptions,
 } from './utils';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
+import { generateRandomFolderName } from '../hashGenerator';
+
+/** Host of the internal file server (Caddy) on the compose network. */
+const INTERNAL_FILE_SERVER_HOST = 'caddy';
 import { serializeToValidUrl } from '../serializeToValideUrl';
 
 /** One media of a canvas, as sent by the creation form. */
@@ -123,38 +134,22 @@ export function buildCanvas(
 export function mmuFilePath(value: string): string | null {
   const local = value.match(/^https?:\/\/localhost:\d+\/(.*)$/);
   if (local) return local[1];
-  const caddyUrl = (process.env.CADDY_URL ?? '').replace(/\/+$/, '');
-  if (caddyUrl && value.startsWith(`${caddyUrl}/`)) {
-    return value.slice(caddyUrl.length + 1);
+  const baseUrl = fileServerBaseUrl();
+  if (baseUrl && value.startsWith(`${baseUrl}/`)) {
+    return value.slice(baseUrl.length + 1);
   }
   return null;
 }
 
-/** Image MIME type from a file name (the browser does not send one). */
-function imageTypeFromName(value: string) {
-  const extension = value.split(/[?#]/)[0].split('.').pop()?.toLowerCase();
-  const types: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    tif: 'image/tiff',
-    tiff: 'image/tiff',
-    avif: 'image/avif',
-  };
-  return types[extension ?? ''] ?? 'image/jpeg';
-}
-
-const MAX_SIDE = 100_000;
-const validSize = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= MAX_SIDE;
-
 /**
- * Reads a file of MMU's file server from the upload folder it serves
- * (shared volume), never over the network. Refuses paths leaving it.
+ * Location of a file of MMU's file server in the upload folder it serves
+ * (shared volume): decoded path relative to the folder, and absolute path.
+ * Refuses paths leaving the folder.
  */
-async function readUploadedFile(filePath: string): Promise<Buffer> {
+function uploadedFileLocation(filePath: string): {
+  relative: string;
+  absolute: string;
+} {
   let relative: string;
   try {
     relative = decodeURIComponent(filePath.split(/[?#]/)[0]);
@@ -162,11 +157,59 @@ async function readUploadedFile(filePath: string): Promise<Buffer> {
     throw new BadRequestException('Invalid media path.');
   }
   const root = resolve(UPLOAD_FOLDER);
-  const target = resolve(root, relative);
-  if (!target.startsWith(root + sep)) {
+  const absolute = resolve(root, relative);
+  if (!absolute.startsWith(root + sep)) {
     throw new BadRequestException('Invalid media path.');
   }
-  return fsp.readFile(target);
+  return { relative, absolute };
+}
+
+/**
+ * Reads a file of MMU's file server from the upload folder, never over the
+ * network.
+ */
+async function readUploadedFile(filePath: string): Promise<Buffer> {
+  return fsp.readFile(uploadedFileLocation(filePath).absolute);
+}
+
+/** Id of the IIIF image service of a file of MMU's file server, or null. */
+function uploadedImageServiceId(filePath: string): string | null {
+  let relative: string;
+  try {
+    ({ relative } = uploadedFileLocation(filePath));
+  } catch {
+    return null;
+  }
+  const parts = relative.split('/');
+  if (parts.length !== 2) return null;
+  return imageServiceId(parts[0], parts[1]);
+}
+
+/** IIIF Image API 3 service of a painting body or thumbnail. */
+const imageService = (id: string) => [
+  { id, type: 'ImageService3', profile: 'level2' },
+];
+
+/**
+ * Image service of an uploaded image, with the size the image server
+ * reports, or null when the image has none (no image server, format it
+ * cannot read, unreadable file). The size is read from the file, as the
+ * service's `info.json` gives it: EXIF orientation applied.
+ */
+async function uploadedImageService(
+  filePath: string,
+): Promise<{ serviceId: string; width: number; height: number } | null> {
+  const serviceId = uploadedImageServiceId(filePath);
+  if (!serviceId) return null;
+  try {
+    const { absolute } = uploadedFileLocation(filePath);
+    const size = await imageFileSize(absolute);
+    return size ? { serviceId, ...size } : null;
+  } catch (error) {
+    // Constant format string: the path comes from the request.
+    console.error('Image service skipped for %s: %s', filePath, error.message);
+    return null;
+  }
 }
 
 /**
@@ -178,7 +221,7 @@ async function imageSize(
   media: CreationMedia,
   filePath: string | null,
 ): Promise<{ width: number; height: number; contentType: string }> {
-  const fromName = imageTypeFromName(media.value);
+  const fromName = imageTypeFromName(media.value) ?? 'image/jpeg';
   if (validSize(media.width) && validSize(media.height)) {
     return { width: media.width, height: media.height, contentType: fromName };
   }
@@ -196,9 +239,12 @@ async function imageSize(
 /** Finds the type and size of a media from its URL. */
 async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
   const filePath = mmuFilePath(media.value);
-  // Type checks of MMU's own files go to the internal file server.
-  const url = filePath === null ? media.value : `http://caddy/${filePath}`;
-  if (await isVideo(url)) {
+  // Type checks of MMU's own files go to the internal file server, a
+  // constant host on the private network: only it skips the address check.
+  const url = filePath === null ? media.value : internalFileUrl(filePath);
+  const fetchOptions: MediaFetchOptions =
+    filePath === null ? {} : { trustedHost: INTERNAL_FILE_SERVER_HOST };
+  if (await isVideo(url, fetchOptions)) {
     const { width, height } = media;
     const duration = Math.round(media.duration);
     const mediaFormat = media.value.split('.').pop();
@@ -242,7 +288,7 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
       },
     };
   }
-  if (await isPeerTubeVideo(url)) {
+  if (await isPeerTubeVideo(url, fetchOptions)) {
     const videoId = getPeerTubeVideoID(url);
     if (!videoId) {
       throw new BadRequestException('PeerTube video not found.');
@@ -268,8 +314,13 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
       },
     };
   }
-  if (await isImage(url)) {
-    const { width, height, contentType } = await imageSize(media, filePath);
+  if (await isImage(url, fetchOptions)) {
+    // MMU's own images get a IIIF image service when an image server is
+    // configured. The body keeps the file URL, for viewers without
+    // image service support.
+    const served =
+      filePath === null ? null : await uploadedImageService(filePath);
+    const { width, height } = served ?? (await imageSize(media, filePath));
     return {
       kind: 'image',
       width,
@@ -278,13 +329,32 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
       body: {
         id: media.value,
         type: 'Image',
-        format: `Image/${contentType}`,
+        format: imageTypeFromName(media.value) ?? 'image/jpeg',
         height,
         width,
+        ...(served ? { service: imageService(served.serviceId) } : {}),
       },
     };
   }
   throw new UnsupportedMediaTypeException('media type is not supported');
+}
+
+/**
+ * Manifest thumbnail: the image the form gives, with its image service when
+ * it is one of MMU's images that the image server reads.
+ */
+export function buildThumbnail(url: string) {
+  const format = imageTypeFromName(url);
+  const filePath = mmuFilePath(url);
+  const serviceId = filePath === null ? null : uploadedImageServiceId(filePath);
+  return [
+    {
+      id: url,
+      type: 'Image',
+      ...(format ? { format } : {}),
+      ...(serviceId ? { service: imageService(serviceId) } : {}),
+    },
+  ];
 }
 
 @Injectable()
@@ -305,33 +375,21 @@ export class MediaInterceptor implements NestInterceptor {
       throw new BadRequestException('Manifest title is required.');
     }
     const label = serializeToValidUrl(title);
-    const hash = generateAlphanumericSHA1Hash(
-      `${label}${Date.now().toString()}`,
-    );
-    const manifestBase = `${process.env.CADDY_URL}/${hash}/${label}.json`;
+    // The folder is always a new random one: a hash sent by the client is
+    // never used, so a creation cannot write into another manifest's folder.
+    const hash = generateRandomFolderName();
+    const manifestBase = uploadedFileUrl(hash, `${label}.json`);
     // Create the initial structure for the manifest
-    let manifestToCreate = {
+    const thumbnailUrl =
+      typeof manifestThumbnail === 'string' ? manifestThumbnail.trim() : '';
+    const manifestToCreate = {
       '@context': 'https://iiif.io/api/presentation/3/context.json',
       id: `${manifestBase}/`,
       type: 'Manifest',
       label: { en: [title] },
+      ...(thumbnailUrl ? { thumbnail: buildThumbnail(thumbnailUrl) } : {}),
       items: [],
-      thumbnail: {},
     };
-
-    if (manifestThumbnail.length > 0) {
-      manifestToCreate = {
-        ...manifestToCreate,
-        thumbnail: {
-          ['@id']: manifestThumbnail,
-          service: {
-            ['@context']: manifestThumbnail,
-            ['@id']: manifestThumbnail,
-            profile: manifestThumbnail,
-          },
-        },
-      };
-    }
 
     const canvases = manifestMedias as CreationCanvas[];
     for (const [index, canvas] of canvases.entries()) {
@@ -341,7 +399,7 @@ export class MediaInterceptor implements NestInterceptor {
         try {
           layers.push({ ...(await resolveMedia(media)), label: media.label });
         } catch (error) {
-          console.error('error details:', error);
+          console.error('error details:', error.detail ?? error);
           throw new BadRequestException(
             `Error fetching media: ${error.message}`,
           );
@@ -357,6 +415,7 @@ export class MediaInterceptor implements NestInterceptor {
 
     request.body.processedManifest = manifestToCreate;
     request.body.hash = hash;
+    request.generatedManifestHash = hash;
     return next.handle();
   }
 }

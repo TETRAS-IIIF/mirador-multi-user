@@ -9,8 +9,9 @@ import { Observable } from 'rxjs';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
 import { join } from 'path';
-import { generateAlphanumericSHA1Hash } from '../hashGenerator';
-import { THUMBNAIL_FILE_SUFFIX, UPLOAD_FOLDER } from '../constants';
+import { generateRandomHash } from '../hashGenerator';
+import { THUMBNAIL_FILE_SUFFIX } from '../constants';
+import { THUMBNAIL_FILE_NAME, uploadDir } from '../upload-urls';
 import { isImage } from '../checkTypes/isImage';
 import { mediaTypes } from '../../enum/mediaTypes';
 import { isHtmlFile, postTreatmentOfHtmlFile } from './htmlFileTreatment';
@@ -33,7 +34,7 @@ export class SharpPipeInterceptor implements NestInterceptor {
           .webp({ effort: 3 })
           .toBuffer()
           .then((buffer) => {
-            const processedFilePath = `${file.destination}/thumbnail.webp`;
+            const processedFilePath = `${file.destination}/${THUMBNAIL_FILE_NAME}`;
             return sharp(buffer).toFile(processedFilePath);
           })
           .then(() => next.handle());
@@ -51,10 +52,8 @@ export class SharpPipeInterceptor implements NestInterceptor {
         const fileExtension = mimeType.split('/')[1];
         const fileBuffer = Buffer.from(matches[2], 'base64');
 
-        const hash = generateAlphanumericSHA1Hash(
-          `${Date.now().toString()}${Math.random().toString(36)}`,
-        );
-        const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+        const hash = generateRandomHash();
+        const uploadPath = uploadDir(hash);
 
         fs.mkdirSync(uploadPath, { recursive: true });
 

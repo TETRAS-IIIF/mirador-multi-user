@@ -117,6 +117,9 @@ export class MetadataService {
       }));
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while looking for metadata with id: ${objectId} and type : ${objectType}, ${error.message}`,
       );
@@ -152,6 +155,9 @@ export class MetadataService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while duplicating for metadata with id: ${objectToDuplicateId} and type : ${objectType} for new objectId : ${newObjectId}, ${error.message}`,
       );

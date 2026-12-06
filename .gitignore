@@ -11,7 +11,8 @@ frontend/customAssets/
 frontend/customAssets/*
 /frontend/customAssets/*
 /dumps/*
+/backups/
 ./stripe-validation-app/
 deploy-history.md
 /migrations
-./logs
+/logs/

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../../test/test-utils';
@@ -16,6 +16,10 @@ vi.mock('../../media/utils/utils', () => ({
 const t = ((key: string) => key) as never;
 
 describe('ManifestCreationForm layers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('submits a labelled canvas with layers, default first', async () => {
     const user = userEvent.setup();
     const handleSubmit = vi.fn();
@@ -88,6 +92,7 @@ describe('ManifestCreationForm layers', () => {
   });
 
   it('sends the image size read by the browser', async () => {
+    let imageRead = false;
     class FakeImage {
       naturalWidth = 0;
       naturalHeight = 0;
@@ -98,6 +103,7 @@ describe('ManifestCreationForm layers', () => {
           this.naturalWidth = 4000;
           this.naturalHeight = 3000;
           this.onload?.();
+          imageRead = true;
         });
       }
     }
@@ -111,16 +117,12 @@ describe('ManifestCreationForm layers', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'mediaLink' }), {
       target: { value: 'https://images.example.org/p.jpg' },
     });
-    await waitFor(async () => {
-      await user.click(
-        screen.getByRole('button', { name: 'actionsDial.create' }),
-      );
-      const canvases = handleSubmit.mock.calls.at(-1)?.[2];
-      expect(canvases?.[0].media[0]).toMatchObject({
-        width: 4000,
-        height: 3000,
-      });
-    });
-    vi.unstubAllGlobals();
+    // Let the browser "read" the image, then submit once.
+    await waitFor(() => expect(imageRead).toBe(true), { timeout: 5000 });
+    await user.click(screen.getByRole('button', { name: 'actionsDial.create' }));
+
+    await waitFor(() => expect(handleSubmit).toHaveBeenCalledTimes(1));
+    const canvases = handleSubmit.mock.calls[0][2];
+    expect(canvases[0].media[0]).toMatchObject({ width: 4000, height: 3000 });
   });
 });

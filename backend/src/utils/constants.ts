@@ -2,12 +2,19 @@
  * Utils constants of MMU Backend
  **********************************************************/
 
-// Upload folder to store file.
-// This folder is mounted by volume on the host and exposed the caddy container
-// See docker-compose.yml file for more details
-export const UPLOAD_FOLDER = './upload';
+import { resolve } from 'path';
 
-export const LOGS_FOLDER = './logs';
+// Absolute path of the folder where uploaded files, created manifests and
+// snapshots are stored, one sub-folder per hash. Every read, write and delete
+// goes through this constant. In Docker it is /app/upload, where every compose
+// layer mounts HTTP_FOLDER, the folder Caddy serves (see docker-compose.yml).
+// UPLOAD_FOLDER overrides it (backend run outside Docker, tests).
+export const UPLOAD_FOLDER = resolve(process.env.UPLOAD_FOLDER || './upload');
+
+// Absolute path of the folder where the backend writes app.log. In Docker it
+// is /app/logs, where every compose layer mounts LOG_FOLDER (a host path, not
+// passed to the container). LOG_FOLDER overrides it outside Docker.
+export const LOGS_FOLDER = resolve(process.env.LOG_FOLDER || './logs');
 
 // Default snapshot file name
 export const DEFAULT_PROJECT_SNAPSHOT_FILE_NAME = 'workspace.json';

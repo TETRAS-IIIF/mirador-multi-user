@@ -4,13 +4,24 @@ import {
   NotFoundException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { LinkManifestGroupService } from './link-manifest-group.service';
 import { LinkManifestGroupController } from './link-manifest-group.controller';
 import { manifestOrigin } from '../../enum/origins';
 import { ActionType } from '../../enum/actions';
+import { UPLOAD_FOLDER } from '../../utils/constants';
+
+// Every test file gets its own empty upload folder.
+jest.mock('../../utils/constants', () => {
+  const fs = jest.requireActual('fs');
+  const os = jest.requireActual('os');
+  const path = jest.requireActual('path');
+  return {
+    ...jest.requireActual('../../utils/constants'),
+    UPLOAD_FOLDER: fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-upload-')),
+  };
+});
 
 const JSON_V2 = {
   '@context': 'http://iiif.io/api/presentation/3/context.json',
@@ -19,8 +30,6 @@ const JSON_V2 = {
 };
 
 describe('LinkManifestGroupService.updateManifestJson', () => {
-  const cwd = process.cwd();
-  let dir: string;
   const manifestService = { findOne: jest.fn() };
   const service = new LinkManifestGroupService(
     {} as any,
@@ -30,12 +39,9 @@ describe('LinkManifestGroupService.updateManifestJson', () => {
   );
 
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), 'mmu-json-'));
-    mkdirSync(join(dir, 'upload', 'h1'), { recursive: true });
-    writeFileSync(join(dir, 'upload', 'h1', 'm.json'), '{}');
-    process.chdir(dir);
+    mkdirSync(join(UPLOAD_FOLDER, 'h1'), { recursive: true });
+    writeFileSync(join(UPLOAD_FOLDER, 'h1', 'm.json'), '{}');
   });
-  afterAll(() => process.chdir(cwd));
   beforeEach(() => manifestService.findOne.mockReset());
 
   it('writes the file whose location is in the database', async () => {
@@ -47,7 +53,7 @@ describe('LinkManifestGroupService.updateManifestJson', () => {
     });
     await service.updateManifestJson(7, JSON_V2);
     expect(
-      JSON.parse(readFileSync(join(dir, 'upload/h1/m.json'), 'utf8')),
+      JSON.parse(readFileSync(join(UPLOAD_FOLDER, 'h1/m.json'), 'utf8')),
     ).toEqual(JSON_V2);
   });
 

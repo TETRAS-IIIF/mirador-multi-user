@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthGuard } from '../../auth/auth.guard';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
@@ -12,7 +12,7 @@ describe('UsersController', () => {
 
   beforeEach(async () => {
     const serviceMock: Partial<jest.Mocked<UsersService>> = {
-      updateUser: jest.fn(),
+      updateProfile: jest.fn(),
       findOne: jest.fn(),
       validTermsForUser: jest.fn(),
     };
@@ -55,17 +55,17 @@ describe('UsersController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('updateUser() calls UsersService.updateUser with sub and dto', async () => {
-    const dto: UpdateUserDto = {} as any;
+  it('updateUser() calls UsersService.updateProfile with sub and dto', async () => {
+    const dto: UpdateProfileDto = { name: 'new' };
     const req = { user: { sub: 123 } } as any;
-    const updatedUser = { id: 123, mail: 'user@test.com' };
+    const response = { updated: true, mailConfirmationRequired: false };
 
-    service.updateUser.mockResolvedValue(updatedUser as any);
+    service.updateProfile.mockResolvedValue(response);
 
     const result = await controller.updateUser(dto, req);
 
-    expect(service.updateUser).toHaveBeenCalledWith(123, dto);
-    expect(result).toBe(updatedUser);
+    expect(service.updateProfile).toHaveBeenCalledWith(123, dto);
+    expect(result).toBe(response);
   });
 
   it('validTerms() loads user and calls validTermsForUser with user.mail', async () => {

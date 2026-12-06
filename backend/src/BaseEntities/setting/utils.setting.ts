@@ -1,4 +1,6 @@
 import * as process from 'node:process';
+import { passwordMinLength } from '../../auth/password-policy';
+import { imageServerBaseUrl } from '../../utils/upload-urls';
 
 export const requiredSettings = {
   ALLOW_NEW_USER: process.env.ALLOW_CREATE_USER
@@ -17,15 +19,29 @@ export const requiredSettings = {
   DISABLE_PROJECT_LOCK: 'false',
 };
 
+/** "on" when the image server checks image tokens, else "off". */
+export function imageAuthSetting(): 'on' | 'off' {
+  return (process.env.IIIF_IMAGE_AUTH ?? '').trim().toLowerCase() === 'on'
+    ? 'on'
+    : 'off';
+}
+
 export const unMutableSettings = new Map<string, string | undefined>([
   ['API_URL', process.env.BACKEND_URL],
   ['CADDY_URL', process.env.CADDY_URL],
+  // IIIF Image server (Cantaloupe): its URL, empty when images are served by
+  // Caddy only. The backend gets it only from the cantaloupe.yml layer.
+  ['IIIF_IMAGE_SERVER', imageServerBaseUrl()],
+  // Access control of the image server: "on" or "off" (cantaloupe.yml).
+  ['IIIF_IMAGE_AUTH', imageAuthSetting()],
   [
     'SWAGGER_URL',
     `${process.env.BACKEND_URL}/${process.env.SWAGGER_RELATIVE_PATH}`,
   ],
   ['BACKEND_LOG_LVL', process.env.LOG_LEVEL],
   ['INSTANCE_NAME', process.env.INSTANCE_NAME],
+  // Read by the sign-up, profile and reset-password forms.
+  ['PASSWORD_MIN_LENGTH', String(passwordMinLength())],
 ]);
 
 /**
@@ -51,10 +67,13 @@ export enum SettingKeys {
   BUSINESS_ALERT_ACTIVATED = 'BUSINESS_ALERT_ACTIVATED',
   CADDY_URL = 'CADDY_URL',
   CLASSIC_AUTHENTICATION = 'CLASSIC_AUTHENTICATION',
+  IIIF_IMAGE_AUTH = 'IIIF_IMAGE_AUTH',
+  IIIF_IMAGE_SERVER = 'IIIF_IMAGE_SERVER',
   DELETE_OIDC_ACCOUNT_ON_ACCOUNT_DELETE = 'DELETE_OIDC_ACCOUNT_ON_ACCOUNT_DELETE',
   INSTANCE_NAME = 'INSTANCE_NAME',
   MAX_UPLOAD_SIZE = 'MAX_UPLOAD_SIZE',
   OPENID_CONNECTION = 'OPENID_CONNECTION',
+  PASSWORD_MIN_LENGTH = 'PASSWORD_MIN_LENGTH',
   SWAGGER_URL = 'SWAGGER_URL',
   TEST_FEATURES = 'TEST_FEATURES',
   DISABLE_PROJECT_LOCK = 'DISABLE_PROJECT_LOCK',

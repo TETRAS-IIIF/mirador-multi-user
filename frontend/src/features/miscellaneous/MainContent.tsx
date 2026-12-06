@@ -1,15 +1,19 @@
 import { useLogout, useUser } from '../../utils/auth.tsx';
-import { Box, Grid } from '@mui/material';
+import { Alert, Box, Grid } from '@mui/material';
 import { SideDrawer } from '../../components/elements/SideDrawer.tsx';
 import { useState } from 'react';
 import { NotConfirmedAccount } from '../auth/components/NotConfirmedAccount.tsx';
 import { ErrorCode } from '../../utils/error.code.ts';
 import { ValidateTerms } from '../auth/components/validateTerms.tsx';
 import { LoadingSpinner } from '../../components/elements/loadingSpinner.tsx';
+import { SubscriptionRequired } from '../auth/components/SubscriptionRequired.tsx';
+import { Layout } from '../auth/components/Layout.tsx';
+import { useTranslation } from 'react-i18next';
 
 export const MainContent = () => {
   const user = useUser();
   const logout = useLogout({});
+  const { t } = useTranslation();
   const [selectedProjectId, setSelectedProjectId] = useState<
     number | undefined
   >(undefined);
@@ -20,9 +24,29 @@ export const MainContent = () => {
   };
 
   if (user.isError) {
-    const error = user.error as { code?: string };
+    const error = user.error as {
+      code?: string;
+      subscriptionUrl?: string | null;
+    };
     if (error.code === ErrorCode.EMAIL_NOT_CONFIRMED) {
       return <NotConfirmedAccount />;
+    }
+    if (error.code === ErrorCode.SUBSCRIPTION_REQUIRED) {
+      return (
+        <Layout title={t('subscriptionRequiredTitle')}>
+          <SubscriptionRequired
+            subscriptionUrl={error.subscriptionUrl}
+            onBack={() => logout.mutate({})}
+          />
+        </Layout>
+      );
+    }
+    if (error.code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE) {
+      return (
+        <Layout title={t('subscriptionRequiredTitle')}>
+          <Alert severity="warning">{t('subscriptionCheckUnavailable')}</Alert>
+        </Layout>
+      );
     }
   }
   if (!user?.data) {

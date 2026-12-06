@@ -1,4 +1,4 @@
-import { Grid, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, Tooltip, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Project, ProjectGroup, ProjectGroupUpdateDto, } from '../types/types.ts';
 import IState from '../../mirador/interface/IState.ts';
@@ -20,7 +20,6 @@ import AddIcon from '@mui/icons-material/Add';
 import { ModalButton } from '../../../components/elements/ModalButton.tsx';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.ts';
-import { Media } from '../../media/types/types.ts';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import { updateAccessToProject } from '../api/Project/UpdateAccessToProject.ts';
 import SettingsIcon from '@mui/icons-material/Settings';
@@ -33,8 +32,6 @@ import { SortItemSelector } from '../../../components/elements/sortItemSelector.
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeProjectFromList } from '../api/Project/removeProjectFromList.ts';
-import { SidePanel } from '../../../components/elements/SidePanel/SidePanel.tsx';
-import { Manifest } from '../../manifest/types/types.ts';
 import { TITLE, UPDATED_AT, useCurrentPageData, } from '../../../utils/customHooks/filterHook.ts';
 import { MMUModal } from '../../../components/elements/modal.tsx';
 import { ModalProjectAlreadyOpenByUser } from './ModalProjectAlreadyOpenByUser.tsx';
@@ -48,16 +45,10 @@ interface AllProjectsProps {
   setUserProjects: (userProjects: Project[]) => void;
   userProjects: Project[];
   handleSetMiradorState: (state: IState | undefined) => void;
-  fetchMediaForUser: () => void;
-  medias: Media[];
-  manifests: Manifest[];
   fetchManifestForUser: () => void;
 }
 
 export const AllProjects = ({
-  fetchMediaForUser,
-  medias,
-  manifests,
   user,
   selectedProjectId,
   setSelectedProjectId,
@@ -292,16 +283,12 @@ export const AllProjects = ({
 
   return (
     <>
-      <SidePanel
-        medias={medias}
-        manifests={manifests}
-        userPersonalGroup={userPersonalGroup!}
-        user={user}
-        fetchMediaForUser={fetchMediaForUser}
-        fetchManifestForUser={fetchManifestForUser}
-        display={!!openModalProjectId}
-      >
-        <Grid container sx={{ justifyContent: 'center', flexDirection: 'column' }}>
+      <Box sx={{ flexGrow: 1, padding: 2 }}>
+        <Grid
+          container
+          wrap="nowrap"
+          sx={{ justifyContent: 'center', flexDirection: 'column' }}
+        >
           <Grid
             container
             direction="row-reverse"
@@ -362,6 +349,7 @@ export const AllProjects = ({
                 container
                 spacing={1}
                 size={12}
+                wrap="nowrap"
                 sx={{ flexDirection: 'column', marginBottom: '70px' }}
               >
                 {userProjects.length > 0 &&
@@ -378,24 +366,30 @@ export const AllProjects = ({
                               ? projectUser.thumbnailUrl
                               : null
                           }
-                          searchBarLabel={t('searchUser')}
+                          searchBarLabel={t('searchUsersOrGroups')}
                           description={projectUser.description}
                           HandleOpenModal={() =>
                             HandleOpenModal(projectUser.id)
                           }
                           openModal={openModalProjectId === projectUser.id}
                           DefaultButton={
-                            <ModalButton
-                              tooltipButton={t('openProject')}
-                              onClickFunction={() =>
-                                openProject(
-                                  projectUser,
-                                  projectUser.userWorkspace,
-                                )
-                              }
-                              disabled={false}
-                              icon={<OpenInNewIcon />}
-                            />
+                            <Box
+                              component="span"
+                              sx={{ display: 'inline-flex' }}
+                              data-assistant-control={`open-project:${projectUser.id}`}
+                            >
+                              <ModalButton
+                                tooltipButton={t('openProject')}
+                                onClickFunction={() =>
+                                  openProject(
+                                    projectUser,
+                                    projectUser.userWorkspace,
+                                  )
+                                }
+                                disabled={false}
+                                icon={<OpenInNewIcon />}
+                              />
+                            </Box>
                           }
                           EditorButton={
                             <ModalButton
@@ -439,6 +433,7 @@ export const AllProjects = ({
                   <FloatingActionButton
                     onClick={toggleModalProjectCreation}
                     content={t('newProject')}
+                    assistantControl="new-project"
                     Icon={<AddIcon />}
                   />
                   <div>
@@ -470,7 +465,7 @@ export const AllProjects = ({
             )}
           </Grid>
         </Grid>
-      </SidePanel>
+      </Box>
     </>
   );
 };

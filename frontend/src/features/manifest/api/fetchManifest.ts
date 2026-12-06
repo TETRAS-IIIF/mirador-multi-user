@@ -1,10 +1,11 @@
+import { uploadedFileUrl } from '../../../utils/mediaUrls.ts';
+
 export const fetchManifest = async (
   hash: string,
   path: string,
 ): Promise<Record<string, string> | undefined> => {
   try {
-    const caddyUrl = import.meta.env.VITE_CADDY_URL;
-    const response = await fetch(`${caddyUrl}/${hash}/${path}`, {
+    const response = await fetch(uploadedFileUrl(hash, path), {
       method: "GET",
     });
 

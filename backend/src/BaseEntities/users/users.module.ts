@@ -6,6 +6,7 @@ import { User } from './entities/user.entity';
 import { UserGroup } from '../user-group/entities/user-group.entity';
 import { LinkUserGroup } from '../../LinkModules/link-user-group/entities/link-user-group.entity';
 import { UserGroupModule } from '../user-group/user-group.module';
+import { EmailServerService } from '../../utils/email/email.service';
 
 @Module({
   exports: [UsersService],
@@ -14,6 +15,6 @@ import { UserGroupModule } from '../user-group/user-group.module';
     forwardRef(() => UserGroupModule),
   ],
   controllers: [UsersController],
-  providers: [UsersService],
+  providers: [UsersService, EmailServerService],
 })
 export class UsersModule {}

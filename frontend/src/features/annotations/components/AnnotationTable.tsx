@@ -31,12 +31,34 @@ interface ColumnDef {
   sortKey?: AnnotationSortKey;
 }
 
+// The content takes the room; the other columns stay narrow and truncate
+// their text (full text in a tooltip and in the details panel).
 const COLUMNS: ColumnDef[] = [
-  { id: 'content', labelKey: 'annotations.content', sx: { width: '45%' } },
-  { id: 'where', labelKey: 'annotations.where', sortKey: 'project' },
-  { id: 'creator', labelKey: 'annotations.creator', sortKey: 'creator' },
-  { id: 'date', labelKey: 'annotations.date', sortKey: 'date' },
-  { id: 'origin', labelKey: 'annotations.origin', sortKey: 'status' },
+  { id: 'content', labelKey: 'annotations.content', sx: { width: '60%' } },
+  {
+    id: 'where',
+    labelKey: 'annotations.where',
+    sortKey: 'project',
+    sx: { width: 180 },
+  },
+  {
+    id: 'creator',
+    labelKey: 'annotations.creator',
+    sortKey: 'creator',
+    sx: { width: 110 },
+  },
+  {
+    id: 'date',
+    labelKey: 'annotations.date',
+    sortKey: 'date',
+    sx: { width: 90 },
+  },
+  {
+    id: 'origin',
+    labelKey: 'annotations.origin',
+    sortKey: 'status',
+    sx: { width: 100 },
+  },
 ];
 
 /** Checkbox + columns + actions. */
@@ -127,11 +149,12 @@ export const AnnotationTable = ({
     <Paper>
       {fetching && !loading && <LinearProgress />}
       <TableContainer>
-        <Table>
+        <Table size="small">
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox">
                 <Checkbox
+                  size="small"
                   checked={isAllSelected}
                   indeterminate={isIndeterminate}
                   onChange={onToggleSelectAll}

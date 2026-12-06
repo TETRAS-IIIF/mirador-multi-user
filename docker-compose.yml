@@ -1,11 +1,13 @@
 services:
 
   db:
-    # Major version pinned: a new server gets the same MariaDB as the others.
+    # Exact version pinned: a new server gets the same MariaDB as the others.
     # Never lower it: MariaDB cannot open data written by a newer version.
-    image: mariadb:13
+    image: mariadb:13.1.2
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_PASS}
+      # Only read when the data folder is first created. Falls back to DB_PASS
+      # for instances created before DB_ROOT_PASSWORD existed (see ENVIRONMENT.md).
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-${DB_PASS}}
       MARIADB_DATABASE: ${DB_DATABASE}
       MARIADB_USER: ${DB_USER}
       MARIADB_PASSWORD: ${DB_PASS}
@@ -74,8 +76,13 @@ services:
   backend:
     build: ./backend
     volumes:
-      - ./$HTTP_FOLDER:/upload
-      - ./logs:/logs
+      # Upload folder: the backend reads and writes /app/upload (UPLOAD_FOLDER
+      # in backend/src/utils/constants.ts), Caddy serves the same host folder
+      # from /srv. Any other service reading uploads mounts ${HTTP_FOLDER}.
+      - ${HTTP_FOLDER}:/app/upload
+      # Log folder: the backend writes app.log to /app/logs (LOGS_FOLDER in
+      # backend/src/utils/constants.ts), kept on the host in ${LOG_FOLDER}.
+      - ${LOG_FOLDER}:/app/logs
     environment:
       ADMIN_MAIL: ${ADMIN_MAIL}
       ALLOW_CREATE_USER: ${ALLOW_CREATE_USER}
@@ -93,21 +100,27 @@ services:
       DB_MIGRATIONS_RUN: ${DB_MIGRATIONS_RUN:-true}
       DB_PASS: ${DB_PASS}
       DB_USER: ${DB_USER}
+      ERROR_MAIL_DEDUP_MINUTES: ${ERROR_MAIL_DEDUP_MINUTES:-15}
+      ERROR_MAIL_MAX_PER_HOUR: ${ERROR_MAIL_MAX_PER_HOUR:-20}
       FROM_MAIL: ${FROM_MAIL}
       FRONTEND_URL: "${HTTP_PROTOCOL}://${HOST}"
       INSTANCE_NAME: ${INSTANCE_NAME}
       INSTANCE_SHORT_NAME: ${INSTANCE_SHORT_NAME}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EMAIL_VERIFICATION_TOKEN_SECRET: ${JWT_EMAIL_VERIFICATION_TOKEN_SECRET}
-      LOG_FOLDER: ${LOG_FOLDER}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      TOKEN_VERSION_CACHE_SECONDS: ${TOKEN_VERSION_CACHE_SECONDS:-30}
       LOG_LEVEL: ${LOG_LEVEL}
       MAX_API_PAYLOAD_SIZE: ${MAX_API_PAYLOAD_SIZE}
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE}
       NAME_MAIL: ${NAME_MAIL}
+      PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-12}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
       OIDC_ISSUER: ${OIDC_ISSUER}
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI}
+      OIDC_ALLOWED_REDIRECT_URIS: ${OIDC_ALLOWED_REDIRECT_URIS:-}
+      OIDC_LOGIN_COOKIE_SAMESITE: ${OIDC_LOGIN_COOKIE_SAMESITE:-lax}
       OPENID_CONNECTION: ${OPENID_CONNECTION}
       SALT: ${SALT}
       SESSION_SECRET: ${SESSION_SECRET}
@@ -117,6 +130,11 @@ services:
       SMTP_PORT: ${SMTP_PORT}
       SMTP_SSL: ${SMTP_SSL}
       SMTP_USER: ${SMTP_USER}
+      SUBSCRIPTION_CHECK_URL: ${SUBSCRIPTION_CHECK_URL:-}
+      SUBSCRIPTION_CHECK_TOKEN: ${SUBSCRIPTION_CHECK_TOKEN:-}
+      SUBSCRIPTION_CHECK_FAIL_OPEN: ${SUBSCRIPTION_CHECK_FAIL_OPEN:-false}
+      SUBSCRIPTION_CHECK_CACHE_SECONDS: ${SUBSCRIPTION_CHECK_CACHE_SECONDS:-300}
+      SUBSCRIPTION_PORTAL_URL: ${SUBSCRIPTION_PORTAL_URL:-}
       SWAGGER_DESCRIPTION: ${SWAGGER_DESCRIPTION}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
       SWAGGER_RELATIVE_PATH: ${SWAGGER_RELATIVE_PATH}
@@ -126,6 +144,7 @@ services:
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-}
       THROTTLE_TTL: ${THROTTLE_TTL:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
+      URL_FETCH_ALLOWED_HOSTS: ${URL_FETCH_ALLOWED_HOSTS:-}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY}
       HOST: ${HOST}
     depends_on:
@@ -148,7 +167,7 @@ services:
 
   caddy:
     hostname: files
-    image: caddy:2
+    image: caddy:2.11.9
     restart: ${RESTART}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/favicon.ico"]
@@ -157,9 +176,8 @@ services:
       retries: 3
     environment:
       - CORS_ALLOWED_HOSTS
-      - WEBPACK_MODE=development
     volumes:
-      - $HTTP_FOLDER:/srv
+      - ${HTTP_FOLDER}:/srv
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - ./caddy/public:/srv/public
     networks:
