@@ -11,7 +11,7 @@ export interface RegionSelection {
 export function useRegionSelection(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any,
-  projectId: number,
+  projectId: number | undefined,
 ) {
   const [regionSelection, setRegionSelection] =
     useState<RegionSelection | null>(null);
@@ -21,9 +21,13 @@ export function useRegionSelection(
   useEffect(
     () => () => {
       stopSelectingRef.current?.();
+      stopSelectingRef.current = null;
       // The outline lives in the viewer, not in the panel: closing the panel
-      // would otherwise leave it on the image with no way to remove it.
+      // (or leaving the project) would otherwise leave it on the image with
+      // no way to remove it.
       clearRegionOverlay();
+      setSelectingRegion(false);
+      setRegionSelection(null);
     },
     [projectId],
   );

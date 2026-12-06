@@ -14,6 +14,7 @@ import ErrorIcon from '@mui/icons-material/Error';
 import { useTranslation } from 'react-i18next';
 import type { JobState } from '../jobs.ts';
 import { jobOutcome, useJobStatusText } from '../useTrackedJob.ts';
+import { BatchOutcome } from './BatchOutcome.tsx';
 
 /**
  * Under the assistant's open button: a progress ring while the job runs,
@@ -75,18 +76,24 @@ export function JobStatusIcon({
 
 /**
  * The job, at the top of the conversation outside its project: how it goes
- * or ended, a way to its project (where its drafts are), and Dismiss.
+ * or ended, a way to its project (where its drafts are), and Dismiss. Once
+ * ended, its drafts: publish the sure ones, review the uncertain ones.
  */
 export function JobStatusCard({
   job,
+  projectId,
   projectTitle,
   onOpenProject,
   onDismiss,
+  onReviewBatch,
 }: {
   job: JobState;
+  projectId?: number;
   projectTitle?: string;
   onOpenProject: () => void;
   onDismiss: () => void;
+  /** Opens the batch's drafts for review (`uncertain`: those only). */
+  onReviewBatch?: (batchId: number, uncertain: boolean) => void;
 }) {
   const { t } = useTranslation();
   const statusText = useJobStatusText();
@@ -118,6 +125,15 @@ export function JobStatusCard({
           <Typography variant="caption" color="text.secondary" noWrap>
             {t('assistantJob.inProject', { project: projectTitle })}
           </Typography>
+        )}
+        {job.finished && job.batchId != null && projectId !== undefined && (
+          <BatchOutcome
+            projectId={projectId}
+            batchId={job.batchId}
+            onReview={(uncertain) =>
+              onReviewBatch?.(job.batchId as number, uncertain)
+            }
+          />
         )}
       </Stack>
       <Stack sx={{ flex: 'none' }}>

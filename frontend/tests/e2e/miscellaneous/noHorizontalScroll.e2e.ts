@@ -4,8 +4,9 @@ import { mockAppRoutes } from '../helpers/routes';
 import { mockUser } from '../helpers/data';
 
 /**
- * The open assistant dock takes 380px of the window. The main pages must
- * shrink with it (long titles get an ellipsis) instead of scrolling sideways.
+ * The open right side bar (assistant and Library) takes about 440px of the
+ * window. The main pages must shrink with it (long titles get an ellipsis)
+ * instead of scrolling sideways.
  */
 const BACKEND = process.env.VITE_BACKEND_URL || 'http://localhost:3000';
 const date = new Date('2024-01-01T00:00:00Z').toISOString();
@@ -67,13 +68,17 @@ function horizontalScrollers(page: Page) {
 }
 
 for (const width of [1280, 1024]) {
-  test(`main pages do not scroll sideways with the dock open (${width}px)`, async ({
+  test(`main pages do not scroll sideways with the side bar open (${width}px)`, async ({
     page,
     context,
   }) => {
     await page.setViewportSize({ width, height: 800 });
+    // Both panels (the assistant only when the frontend is built with it).
     await page.addInitScript(() =>
-      localStorage.setItem('mmu.assistant.dockOpen', 'true'),
+      localStorage.setItem(
+        'mmu.sideBar.layout',
+        JSON.stringify({ open: true, slots: ['assistant', 'library'] }),
+      ),
     );
     await mockLogin(context, page, { withTermsValidated: true });
     await mockAppRoutes(context);
@@ -94,10 +99,7 @@ for (const width of [1280, 1024]) {
 
     await page.goto('/app/my-projects', { waitUntil: 'networkidle' });
     await expect(page.getByText('Mon Premier Projet')).toBeVisible();
-    test.skip(
-      (await page.getByTestId('assistant-dock').count()) === 0,
-      'Frontend built without VITE_ASSISTANT_URL: no dock',
-    );
+    await expect(page.getByTestId('library-panel')).toBeVisible();
 
     const pages: [string, string][] = [
       ['Projects', 'Mon Premier Projet'],
