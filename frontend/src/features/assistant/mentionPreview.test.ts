@@ -132,4 +132,50 @@ describe('mention previews', () => {
       },
     ]);
   });
+
+  it('groups and people: names, the groups they share, a safe thumbnail', () => {
+    expect(
+      libraryCandidates({
+        groups: [
+          {
+            id: 20,
+            title: 'Seminar 2027',
+            thumbnailUrl: 'https://e.org/g.png',
+            members: ['a', 'b', 'c', 'd', 'e', 'f'].map((name, i) => ({
+              id: i + 1,
+              name,
+            })),
+          },
+          {
+            id: 30,
+            title: 'Texcoco',
+            thumbnailUrl: 'javascript:alert(1)',
+            members: [],
+          },
+        ],
+        people: [{ id: 4, name: 'bob', groups: ['Seminar 2027', 'Texcoco'] }],
+      }),
+    ).toEqual([
+      {
+        kind: 'user',
+        id: '4',
+        label: 'bob',
+        detail: 'Seminar 2027, Texcoco',
+      },
+      {
+        kind: 'group',
+        id: '20',
+        label: 'Seminar 2027',
+        detail: 'a, b, c, d, e, …',
+        thumbnail: 'https://e.org/g.png',
+      },
+      {
+        kind: 'group',
+        id: '30',
+        label: 'Texcoco',
+        detail: undefined,
+        thumbnail: undefined,
+      },
+    ]);
+  });
 });

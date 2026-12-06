@@ -194,18 +194,38 @@ export function mediaPreview(media: MediaLike): {
   };
 }
 
-/** The user's MMU manifests, media, projects and metadata formats. */
+/** One of the user's shared groups, with the members MMU listed. */
+export type GroupLike = {
+  id: number;
+  title: string;
+  thumbnailUrl?: string;
+  members: { id: number; name: string }[];
+};
+
+/** A member of one of the user's groups, and the groups they share. */
+export type PersonLike = { id: number; name: string; groups: string[] };
+
+/** Names listed in the preview of a group, after which "…". */
+const MEMBERS_SHOWN = 5;
+
+/** The user's MMU manifests, media, projects, metadata formats, groups and people. */
 export function libraryCandidates({
   manifests = [],
   medias = [],
   projects = [],
   metadataFormats = [],
+  groups = [],
+  people = [],
 }: {
   /** MMU manifests, mentioned by MMU id (Manifests page: no viewer). */
   manifests?: { id: number; title: string; thumbnailUrl?: string }[];
   medias?: MediaLike[];
   projects?: { id: number; title?: string; name?: string }[];
   metadataFormats?: { title: string }[];
+  /** The user's shared groups (never their personal one). */
+  groups?: GroupLike[];
+  /** Members of those groups, the user left out. */
+  people?: PersonLike[];
 }): MentionCandidate[] {
   return [
     ...manifests.map((m) => ({
@@ -234,5 +254,24 @@ export function libraryCandidates({
         id: f.title,
         label: cleanLabel(f.title),
       })),
+    ...people.map((p) => ({
+      kind: 'user' as const,
+      id: String(p.id),
+      label: cleanLabel(p.name ?? '') || `#${p.id}`,
+      detail: p.groups.join(', ') || undefined,
+    })),
+    ...groups.map((g) => {
+      // Preview and search: the first members' names.
+      const names = g.members.map((m) => m.name).filter(Boolean);
+      const shown = names.slice(0, MEMBERS_SHOWN);
+      if (names.length > MEMBERS_SHOWN) shown.push('…');
+      return {
+        kind: 'group' as const,
+        id: String(g.id),
+        label: cleanLabel(g.title ?? '') || `#${g.id}`,
+        detail: shown.join(', ') || undefined,
+        thumbnail: webUrl(g.thumbnailUrl),
+      };
+    }),
   ];
 }

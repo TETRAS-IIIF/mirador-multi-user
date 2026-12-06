@@ -639,7 +639,9 @@
       "annotation": "Annotation",
       "media": "Media",
       "project": "Project",
-      "metadataFormat": "Metadata format"
+      "metadataFormat": "Metadata format",
+      "user": "User",
+      "group": "Group"
     },
     "addWhileRunning": "Add an instruction while it works",
     "send": "Send",
