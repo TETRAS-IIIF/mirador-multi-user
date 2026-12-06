@@ -78,6 +78,16 @@ export const formatAnnotationDate = (anno: DatedAnnotation): string => {
   });
 };
 
+/** The day only, for the narrow date column (time in its tooltip). */
+export const formatAnnotationShortDate = (anno: DatedAnnotation): string => {
+  if (anno.creationDate) return anno.creationDate.split(/[ ,]/)[0];
+  const time = getAnnotationTimestamp(anno);
+  if (time === null) return '';
+  return new Date(time).toLocaleDateString([navigator.language], {
+    dateStyle: 'short',
+  });
+};
+
 export const getAnnotationId = (anno: any, index: number): string =>
   anno.id ? String(anno.id) : String(index);
 

@@ -12,12 +12,14 @@ export const MENTION_KINDS = [
   'media',
   'project',
   'metadataFormat',
+  'user',
+  'group',
 ] as const;
 export type MentionKind = (typeof MENTION_KINDS)[number];
 
 export type Mention = {
   kind: MentionKind;
-  /** MMU id (project, media), IIIF id (manifest, canvas, annotation) or title (metadata format). */
+  /** MMU id (project, media, user, group), IIIF id (manifest, canvas, annotation) or title (metadata format). */
   id: string;
   /** canvas: its manifest. */
   manifestId?: string;

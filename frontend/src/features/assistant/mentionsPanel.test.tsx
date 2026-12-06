@@ -34,6 +34,20 @@ vi.mock('../projects/api/Project/getUserAllProjects.ts', () => ({
 vi.mock('../metadata/api/getMetadataFormat.ts', () => ({
   getMetadataFormat: vi.fn(async () => [{ title: 'Dublin Core' }]),
 }));
+// The user (3) is in "Seminar 2027" with bob; their personal group is not
+// offered, nor are they.
+vi.mock('../user-group/api/getAllUserGroups.ts', () => ({
+  getAllUserGroups: vi.fn(async () => [
+    { id: 10, title: 'me', type: 'personal' },
+    { id: 20, title: 'Seminar 2027', type: 'multi-user' },
+  ]),
+}));
+vi.mock('../user-group/api/getAllGroupUsers.ts', () => ({
+  GetAllGroupUsers: vi.fn(async () => [
+    { rights: 'admin', user: { id: 3, name: 'me', mail: 'me@example.org' } },
+    { rights: 'editor', user: { id: 4, name: 'bob', mail: 'bob@example.org' } },
+  ]),
+}));
 vi.mock('./api.ts', async () => {
   const actual = await vi.importActual<object>('./api.ts');
   return {
@@ -52,6 +66,7 @@ vi.mock('./api.ts', async () => {
 
 import * as api from './api.ts';
 import { getUserAllProjects } from '../projects/api/Project/getUserAllProjects.ts';
+import { GetAllGroupUsers } from '../user-group/api/getAllGroupUsers.ts';
 import { AssistantPanel } from './components/AssistantPanel.tsx';
 
 const MANIFEST = 'https://example.org/m.json';
@@ -236,6 +251,46 @@ describe('@ mentions in the assistant panel', () => {
     expect(body.message).toBe('@[Dublin Core](metadataFormat:Dublin%20Core)');
     expect(body.mentions).toEqual([
       { kind: 'metadataFormat', id: 'Dublin Core', label: 'Dublin Core' },
+    ]);
+  });
+
+  it('offers the user groups and their members, without emails', async () => {
+    renderPanel();
+    type('@me');
+    await waitFor(() => expect(GetAllGroupUsers).toHaveBeenCalled());
+    expect(GetAllGroupUsers).toHaveBeenCalledTimes(1);
+    expect(GetAllGroupUsers).toHaveBeenCalledWith(20);
+    expect(
+      screen.queryByRole('option', { name: /^assistant.mentionKind.user/ }),
+    ).toBeNull();
+    type('@example.org');
+    expect(screen.queryByTestId('assistant-mention-options')).toBeNull();
+    type('Share it with @semi');
+    // The group, and bob (a member of it).
+    expect(
+      await screen.findByRole('option', {
+        name: /bob.*assistant\.mentionKind\.user · Seminar 2027/,
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('option', {
+        name: /Seminar 2027.*assistant\.mentionKind\.group · me, bob/,
+      }),
+    );
+    type(`${field().value}and @bo`);
+    fireEvent.click(
+      await screen.findByRole('option', { name: /mentionKind\.user/ }),
+    );
+
+    fireEvent.click(screen.getByLabelText('assistant.send'));
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalled());
+    const body = vi.mocked(api.streamChat).mock.calls[0][0];
+    expect(body.message).toBe(
+      'Share it with @[Seminar 2027](group:20) and @[bob](user:4)',
+    );
+    expect(body.mentions).toEqual([
+      { kind: 'group', id: '20', label: 'Seminar 2027' },
+      { kind: 'user', id: '4', label: 'bob' },
     ]);
   });
 

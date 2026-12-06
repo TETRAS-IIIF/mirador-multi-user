@@ -57,6 +57,17 @@
     "originAi": "Assistant",
     "uncertainOnly": "Uncertain only",
     "filterByBatch": "Assistant run",
+    "filterChips": {
+      "show": "Filters",
+      "hide": "Hide filters",
+      "project": "Project",
+      "creator": "Creator",
+      "tag": "Tag",
+      "canvas": "Canvas",
+      "batch": "Run",
+      "from": "From",
+      "to": "To"
+    },
     "origin": "Origin",
     "rowsPerPage": "Rows per page",
     "selectPage": "Select this page",
@@ -639,7 +650,9 @@
       "annotation": "Annotation",
       "media": "Media",
       "project": "Project",
-      "metadataFormat": "Metadata format"
+      "metadataFormat": "Metadata format",
+      "user": "User",
+      "group": "Group"
     },
     "addWhileRunning": "Add an instruction while it works",
     "send": "Send",
