@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Avatar,
   Chip,
@@ -21,6 +21,7 @@ import type { RegionSelection } from '../useRegionSelection.ts';
 import type { MentionsState } from '../useMentions.ts';
 import { MentionIcon } from './MentionIcon.tsx';
 import { MentionChip } from './MentionChip.tsx';
+import { registerMentionInsert } from '../mentionBridge.ts';
 
 interface AssistantComposerProps {
   input: string;
@@ -54,6 +55,25 @@ export function AssistantComposer({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Also while an answer runs: the note sent to it can mention elements.
   const picking = Boolean(mentions?.open);
+
+  // "Mention to the assistant" from the Library: added at the end.
+  const latest = useRef({ input, onInputChange, mentions });
+  latest.current = { input, onInputChange, mentions };
+  useEffect(
+    () =>
+      registerMentionInsert((candidate) => {
+        const { input, onInputChange, mentions } = latest.current;
+        if (!mentions) return;
+        const next = mentions.add(candidate, input);
+        latest.current = { ...latest.current, input: next.text };
+        onInputChange(next.text);
+        requestAnimationFrame(() => {
+          inputRef.current?.focus();
+          inputRef.current?.setSelectionRange(next.caret, next.caret);
+        });
+      }),
+    [],
+  );
 
   const change = (value: string, caret: number) => {
     onInputChange(value);

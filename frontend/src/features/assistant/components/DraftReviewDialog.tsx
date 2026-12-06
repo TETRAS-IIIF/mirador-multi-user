@@ -32,6 +32,7 @@ import { draftTags, draftText } from '../draftContent.ts';
 import { refreshCanvas, showAnnotation } from '../viewerBridge.ts';
 import { setShowDrafts } from '../draftsState.ts';
 import { canvasLabel, canvasOfPage } from '../reviewQueue.ts';
+import { isUncertain } from '../batchPublish.ts';
 
 type Props = {
   open: boolean;
@@ -42,6 +43,10 @@ type Props = {
   showDrafts: () => boolean;
   /** Called after drafts were accepted or rejected (e.g. to update counts). */
   onChanged?: () => void;
+  /** Opens on one batch (e.g. from a finished job). */
+  initialBatchId?: number;
+  /** Opens on the uncertain drafts only. */
+  initialUncertain?: boolean;
 };
 
 const ALL = '';
@@ -65,6 +70,8 @@ export function DraftReviewDialog({
   viewer,
   showDrafts,
   onChanged,
+  initialBatchId,
+  initialUncertain = false,
 }: Props) {
   const { t } = useTranslation();
   const [drafts, setDrafts] = useState<AnnotationRow[] | null>(null);
@@ -74,11 +81,12 @@ export function DraftReviewDialog({
   const [canvas, setCanvas] = useState(ALL);
   const [batch, setBatch] = useState(ALL);
   const [tag, setTag] = useState(ALL);
+  const [uncertainOnly, setUncertainOnly] = useState(false);
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [confirming, setConfirming] = useState<'accept' | 'reject' | null>(
-    null,
-  );
+  const [confirming, setConfirming] = useState<
+    'accept' | 'acceptSure' | 'reject' | null
+  >(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
@@ -102,8 +110,10 @@ export function DraftReviewDialog({
     setDrafts(null);
     setConfirming(null);
     setSelected(new Set());
+    setBatch(initialBatchId !== undefined ? String(initialBatchId) : ALL);
+    setUncertainOnly(initialUncertain);
     load();
-  }, [open, load]);
+  }, [open, load, initialBatchId, initialUncertain]);
 
   const canvases = useMemo(
     () => [
@@ -122,9 +132,10 @@ export function DraftReviewDialog({
         (d) =>
           (canvas === ALL || canvasOfPage(d.annotationPageId) === canvas) &&
           (batch === ALL || String(d.batchId) === batch) &&
-          (tag === ALL || draftTags(d.content).includes(tag)),
+          (tag === ALL || draftTags(d.content).includes(tag)) &&
+          (!uncertainOnly || isUncertain(d)),
       ),
-    [drafts, canvas, batch, tag],
+    [drafts, canvas, batch, tag, uncertainOnly],
   );
 
   /** Selected drafts still in the filtered list: hidden ones are left alone. */
@@ -136,6 +147,14 @@ export function DraftReviewDialog({
   const bulkTargets = selectedVisible.length > 0 ? selectedVisible : visible;
   const allSelected =
     visible.length > 0 && selectedVisible.length === visible.length;
+  /** "Accept all except uncertain": the bulk targets the assistant was sure of. */
+  const sureTargets = bulkTargets.filter((d) => !isUncertain(d));
+  const batchIds = [
+    ...new Set([
+      ...(drafts ?? []).map((d) => String(d.batchId)),
+      ...(batch !== ALL ? [batch] : []),
+    ]),
+  ];
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -190,12 +209,12 @@ export function DraftReviewDialog({
   };
 
   /** Accepts or rejects the selection, or the whole filtered list. */
-  const decideAll = async (accept: boolean) => {
+  const decideAll = async (accept: boolean, exceptUncertain = false) => {
     setConfirming(null);
     setBusy(true);
-    const targets = bulkTargets;
+    const targets = exceptUncertain ? sureTargets : bulkTargets;
     try {
-      if (tag === ALL && targets.length === visible.length) {
+      if (tag === ALL && !uncertainOnly && targets.length === visible.length) {
         // One request: same filter on the server.
         const filter: AnnotationFilter = { projectId, status: 'draft' };
         if (canvas !== ALL)
@@ -323,9 +342,9 @@ export function DraftReviewDialog({
               sx={{ minWidth: 200 }}
             >
               <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
-              {[...new Set((drafts ?? []).map((d) => d.batchId))].map((id) => (
-                <MenuItem key={String(id)} value={String(id)}>
-                  {batchLabel(id)}
+              {batchIds.map((id) => (
+                <MenuItem key={id} value={id}>
+                  {batchLabel(id === 'null' ? null : Number(id))}
                 </MenuItem>
               ))}
             </TextField>
@@ -345,6 +364,16 @@ export function DraftReviewDialog({
                 </MenuItem>
               ))}
             </TextField>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={uncertainOnly}
+                  onChange={(e) => setUncertainOnly(e.target.checked)}
+                />
+              }
+              label={t('reviewQueue.uncertainOnly')}
+            />
           </Stack>
           {error && <Alert severity="error">{t('reviewQueue.error')}</Alert>}
           <Typography variant="caption" color="text.secondary">
@@ -420,6 +449,15 @@ export function DraftReviewDialog({
                       useFlexGap
                       sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}
                     >
+                      {isUncertain(draft) && (
+                        <Chip
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                          label={t('assistant.uncertain')}
+                          data-testid="review-uncertain"
+                        />
+                      )}
                       {draftTags(draft.content).map((value) => (
                         <Chip key={value} size="small" label={value} />
                       ))}
@@ -464,10 +502,15 @@ export function DraftReviewDialog({
           <>
             <Typography variant="body2" sx={{ mr: 1 }}>
               {t(
-                confirming === 'accept'
-                  ? 'reviewQueue.confirmAccept'
-                  : 'reviewQueue.confirmReject',
-                { count: bulkTargets.length },
+                confirming === 'reject'
+                  ? 'reviewQueue.confirmReject'
+                  : 'reviewQueue.confirmAccept',
+                {
+                  count:
+                    confirming === 'acceptSure'
+                      ? sureTargets.length
+                      : bulkTargets.length,
+                },
               )}
             </Typography>
             <Button onClick={() => setConfirming(null)}>
@@ -475,8 +518,10 @@ export function DraftReviewDialog({
             </Button>
             <Button
               variant="contained"
-              color={confirming === 'accept' ? 'primary' : 'error'}
-              onClick={() => decideAll(confirming === 'accept')}
+              color={confirming === 'reject' ? 'error' : 'primary'}
+              onClick={() =>
+                decideAll(confirming !== 'reject', confirming === 'acceptSure')
+              }
             >
               {t('reviewQueue.confirm')}
             </Button>
@@ -504,6 +549,18 @@ export function DraftReviewDialog({
                   })
                 : t('reviewQueue.acceptAll', { count: visible.length })}
             </Button>
+            {sureTargets.length > 0 &&
+              sureTargets.length < bulkTargets.length && (
+                <Button
+                  disabled={busy}
+                  onClick={() => setConfirming('acceptSure')}
+                  data-testid="accept-except-uncertain"
+                >
+                  {t('reviewQueue.acceptExceptUncertain', {
+                    count: sureTargets.length,
+                  })}
+                </Button>
+              )}
             <Box sx={{ flexGrow: 1 }} />
             <Button onClick={onClose}>{t('assistant.close')}</Button>
           </>

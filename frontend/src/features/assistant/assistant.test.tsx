@@ -58,11 +58,19 @@ vi.mock('./api.ts', async () => {
   return {
     ...actual,
     streamChat: vi.fn(),
-    getHistory: vi.fn(async () => ({ messages: [] })),
+    getCurrentConversation: vi.fn(async () => ({
+      conversationId: null,
+      title: null,
+      messages: [],
+    })),
     answerViewer: vi.fn(async () => ({})),
     answerConfirm: vi.fn(async () => ({})),
     stopRun: vi.fn(async () => ({})),
-    resetHistory: vi.fn(async () => ({})),
+    newConversation: vi.fn(async () => ({
+      conversationId: 2,
+      title: null,
+      messages: [],
+    })),
     addNote: vi.fn(async () => ({})),
     getMyUsage: vi.fn(async () => null),
     getModels: vi.fn(async () => null),
@@ -624,9 +632,9 @@ describe('region selection', () => {
         onClose={() => undefined}
       />,
     );
-    // At the top, in the context bar, next to what the assistant sees.
+    // At the top, in the header's toolbar.
     fireEvent.click(
-      within(screen.getByTestId('assistant-context')).getByRole('button', {
+      within(screen.getByTestId('assistant-toolbar')).getByRole('button', {
         name: 'assistant.selectRegion',
       }),
     );

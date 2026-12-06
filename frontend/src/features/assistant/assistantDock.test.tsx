@@ -39,65 +39,52 @@ vi.mock('../mirador/api/annotationApi.ts', () => ({
 }));
 
 // The real panel needs Mirador and the assistant backend: a fake that
-// reports a running job, and counts how many times it was mounted.
+// reports a running job in a project, and counts how many times it was
+// mounted.
 const mounts = vi.fn();
 vi.mock('./components/AssistantPanel.tsx', () => ({
   AssistantPanel: ({
     projectId,
-    onClose,
-    onStatusChange,
-  }: {
-    projectId: number;
-    onClose: () => void;
-    onStatusChange?: (status: AssistantStatus) => void;
-  }) => {
-    useEffect(() => {
-      mounts(projectId);
-      onStatusChange?.({
-        draftCount: 7,
-        jobs: [
-          {
-            runId: 'r1',
-            title: 'Describe plates',
-            done: 4,
-            total: 9,
-            drafts: 12,
-            finished: false,
-            stopReason: null,
-          },
-        ],
-      });
-    }, [projectId, onStatusChange]);
-    return (
-      <div data-testid="assistant-panel">
-        panel {projectId}
-        <button onClick={onClose}>Collapse the assistant</button>
-      </div>
-    );
-  },
-}));
-
-// The general panel (outside projects) needs the assistant backend: a fake.
-const generalMounts = vi.fn();
-vi.mock('./components/AssistantGeneralPanel.tsx', () => ({
-  AssistantGeneralPanel: ({
     page,
     onClose,
+    onStatusChange,
     job,
     onOpenJobProject,
   }: {
+    projectId?: number;
     page: string;
     onClose: () => void;
+    onStatusChange?: (status: AssistantStatus) => void;
     job?: { title: string } | null;
     onOpenJobProject?: () => void;
   }) => {
     useEffect(() => {
-      generalMounts();
+      mounts();
     }, []);
+    useEffect(() => {
+      onStatusChange?.(
+        projectId === undefined
+          ? { draftCount: 0, jobs: [] }
+          : {
+              draftCount: 7,
+              jobs: [
+                {
+                  runId: 'r1',
+                  title: 'Describe plates',
+                  done: 4,
+                  total: 9,
+                  drafts: 12,
+                  finished: false,
+                  stopReason: null,
+                },
+              ],
+            },
+      );
+    }, [projectId, onStatusChange]);
     return (
-      <div data-testid="assistant-general-panel">
-        general on {page}
-        <button onClick={onClose}>Collapse the general assistant</button>
+      <div data-testid="assistant-panel">
+        {projectId === undefined ? `on ${page}` : `panel ${projectId}`}
+        <button onClick={onClose}>Collapse the assistant</button>
         {job && <span data-testid="general-job">{job.title}</span>}
         <button onClick={onOpenJobProject}>open job project</button>
       </div>
@@ -105,7 +92,15 @@ vi.mock('./components/AssistantGeneralPanel.tsx', () => ({
   },
 }));
 
-import { AssistantDock } from './components/AssistantDock.tsx';
+import { useAssistantSidePanel } from './components/AssistantDock.tsx';
+import { RightSideBar } from '../../components/elements/RightSideBar/RightSideBar.tsx';
+import { resetSideBar } from '../../components/elements/RightSideBar/sideBarStore.ts';
+
+/** The assistant alone in the side bar. */
+function AssistantDock(props: Parameters<typeof useAssistantSidePanel>[0]) {
+  const panel = useAssistantSidePanel(props);
+  return <RightSideBar panels={[panel]} />;
+}
 
 const dock = (projectId?: number, page: AssistantPage = 'projects') => (
   <AssistantDock
@@ -141,8 +136,8 @@ describe('AssistantDock', () => {
       configurable: true,
     });
     window.localStorage.clear();
+    resetSideBar();
     mounts.mockClear();
-    generalMounts.mockClear();
     countAnnotations.mockClear();
     followRun.mockClear();
     runPageAction.mockClear();
@@ -151,46 +146,52 @@ describe('AssistantDock', () => {
 
   it('starts collapsed: a strip with the open button, no panel', () => {
     render(dock());
-    expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('side-bar-strip')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'assistant.open' }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('assistant-panel')).toBeNull();
   });
 
-  it('outside a project, opens the general conversation for the page and collapses back', () => {
+  it('outside a project, opens the conversation for the page and collapses back', () => {
     const { rerender } = render(dock(undefined, 'media'));
     fireEvent.click(screen.getByRole('button', { name: 'assistant.open' }));
-    expect(screen.getByTestId('assistant-general-panel')).toHaveTextContent(
-      'general on media',
-    );
-    expect(screen.queryByTestId('assistant-strip')).toBeNull();
-    expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('true');
+    expect(screen.getByTestId('assistant-panel')).toHaveTextContent('on media');
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(
+      JSON.parse(window.localStorage.getItem('mmu.sideBar.layout')!),
+    ).toMatchObject({ open: true, slots: ['assistant', null] });
 
     // Another page: the same conversation, told the new page.
     rerender(dock(undefined, 'groups'));
-    expect(screen.getByTestId('assistant-general-panel')).toHaveTextContent(
-      'general on groups',
+    expect(screen.getByTestId('assistant-panel')).toHaveTextContent(
+      'on groups',
     );
-    expect(generalMounts).toHaveBeenCalledTimes(1);
+    expect(mounts).toHaveBeenCalledTimes(1);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Collapse the general assistant' }),
+      screen.getByRole('button', { name: 'Collapse the assistant' }),
     );
-    expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
-    expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('false');
+    expect(screen.getByTestId('assistant-panel')).not.toBeVisible();
+    expect(
+      JSON.parse(window.localStorage.getItem('mmu.sideBar.layout')!),
+    ).toMatchObject({ open: false });
   });
 
-  it('keeps the general conversation while the user visits a project', () => {
+  it('keeps one conversation (one panel) while the user enters and leaves projects', () => {
     window.localStorage.setItem('mmu.assistant.dockOpen', 'true');
     const { rerender } = render(dock(undefined, 'projects'));
-    expect(screen.getByTestId('assistant-general-panel')).toBeVisible();
+    expect(screen.getByTestId('assistant-panel')).toHaveTextContent(
+      'on projects',
+    );
     rerender(dock(5));
-    expect(screen.getByTestId('assistant-panel')).toBeVisible();
-    expect(screen.getByTestId('assistant-general-panel')).not.toBeVisible();
-    rerender(dock(undefined, 'projects'));
-    expect(screen.getByTestId('assistant-general-panel')).toBeVisible();
-    expect(generalMounts).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('assistant-panel')).toHaveTextContent('panel 5');
+    rerender(dock(6));
+    expect(screen.getByTestId('assistant-panel')).toHaveTextContent('panel 6');
+    rerender(dock(undefined, 'media'));
+    expect(screen.getByTestId('assistant-panel')).toHaveTextContent('on media');
+    expect(screen.getAllByTestId('assistant-panel')).toHaveLength(1);
+    expect(mounts).toHaveBeenCalledTimes(1);
   });
 
   it('Ctrl + / toggles the dock', () => {
@@ -200,16 +201,25 @@ describe('AssistantDock', () => {
         new KeyboardEvent('keydown', { key: '/', ctrlKey: true }),
       );
     });
-    expect(screen.getByTestId('assistant-general-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
     act(() => {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: '/', ctrlKey: true }),
       );
     });
-    expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-panel')).not.toBeVisible();
   });
 
   it('remembers that it was open', () => {
+    window.localStorage.setItem(
+      'mmu.sideBar.layout',
+      JSON.stringify({ open: true, slots: ['assistant', null] }),
+    );
+    render(dock(5));
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+  });
+
+  it('opens as the old dock did when it was open before the side bar', () => {
     window.localStorage.setItem('mmu.assistant.dockOpen', 'true');
     render(dock(5));
     expect(screen.getByTestId('assistant-panel')).toBeVisible();
@@ -328,14 +338,5 @@ describe('AssistantDock', () => {
         project_id: 5,
       });
     });
-  });
-
-  it('another project gets its own panel', () => {
-    window.localStorage.setItem('mmu.assistant.dockOpen', 'true');
-    const { rerender } = render(dock(5));
-    expect(screen.getByTestId('assistant-panel')).toHaveTextContent('panel 5');
-    rerender(dock(6));
-    expect(screen.getByTestId('assistant-panel')).toHaveTextContent('panel 6');
-    expect(mounts).toHaveBeenLastCalledWith(6);
   });
 });

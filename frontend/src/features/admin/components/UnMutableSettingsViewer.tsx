@@ -21,6 +21,22 @@ export const UnMutableSettingsViewer = ({
 }: IUnMutableSettingsProps) => {
   const { t } = useTranslation();
 
+  const displayValue = (key: string, value: string) => {
+    switch (key) {
+      case SettingKeys.UPLOAD_FOLDER_SIZE:
+      case SettingKeys.DB_SIZE:
+        return value + ' ' + t('mb');
+      case SettingKeys.IIIF_IMAGE_SERVER:
+        return value || t('iiif_image_server_none');
+      case SettingKeys.IIIF_IMAGE_AUTH:
+        return value === 'on'
+          ? t('iiif_image_auth_on')
+          : t('iiif_image_auth_off');
+      default:
+        return value;
+    }
+  };
+
   return (
     <Grid container>
       <TableContainer component={Paper} sx={{ mt: 4 }}>
@@ -42,12 +58,7 @@ export const UnMutableSettingsViewer = ({
             {settings.map(([key, value]) => (
               <TableRow key={key}>
                 <TableCell>{t(key.toLowerCase())}</TableCell>
-                <TableCell>
-                  {key === SettingKeys.UPLOAD_FOLDER_SIZE ||
-                  key === SettingKeys.DB_SIZE
-                    ? value + ' ' + t('mb')
-                    : value}
-                </TableCell>
+                <TableCell>{displayValue(key, value)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
