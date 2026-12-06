@@ -806,7 +806,10 @@
     "confirmAccept_other": "Accept these {{count}} drafts?",
     "confirmReject_one": "Reject (delete) this draft?",
     "confirmReject_other": "Reject (delete) these {{count}} drafts?",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "uncertainOnly": "Uncertain only",
+    "acceptExceptUncertain_one": "Accept all except uncertain ({{count}})",
+    "acceptExceptUncertain_other": "Accept all except uncertain ({{count}})"
   },
   "assistantJob": {
     "open": "Background job: annotate a whole manifest",
@@ -840,6 +843,35 @@
     "dismiss": "Dismiss",
     "openProject": "Open the project",
     "inProject": "In “{{project}}”"
+  },
+  "batchPublish": {
+    "counts_one": "{{count}} draft: {{sure}} sure, {{uncertain}} uncertain",
+    "counts_other": "{{count}} drafts: {{sure}} sure, {{uncertain}} uncertain",
+    "noDraftLeft": "No draft left to review in this batch.",
+    "publishSure_one": "Publish the {{count}} sure",
+    "publishSure_other": "Publish the {{count}} sure",
+    "reviewUncertain_one": "Review the {{count}} uncertain",
+    "reviewUncertain_other": "Review the {{count}} uncertain",
+    "reviewAll_one": "Review the draft",
+    "reviewAll_other": "Review the {{count}} drafts",
+    "confirmTitle_one": "Publish this draft?",
+    "confirmTitle_other": "Publish these {{count}} drafts?",
+    "confirmText": "Published annotations are visible to everyone who can see the project. You can still edit or delete them afterwards.",
+    "cancel": "Cancel",
+    "publish_one": "Publish {{count}}",
+    "publish_other": "Publish {{count}}",
+    "published_one": "{{count}} published",
+    "published_other": "{{count}} published",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "loadFailed": "The drafts could not be loaded.",
+    "planTitle": "Publish plan",
+    "toPublish_one": "To publish ({{count}})",
+    "toPublish_other": "To publish ({{count}})",
+    "toKeep_one": "Kept as a draft ({{count}})",
+    "toKeep_other": "Kept as drafts ({{count}})",
+    "nothingLeft": "Nothing left to publish: these drafts were already published or decided.",
+    "openReview": "Open in “To review”"
   },
   "assistantFeedback": {
     "up": "Good answer",

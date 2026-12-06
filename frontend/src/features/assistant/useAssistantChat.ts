@@ -17,7 +17,14 @@ import {
   type AssistantPage,
   OUTSIDE_PROJECTS,
 } from './api.ts';
-import { type Item, withStep, withTextDelta } from './chatItems.ts';
+import {
+  type Item,
+  REVISE_DRAFT_STEP,
+  withRefreshedDrafts,
+  withStep,
+  withTextDelta,
+} from './chatItems.ts';
+import { listAnnotations } from '../mirador/api/annotationApi.ts';
 import { type Mention, requestMentions } from './mentions.ts';
 import {
   activeWindow,
@@ -125,6 +132,23 @@ export function useAssistantChat({
         break;
       case 'step':
         setItems((prev) => withStep(prev, { kind: 'step', ...event }));
+        // revise_draft sends no draft event: reload the drafts it may change.
+        if (event.status === 'done' && event.label === REVISE_DRAFT_STEP) {
+          const { viewer, projectId, showDrafts } = placeRef.current;
+          const project = draftProjectRef.current ?? projectId;
+          if (project !== undefined) {
+            listAnnotations({ projectId: project, status: 'draft' })
+              .then((rows) =>
+                setItems((prev) => withRefreshedDrafts(prev, rows)),
+              )
+              .catch(console.error);
+            const { canvasId } = viewerContext(viewer);
+            if (project === projectId && canvasId)
+              refreshCanvas(viewer, project, canvasId, showDrafts).catch(
+                console.error,
+              );
+          }
+        }
         break;
       case 'draft': {
         const { viewer, projectId, showDrafts } = placeRef.current;
@@ -174,6 +198,10 @@ export function useAssistantChat({
         break;
       case 'manifest_diff':
         setItems((prev) => [...prev, { kind: 'manifest', diff: event }]);
+        break;
+      case 'publish_plan':
+        // Only shown: the card publishes with the user's click.
+        setItems((prev) => [...prev, { kind: 'publish_plan', plan: event }]);
         break;
       case 'manifest_saved':
         setItems((prev) => [

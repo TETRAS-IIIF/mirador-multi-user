@@ -50,6 +50,8 @@ import { AssistantComposer } from './AssistantComposer.tsx';
 import { UsageLine } from './UsageLine.tsx';
 import { JobStatusCard } from './JobStatus.tsx';
 import { JobState } from '../jobs.ts';
+import { refreshCanvas, viewerContext } from '../viewerBridge.ts';
+import { reviewBatchOnPage } from '../uiBridge.ts';
 
 /** What the collapsed dock shows: drafts waiting for review, jobs. */
 export type AssistantStatus = { draftCount: number; jobs: JobState[] };
@@ -78,6 +80,7 @@ interface AssistantPanelProps {
   manifests?: { id: number; title: string; thumbnailUrl?: string }[];
   /** Outside a project: the current background job (started in a project). */
   job?: JobState | null;
+  jobProjectId?: number;
   jobProjectTitle?: string;
   /** Takes the user to the job's project (its Open button). */
   onOpenJobProject?: () => void;
@@ -102,6 +105,7 @@ export function AssistantPanel({
   medias,
   manifests,
   job,
+  jobProjectId,
   jobProjectTitle,
   onOpenJobProject,
   onDismissJob,
@@ -111,7 +115,11 @@ export function AssistantPanel({
     openProjectId === OUTSIDE_PROJECTS ? undefined : openProjectId;
   const inProject = projectId !== undefined;
   const [jobDialogOpen, setJobDialogOpen] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  /** The review dialog, if open: on one batch (or its uncertain drafts). */
+  const [review, setReview] = useState<{
+    batchId?: number;
+    uncertain?: boolean;
+  } | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const fitHeight = useFitToWindow(panelRef);
@@ -380,7 +388,7 @@ export function AssistantPanel({
               <Tooltip title={t('reviewQueue.open')}>
                 <IconButton
                   aria-label={t('reviewQueue.open')}
-                  onClick={() => setReviewOpen(true)}
+                  onClick={() => setReview({})}
                 >
                   <Badge badgeContent={draftCount} color="warning" max={999}>
                     <RateReviewIcon />
@@ -400,13 +408,35 @@ export function AssistantPanel({
           )}
         </Stack>
       )}
-      {inProject && <AssistantJobList jobs={jobs} onDismiss={dismissJob} />}
+      {inProject && (
+        <AssistantJobList
+          jobs={jobs}
+          onDismiss={dismissJob}
+          projectId={projectId}
+          onReviewBatch={(batchId, uncertain) =>
+            setReview({ batchId, uncertain })
+          }
+          onPublished={() => {
+            updateDraftCount();
+            const { canvasId } = viewerContext(viewer);
+            if (projectId !== undefined && canvasId)
+              refreshCanvas(viewer, projectId, canvasId, showDrafts).catch(
+                console.error,
+              );
+          }}
+        />
+      )}
       {!inProject && job && (
         <JobStatusCard
           job={job}
+          projectId={jobProjectId}
           projectTitle={jobProjectTitle}
           onOpenProject={() => onOpenJobProject?.()}
           onDismiss={() => onDismissJob?.()}
+          onReviewBatch={(batchId, uncertain) => {
+            if (jobProjectId !== undefined)
+              reviewBatchOnPage(jobProjectId, batchId, uncertain);
+          }}
         />
       )}
       <Box
@@ -437,6 +467,9 @@ export function AssistantPanel({
                 onAnswerConfirm={(approved) =>
                   chat.answerConfirmAt(index, approved)
                 }
+                projectId={projectId}
+                showDrafts={showDrafts}
+                onPublished={updateDraftCount}
                 proposalAction={
                   item.kind === 'manifest'
                     ? proposalAction(index, item.diff)
@@ -505,8 +538,10 @@ export function AssistantPanel({
             }}
           />
           <DraftReviewDialog
-            open={reviewOpen}
-            onClose={() => setReviewOpen(false)}
+            open={review !== null}
+            onClose={() => setReview(null)}
+            initialBatchId={review?.batchId}
+            initialUncertain={review?.uncertain}
             projectId={projectId}
             viewer={viewer}
             showDrafts={showDrafts}

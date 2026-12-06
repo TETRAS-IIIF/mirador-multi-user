@@ -10,6 +10,7 @@ import { ConfirmCard } from './ConfirmCard.tsx';
 import { DraftCard } from './DraftCard.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
 import { MessageWithMentions } from './MessageWithMentions.tsx';
+import { PublishPlanCard } from './PublishPlanCard.tsx';
 
 interface AssistantChatItemProps {
   item: Item;
@@ -23,7 +24,14 @@ interface AssistantChatItemProps {
    * manifest form. Default: "Review and create" in a new tab (from a project).
    */
   proposalAction?: { label: string; onClick: () => void };
+  /** The open project, if any (publish plans show its drafts in the viewer). */
+  projectId?: number;
+  showDrafts?: () => boolean;
+  /** Drafts of a publish plan were published. */
+  onPublished?: () => void;
 }
+
+const NO_DRAFTS = () => false;
 
 /** One entry of the conversation: message, step, draft, confirmation… */
 export function AssistantChatItem({
@@ -33,6 +41,9 @@ export function AssistantChatItem({
   drafts,
   onAnswerConfirm,
   proposalAction,
+  projectId,
+  showDrafts = NO_DRAFTS,
+  onPublished,
 }: AssistantChatItemProps) {
   const { t } = useTranslation();
   switch (item.kind) {
@@ -139,6 +150,16 @@ export function AssistantChatItem({
                 }
               : undefined)
           }
+        />
+      );
+    case 'publish_plan':
+      return (
+        <PublishPlanCard
+          plan={item.plan}
+          projectId={projectId}
+          viewer={viewer}
+          showDrafts={showDrafts}
+          onPublished={onPublished}
         />
       );
     case 'error':

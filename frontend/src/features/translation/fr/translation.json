@@ -794,7 +794,10 @@
     "confirmAccept_other": "Accepter ces {{count}} brouillons ?",
     "confirmReject_one": "Rejeter (supprimer) ce brouillon ?",
     "confirmReject_other": "Rejeter (supprimer) ces {{count}} brouillons ?",
-    "confirm": "Confirmer"
+    "confirm": "Confirmer",
+    "uncertainOnly": "Incertains seulement",
+    "acceptExceptUncertain_one": "Tout accepter sauf les incertains ({{count}})",
+    "acceptExceptUncertain_other": "Tout accepter sauf les incertains ({{count}})"
   },
   "assistantJob": {
     "open": "Tâche de fond : annoter tout un manifeste",
@@ -828,6 +831,35 @@
     "dismiss": "Masquer",
     "openProject": "Ouvrir le projet",
     "inProject": "Dans « {{project}} »"
+  },
+  "batchPublish": {
+    "counts_one": "{{count}} brouillon : {{sure}} sûr, {{uncertain}} incertain",
+    "counts_other": "{{count}} brouillons : {{sure}} sûrs, {{uncertain}} incertains",
+    "noDraftLeft": "Plus aucun brouillon à relire dans ce lot.",
+    "publishSure_one": "Publier le brouillon sûr",
+    "publishSure_other": "Publier les {{count}} sûrs",
+    "reviewUncertain_one": "Relire l’incertain",
+    "reviewUncertain_other": "Relire les {{count}} incertains",
+    "reviewAll_one": "Relire le brouillon",
+    "reviewAll_other": "Relire les {{count}} brouillons",
+    "confirmTitle_one": "Publier ce brouillon ?",
+    "confirmTitle_other": "Publier ces {{count}} brouillons ?",
+    "confirmText": "Les annotations publiées sont visibles de tous ceux qui voient le projet. Vous pourrez encore les modifier ou les supprimer.",
+    "cancel": "Annuler",
+    "publish_one": "Publier {{count}}",
+    "publish_other": "Publier {{count}}",
+    "published_one": "{{count}} publiée",
+    "published_other": "{{count}} publiées",
+    "failed_one": "{{count}} échec",
+    "failed_other": "{{count}} échecs",
+    "loadFailed": "Impossible de charger les brouillons.",
+    "planTitle": "Plan de publication",
+    "toPublish_one": "À publier ({{count}})",
+    "toPublish_other": "À publier ({{count}})",
+    "toKeep_one": "Gardé en brouillon ({{count}})",
+    "toKeep_other": "Gardés en brouillon ({{count}})",
+    "nothingLeft": "Plus rien à publier : ces brouillons ont déjà été publiés ou traités.",
+    "openReview": "Ouvrir dans « À relire »"
   },
   "assistantFeedback": {
     "up": "Bonne réponse",

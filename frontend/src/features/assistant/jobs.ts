@@ -34,6 +34,8 @@ export type JobState = {
   /** Canvas being annotated. */
   label?: string;
   drafts: number;
+  /** The batch its drafts are written in (known from the first draft). */
+  batchId?: number | null;
   finished: boolean;
   stopReason: string | null;
   error?: string;
@@ -45,6 +47,7 @@ export const newJob = (runId: string, title: string): JobState => ({
   done: 0,
   total: 0,
   drafts: 0,
+  batchId: null,
   finished: false,
   stopReason: null,
 });
@@ -60,7 +63,11 @@ export function applyJobEvent(job: JobState, event: AssistantEvent): JobState {
         label: event.label,
       };
     case 'draft':
-      return { ...job, drafts: job.drafts + 1 };
+      return {
+        ...job,
+        drafts: job.drafts + 1,
+        batchId: job.batchId ?? event.batchId,
+      };
     case 'error':
       return { ...job, error: event.message };
     case 'done':
