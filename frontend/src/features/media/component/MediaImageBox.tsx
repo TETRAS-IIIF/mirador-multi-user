@@ -1,6 +1,7 @@
 import { Box,  ImageListItemBar } from '@mui/material';
 import OndemandVideoIcon from '@mui/icons-material/OndemandVideo';
 import ImageIcon from '@mui/icons-material/Image';
+import DescriptionIcon from '@mui/icons-material/Description';
 import { Media } from '../types/types';
 import placeholder from '../../../assets/Placeholder.svg';
 import videoPlaceHolder from '../../../assets/video_placeholder.webp';
@@ -75,11 +76,10 @@ export const MediaImageBox = ({
           justifyContent: 'center',
         }}
       >
-        {media.mediaTypes === MEDIA_TYPES.VIDEO ? (
-          <OndemandVideoIcon />
-        ) : (
-          <ImageIcon />
-        )}
+        {media.mediaTypes === MEDIA_TYPES.VIDEO && <OndemandVideoIcon />}
+        {media.mediaTypes === MEDIA_TYPES.OTHER && <DescriptionIcon />}
+        {media.mediaTypes !== MEDIA_TYPES.VIDEO &&
+          media.mediaTypes !== MEDIA_TYPES.OTHER && <ImageIcon />}
       </Box>
       <GetMediaLinkForAnnotation
         media={media}
