@@ -1,0 +1,303 @@
+import { Box, Stack } from '@mui/material';
+import {
+  ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
+import LinkIcon from '@mui/icons-material/Link';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import AlternateEmailIcon from '@mui/icons-material/AlternateEmail';
+import AddLinkIcon from '@mui/icons-material/AddLink';
+import CreateIcon from '@mui/icons-material/Create';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import { Manifest } from '../types/types.ts';
+import { User } from '../../auth/types/types.ts';
+import { UserGroup } from '../../user-group/types/types.ts';
+import { useFetchThumbnails } from '../customHooks/useFetchManifestThumbnails.ts';
+import { useLinkManifest } from '../hooks/useLinkManifest.ts';
+import { DrawerLinkManifest } from './DrawerLinkManifest.tsx';
+import { uploadManifest } from '../api/uploadManifest.ts';
+import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
+import {
+  getSettingValue,
+  isFileSizeOverLimit,
+  isValidUrl,
+  SettingKeys,
+} from '../../../utils/utils.ts';
+import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
+import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
+import placeholder from '../../../assets/Placeholder.svg';
+import {
+  LIBRARY_CHUNK,
+  LibraryAction,
+  LibraryEmpty,
+  LibraryGrid,
+  LibraryRow,
+  LibraryScroller,
+  LibrarySearch,
+  LibraryTile,
+  LibraryToolbar,
+} from '../../library/LibraryParts.tsx';
+import {
+  formatLibraryDate,
+  type LibrarySort,
+  type LibraryView,
+  matchesSearch,
+  sortLibraryItems,
+} from '../../library/libraryUtils.ts';
+import { requestManifestCreation } from '../../library/libraryBridge.ts';
+import { libraryCandidates } from '../../assistant/mentionCandidates.ts';
+import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
+
+interface LibraryManifestTabProps {
+  manifests: Manifest[];
+  user: User;
+  userPersonalGroup: UserGroup;
+  fetchManifestForUser: () => void;
+  sort: LibrarySort;
+  onSortChange: (sort: LibrarySort) => void;
+  view: LibraryView;
+  onViewChange: (view: LibraryView) => void;
+  /** The assistant is there: manifests can be mentioned to it. */
+  canMention: boolean;
+}
+
+/** The manifest's link: on MMU's file server, or the linked URL. */
+const manifestLink = (manifest: Manifest) =>
+  manifest.hash ? hostedFileUrl(manifest) : manifest.path;
+
+/** The Library's Manifests tab: the user's manifests, to add, find and use. */
+export const LibraryManifestTab = ({
+  manifests,
+  user,
+  userPersonalGroup,
+  fetchManifestForUser,
+  sort,
+  onSortChange,
+  view,
+  onViewChange,
+  canMention,
+}: LibraryManifestTabProps) => {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState('');
+  const [shown, setShown] = useState(LIBRARY_CHUNK);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  const { mutateAsync, isPending } = useLinkManifest();
+  const { data: settings } = useAdminSettings();
+  const maxUploadSize = Number(
+    getSettingValue(SettingKeys.MAX_UPLOAD_SIZE, settings),
+  );
+
+  useEffect(() => {
+    fetchManifestForUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the tab is first shown
+  }, []);
+
+  useEffect(() => setShown(LIBRARY_CHUNK), [search, sort]);
+
+  const visible = useMemo(
+    () =>
+      sortLibraryItems(
+        manifests.filter((manifest) => matchesSearch(manifest.title, search)),
+        sort,
+      ),
+    [manifests, search, sort],
+  );
+  const page = useMemo(() => visible.slice(0, shown), [visible, shown]);
+  const { thumbnailUrls, fetchThumbnails } = useFetchThumbnails(page);
+  useEffect(() => {
+    void fetchThumbnails();
+  }, [fetchThumbnails]);
+
+  const copyLink = async (manifest: Manifest) => {
+    try {
+      await navigator.clipboard.writeText(manifestLink(manifest));
+      toast.success(t('pathCopiedToClipboard'));
+    } catch {
+      toast.error(t('pathNotCopiedToClipboard'));
+    }
+  };
+
+  const linkManifest = useCallback(
+    async (path: string) => {
+      try {
+        const response = await fetch(path);
+        if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
+        const json = await response.json();
+        if (!isIiifManifest(json))
+          throw new Error('Invalid IIIF manifest structure');
+        await mutateAsync({
+          url: path,
+          rights: ITEM_RIGHTS.ADMIN,
+          idCreator: user.id,
+          user_group: userPersonalGroup,
+          path,
+          title: manifestLabel(json) ?? t('newManifest'),
+        });
+        fetchManifestForUser();
+        setLinkOpen(false);
+        toast.success(t('manifestCreated'));
+      } catch {
+        toast.error(t('manifestLinkingFailed'));
+      }
+    },
+    [fetchManifestForUser, mutateAsync, t, user.id, userPersonalGroup],
+  );
+
+  const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (
+      Number.isFinite(maxUploadSize) &&
+      maxUploadSize > 0 &&
+      isFileSizeOverLimit(file, maxUploadSize)
+    ) {
+      toast.error(t('fileTooLarge', { maxSize: maxUploadSize }));
+      return;
+    }
+    try {
+      await uploadManifest({ idCreator: user.id, file });
+      fetchManifestForUser();
+      toast.success(t('manifestCreated'));
+    } catch {
+      // uploadManifest already says why (wrong format).
+    }
+  };
+
+  const actionsOf = (manifest: Manifest): LibraryAction[] => [
+    {
+      key: 'copy',
+      label: t('library.copyLink'),
+      icon: <LinkIcon fontSize="small" />,
+      onClick: () => void copyLink(manifest),
+    },
+    {
+      key: 'preview',
+      label: t('library.openManifest'),
+      icon: <OpenInNewIcon fontSize="small" />,
+      onClick: () =>
+        window.open(manifestLink(manifest), '_blank', 'noopener,noreferrer'),
+    },
+    ...(canMention
+      ? [
+          {
+            key: 'mention',
+            label: t('library.mention'),
+            icon: <AlternateEmailIcon fontSize="small" />,
+            onClick: () => {
+              const [candidate] = libraryCandidates({
+                manifests: [manifest],
+              });
+              if (candidate) mentionToAssistant(candidate);
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const thumbnailAt = (index: number) =>
+    isValidUrl(thumbnailUrls[index]) ? thumbnailUrls[index] : placeholder;
+
+  let content;
+  if (manifests.length === 0)
+    content = <LibraryEmpty text={t('library.noManifest')} />;
+  else if (visible.length === 0)
+    content = <LibraryEmpty text={t('noMatchingManifestFilter')} />;
+  else if (view === 'grid')
+    content = (
+      <LibraryGrid>
+        {page.map((manifest, index) => (
+          <LibraryTile
+            key={manifest.id}
+            thumbnail={thumbnailAt(index)}
+            title={manifest.title}
+            actions={actionsOf(manifest)}
+            link={manifestLink(manifest)}
+          />
+        ))}
+      </LibraryGrid>
+    );
+  else
+    content = (
+      <Box>
+        {page.map((manifest, index) => (
+          <LibraryRow
+            key={manifest.id}
+            thumbnail={thumbnailAt(index)}
+            title={manifest.title}
+            type={t('library.manifest')}
+            date={formatLibraryDate(manifest.updated_at)}
+            actions={actionsOf(manifest)}
+            link={manifestLink(manifest)}
+          />
+        ))}
+      </Box>
+    );
+
+  return (
+    <Stack sx={{ height: '100%', minHeight: 0 }}>
+      <Stack spacing={1} sx={{ px: 1.5, pt: 1.25, pb: 1 }}>
+        <LibrarySearch
+          placeholder={t('library.searchManifests')}
+          value={search}
+          onChange={setSearch}
+        />
+        <LibraryToolbar
+          sort={sort}
+          onSortChange={onSortChange}
+          view={view}
+          onViewChange={onViewChange}
+          addOptions={[
+            {
+              key: 'create',
+              label: t('library.createManifest'),
+              icon: <CreateIcon fontSize="small" />,
+              onClick: requestManifestCreation,
+            },
+            {
+              key: 'import',
+              label: t('library.importManifest'),
+              icon: <UploadFileIcon fontSize="small" />,
+              onClick: () => fileInput.current?.click(),
+            },
+            {
+              key: 'url',
+              label: t('library.linkManifest'),
+              icon: <AddLinkIcon fontSize="small" />,
+              onClick: () => setLinkOpen(true),
+            },
+          ]}
+        />
+      </Stack>
+      <LibraryScroller
+        hasMore={shown < visible.length}
+        onEndReached={() =>
+          setShown((n) => Math.min(n + LIBRARY_CHUNK, visible.length))
+        }
+      >
+        {content}
+      </LibraryScroller>
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        data-testid="library-manifest-file"
+        onChange={(event) => void importFile(event)}
+      />
+      <DrawerLinkManifest
+        modalCreateManifestIsOpen={linkOpen}
+        toggleModalManifestCreation={() => setLinkOpen(!linkOpen)}
+        linkingManifest={linkManifest}
+        isPending={isPending}
+      />
+    </Stack>
+  );
+};

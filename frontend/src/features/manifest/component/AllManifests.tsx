@@ -1,4 +1,4 @@
-import { Grid, IconButton, styled, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, styled, Tooltip, Typography } from '@mui/material';
 import {
   ChangeEvent,
   ReactNode,
@@ -12,6 +12,7 @@ import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import { User } from '../../auth/types/types.ts';
 import { Manifest, ManifestCanvases } from '../types/types.ts';
 import { uploadManifest } from '../api/uploadManifest.ts';
+import { registerManifestCreation } from '../../library/libraryBridge.ts';
 import MMUCard from '../../../components/elements/MMUCard.tsx';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
 import { ModalButton } from '../../../components/elements/ModalButton.tsx';
@@ -20,7 +21,6 @@ import toast from 'react-hot-toast';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
 import { ManifestCreationForm } from './ManifestCreationForm.tsx';
-import { Media } from '../../media/types/types.ts';
 import SpeedDialTooltipOpen from '../../../components/elements/SpeedDial.tsx';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import AddLinkIcon from '@mui/icons-material/AddLink';
@@ -48,7 +48,6 @@ import {
   useCurrentPageData,
 } from '../../../utils/customHooks/filterHook.ts';
 import { removeManifestToGroup } from '../api/removeManifestToGroup.ts';
-import { SidePanel } from '../../../components/elements/SidePanel/SidePanel.tsx';
 import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
 import {
   getSettingValue,
@@ -93,21 +92,15 @@ const VisuallyHiddenInput = styled('input')({
 });
 
 interface IAllManifests {
-  userPersonalGroup: UserGroup;
   user: User;
   fetchManifestForUser: () => void;
   manifests: Manifest[];
-  medias: Media[];
-  fetchMediaForUser: () => void;
 }
 
 export const AllManifests = ({
   manifests,
   fetchManifestForUser,
-  userPersonalGroup,
   user,
-  medias,
-  fetchMediaForUser,
 }: IAllManifests) => {
   const [createManifestIsOpen, setCreateManifestIsOpen] = useState(false);
   const [openModalManifestId, setOpenModalManifestId] = useState<number | null>(
@@ -233,6 +226,12 @@ export const AllManifests = ({
       onSaved: onAssistantSaved,
     });
   };
+
+  // The Library's "Create a manifest" opens the creation form here.
+  useEffect(
+    () => registerManifestCreation(() => setCreateManifestIsOpen(true)),
+    [],
+  );
 
   // The dock's "Review and create" opens the creation form here.
   const openCreationRef = useRef(openCreationWithAssistant);
@@ -496,15 +495,7 @@ export const AllManifests = ({
 
   return (
     <>
-      <SidePanel
-        medias={medias}
-        manifests={manifests}
-        userPersonalGroup={userPersonalGroup}
-        user={user}
-        fetchMediaForUser={fetchMediaForUser}
-        fetchManifestForUser={fetchManifestForUser}
-        display={!!openModalManifestId}
-      >
+      <Box sx={{ flexGrow: 1, padding: 2 }}>
         <Grid
           container
           spacing={1}
@@ -714,15 +705,7 @@ export const AllManifests = ({
                 width: '100%',
               }}
             >
-              <SidePanel
-                medias={medias}
-                manifests={manifests}
-                userPersonalGroup={userPersonalGroup}
-                user={user}
-                fetchMediaForUser={fetchMediaForUser}
-                fetchManifestForUser={fetchManifestForUser}
-                display={true}
-              >
+              <Box sx={{ flexGrow: 1, padding: 2 }}>
                 <Grid container wrap="nowrap" spacing={2}>
                   <Grid size="grow" sx={{ minWidth: 0 }}>
                     <ManifestCreationForm
@@ -732,7 +715,7 @@ export const AllManifests = ({
                     />
                   </Grid>
                 </Grid>
-              </SidePanel>
+              </Box>
             </Grid>
           )}
           <Grid>
@@ -753,7 +736,7 @@ export const AllManifests = ({
             />
           )}
         </Grid>
-      </SidePanel>
+      </Box>
     </>
   );
 };
