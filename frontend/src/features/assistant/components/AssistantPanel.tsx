@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next';
 import { DraftReviewDialog } from './DraftReviewDialog.tsx';
 import { getShowDrafts } from '../draftsState.ts';
 import { JobDialog } from './JobDialog.tsx';
-import { useFitToWindow } from '../useFitToWindow.ts';
 import { useAssistantModels } from '../useAssistantModels.ts';
 import { useRegionSelection } from '../useRegionSelection.ts';
 import { useAssistantJobs } from '../useAssistantJobs.ts';
@@ -122,7 +121,6 @@ export function AssistantPanel({
   } | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const fitHeight = useFitToWindow(panelRef);
   const showDrafts = useCallback(
     () => (projectId !== undefined ? getShowDrafts(projectId) : false),
     [projectId],
@@ -268,16 +266,11 @@ export function AssistantPanel({
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        // Ends at the bottom of the window: only the message list scrolls,
-        // so a long conversation never makes the page taller.
-        height: fitHeight ?? '100vh',
-        maxHeight: '100vh',
-        position: 'sticky',
-        top: 0,
-        alignSelf: 'flex-start',
+        // Fills its slot of the side bar: only the message list scrolls.
+        height: '100%',
         flexShrink: 0,
         overflow: 'hidden',
-        width: 380,
+        width: '100%',
       }}
     >
       <Stack

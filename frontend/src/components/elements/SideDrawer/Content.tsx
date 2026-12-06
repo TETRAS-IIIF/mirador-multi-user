@@ -86,19 +86,14 @@ export function Content({
       {selectedProjectId && projectSelected && (
         <ProjectWorkspace
           HandleSetIsRunning={HandleSetIsRunning}
-          fetchManifestForUser={fetchManifestForUser}
           handleSetMiradorState={handleSetMiradorState}
-          manifests={manifests}
           miradorState={miradorState!}
           myRef={miradorViewerRef}
           projectSelected={projectSelected}
           saveMiradorState={saveMiradorState}
           setViewer={setViewer}
           user={user}
-          userPersonalGroup={userPersonalGroup}
           viewer={viewer}
-          fetchMediaForUser={fetchMediaForUser}
-          medias={medias}
         />
       )}
       {Boolean(
@@ -110,7 +105,6 @@ export function Content({
         !selectedProjectId && (
           <AllProjects
             handleSetMiradorState={handleSetMiradorState}
-            medias={medias}
             selectedProjectId={selectedProjectId}
             setSelectedProjectId={setSelectedProjectId}
             setUserProjects={HandleSetUserProjects}
@@ -118,8 +112,6 @@ export function Content({
             userProjects={userProjects}
             fetchProjects={fetchProjects}
             fetchManifestForUser={fetchManifestForUser}
-            manifests={manifests}
-            fetchMediaForUser={fetchMediaForUser}
           />
         )}
       {Boolean(
@@ -136,25 +128,13 @@ export function Content({
         />
       )}
       {Boolean(user?.id && selectedContent === MENU_ELEMENT.GROUPS) && (
-        <AllGroups
-          fetchGroups={fetchGroups}
-          groups={groups}
-          medias={medias}
-          manifests={manifests}
-          fetchManifestForUser={fetchManifestForUser}
-          user={user}
-          userPersonalGroup={userPersonalGroup}
-          fetchMediaForUser={fetchMediaForUser}
-        />
+        <AllGroups fetchGroups={fetchGroups} groups={groups} user={user} />
       )}
       {Boolean(user?.id && selectedContent === MENU_ELEMENT.MANIFEST) && (
         <AllManifests
           fetchManifestForUser={fetchManifestForUser}
-          fetchMediaForUser={fetchMediaForUser}
           manifests={manifests}
-          medias={medias}
           user={user}
-          userPersonalGroup={userPersonalGroup}
         />
       )}
       {Boolean(user?.id && selectedContent === MENU_ELEMENT.SETTING) && (

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -68,6 +69,8 @@ import * as api from './api.ts';
 import { getUserAllProjects } from '../projects/api/Project/getUserAllProjects.ts';
 import { GetAllGroupUsers } from '../user-group/api/getAllGroupUsers.ts';
 import { AssistantPanel } from './components/AssistantPanel.tsx';
+import { mentionToAssistant } from './mentionBridge.ts';
+import { getSideBarLayout } from '../../components/elements/RightSideBar/sideBarStore.ts';
 
 const MANIFEST = 'https://example.org/m.json';
 const CANVAS = 'https://example.org/canvas/1';
@@ -436,5 +439,35 @@ describe('@ mentions in the assistant panel', () => {
       { kind: 'canvas', id: CANVAS, manifestId: MANIFEST, label: 'folio 12' },
     ]);
     open.mockRestore();
+  });
+
+  it('adds a mention asked from the Library to the field, and sends it as a token', async () => {
+    // Asked before the assistant was ever shown: added once it is.
+    mentionToAssistant({ kind: 'media', id: '5', label: 'tl_01_vis' });
+    renderPanel();
+    await waitFor(() => expect(field().value).toBe('@tl_01_vis '));
+    expect(getSideBarLayout()).toMatchObject({
+      open: true,
+      slots: ['assistant', null],
+    });
+
+    // While shown: added after what the user typed; twice is once.
+    type('Compare');
+    act(() =>
+      mentionToAssistant({ kind: 'project', id: '12', label: 'Mapas' }),
+    );
+    expect(field().value).toBe('Compare @Mapas ');
+    act(() =>
+      mentionToAssistant({ kind: 'project', id: '12', label: 'Mapas' }),
+    );
+    expect(field().value).toBe('Compare @Mapas ');
+    type('Compare @Mapas with @tl_01_vis');
+    fireEvent.keyDown(field(), { key: 'Enter' });
+
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalled());
+    const body = vi.mocked(api.streamChat).mock.calls[0][0];
+    expect(body.message).toBe(
+      'Compare @[Mapas](project:12) with @[tl_01_vis](media:5)',
+    );
   });
 });
