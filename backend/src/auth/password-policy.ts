@@ -30,10 +30,7 @@ export function passwordMinLength(env: NodeJS.ProcessEnv = process.env) {
 }
 
 export type PasswordPolicyViolation =
-  | 'missing'
-  | 'too-short'
-  | 'too-long'
-  | 'same-as-email';
+  'missing' | 'too-short' | 'too-long' | 'same-as-email';
 
 /** Returns the first rule the password breaks, or null when it is valid. */
 export function passwordPolicyViolation(
