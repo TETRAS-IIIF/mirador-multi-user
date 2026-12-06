@@ -164,12 +164,12 @@ test('ask the assistant, then accept its draft in the annotation list', async ({
     if (req.method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers: cors });
     const url = new URL(req.url());
-    if (url.pathname === '/assistant/history') {
+    if (url.pathname === '/assistant/conversations/current') {
       return route.fulfill({
         status: 200,
         headers: cors,
         contentType: 'application/json',
-        body: '{"messages":[]}',
+        body: '{"conversationId":null,"title":null,"messages":[]}',
       });
     }
     if (url.pathname === '/assistant/chat') {

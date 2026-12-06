@@ -1,6 +1,9 @@
 import type { AssistantEvent, FieldChange } from './api.ts';
 
-export type DraftEvent = Extract<AssistantEvent, { type: 'draft' }>;
+/** A draft the assistant wrote, with the project it was asked in. */
+export type DraftEvent = Extract<AssistantEvent, { type: 'draft' }> & {
+  projectId?: number;
+};
 export type DraftState = 'pending' | 'accepted' | 'rejected';
 
 /** One entry of the assistant panel's conversation. */
@@ -31,6 +34,10 @@ export type Item =
       diff: Extract<AssistantEvent, { type: 'manifest_diff' }>;
       /** Already put in the manifest form. */
       applied?: boolean;
+    }
+  | {
+      kind: 'publish_plan';
+      plan: Extract<AssistantEvent, { type: 'publish_plan' }>;
     }
   | { kind: 'error'; message: string };
 
@@ -74,4 +81,24 @@ export function withEditedDraft(items: Item[], edited: DraftEvent): Item[] {
       ? { ...i, draft: edited }
       : i,
   );
+}
+
+/** Step label of `revise_draft` (mmu-agents-backend `stepLabel`). */
+export const REVISE_DRAFT_STEP = 'Fixing a draft';
+
+/** Draft cards still pending get the content the server now has. */
+export function withRefreshedDrafts(
+  items: Item[],
+  rows: { id: string; content: Record<string, unknown> }[],
+): Item[] {
+  const byId = new Map(rows.map((r) => [r.id, r.content]));
+  let changed = false;
+  const next = items.map((i) => {
+    if (i.kind !== 'draft' || i.state !== 'pending') return i;
+    const content = byId.get(i.draft.annotationId);
+    if (!content || content === i.draft.annotation) return i;
+    changed = true;
+    return { ...i, draft: { ...i.draft, annotation: content } };
+  });
+  return changed ? next : items;
 }

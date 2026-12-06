@@ -5,11 +5,11 @@ import { type AssistantEvent, followRun } from './api.ts';
 import { applyJobEvent, type JobState, newJob } from './jobs.ts';
 import { refreshCanvas, viewerContext } from './viewerBridge.ts';
 
-/** Background jobs of the project, followed while the panel is open. */
+/** Background jobs of the open project, followed while the panel is open. */
 export function useAssistantJobs(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any,
-  projectId: number,
+  projectId: number | undefined,
   showDrafts: () => boolean,
 ) {
   const { t } = useTranslation();
@@ -22,6 +22,8 @@ export function useAssistantJobs(
     return () => {
       followers.forEach((controller) => controller.abort());
       followers.clear();
+      // Another project (or none): its own jobs.
+      setJobs([]);
     };
   }, [projectId]);
 
@@ -46,7 +48,10 @@ export function useAssistantJobs(
         if (event.type === 'draft') {
           drafts += 1;
           // Show the job's drafts on the open canvas as they come.
-          if (viewerContext(viewer).canvasId === event.canvasId) {
+          if (
+            projectId !== undefined &&
+            viewerContext(viewer).canvasId === event.canvasId
+          ) {
             refreshCanvas(viewer, projectId, event.canvasId, showDrafts).catch(
               console.error,
             );

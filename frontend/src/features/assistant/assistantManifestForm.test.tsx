@@ -12,8 +12,16 @@ vi.mock('./api.ts', async () => {
   return {
     ...actual,
     streamChat: vi.fn(),
-    getHistory: vi.fn(async () => ({ messages: [] })),
-    resetHistory: vi.fn(async () => ({})),
+    getCurrentConversation: vi.fn(async () => ({
+      conversationId: null,
+      title: null,
+      messages: [],
+    })),
+    newConversation: vi.fn(async () => ({
+      conversationId: 2,
+      title: null,
+      messages: [],
+    })),
     stopRun: vi.fn(async () => ({})),
     addNote: vi.fn(async () => ({})),
     answerConfirm: vi.fn(async () => ({})),
@@ -34,7 +42,7 @@ vi.mock('../metadata/api/getMetadataFormat.ts', () => ({
 
 import * as api from './api.ts';
 import type { AssistantEvent } from './api.ts';
-import { AssistantGeneralPanel } from './components/AssistantGeneralPanel.tsx';
+import { AssistantPanel } from './components/AssistantPanel.tsx';
 import {
   getManifestForm,
   registerManifestPage,
@@ -83,7 +91,8 @@ function renderDock(form: Partial<ManifestForm> | null, extra = {}) {
       : null,
   );
   return render(
-    <AssistantGeneralPanel
+    <AssistantPanel
+      viewer={undefined}
       page="manifests"
       language="en"
       onClose={vi.fn()}
@@ -115,8 +124,8 @@ describe('the dock with the Manifests page form', () => {
     });
     const onProposal = vi.fn();
     renderDock({ page: 'manifest-create', onProposal });
-    expect(api.getHistory).toHaveBeenCalledWith(0);
-    expect(screen.getByTestId('assistant-context')).toHaveTextContent(
+    expect(api.getCurrentConversation).toHaveBeenCalled();
+    expect(screen.getByTestId('assistant-title')).toHaveTextContent(
       'assistant.contextManifestCreate',
     );
     expect(screen.getByText('assistant.manifestCreateIntro')).toBeTruthy();
@@ -138,7 +147,7 @@ describe('the dock with the Manifests page form', () => {
     vi.mocked(api.streamChat).mockResolvedValue(undefined);
     renderDock({ page: 'manifest-edit', mmuManifestId: 7, title: 'Codex' });
     expect(screen.getByText('assistant.manifestEditIntro')).toBeTruthy();
-    expect(screen.getByTestId('assistant-context')).toHaveTextContent(
+    expect(screen.getByTestId('assistant-title')).toHaveTextContent(
       'assistant.contextManifestEdit',
     );
     send('Improve the description');
@@ -238,7 +247,8 @@ describe('the dock with the Manifests page form', () => {
     vi.mocked(api.addNote).mockClear();
     setManifestForm(null);
     render(
-      <AssistantGeneralPanel
+      <AssistantPanel
+        viewer={undefined}
         page="manifests"
         language="en"
         onClose={vi.fn()}
@@ -274,11 +284,14 @@ describe('the dock with the Manifests page form', () => {
   it('mentions manifests, media, projects and formats with @, without a viewer', async () => {
     vi.mocked(api.streamChat).mockResolvedValue(undefined);
     setManifestForm({ page: 'manifest-create', onProposal: vi.fn() });
-    vi.mocked(api.getHistory).mockResolvedValueOnce({
+    vi.mocked(api.getCurrentConversation).mockResolvedValueOnce({
+      conversationId: 1,
+      title: null,
       messages: [{ role: 'user', text: 'Like @[Codex](manifest:7)' }],
     });
     render(
-      <AssistantGeneralPanel
+      <AssistantPanel
+        viewer={undefined}
         page="manifests"
         language="en"
         onClose={vi.fn()}

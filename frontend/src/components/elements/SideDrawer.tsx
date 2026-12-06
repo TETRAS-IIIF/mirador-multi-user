@@ -35,7 +35,7 @@ import dayjs from 'dayjs';
 import { getUserManifests } from '../../features/manifest/api/getUserGroupManifests.ts';
 import { isAssistantEnabled } from '../../features/assistant/api.ts';
 import { hasStashedManifestProposal } from '../../features/assistant/manifestProposal.ts';
-import { AssistantDock } from '../../features/assistant/components/AssistantDock.tsx';
+import { AppSideBar } from './RightSideBar/AppSideBar.tsx';
 import {
   menuOfPage,
   pageOfMenu,
@@ -405,8 +405,8 @@ export const SideDrawer = ({
       />
       {/*
         The page column. Its transform makes elements fixed inside it (the
-        pages' floating buttons, the project's media and manifest drawers)
-        sit against the column, not the window: clear of the assistant dock.
+        pages' floating buttons) sit against the column, not the window:
+        clear of the right side bar.
         It doesn't scroll itself, so they stay pinned while the page scrolls.
       */}
       <Box
@@ -459,18 +459,18 @@ export const SideDrawer = ({
           />
         </Box>
       </Box>
-      {isAssistantEnabled() && (
-        <AssistantDock
-          projectId={projectSelected?.id}
-          projectTitle={projectSelected?.title}
-          page={pageOfMenu(selectedContent)}
-          viewer={viewer}
-          language={user.preferredLanguage || navigator.language.split('-')[0]}
-          userId={user.id}
-          medias={medias}
-          manifests={manifests}
-        />
-      )}
+      <AppSideBar
+        user={user}
+        userPersonalGroup={userPersonalGroup}
+        medias={medias}
+        manifests={manifests}
+        fetchMediaForUser={fetchMediaForUser}
+        fetchManifestForUser={fetchManifestForUser}
+        projectId={projectSelected?.id}
+        projectTitle={projectSelected?.title}
+        page={pageOfMenu(selectedContent)}
+        viewer={viewer}
+      />
     </Box>
   );
 };

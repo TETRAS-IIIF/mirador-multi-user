@@ -1,5 +1,5 @@
 import { User } from '../../auth/types/types.ts';
-import { Grid, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, Tooltip, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CreateGroupDto, LinkUserGroup, UserGroup } from '../types/types.ts';
 import { FloatingActionButton } from '../../../components/elements/FloatingActionButton.tsx';
@@ -18,7 +18,6 @@ import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import { UpdateGroup } from '../api/updateGroup.ts';
 import { GetAllGroupUsers } from '../api/getAllGroupUsers.ts';
 import { ListItem } from '../../../components/types.ts';
-import { Media } from '../../media/types/types.ts';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -26,8 +25,6 @@ import { SortItemSelector } from '../../../components/elements/sortItemSelector.
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { leavingGroup } from '../api/leavingGroup.ts';
-import { SidePanel } from '../../../components/elements/SidePanel/SidePanel.tsx';
-import { Manifest } from '../../manifest/types/types.ts';
 import {
   TITLE,
   UPDATED_AT,
@@ -37,24 +34,14 @@ import { ITEM_RIGHTS, OBJECT_TYPES } from '../../../utils/mmu_types.ts';
 
 interface allGroupsProps {
   user: User;
-  medias: Media[];
-  fetchMediaForUser: () => void;
-  userPersonalGroup: UserGroup;
   fetchGroups: () => void;
   groups: UserGroup[];
-  manifests: Manifest[];
-  fetchManifestForUser: () => void;
 }
 
 export const AllGroups = ({
   user,
-  medias,
-  fetchMediaForUser,
-  userPersonalGroup,
   fetchGroups,
   groups,
-  manifests,
-  fetchManifestForUser,
 }: allGroupsProps) => {
   const [modalGroupCreationIsOpen, setModalGroupCreationIsOpen] =
     useState(false);
@@ -188,15 +175,7 @@ export const AllGroups = ({
 
   return (
     <>
-      <SidePanel
-        display={!!openModalGroupId}
-        fetchManifestForUser={fetchManifestForUser}
-        fetchMediaForUser={fetchMediaForUser}
-        manifests={manifests}
-        medias={medias}
-        user={user}
-        userPersonalGroup={userPersonalGroup!}
-      >
+      <Box sx={{ flexGrow: 1, padding: 2 }}>
         <Grid container wrap="nowrap" sx={{ flexDirection: 'column' }}>
           <Grid
             container
@@ -317,7 +296,7 @@ export const AllGroups = ({
             toggleModalGroupCreation={toggleModalGroupCreation}
           />
         </Grid>
-      </SidePanel>
+      </Box>
     </>
   );
 };

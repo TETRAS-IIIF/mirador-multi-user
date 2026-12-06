@@ -26,7 +26,6 @@ import {
 } from '../../assistant/manifestFormBridge';
 import type { Manifest } from '../types/types';
 import type { User } from '../../auth/types/types';
-import type { UserGroup } from '../../user-group/types/types';
 
 const manifest = {
   id: 7,
@@ -47,12 +46,9 @@ const renderPage = () =>
     <MemoryRouter>
       <div id="mmu-page-column">
         <AllManifests
-          userPersonalGroup={{ id: 1, title: 'me' } as unknown as UserGroup}
           user={{ id: 1, name: 'me' } as unknown as User}
           fetchManifestForUser={() => undefined}
           manifests={[manifest]}
-          medias={[]}
-          fetchMediaForUser={() => undefined}
         />
       </div>
     </MemoryRouter>,
