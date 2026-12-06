@@ -169,6 +169,8 @@ export async function streamChat(
     mode?: 'careful' | 'quick';
     /** A model id from getModels(); overrides `mode`. */
     model?: string;
+    /** The conversation to continue; absent: the user's current one. */
+    conversationId?: number;
     context: ChatContext;
     /** Elements picked with @; the assistant checks each one. */
     mentions?: Mention[];
@@ -279,19 +281,86 @@ export const answerConfirm = (
   approved: boolean,
 ) => post(`/assistant/runs/${runId}/confirm`, { callId, approved });
 
-export const resetHistory = (projectId: number) =>
-  post('/assistant/history/reset', { projectId });
-
-export async function getHistory(projectId: number): Promise<{
+/** A conversation as the chat shows it: the user's and the assistant's text. */
+export type ConversationTranscript = {
+  /** Null: the user has no current conversation yet. */
+  conversationId: number | null;
+  title: string | null;
+  /** The last project the user chatted in, if any. */
+  projectId?: number | null;
+  projectTitle?: string | null;
   messages: { role: 'user' | 'assistant'; text: string }[];
-}> {
-  const response = await fetch(
-    `${ASSISTANT_URL}/assistant/history?projectId=${projectId}`,
-    { headers: headers(false) },
-  );
-  if (!response.ok) return { messages: [] };
+};
+
+/** One entry of the history menu. */
+export type ConversationSummary = {
+  id: number;
+  title: string | null;
+  createdAt: string;
+  updatedAt: string;
+  projectId: number | null;
+  projectTitle: string | null;
+};
+
+const EMPTY_TRANSCRIPT: ConversationTranscript = {
+  conversationId: null,
+  title: null,
+  messages: [],
+};
+
+const send = async <T>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> => {
+  const response = await fetch(`${ASSISTANT_URL}${path}`, {
+    method,
+    headers: headers(body !== undefined),
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!response.ok) throw new Error(`${path} failed (${response.status})`);
   return response.json();
-}
+};
+
+/**
+ * The user's current conversation: the one the dock continues on every page
+ * and in every project (empty if none, or if the assistant is unreachable).
+ */
+export const getCurrentConversation = () =>
+  send<ConversationTranscript>('GET', '/assistant/conversations/current').catch(
+    () => EMPTY_TRANSCRIPT,
+  );
+
+/** "New chat": a new conversation becomes the current one. */
+export const newConversation = () =>
+  send<ConversationTranscript>('POST', '/assistant/conversations', {});
+
+/** Reopens one of the user's conversations: the next messages continue it. */
+export const openConversation = (conversationId: number) =>
+  send<ConversationTranscript>('PUT', '/assistant/conversations/current', {
+    conversationId,
+  });
+
+/** The user's conversations, newest first. */
+export const listConversations = (limit = 20, offset = 0) =>
+  send<{
+    conversations: ConversationSummary[];
+    total: number;
+    currentId: number | null;
+  }>('GET', `/assistant/conversations?limit=${limit}&offset=${offset}`);
+
+export const renameConversation = (conversationId: number, title: string) =>
+  send<ConversationSummary>(
+    'PATCH',
+    `/assistant/conversations/${conversationId}`,
+    { title },
+  );
+
+export const deleteConversation = (conversationId: number) =>
+  send<{ deleted: boolean }>(
+    'DELETE',
+    `/assistant/conversations/${conversationId}`,
+  );
 
 /** The user's own usage this month (GET /assistant/usage). */
 export type UsageStatus = {

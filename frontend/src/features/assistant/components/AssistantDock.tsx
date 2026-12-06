@@ -4,7 +4,6 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import { useTranslation } from 'react-i18next';
 import { AssistantPanel, AssistantStatus } from './AssistantPanel.tsx';
-import { AssistantGeneralPanel } from './AssistantGeneralPanel.tsx';
 import { JobStatusIcon } from './JobStatus.tsx';
 import { useTrackedJob } from '../useTrackedJob.ts';
 import { runPageAction } from '../uiBridge.ts';
@@ -35,7 +34,7 @@ function storeOpen(open: boolean) {
 interface AssistantDockProps {
   /** The open project, if any: the panel works on it. */
   projectId?: number;
-  /** Its title, for the context bar. */
+  /** Its title, for the header. */
   projectTitle?: string;
   /** Outside a project: the page the user is on. */
   page: AssistantPage;
@@ -52,8 +51,10 @@ const EMPTY_STATUS: AssistantStatus = { draftCount: 0, jobs: [] };
 /**
  * The assistant, docked on the right of every page. Collapsed, it is a thin
  * strip (the only way to open it, with Ctrl + /) showing the drafts waiting
- * for review and the running job. Collapsing hides the panel without
- * unmounting it, so the conversation and the jobs it follows go on.
+ * for review and the running job. The panel is mounted the first time the
+ * dock opens and then kept, on every page and in every project: one
+ * conversation follows the user. Collapsing hides it without unmounting
+ * it, so the conversation and the jobs it follows go on.
  */
 export function AssistantDock({
   projectId,
@@ -67,15 +68,7 @@ export function AssistantDock({
 }: AssistantDockProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(readOpen);
-  // The project panel is mounted the first time the dock opens in a project.
-  const [mountedFor, setMountedFor] = useState<number | undefined>(
-    open ? projectId : undefined,
-  );
-  // The conversation outside projects, mounted the first time the dock
-  // opens outside a project, and kept while the user visits projects.
-  const [generalMounted, setGeneralMounted] = useState(
-    open && projectId === undefined,
-  );
+  const [panelMounted, setPanelMounted] = useState(open);
   const [status, setStatus] = useState<AssistantStatus>(EMPTY_STATUS);
 
   const toggle = useCallback(() => {
@@ -86,9 +79,8 @@ export function AssistantDock({
   }, []);
 
   useEffect(() => {
-    if (open && projectId) setMountedFor(projectId);
-    if (open && projectId === undefined) setGeneralMounted(true);
-  }, [open, projectId]);
+    if (open) setPanelMounted(true);
+  }, [open]);
 
   // Another project (or none): its own counts.
   useEffect(() => {
@@ -97,7 +89,7 @@ export function AssistantDock({
 
   // Draft badge before the panel is mounted (the panel reports it after).
   useEffect(() => {
-    if (!projectId || mountedFor === projectId) return;
+    if (!projectId || panelMounted) return;
     let cancelled = false;
     countAnnotations({ projectId, status: 'draft' })
       .then(({ count }) => {
@@ -107,7 +99,7 @@ export function AssistantDock({
     return () => {
       cancelled = true;
     };
-  }, [projectId, mountedFor]);
+  }, [projectId, panelMounted]);
 
   // "Create / Edit with the assistant" on the Manifests page opens the dock.
   useEffect(
@@ -139,7 +131,6 @@ export function AssistantDock({
   const openDock = () => {
     if (!open) toggle();
   };
-  const panelMounted = projectId !== undefined && mountedFor === projectId;
 
   return (
     <Box
@@ -205,30 +196,16 @@ export function AssistantDock({
       {panelMounted && (
         <Box sx={{ display: open ? 'flex' : 'none', height: '100%' }}>
           <AssistantPanel
-            key={projectId}
             projectId={projectId}
+            projectTitle={projectTitle}
+            page={page}
             viewer={viewer}
             language={language}
             onClose={toggle}
             onStatusChange={setStatus}
-            contextText={
-              projectTitle
-                ? t('assistant.contextProject', { project: projectTitle })
-                : undefined
-            }
             userId={userId}
             medias={medias}
-          />
-        </Box>
-      )}
-      {generalMounted && (
-        <Box
-          sx={{
-            display: open && projectId === undefined ? 'flex' : 'none',
-            height: '100%',
-          }}
-        >
-          <AssistantGeneralPanel
+            manifests={manifests}
             job={jobStatus.job}
             jobProjectTitle={jobStatus.tracked?.projectTitle}
             onOpenJobProject={() => {
@@ -237,12 +214,6 @@ export function AssistantDock({
                 runPageAction('navigate', { page: 'projects', project_id: id });
             }}
             onDismissJob={jobStatus.dismiss}
-            page={page}
-            language={language}
-            onClose={toggle}
-            userId={userId}
-            medias={medias}
-            manifests={manifests}
           />
         </Box>
       )}

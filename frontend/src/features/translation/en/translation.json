@@ -713,8 +713,6 @@
     "declined": "Declined: nothing saved",
     "savedInMmu_one": "Saved in MMU: {{count}} change",
     "savedInMmu_other": "Saved in MMU: {{count}} changes",
-    "contextPage": "On {{page}}",
-    "contextProject": "Project: {{project}}",
     "emptyOutsideProject": "Ask about your media and manifests, or how to do something in MMU. To work on a project's images and annotations, open the project.",
     "pageName": {
       "projects": "Projects",
@@ -738,7 +736,17 @@
       "describeThisManifest": "Suggest a title, a description and metadata for this manifest"
     },
     "contextManifestCreate": "Creating a manifest",
-    "contextManifestEdit": "Editing “{{title}}”"
+    "contextManifestEdit": "Editing “{{title}}”",
+    "history": "Past conversations",
+    "historyEmpty": "No past conversation yet.",
+    "historyMore": "Show more",
+    "historyOutsideProjects": "Outside projects",
+    "renameConversation": "Rename",
+    "conversationTitle": "Conversation title",
+    "deleteConversation": "Delete",
+    "deleteConversationTitle": "Delete this conversation?",
+    "deleteConversationText": "“{{title}}” and its messages will be deleted for good.",
+    "cancel": "Cancel"
   },
   "assistantUsage": {
     "title": "Assistant usage",

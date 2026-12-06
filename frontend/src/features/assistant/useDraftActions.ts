@@ -20,7 +20,8 @@ import {
 } from './viewerBridge.ts';
 
 interface UseDraftActionsOptions {
-  projectId: number;
+  /** The open project, if any. Each draft keeps the project it was written in. */
+  projectId?: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
   showDrafts: () => boolean;
@@ -50,10 +51,21 @@ export function useDraftActions({
     ]);
   };
 
+  /** The draft's project; the viewer only shows it when that project is open. */
+  const projectOf = (draft: DraftEvent) => draft.projectId ?? projectId;
+  const refresh = (draft: DraftEvent) => {
+    const project = projectOf(draft);
+    return project !== undefined && project === projectId
+      ? refreshCanvas(viewer, project, draft.canvasId, showDrafts)
+      : Promise.resolve();
+  };
+
   const decideDraft = async (draft: DraftEvent, accept: boolean) => {
+    const project = projectOf(draft);
+    if (project === undefined) return;
     try {
-      if (accept) await acceptAnnotation(projectId, draft.annotationId);
-      else await deleteAnnotation(projectId, draft.annotationId);
+      if (accept) await acceptAnnotation(project, draft.annotationId);
+      else await deleteAnnotation(project, draft.annotationId);
       setItems((prev) =>
         withDraftState(
           prev,
@@ -61,7 +73,7 @@ export function useDraftActions({
           accept ? 'accepted' : 'rejected',
         ),
       );
-      await refreshCanvas(viewer, projectId, draft.canvasId, showDrafts);
+      await refresh(draft);
       onDecided();
     } catch (error) {
       actionFailed(error);
@@ -75,16 +87,18 @@ export function useDraftActions({
     tags: string[],
     accept: boolean,
   ) => {
+    const project = projectOf(draft);
+    if (project === undefined) return;
     setSavingDraft(true);
     try {
-      const row = await updateAnnotation(projectId, draft.annotationId, {
+      const row = await updateAnnotation(project, draft.annotationId, {
         content: withEditedContent(draft.annotation, text, tags),
       });
       const edited = { ...draft, annotation: row.content };
       setItems((prev) => withEditedDraft(prev, edited));
       setEditingDraft(null);
       if (accept) await decideDraft(edited, true);
-      else await refreshCanvas(viewer, projectId, draft.canvasId, showDrafts);
+      else await refresh(draft);
     } catch (error) {
       actionFailed(error);
     } finally {

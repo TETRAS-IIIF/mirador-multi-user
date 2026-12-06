@@ -1,6 +1,9 @@
 import type { AssistantEvent, FieldChange } from './api.ts';
 
-export type DraftEvent = Extract<AssistantEvent, { type: 'draft' }>;
+/** A draft the assistant wrote, with the project it was asked in. */
+export type DraftEvent = Extract<AssistantEvent, { type: 'draft' }> & {
+  projectId?: number;
+};
 export type DraftState = 'pending' | 'accepted' | 'rejected';
 
 /** One entry of the assistant panel's conversation. */

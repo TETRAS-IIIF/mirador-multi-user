@@ -53,7 +53,11 @@ vi.mock('./api.ts', async () => {
   return {
     ...actual,
     streamChat: vi.fn(async () => undefined),
-    getHistory: vi.fn(async () => ({ messages: [] })),
+    getCurrentConversation: vi.fn(async () => ({
+      conversationId: null,
+      title: null,
+      messages: [],
+    })),
     listRuns: vi.fn(async () => []),
     getMyUsage: vi.fn(async () => null),
     getModels: vi.fn(async () => null),
@@ -315,7 +319,9 @@ describe('@ mentions in the assistant panel', () => {
   });
 
   it('shows mentions of past messages as chips; a page chip opens the page', async () => {
-    vi.mocked(api.getHistory).mockResolvedValueOnce({
+    vi.mocked(api.getCurrentConversation).mockResolvedValueOnce({
+      conversationId: 1,
+      title: null,
       messages: [
         {
           role: 'user',
@@ -367,7 +373,9 @@ describe('@ mentions in the assistant panel', () => {
 
   it('shows thumbnails in chips, a preview on hover, and opens the media in a new tab', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    vi.mocked(api.getHistory).mockResolvedValueOnce({
+    vi.mocked(api.getCurrentConversation).mockResolvedValueOnce({
+      conversationId: 1,
+      title: null,
       messages: [
         {
           role: 'user',
