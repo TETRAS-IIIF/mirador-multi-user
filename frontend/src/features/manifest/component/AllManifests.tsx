@@ -218,11 +218,13 @@ export const AllManifests = ({
     openAssistantDock();
   };
 
-  /** The edit modal, with the assistant (in the dock) working on it. */
-  const openEditWithAssistant = (manifestId: number) => {
+  /**
+   * The assistant, docked on every page, works on the edit modal that is
+   * open: no separate "Edit with the assistant" button.
+   */
+  const attachEditForm = (manifestId: number) => {
     setAssistantEditId(manifestId);
     setEditSuggestions(undefined);
-    setOpenModalManifestId(manifestId);
     setManifestForm({
       page: 'manifest-edit',
       mmuManifestId: manifestId,
@@ -230,7 +232,6 @@ export const AllManifests = ({
       onProposal: (diff) => setEditSuggestions(toEditSuggestions(diff)),
       onSaved: onAssistantSaved,
     });
-    openAssistantDock();
   };
 
   // The dock's "Review and create" opens the creation form here.
@@ -266,6 +267,16 @@ export const AllManifests = ({
       closeAssistantForm('manifest-edit');
     }
   }, [openModalManifestId, assistantEditId]);
+
+  // An edit modal that opens gets the assistant (after the effect above
+  // cleared the previous one).
+  useEffect(() => {
+    if (!assistantEnabled || openModalManifestId === null) return;
+    if (openModalManifestId !== assistantEditId) {
+      attachEditForm(openModalManifestId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when another modal opens; attachEditForm only sets state
+  }, [openModalManifestId, assistantEnabled]);
 
   const actions = [
     {
@@ -615,18 +626,6 @@ export const AllManifests = ({
                               icon={<ContentCopyIcon />}
                             />
                           </Grid>
-                          {assistantEnabled && (
-                            <Grid>
-                              <ModalButton
-                                tooltipButton={t('assistant.editWithAssistant')}
-                                onClickFunction={() =>
-                                  openEditWithAssistant(manifest.id)
-                                }
-                                disabled={false}
-                                icon={<AutoAwesomeIcon />}
-                              />
-                            </Grid>
-                          )}
                           <Grid>
                             <ModalButton
                               tooltipButton={t('OpenInMirador')}
