@@ -13,6 +13,8 @@ services:
       # backend. See "Access control" in cantaloupe/README.md.
       IIIF_IMAGE_TOKEN_SECRET: ${IIIF_IMAGE_TOKEN_SECRET:-}
       IIIF_IMAGE_INTERNAL_SECRET: ${IIIF_IMAGE_INTERNAL_SECRET:-}
+      # Read only to show it in the admin settings.
+      IIIF_IMAGE_AUTH: ${IIIF_IMAGE_AUTH:-off}
 
   cantaloupe:
     build: ./cantaloupe
