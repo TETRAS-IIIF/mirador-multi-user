@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Badge,
-  Box,
-  CircularProgress,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Badge, Box, IconButton, Stack, Tooltip } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import { useTranslation } from 'react-i18next';
 import { AssistantPanel, AssistantStatus } from './AssistantPanel.tsx';
 import { AssistantGeneralPanel } from './AssistantGeneralPanel.tsx';
+import { JobStatusIcon } from './JobStatus.tsx';
+import { useTrackedJob } from '../useTrackedJob.ts';
+import { runPageAction } from '../uiBridge.ts';
 import { registerDockOpener } from '../manifestFormBridge.ts';
 import type { AssistantPage } from '../api.ts';
 import { countAnnotations } from '../../mirador/api/annotationApi.ts';
@@ -135,7 +130,15 @@ export function AssistantDock({
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle]);
 
-  const runningJob = status.jobs.find((job) => !job.finished);
+  // The current background job, followed on every page (under the button).
+  const jobStatus = useTrackedJob(status.jobs, projectId, projectTitle);
+  const { markSeen } = jobStatus;
+  useEffect(() => {
+    if (open) markSeen();
+  }, [open, markSeen]);
+  const openDock = () => {
+    if (!open) toggle();
+  };
   const panelMounted = projectId !== undefined && mountedFor === projectId;
 
   return (
@@ -194,44 +197,8 @@ export function AssistantDock({
               </IconButton>
             </Tooltip>
           )}
-          {runningJob && (
-            <Tooltip
-              title={t('assistant.jobProgress', {
-                title: runningJob.title,
-                done: runningJob.done,
-                total: runningJob.total || '?',
-              })}
-              placement="left"
-            >
-              <Box
-                data-testid="assistant-strip-job"
-                sx={{ position: 'relative', display: 'inline-flex' }}
-              >
-                <CircularProgress
-                  variant={runningJob.total ? 'determinate' : 'indeterminate'}
-                  value={
-                    runningJob.total
-                      ? (100 * runningJob.done) / runningJob.total
-                      : undefined
-                  }
-                  size={34}
-                />
-                {runningJob.total > 0 && (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontSize: 10,
-                    }}
-                  >
-                    {runningJob.done}/{runningJob.total}
-                  </Typography>
-                )}
-              </Box>
-            </Tooltip>
+          {jobStatus.showStatus && jobStatus.job && (
+            <JobStatusIcon job={jobStatus.job} onOpen={openDock} />
           )}
         </Stack>
       )}
@@ -262,6 +229,14 @@ export function AssistantDock({
           }}
         >
           <AssistantGeneralPanel
+            job={jobStatus.job}
+            jobProjectTitle={jobStatus.tracked?.projectTitle}
+            onOpenJobProject={() => {
+              const id = jobStatus.tracked?.projectId;
+              if (id !== undefined)
+                runPageAction('navigate', { page: 'projects', project_id: id });
+            }}
+            onDismissJob={jobStatus.dismiss}
             page={page}
             language={language}
             onClose={toggle}

@@ -122,6 +122,42 @@ describe('AssistantGeneralPanel', () => {
     unregister();
   });
 
+  it('shows the current background job, with a way to its project', () => {
+    const onOpenJobProject = vi.fn();
+    const onDismissJob = vi.fn();
+    const job = {
+      runId: 'r1',
+      title: 'Describe plates',
+      done: 9,
+      total: 9,
+      drafts: 41,
+      finished: true,
+      stopReason: 'end_turn',
+    };
+    render(
+      <AssistantGeneralPanel
+        page="media"
+        language="en"
+        onClose={vi.fn()}
+        job={job}
+        jobProjectTitle="Codex Xolotl study"
+        onOpenJobProject={onOpenJobProject}
+        onDismissJob={onDismissJob}
+      />,
+    );
+    const card = screen.getByTestId('assistant-job-card');
+    expect(card).toHaveTextContent('assistantJob.finished');
+    expect(card).toHaveTextContent('assistantJob.inProject');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'assistantJob.openProject' }),
+    );
+    expect(onOpenJobProject).toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'assistantJob.dismiss' }),
+    );
+    expect(onDismissJob).toHaveBeenCalled();
+  });
+
   it('collapses the dock', () => {
     const onClose = vi.fn();
     render(

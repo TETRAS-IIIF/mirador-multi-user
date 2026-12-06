@@ -34,6 +34,8 @@ import { AssistantComposer } from './AssistantComposer.tsx';
 import { AssistantContextBar } from './AssistantContextBar.tsx';
 import { MentionLookupProvider } from './MentionChip.tsx';
 import { UsageLine } from './UsageLine.tsx';
+import { JobStatusCard } from './JobStatus.tsx';
+import type { JobState } from '../jobs.ts';
 
 interface AssistantGeneralPanelProps {
   /** The MMU page the user is on. */
@@ -44,6 +46,12 @@ interface AssistantGeneralPanelProps {
   userId?: number;
   medias?: { id: number; title: string; mediaTypes?: string }[];
   manifests?: { id: number; title: string; thumbnailUrl?: string }[];
+  /** The current background job (started in a project), if any. */
+  job?: JobState | null;
+  jobProjectTitle?: string;
+  /** Takes the user to the job's project (its Open button). */
+  onOpenJobProject?: () => void;
+  onDismissJob?: () => void;
 }
 
 const noDrafts = () => false;
@@ -61,6 +69,10 @@ export function AssistantGeneralPanel({
   userId,
   medias,
   manifests,
+  job,
+  jobProjectTitle,
+  onOpenJobProject,
+  onDismissJob,
 }: AssistantGeneralPanelProps) {
   const { t } = useTranslation();
   const messagesRef = useRef<HTMLDivElement | null>(null);
@@ -216,6 +228,14 @@ export function AssistantGeneralPanel({
         </Tooltip>
       </Stack>
       <AssistantContextBar text={contextText} />
+      {job && (
+        <JobStatusCard
+          job={job}
+          projectTitle={jobProjectTitle}
+          onOpenProject={() => onOpenJobProject?.()}
+          onDismiss={() => onDismissJob?.()}
+        />
+      )}
       <Box
         ref={messagesRef}
         data-testid="assistant-messages"
