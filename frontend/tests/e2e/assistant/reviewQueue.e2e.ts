@@ -160,12 +160,15 @@ test('review every draft of the project from the assistant panel', async ({
   await context.route(`${ASSISTANT}/**`, (route) => {
     if (route.request().method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers: cors });
-    if (new URL(route.request().url()).pathname === '/assistant/history')
+    if (
+      new URL(route.request().url()).pathname ===
+      '/assistant/conversations/current'
+    )
       return route.fulfill({
         status: 200,
         headers: cors,
         contentType: 'application/json',
-        body: '{"messages":[]}',
+        body: '{"conversationId":null,"title":null,"messages":[]}',
       });
     return route.fulfill({ status: 404, headers: cors, body: '{}' });
   });

@@ -131,6 +131,38 @@ export function useMentions({
     return insertMention(input, query.start, caret, mention.label);
   };
 
+  /**
+   * Adds a mention from outside the picker (the Library's "mention to the
+   * assistant"): `@label ` at the end of the input. Already there: unchanged.
+   */
+  const add = (candidate: MentionCandidate, input: string) => {
+    const same = picked.find(
+      (m) => m.kind === candidate.kind && m.id === candidate.id,
+    );
+    if (same && input.includes(`@${same.label}`))
+      return { text: input, caret: input.length };
+    if (picked.length >= MAX_MENTIONS)
+      return { text: input, caret: input.length };
+    const others = picked.filter((m) => m !== same);
+    const mention: Mention = {
+      kind: candidate.kind,
+      id: candidate.id,
+      ...(candidate.manifestId ? { manifestId: candidate.manifestId } : {}),
+      ...(candidate.canvasId ? { canvasId: candidate.canvasId } : {}),
+      label: uniqueLabel(candidate, others),
+      detail: candidate.detail,
+      thumbnail: candidate.thumbnail,
+      href: candidate.href,
+    };
+    setPicked((prev) => [
+      ...prev.filter((m) => m.kind !== mention.kind || m.id !== mention.id),
+      mention,
+    ]);
+    setQuery(null);
+    const text = `${input}${input && !/\s$/.test(input) ? ' ' : ''}@${mention.label} `;
+    return { text, caret: text.length };
+  };
+
   /** Removes a picked mention and its @label from the input. */
   const remove = (mention: Mention, input: string) => {
     setPicked((prev) => prev.filter((m) => m !== mention));
@@ -179,6 +211,7 @@ export function useMentions({
     setActive,
     track,
     pick,
+    add,
     remove,
     close,
     dismiss,

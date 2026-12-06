@@ -26,7 +26,11 @@ vi.mock('./api.ts', async () => {
   return {
     ...actual,
     streamChat: vi.fn(),
-    getHistory: vi.fn(async () => ({ messages: [] })),
+    getCurrentConversation: vi.fn(async () => ({
+      conversationId: null,
+      title: null,
+      messages: [],
+    })),
     getMyUsage: vi.fn(async () => null),
     getModels: vi.fn(async () => null),
     listRuns: vi.fn(async () => []),

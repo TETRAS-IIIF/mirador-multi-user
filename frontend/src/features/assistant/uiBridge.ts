@@ -26,6 +26,8 @@ export type AnnotationPageFilters = {
   uncertain?: boolean;
   tags?: string[];
   text?: string;
+  /** Assistant batches (runs): the drafts one job or answer wrote. */
+  batch_ids?: number[];
 };
 
 export interface Navigator {
@@ -148,6 +150,22 @@ async function showControl(control: string, projectId?: number) {
   spotlight(element.querySelector<HTMLElement>('.MuiSpeedDial-fab') ?? element);
   return `Highlighted ${value} on the ${page} page.`;
 }
+
+/**
+ * Shows a batch's drafts in the Annotations page's "To review" list (from a
+ * job card or a publish plan), the uncertain ones only if asked.
+ */
+export const reviewBatchOnPage = (
+  projectId: number,
+  batchId: number | null,
+  uncertain = false,
+) =>
+  runPageAction('set_page_filters', {
+    project_ids: [projectId],
+    status: 'draft',
+    ...(batchId !== null ? { batch_ids: [batchId] } : {}),
+    ...(uncertain ? { uncertain: true } : {}),
+  });
 
 /** Runs a page action and returns the text sent back to the assistant. */
 export async function runPageAction(
