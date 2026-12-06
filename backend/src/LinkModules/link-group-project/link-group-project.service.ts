@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -12,6 +13,10 @@ import { LinkGroupProject } from './entities/link-group-project.entity';
 import { Repository } from 'typeorm';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { GroupProjectRights, ITEM_RIGHTS_PRIORITY } from '../../enum/rights';
+import {
+  assertCanChangeLink,
+  assertCanRemoveLink,
+} from '../../utils/sharing-rights';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { ProjectService } from '../../BaseEntities/project/project.service';
@@ -26,16 +31,14 @@ import { ActionType } from '../../enum/actions';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { SnapshotService } from '../../BaseEntities/snapshot/snapshot.service';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
-import {
-  DEFAULT_PROJECT_SNAPSHOT_FILE_NAME,
-  UPLOAD_FOLDER,
-} from '../../utils/constants';
+import { DEFAULT_PROJECT_SNAPSHOT_FILE_NAME } from '../../utils/constants';
+import { uploadDir } from '../../utils/upload-urls';
 import * as fs from 'node:fs/promises';
-import { generateAlphanumericSHA1Hash } from '../../utils/hashGenerator';
+import { generateRandomHash } from '../../utils/hashGenerator';
 import { AnnotationPageService } from '../../BaseEntities/annotation-page/annotation-page.service';
 import { constructSnapshotWorkspace } from './utils/snapshot.utils';
 
-/** Snapshot folder names: generateAlphanumericSHA1Hash output. */
+/** Snapshot folder names: generateRandomHash output. */
 const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
@@ -67,6 +70,9 @@ export class LinkGroupProjectService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while creating the linkGroupProject',
         error,
@@ -79,6 +85,9 @@ export class LinkGroupProjectService {
       return await this.linkGroupProjectRepository.findOneBy({ id });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while finding the linkGroupProject',
         error,
@@ -93,6 +102,9 @@ export class LinkGroupProjectService {
         relations: ['project', 'project.snapshots', 'user_group'],
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `An error occurred while finding Group for this project id : ${userId}`,
         error,
@@ -113,6 +125,9 @@ export class LinkGroupProjectService {
       return this.findOne(linkGroupId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while updating the linkGroupProject',
         error,
@@ -160,6 +175,9 @@ export class LinkGroupProjectService {
       return duplicatedProject;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -183,6 +201,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -197,6 +218,9 @@ export class LinkGroupProjectService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -227,6 +251,9 @@ export class LinkGroupProjectService {
       return updatedData;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -241,6 +268,9 @@ export class LinkGroupProjectService {
       return done;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while removing the linkGroupProject',
         error,
@@ -264,6 +294,9 @@ export class LinkGroupProjectService {
       return projectToReturn;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -272,48 +305,42 @@ export class LinkGroupProjectService {
     updateAccessToProjectDto: UpdateAccessToProjectDto,
     userId: number,
   ) {
+    const { projectId, groupId, rights } = updateAccessToProjectDto;
     try {
       const userRightOnProject = await this.getHighestRightForProject(
         userId,
-        updateAccessToProjectDto.projectId,
-      );
-      if (
-        ITEM_RIGHTS_PRIORITY[userRightOnProject.rights] <
-        ITEM_RIGHTS_PRIORITY[updateAccessToProjectDto.rights]
-      ) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
-      }
-      const projectToUpdate = await this.projectService.findOne(
-        updateAccessToProjectDto.projectId,
-      );
-      const groupToUpdate = await this.groupService.findOne(
-        updateAccessToProjectDto.groupId,
+        projectId,
       );
       const linkGroupToUpdate = await this.linkGroupProjectRepository.findOne({
         where: {
-          project: { id: projectToUpdate.id },
-          user_group: { id: groupToUpdate.id },
+          project: { id: projectId },
+          user_group: { id: groupId },
         },
       });
+      if (!linkGroupToUpdate) {
+        throw new NotFoundException(
+          `No access to project ${projectId} for group ${groupId}`,
+        );
+      }
+      assertCanChangeLink(
+        userRightOnProject?.rights,
+        linkGroupToUpdate.rights,
+        rights,
+      );
       return await this.linkGroupProjectRepository.update(
         linkGroupToUpdate.id,
-        {
-          user_group: groupToUpdate,
-          project: projectToUpdate,
-          rights: updateAccessToProjectDto.rights,
-        },
+        { rights },
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
-      if (error instanceof ForbiddenException) {
-        throw new ForbiddenException(
-          'You cannot modify a user with higher privileges.',
-        );
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      if (error instanceof HttpException) {
+        throw error;
       }
       throw new InternalServerErrorException(
-        `an error occurred while trying to update access to project with id ${updateAccessToProjectDto.projectId} to group with id: ${updateAccessToProjectDto.groupId}`,
+        `an error occurred while trying to update access to project with id ${projectId} to group with id: ${groupId}`,
         error,
       );
     }
@@ -324,15 +351,11 @@ export class LinkGroupProjectService {
     try {
       const userGroup = await this.groupService.findOne(groupId);
       if (!userGroup) {
-        throw new InternalServerErrorException(
-          `Group with id ${groupId} not found`,
-        );
+        throw new NotFoundException(`Group with id ${groupId} not found`);
       }
       const project = await this.projectService.findOne(projectId);
       if (!project) {
-        throw new InternalServerErrorException(
-          `Project with id ${projectId} not found`,
-        );
+        throw new NotFoundException(`Project with id ${projectId} not found`);
       }
       await this.create({
         rights: dto.rights ? dto.rights : GroupProjectRights.READER,
@@ -342,6 +365,9 @@ export class LinkGroupProjectService {
       return await this.findAllGroupProjectByUserGroupId(projectId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while trying to add project id ${dto.projectId} to group id: ${dto.groupId}`,
         error,
@@ -361,6 +387,9 @@ export class LinkGroupProjectService {
       return await this.projectService.remove(project_id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -387,6 +416,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while removing project id : ${dto.projectId} from group id ${dto.groupId}`,
         error,
@@ -403,6 +435,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -428,6 +463,9 @@ export class LinkGroupProjectService {
       return userProjects;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -456,6 +494,9 @@ export class LinkGroupProjectService {
       );
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'an error occurred while creating project',
         error,
@@ -515,6 +556,9 @@ export class LinkGroupProjectService {
       return Array.from(projectsMap.values());
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while finding project for userId: ${userId}`,
         error,
@@ -552,6 +596,31 @@ export class LinkGroupProjectService {
     }, linkEntities[0]);
   }
 
+  /**
+   * Removes the access of a group to a project on behalf of `userId`. Your own
+   * personal group can always be removed; another group only by an editor
+   * or admin, and never a link above the caller's rights (403). A group
+   * without access to the project gives a 404.
+   */
+  async removeAccessAs(projectId: number, groupId: number, userId: number) {
+    const id = Number(projectId);
+    groupId = Number(groupId);
+    const personalGroup = await this.groupService.findUserPersonalGroup(userId);
+    const ownLink = personalGroup?.id === groupId;
+    const callerLink = await this.getHighestRightForProject(userId, id);
+    assertCanRemoveLink(callerLink?.rights, null, ownLink);
+    const link = await this.linkGroupProjectRepository.findOne({
+      where: { project: { id }, user_group: { id: groupId } },
+    });
+    if (!link) {
+      throw new NotFoundException(
+        `No access to project ${id} for group ${groupId}`,
+      );
+    }
+    assertCanRemoveLink(callerLink?.rights, link.rights, ownLink);
+    return this.removeProjectGroupRelation(id, { id: groupId } as UserGroup);
+  }
+
   async checkPolicies(
     action: string,
     userId: number,
@@ -565,7 +634,7 @@ export class LinkGroupProjectService {
       );
 
       if (!linkEntity) {
-        return new ForbiddenException(
+        throw new ForbiddenException(
           'User does not have access to this project or the project does not exist',
         );
       }
@@ -599,9 +668,15 @@ export class LinkGroupProjectService {
         default:
           throw new InternalServerErrorException('Invalid action');
       }
-      return new ForbiddenException('User is not allowed to do this action');
+      throw new ForbiddenException('User is not allowed to do this action');
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -629,9 +704,7 @@ export class LinkGroupProjectService {
         );
       }
 
-      const hash = generateAlphanumericSHA1Hash(
-        `${createSnapshotDto.title}${Date.now().toString()}`,
-      );
+      const hash = generateRandomHash();
 
       const snapShot = await this.snapshotService.createSnapshot({
         ...createSnapshotDto,
@@ -640,7 +713,7 @@ export class LinkGroupProjectService {
         creator: creator.title,
       });
 
-      const uploadPath = `${UPLOAD_FOLDER}/${hash}`;
+      const uploadPath = uploadDir(hash);
 
       await fs.mkdir(uploadPath, { recursive: true });
 
@@ -684,6 +757,9 @@ export class LinkGroupProjectService {
         error.stack,
       );
 
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An unexpected error occurred while creating snapshot. Please try again later.',
       );
@@ -717,6 +793,9 @@ export class LinkGroupProjectService {
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while updating snapshot`,
         error,
@@ -730,7 +809,7 @@ export class LinkGroupProjectService {
       // Only a plain hash names a snapshot folder: never let an empty or odd
       // value turn into a recursive delete of the upload folder itself.
       if (SNAPSHOT_HASH.test(snapshot.hash ?? '')) {
-        const uploadPath = `${UPLOAD_FOLDER}/${snapshot.hash}`;
+        const uploadPath = uploadDir(snapshot.hash);
         try {
           await fs.rm(uploadPath, { recursive: true, force: true });
         } catch (fsError) {
@@ -749,6 +828,9 @@ export class LinkGroupProjectService {
       return await this.snapshotService.deleteSnapshot(snapshot.id);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         `an error occurred while deleting snapshot`,
         error,
@@ -761,6 +843,9 @@ export class LinkGroupProjectService {
       return await this.projectService.lockProject(projectId, lock, userId);
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
@@ -794,6 +879,9 @@ export class LinkGroupProjectService {
         `Error checking project lock: ${error.message}`,
         error.stack,
       );
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         'An error occurred while checking project lock',
         error,

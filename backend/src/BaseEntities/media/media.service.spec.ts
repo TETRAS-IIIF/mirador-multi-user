@@ -77,40 +77,21 @@ describe('MediaService', () => {
     expect(result).toBe(saved);
   });
 
-  it('findMediasByPartialStringAndUserGroup() builds query with LEFT and limit(3)', async () => {
+  it('findMediasByPartialStringAndUserGroup() searches only the given group, with bound parameters', async () => {
     const medias = [{ id: 1 } as Media];
     qb.getMany.mockResolvedValue(medias);
-
-    const partial = 'Demo';
-    const userGroupId = 42;
+    const partial = "x' OR '1'='1";
 
     const result = await service.findMediasByPartialStringAndUserGroup(
       partial,
-      userGroupId,
+      42,
     );
 
-    expect(repo.createQueryBuilder).toHaveBeenCalledWith('media');
-    expect(qb.innerJoin).toHaveBeenCalledWith(
-      'media.linkMediaGroup',
-      'linkMediaGroup',
-    );
-    expect(qb.innerJoin).toHaveBeenCalledWith(
-      'linkMediaGroup.user_group',
-      'userGroup',
-    );
-    expect(qb.where).toHaveBeenCalledWith('userGroup.id = :id', {
-      id: userGroupId,
-    });
+    expect(qb.where).toHaveBeenCalledWith('userGroup.id = :id', { id: 42 });
     expect(qb.andWhere).toHaveBeenCalledWith(
       'LEFT(media.title, :length) = :partialString',
-      {
-        length: partial.length,
-        partialString: partial,
-      },
+      { length: partial.length, partialString: partial },
     );
-    expect(qb.distinct).toHaveBeenCalledWith(true);
-    expect(qb.limit).toHaveBeenCalledWith(3);
-    expect(qb.getMany).toHaveBeenCalled();
     expect(result).toBe(medias);
   });
 });

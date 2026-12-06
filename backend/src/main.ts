@@ -9,6 +9,7 @@ import { json } from 'express';
 import { assertEnv } from './config/check-env';
 import { applyHttpSecurity } from './config/http-security';
 import { setupSwagger } from './config/swagger';
+import { globalValidationPipeOptions } from './config/validation';
 
 async function bootstrap() {
   assertEnv();
@@ -18,7 +19,7 @@ async function bootstrap() {
   // CORS headers.
   applyHttpSecurity(app);
   app.use(json({ limit: `${parseInt(Process.env.MAX_API_PAYLOAD_SIZE)}mb` }));
-  app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalPipes(new ValidationPipe(globalValidationPipeOptions));
 
   app.useGlobalFilters(
     new InternalServerErrorFilter(

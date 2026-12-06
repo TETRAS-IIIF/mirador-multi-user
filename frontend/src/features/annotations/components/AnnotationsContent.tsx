@@ -18,7 +18,11 @@ import IState from '../../mirador/interface/IState';
 import { deleteAnnotation } from '../../mirador/api/annotationApi.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
-import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
+import {
+  EMPTY_FILTERS,
+  useAnnotationSearch,
+} from '../hooks/useAnnotationSearch';
+import { registerAnnotationFilters } from '../../assistant/uiBridge.ts';
 import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
 import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
@@ -30,9 +34,12 @@ import { AssistantRunsView } from './AssistantRunsView';
 import { RejectDialog } from './RejectDialog';
 import { BulkTagDialog } from './BulkTagDialog';
 import { useTagActions } from '../hooks/useTagActions';
+import { useDescriptionEdit } from '../hooks/useDescriptionEdit';
+import { descriptionOf } from '../descriptionEdit';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
+import { ConfirmBulkDeleteDialog } from './ConfirmBulkDeleteDialog';
 import { AnnotationTable } from './AnnotationTable';
 import { MMUModal } from '../../../components/elements/modal';
 import { ModalProjectAlreadyOpenByUser } from '../../projects/components/ModalProjectAlreadyOpenByUser';
@@ -58,6 +65,7 @@ export function AnnotationsContent({
   const { t } = useTranslation();
 
   const search = useAnnotationSearch(userProjects);
+  const { setFilters, setSort } = search;
   const { annotations, loading, refresh } = search;
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -96,6 +104,28 @@ export function AnnotationsContent({
 
   const reviewing = search.filters.status === 'draft';
   const [runsOpen, setRunsOpen] = useState(false);
+
+  // The assistant sets the filters (they replace the current ones), and the
+  // list is shown again if the runs were open.
+  useEffect(
+    () =>
+      registerAnnotationFilters((filters) => {
+        setRunsOpen(false);
+        setFilters({
+          ...EMPTY_FILTERS,
+          projectIds: (filters.project_ids ?? []).map(String),
+          status: filters.status ?? '',
+          origin: filters.origin ?? '',
+          uncertain: filters.uncertain ?? false,
+          tags: filters.tags ?? [],
+          batchIds: (filters.batch_ids ?? []).map(String),
+          q: filters.text ?? '',
+        });
+        // The review list: oldest drafts first, as in the "To review" tab.
+        if (filters.status === 'draft') setSort('date', 'asc');
+      }),
+    [setFilters, setSort],
+  );
   const showReview = (review: boolean) => {
     setRunsOpen(false);
     search.setFilters({ status: review ? 'draft' : '' });
@@ -158,6 +188,10 @@ export function AnnotationsContent({
     },
     [userProjects, openProject, t],
   );
+
+  // Deleting asks first: it cannot be undone.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const handleBulkDelete = async () => {
     const selectedAnnotations = annotations.filter((a, i) =>
@@ -251,6 +285,26 @@ export function AnnotationsContent({
   const focusedCanEdit = Boolean(
     focused && writable.has(String(focused.projectId)),
   );
+  const descriptionEdit = useDescriptionEdit(refresh);
+  // Id of the annotation whose description is edited in the panel: moving to
+  // another annotation leaves the editor.
+  const [describingId, setDescribingId] = useState<string | null>(null);
+  if (describingId !== null && describingId !== focus.focusedId) {
+    setDescribingId(null);
+  }
+  const describing = Boolean(focused && describingId === focus.focusedId);
+  const describeFocused = () => {
+    // Only when the panel can edit it in place (else the E dialog does).
+    if (focused && focusedCanEdit && descriptionOf(toContent(focused))) {
+      setDescribingId(focus.focusedId);
+    }
+  };
+  const saveDescription = async (text: string) => {
+    if (!focused) return;
+    if (await descriptionEdit.saveDescription(focused, text)) {
+      setDescribingId(null);
+    }
+  };
 
   const acceptFocused = async () => {
     if (!focused || !focusedCanEdit || !isDraft(focused)) return;
@@ -276,6 +330,7 @@ export function AnnotationsContent({
       !runsOpen &&
       !editing &&
       !rejecting &&
+      !describing &&
       !draftActions.busy,
     {
       next: focus.next,
@@ -283,6 +338,7 @@ export function AnnotationsContent({
       accept: acceptFocused,
       reject: rejectFocused,
       edit: () => focused && focusedCanEdit && setEditing(focused),
+      describe: describeFocused,
       open: openFocused,
       toggleSelect: () => focus.focusedId && toggleSelect(focus.focusedId),
       close: focus.close,
@@ -330,6 +386,7 @@ export function AnnotationsContent({
           <Tab
             value="review"
             data-testid="review-tab"
+            data-assistant-control="review-tab"
             label={
               <Badge
                 color="warning"
@@ -350,14 +407,16 @@ export function AnnotationsContent({
           )}
         </Tabs>
         {!runsOpen && (
-          <AnnotationFilters
-            filters={search.filters}
-            onChange={search.setFilters}
-            activeFilterCount={search.activeFilterCount}
-            onResetFilters={search.resetFilters}
-            facets={search.facets}
-            userProjects={userProjects}
-          />
+          <Box data-assistant-control="annotation-filters">
+            <AnnotationFilters
+              filters={search.filters}
+              onChange={search.setFilters}
+              activeFilterCount={search.activeFilterCount}
+              onResetFilters={search.resetFilters}
+              facets={search.facets}
+              userProjects={userProjects}
+            />
+          </Box>
         )}
       </Box>
 
@@ -381,9 +440,9 @@ export function AnnotationsContent({
           <BulkActionToolbar
             selectedCount={selected.size}
             draftCount={selectedDrafts.length}
-            busy={draftActions.busy}
+            busy={draftActions.busy || deleting}
             onDownload={handleBulkDownload}
-            onDelete={handleBulkDelete}
+            onDelete={() => setConfirmingDelete(true)}
             onAccept={async () => {
               await draftActions.accept(selectedDrafts);
               setSelected(new Set());
@@ -450,7 +509,9 @@ export function AnnotationsContent({
                 )}
                 canEdit={focusedCanEdit}
                 position={focus.position}
-                busy={draftActions.busy || tagActions.busy}
+                busy={
+                  draftActions.busy || tagActions.busy || descriptionEdit.busy
+                }
                 searchQuery={search.filters.q}
                 onClose={focus.close}
                 onPrevious={focus.previous}
@@ -463,6 +524,10 @@ export function AnnotationsContent({
                 onTagsChange={(add, remove) =>
                   tagActions.applyTags([focused], add, remove)
                 }
+                editingDescription={describing}
+                onEditDescription={describeFocused}
+                onCancelDescription={() => setDescribingId(null)}
+                onSaveDescription={saveDescription}
               />
             )}
           </Box>
@@ -475,6 +540,25 @@ export function AnnotationsContent({
         onClose={() => setEditing(null)}
         // Stay on the edited annotation: accepting it is often next.
         onChanged={refresh}
+      />
+
+      <ConfirmBulkDeleteDialog
+        open={confirmingDelete}
+        count={selectedEditable.length}
+        projectCount={
+          new Set(selectedEditable.map((a) => String(a.projectId))).size
+        }
+        readOnlyCount={selected.size - selectedEditable.length}
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={async () => {
+          setConfirmingDelete(false);
+          setDeleting(true);
+          try {
+            await handleBulkDelete();
+          } finally {
+            setDeleting(false);
+          }
+        }}
       />
 
       <RejectDialog

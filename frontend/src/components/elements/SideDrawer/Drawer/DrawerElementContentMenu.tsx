@@ -4,7 +4,7 @@ import WorkIcon from '@mui/icons-material/Work';
 import ArticleIcon from '@mui/icons-material/Article';
 import PermMediaIcon from '@mui/icons-material/PermMedia';
 import GroupsIcon from '@mui/icons-material/Groups';
-import NotesIcon from '@mui/icons-material/Notes';
+import CommentIcon from '@mui/icons-material/Comment';
 import { useTranslation } from 'react-i18next';
 import { MENU_ELEMENT } from '../../../../utils/utils.ts';
 
@@ -72,7 +72,7 @@ export function DrawerElementContentMenu({
           <ItemButton
             open={open}
             selected={MENU_ELEMENT.ANNOTATION === selectedContent}
-            icon={<NotesIcon />}
+            icon={<CommentIcon />}
             text={t('annotation')}
             action={() => handleChangeContent(MENU_ELEMENT.ANNOTATION)}
           />

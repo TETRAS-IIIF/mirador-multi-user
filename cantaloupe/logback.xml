@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Application log to the console, at the level set by log.application.level.
+  Replaces the logback.xml bundled in Cantaloupe 5.0.8, whose conditions are
+  ignored by its Logback version, so that it logs nothing
+  (https://github.com/cantaloupe-project/cantaloupe/issues/1007).
+  Remove it, and the -Dlogback.configurationFile option in the Dockerfile,
+  once a release fixes that.
+-->
+<configuration>
+  <import class="ch.qos.logback.classic.encoder.PatternLayoutEncoder"/>
+  <import class="ch.qos.logback.core.ConsoleAppender"/>
+  <import class="edu.illinois.library.cantaloupe.logging.ApplicationLogFilter"/>
+  <import class="edu.illinois.library.cantaloupe.logging.StandardOutputLogFilter"/>
+  <import class="edu.illinois.library.cantaloupe.logging.StandardErrorLogFilter"/>
+  <statusListener class="ch.qos.logback.core.status.NopStatusListener"/>
+
+  <appender name="AppStdoutLog" class="ConsoleAppender">
+    <target>System.out</target>
+    <filter class="ApplicationLogFilter"/>
+    <filter class="StandardOutputLogFilter"/>
+    <encoder class="PatternLayoutEncoder">
+      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{15} - %msg%n</pattern>
+    </encoder>
+  </appender>
+  <appender name="AppStderrLog" class="ConsoleAppender">
+    <target>System.err</target>
+    <filter class="ApplicationLogFilter"/>
+    <filter class="StandardErrorLogFilter"/>
+    <encoder class="PatternLayoutEncoder">
+      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{15} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <root level="${log.application.level:-info}">
+    <appender-ref ref="AppStdoutLog"/>
+    <appender-ref ref="AppStderrLog"/>
+  </root>
+</configuration>

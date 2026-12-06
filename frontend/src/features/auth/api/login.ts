@@ -2,6 +2,7 @@ import { UserResponse } from "../types/types.ts";
 import toast from "react-hot-toast";
 import storage from "../../../utils/storage.ts";
 import { t } from "i18next";
+import { backendError, ErrorCode } from "../../../utils/error.code.ts";
 
 export type LoginCredentialsDTO = {
   mail: string;
@@ -26,8 +27,19 @@ export const login = async (
     },
   );
   if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    if (data?.code === ErrorCode.SUBSCRIPTION_REQUIRED) {
+      // Shown by the login form, with the subscription link.
+      throw backendError(data, "Subscription required");
+    }
     toast.error(
-      t(response.status === 429 ? "tooManyAttempts" : "userLoginFailed"),
+      t(
+        response.status === 429
+          ? "tooManyAttempts"
+          : data?.code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE
+            ? "subscriptionCheckUnavailable"
+            : "userLoginFailed",
+      ),
     );
     throw new Error("Failed to log user");
   }

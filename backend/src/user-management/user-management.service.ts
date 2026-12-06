@@ -1,6 +1,6 @@
 import { UsersService } from '../BaseEntities/users/users.service';
 import {
-  ForbiddenException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -12,8 +12,6 @@ import { MediaService } from '../BaseEntities/media/media.service';
 import { LinkMediaGroupService } from '../LinkModules/link-media-group/link-media-group.service';
 import { UserGroupService } from '../BaseEntities/user-group/user-group.service';
 import { LinkUserGroup } from '../LinkModules/link-user-group/entities/link-user-group.entity';
-import { ActionType } from '../enum/actions';
-import { User_UserGroupRights } from '../enum/rights';
 import { Repository } from 'typeorm';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -100,6 +98,9 @@ export class UserManagementService {
       return deletedUser;
     } catch (error) {
       this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error);
     }
   }
@@ -194,60 +195,6 @@ export class UserManagementService {
         `Error deleting OIDC account for ${userEmail}: ${error.message}`,
       );
       this.logger.warn(error.stack);
-    }
-  }
-  async isUserAllowed(userId: number) {
-    const userPersonalGroup =
-      await this.groupService.findUserPersonalGroup(userId);
-    if (userPersonalGroup && userPersonalGroup.ownerId == userId) {
-      return User_UserGroupRights.ADMIN;
-    } else {
-      return;
-    }
-  }
-
-  async checkPolicies(action: string, userId: number, callback: () => any) {
-    try {
-      const linkEntityRights = await this.isUserAllowed(userId);
-      if (!linkEntityRights) {
-        return new ForbiddenException(
-          'User does not have access to this resource or the resource does not exist',
-        );
-      }
-      switch (action) {
-        case ActionType.READ:
-          if (
-            [
-              User_UserGroupRights.READER,
-              User_UserGroupRights.ADMIN,
-              User_UserGroupRights.EDITOR,
-            ].includes(linkEntityRights)
-          ) {
-            return callback();
-          }
-          break;
-        case ActionType.UPDATE:
-          if (
-            [User_UserGroupRights.ADMIN, User_UserGroupRights.EDITOR].includes(
-              linkEntityRights,
-            )
-          ) {
-            return callback();
-          }
-          break;
-        case ActionType.DELETE:
-          if (linkEntityRights === User_UserGroupRights.ADMIN) {
-            return callback();
-          }
-          break;
-
-        default:
-          throw new InternalServerErrorException('Invalid action');
-      }
-      return new ForbiddenException('User is not allowed to do this action');
-    } catch (error) {
-      this.logger.error(error.message, error.stack);
-      throw new InternalServerErrorException(`an error occurred`, error);
     }
   }
 }

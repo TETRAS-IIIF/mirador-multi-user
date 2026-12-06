@@ -5,6 +5,7 @@ import * as request from 'supertest';
 import { EmailServerController } from '../src/utils/email/email.controller';
 import { EmailServerService } from '../src/utils/email/email.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
+import { TokenVersionService } from '../src/token-version/token-version.service';
 
 /**
  * HTTP-level test of POST /email-server/test with the real AuthGuard and a
@@ -30,6 +31,11 @@ describe('POST /email-server/test (e2e)', () => {
       imports: [JwtModule.register({})],
       controllers: [EmailServerController],
       providers: [
+        // Token revocation is covered by token-revocation.e2e-spec.ts.
+        {
+          provide: TokenVersionService,
+          useValue: { checkToken: async () => {} },
+        },
         { provide: EmailServerService, useValue: { sendTestMail } },
         { provide: SettingsService, useValue: { isAdmin } },
       ],

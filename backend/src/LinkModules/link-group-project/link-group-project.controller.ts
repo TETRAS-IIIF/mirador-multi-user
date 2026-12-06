@@ -9,7 +9,7 @@ import {
   Post,
   Req,
   SetMetadata,
-  UnauthorizedException,
+  ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
 import { LinkGroupProjectService } from './link-group-project.service';
@@ -19,6 +19,15 @@ import { CreateProjectDto } from '../../BaseEntities/project/dto/create-project.
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { UpdateAccessToProjectDto } from './dto/updateAccessToProjectDto';
 import { ActionType } from '../../enum/actions';
+import { GroupProjectRights } from '../../enum/rights';
+import { assertCanShare } from '../../utils/sharing-rights';
+import { assertGroupRight } from '../../utils/group-rights';
+import {
+  assertProjectRight,
+  READ_RIGHTS,
+  WRITE_RIGHTS,
+} from '../../utils/project-rights';
+import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -34,6 +43,7 @@ import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapsh
 export class LinkGroupProjectController {
   constructor(
     private readonly linkGroupProjectService: LinkGroupProjectService,
+    private readonly linkUserGroupService: LinkUserGroupService,
   ) {}
 
   @ApiOperation({
@@ -41,7 +51,12 @@ export class LinkGroupProjectController {
   })
   @UseGuards(AuthGuard)
   @Get('/:groupId')
-  async getAllGroupProjects(@Param('groupId') groupId: number) {
+  async getAllGroupProjects(@Param('groupId') groupId: number, @Req() request) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      groupId,
+    );
     return await this.linkGroupProjectService.findAllGroupProjectByUserGroupId(
       groupId,
     );
@@ -49,7 +64,16 @@ export class LinkGroupProjectController {
 
   @UseGuards(AuthGuard)
   @Get('/project/relation/:projectId')
-  getProjectRelation(@Param('projectId') projectId: number) {
+  async getProjectRelation(
+    @Param('projectId') projectId: number,
+    @Req() request,
+  ) {
+    await assertProjectRight(
+      this.linkGroupProjectService,
+      request.user.sub,
+      projectId,
+      READ_RIGHTS,
+    );
     return this.linkGroupProjectService.getProjectRelations(projectId);
   }
 
@@ -108,23 +132,25 @@ export class LinkGroupProjectController {
     type: LinkGroupProject,
     isArray: true,
   })
-  @SetMetadata('action', ActionType.UPDATE)
   @UseGuards(AuthGuard)
   @Post('/project/add')
   async addProjectToGroup(
     @Body() addProjectToGroupDto: AddProjectToGroupDto,
     @Req() request,
   ) {
-    return await this.linkGroupProjectService.checkPolicies(
-      request.metadata.action,
+    const link = await this.linkGroupProjectService.getHighestRightForProject(
       request.user.sub,
       addProjectToGroupDto.projectId,
-      async () => {
-        return this.linkGroupProjectService.addProjectToGroup(
-          addProjectToGroupDto,
-        );
-      },
     );
+    const rights = assertCanShare(
+      link?.rights,
+      addProjectToGroupDto.rights,
+      GroupProjectRights.READER,
+    );
+    return this.linkGroupProjectService.addProjectToGroup({
+      ...addProjectToGroupDto,
+      rights,
+    });
   }
 
   @ApiOperation({ summary: 'Change access to a project for a specific group' })
@@ -137,16 +163,15 @@ export class LinkGroupProjectController {
     @Body() updateAccessToProjectDto: UpdateAccessToProjectDto,
     @Req() request,
   ) {
-    return await this.linkGroupProjectService.checkPolicies(
-      request.metadata.action,
+    await assertProjectRight(
+      this.linkGroupProjectService,
       request.user.sub,
       updateAccessToProjectDto.projectId,
-      async () => {
-        return this.linkGroupProjectService.updateAccessToProject(
-          updateAccessToProjectDto,
-          request.user.sub,
-        );
-      },
+      WRITE_RIGHTS,
+    );
+    return this.linkGroupProjectService.updateAccessToProject(
+      updateAccessToProjectDto,
+      request.user.sub,
     );
   }
 
@@ -176,16 +201,11 @@ export class LinkGroupProjectController {
     @Param('groupId') groupId: number,
     @Req() request,
   ) {
-    return await this.linkGroupProjectService.checkPolicies(
-      request.metadata.action,
-      request.user.sub,
+    // Checks the caller's rights against the link being removed (403).
+    return this.linkGroupProjectService.removeAccessAs(
       projectId,
-      async () => {
-        return this.linkGroupProjectService.RemoveProjectToGroup({
-          projectId,
-          groupId,
-        });
-      },
+      groupId,
+      request.user.sub,
     );
   }
 
@@ -212,13 +232,19 @@ export class LinkGroupProjectController {
   })
   @UseGuards(AuthGuard)
   @Get('/search/:UserGroupId/:partialProjectName')
-  lookingForProject(
+  async lookingForProject(
     @Param('partialProjectName') partialProjectName: string,
-    @Param('UserGroupId') userId: number,
+    @Param('UserGroupId') userGroupId: number,
+    @Req() request,
   ) {
+    await assertGroupRight(
+      this.linkUserGroupService,
+      request.user.sub,
+      userGroupId,
+    );
     return this.linkGroupProjectService.searchForUserGroupProjectWithPartialProjectName(
       partialProjectName,
-      userId,
+      userGroupId,
     );
   }
 
@@ -226,8 +252,19 @@ export class LinkGroupProjectController {
   @ApiBody({ type: CreateProjectDto })
   @UseGuards(AuthGuard)
   @Post('/project/')
-  createProject(@Body() createProjectDto: CreateProjectDto) {
-    return this.linkGroupProjectService.createProject(createProjectDto);
+  createProject(@Body() createProjectDto: CreateProjectDto, @Req() request) {
+    // The owner is the caller, whatever the body says. Fields are picked so
+    // that an `id` (or a lock, tags...) in the body cannot overwrite a row.
+    const { title, description, thumbnailUrl, userWorkspace, metadata } =
+      createProjectDto;
+    return this.linkGroupProjectService.createProject({
+      title,
+      description,
+      thumbnailUrl,
+      userWorkspace,
+      metadata,
+      ownerId: request.user.sub,
+    });
   }
 
   @ApiOperation({ summary: 'Get all users that can access the project' })
@@ -242,7 +279,7 @@ export class LinkGroupProjectController {
     if (request.user.sub == userId) {
       return await this.linkGroupProjectService.findAllUserProjects(userId);
     } else {
-      return new UnauthorizedException(
+      throw new ForbiddenException(
         'you are not allowed to request for this projects',
       );
     }

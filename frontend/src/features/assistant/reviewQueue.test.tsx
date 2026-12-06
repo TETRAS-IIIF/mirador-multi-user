@@ -17,11 +17,13 @@ vi.mock('../mirador/api/annotationApi.ts', () => ({
 }));
 vi.mock('./viewerBridge.ts', () => ({
   refreshCanvas: vi.fn(async () => undefined),
-  runViewerAction: vi.fn(() => 'ok'),
+  showAnnotation: vi.fn(),
 }));
+vi.mock('./draftsState.ts', () => ({ setShowDrafts: vi.fn() }));
 
 import * as annotationApi from '../mirador/api/annotationApi.ts';
 import * as bridge from './viewerBridge.ts';
+import * as draftsState from './draftsState.ts';
 import { canvasLabel, canvasOfPage } from './reviewQueue.ts';
 import { DraftReviewDialog } from './components/DraftReviewDialog.tsx';
 
@@ -45,6 +47,7 @@ const draft = (
   model: 'claude-opus-5-5',
   editedByHuman: false,
   content: {
+    target: `${canvas}#xywh=1,2,3,4`,
     body: [
       { purpose: 'describing', value: `<p>${text}</p>` },
       ...tags.map((value) => ({ purpose: 'tagging', value })),
@@ -69,14 +72,18 @@ const viewer = {
   },
 };
 
-const renderDialog = (onClose = vi.fn(), onChanged = vi.fn()) => {
+const renderDialog = (
+  onClose = vi.fn(),
+  onChanged = vi.fn(),
+  draftsShown = true,
+) => {
   render(
     <DraftReviewDialog
       open
       onClose={onClose}
       projectId={7}
       viewer={viewer}
-      showDrafts={() => true}
+      showDrafts={() => draftsShown}
       onChanged={onChanged}
     />,
   );
@@ -166,10 +173,40 @@ describe('DraftReviewDialog', () => {
     await waitFor(() => expect(items()).toHaveLength(1));
     expect(annotationApi.deleteAnnotation).toHaveBeenCalledWith(7, 'a');
     fireEvent.keyDown(screen.getByTestId('review-list'), { key: 's' });
-    expect(bridge.runViewerAction).toHaveBeenCalledWith(viewer, 'open_canvas', {
-      canvas_id: C2,
-    });
     expect(onClose).toHaveBeenCalled();
+    // Shows the draft itself: its canvas, with drafts, then zoom and select.
+    await waitFor(() =>
+      expect(bridge.showAnnotation).toHaveBeenCalledWith(viewer, {
+        id: 'c',
+        canvasId: C2,
+        target: `${C2}#xywh=1,2,3,4`,
+      }),
+    );
+    expect(bridge.refreshCanvas).toHaveBeenCalledWith(
+      viewer,
+      7,
+      C2,
+      expect.any(Function),
+    );
+    expect(draftsState.setShowDrafts).not.toHaveBeenCalled();
+  });
+
+  it('Show displays the drafts first when the project hides them', async () => {
+    renderDialog(vi.fn(), vi.fn(), false);
+    await waitFor(() => expect(items()).toHaveLength(3));
+    fireEvent.click(
+      within(items()[0]).getByRole('button', { name: 'reviewQueue.show' }),
+    );
+    expect(draftsState.setShowDrafts).toHaveBeenCalledWith(7, true);
+    await waitFor(() =>
+      expect(bridge.showAnnotation).toHaveBeenCalledWith(
+        viewer,
+        expect.objectContaining({ id: 'a', canvasId: C1 }),
+      ),
+    );
+    // The refreshed canvas includes drafts.
+    const showDrafts = vi.mocked(bridge.refreshCanvas).mock.calls[0][3];
+    expect(showDrafts()).toBe(true);
   });
 
   it('accepts the filtered list in one request after confirmation', async () => {

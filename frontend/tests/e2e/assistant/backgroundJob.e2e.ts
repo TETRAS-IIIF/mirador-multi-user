@@ -171,7 +171,8 @@ test('start a background job, follow it, and get its drafts in Mirador', async (
         body: JSON.stringify(body),
       });
     const { pathname } = new URL(req.url());
-    if (pathname === '/assistant/history') return json({ messages: [] });
+    if (pathname === '/assistant/conversations/current')
+      return json({ conversationId: null, title: null, messages: [] });
     if (pathname === '/assistant/runs') return json({ runs: [] });
     if (pathname === '/assistant/jobs/estimate') {
       return json({

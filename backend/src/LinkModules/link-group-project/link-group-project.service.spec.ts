@@ -131,114 +131,125 @@ describe('LinkGroupProjectService', () => {
   });
 
   describe('checkPolicies', () => {
-    it('returns ForbiddenException when user has no linkEntity', async () => {
+    it('throws ForbiddenException when user has no linkEntity', async () => {
       jest.spyOn(service, 'getHighestRightForProject').mockResolvedValue(null);
 
       const callback = jest.fn();
 
-      const result = await service.checkPolicies(
-        ActionType.READ,
-        1,
-        1,
-        callback,
-      );
-
+      await expect(
+        service.checkPolicies(ActionType.READ, 1, 1, callback),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(callback).not.toHaveBeenCalled();
-      expect(result).toBeInstanceOf(ForbiddenException);
     });
 
-    it('executes callback when READ and rights >= READER', async () => {
-      const linkEntity = {
-        rights: GroupProjectRights.READER,
-      } as LinkGroupProject;
+    const { READER, EDITOR, ADMIN } = GroupProjectRights;
 
+    it.each([
+      [ActionType.READ, READER, true],
+      [ActionType.READ, EDITOR, true],
+      [ActionType.READ, ADMIN, true],
+      [ActionType.UPDATE, READER, false],
+      [ActionType.UPDATE, EDITOR, true],
+      [ActionType.UPDATE, ADMIN, true],
+      [ActionType.DELETE, READER, false],
+      [ActionType.DELETE, EDITOR, false],
+      [ActionType.DELETE, ADMIN, true],
+    ])(
+      '%s with project rights %s: allowed=%s',
+      async (action, rights, allowed) => {
+        const linkEntity = { rights } as LinkGroupProject;
+        const highest = jest
+          .spyOn(service, 'getHighestRightForProject')
+          .mockResolvedValue(linkEntity);
+        const callback = jest.fn().mockResolvedValue('ok');
+
+        const result = service.checkPolicies(action, 1, 2, callback);
+
+        if (allowed) {
+          await expect(result).resolves.toBe('ok');
+          expect(callback).toHaveBeenCalledWith(linkEntity);
+        } else {
+          await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+          expect(callback).not.toHaveBeenCalled();
+        }
+        expect(highest).toHaveBeenCalledWith(1, 2);
+      },
+    );
+
+    it('never runs the callback for an action it does not know', async () => {
       jest
         .spyOn(service, 'getHighestRightForProject')
-        .mockResolvedValue(linkEntity);
-
-      const callback = jest.fn().mockResolvedValue('ok');
-
-      const result = await service.checkPolicies(
-        ActionType.READ,
-        1,
-        1,
-        callback,
-      );
-
-      expect(callback).toHaveBeenCalledWith(linkEntity);
-      expect(result).toBe('ok');
-    });
-
-    it('returns ForbiddenException when UPDATE and rights are only READER', async () => {
-      const linkEntity = {
-        rights: GroupProjectRights.READER,
-      } as LinkGroupProject;
-
-      jest
-        .spyOn(service, 'getHighestRightForProject')
-        .mockResolvedValue(linkEntity);
-
+        .mockResolvedValue({ rights: ADMIN } as LinkGroupProject);
       const callback = jest.fn();
-
-      const result = await service.checkPolicies(
-        ActionType.UPDATE,
-        1,
-        1,
-        callback,
-      );
-
+      await expect(
+        service.checkPolicies(ActionType.ADMIN, 1, 2, callback),
+      ).rejects.toThrow();
       expect(callback).not.toHaveBeenCalled();
-      expect(result).toBeInstanceOf(ForbiddenException);
     });
   });
 
   describe('updateAccessToProject', () => {
-    it('throws ForbiddenException when trying to give higher rights than current user', async () => {
-      const dto: UpdateAccessToProjectDto = {
-        projectId: 1,
-        groupId: 2,
-        rights: GroupProjectRights.ADMIN,
-      } as any;
+    const dto = (rights: GroupProjectRights): UpdateAccessToProjectDto =>
+      ({ projectId: 1, groupId: 2, rights }) as any;
+    const callerHas = (rights: GroupProjectRights) =>
+      jest
+        .spyOn(service, 'getHighestRightForProject')
+        .mockResolvedValue({ rights } as any);
 
-      // userRightOnProject = READER
-      jest.spyOn(service, 'getHighestRightForProject').mockResolvedValue({
+    it('throws ForbiddenException when trying to give higher rights than current user', async () => {
+      callerHas(GroupProjectRights.EDITOR);
+      repo.findOne.mockResolvedValue({
+        id: 5,
         rights: GroupProjectRights.READER,
       } as any);
 
       await expect(
-        service.updateAccessToProject(dto, 10),
+        service.updateAccessToProject(dto(GroupProjectRights.ADMIN), 10),
       ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repo.update).not.toHaveBeenCalled();
     });
 
-    it('updates linkGroupProject when allowed', async () => {
-      const dto: UpdateAccessToProjectDto = {
-        projectId: 1,
-        groupId: 2,
-        rights: GroupProjectRights.READER,
-      } as any;
-
-      // current user has ADMIN -> can lower rights
-      jest.spyOn(service, 'getHighestRightForProject').mockResolvedValue({
+    it('throws ForbiddenException when an editor downgrades an admin', async () => {
+      callerHas(GroupProjectRights.EDITOR);
+      repo.findOne.mockResolvedValue({
+        id: 5,
         rights: GroupProjectRights.ADMIN,
       } as any);
 
-      projectService.findOne.mockResolvedValue({ id: 1 } as any);
-      groupService.findOne.mockResolvedValue({ id: 2 } as any);
-      repo.findOne.mockResolvedValue({ id: 5 } as any);
+      await expect(
+        service.updateAccessToProject(dto(GroupProjectRights.READER), 10),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the group has no access yet', async () => {
+      callerHas(GroupProjectRights.ADMIN);
+      repo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.updateAccessToProject(dto(GroupProjectRights.READER), 10),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('updates linkGroupProject when allowed', async () => {
+      callerHas(GroupProjectRights.ADMIN);
+      repo.findOne.mockResolvedValue({
+        id: 5,
+        rights: GroupProjectRights.ADMIN,
+      } as any);
       const updateResult = { affected: 1 };
       repo.update.mockResolvedValue(updateResult as any);
 
-      const result = await service.updateAccessToProject(dto, 10);
+      const result = await service.updateAccessToProject(
+        dto(GroupProjectRights.READER),
+        10,
+      );
 
-      expect(projectService.findOne).toHaveBeenCalledWith(1);
-      expect(groupService.findOne).toHaveBeenCalledWith(2);
       expect(repo.findOne).toHaveBeenCalledWith({
         where: { project: { id: 1 }, user_group: { id: 2 } },
       });
       expect(repo.update).toHaveBeenCalledWith(5, {
-        user_group: { id: 2 },
-        project: { id: 1 },
-        rights: dto.rights,
+        rights: GroupProjectRights.READER,
       });
       expect(result).toBe(updateResult);
     });

@@ -19,6 +19,7 @@
             - [Logs](#-logs)
             - [External Dashboard](#-external-dashboard)
             - [Check if all your service are up](#-Check-if-you're-installation-is-ready-to-use-:)
+            - [Backups](#backups)
     - [Documentation](#documentation)
         - [Wiki](#wiki)
         - [Roadmap](#Roadmap)
@@ -118,22 +119,30 @@ Once `docker compose ps` shows every service healthy:
 
 See wiki page there : https://github.com/TETRAS-IIIF/mirador-multi-user/wiki/Admin-manual#post-deployment-checks
 
+### Backups
+
+`just backup` (or `backup.sh` from cron) saves the database and the upload folder into dated snapshots with daily/weekly rotation and an optional off-site copy. Setup and the restore procedure: [docs/BACKUP.md](docs/BACKUP.md).
+
 # Logs
 
 Mirador Multi User provides logging for both the backend and Caddy server.
 
 ## Backend Logs
 
-Backend logs are printed to the container output and can be configured via environment variables:
+The backend prints its logs to the container output and, filtered by `LOG_LEVEL`, appends them to `app.log` in the
+folder set by `LOG_FOLDER` (mounted at `/app/logs` in the backend container). Admins can also download `app.log` from
+the admin settings.
 
-| Key         | Description                                                | Values     |
-|-------------|------------------------------------------------------------|------------|
-| `LOG_LEVEL` | Log verbosity (0=ERROR, 1=WARN, 2=DEBUG, 3=LOG, 4=VERBOSE) | `0` to `4` |
+| Key          | Description                                                | Values                                     |
+|--------------|------------------------------------------------------------|--------------------------------------------|
+| `LOG_LEVEL`  | Log verbosity (0=ERROR, 1=WARN, 2=DEBUG, 3=LOG, 4=VERBOSE) | `0` to `4`                                 |
+| `LOG_FOLDER` | Host folder holding the backend's `app.log`                | `./backend/logs` (dev), `./logs` (prod)    |
 
 To view logs:
 
 ```bash
-docker-compose logs -f backend
+just backend_logs -f
+tail -f ./logs/app.log
 ```
 
 For production environments, logs can also be redirected to a file or managed by external logging solutions (e.g.,
@@ -141,20 +150,8 @@ journald, ELK stack).
 
 ## Caddy Logs
 
-Caddy logs are stored in the directory specified by the LOG_FOLDER environment variable:
-
-| Key          | Description                     | Values |
-|--------------|---------------------------------|--------|
-| `LOG_FOLDER` | Path to Caddy access/error logs | ./logs |
-
-To access logs:
-
-```bash
-tail -f ./logs/access.log
-tail -f ./logs/error.log
-```
-
-You can customize Caddy logging further by editing the Caddyfile in the root project.
+Caddy logs to its container output (`docker compose logs -f caddy`). To write them to files, add a `log` directive to
+`caddy/Caddyfile` and mount a host folder in the `caddy` service.
 
 # Testing
 
@@ -171,7 +168,6 @@ Mirador Multi User utilise :
 |----------------------|--------------------------------------------------------------------------|
 | `npm test`           | Exécute les tests unitaires avec Vitest (mode watch)                     |
 | `npm run test:ci`    | Exécute les tests unitaires avec couverture de code (mode CI)            |
-| `npm run test:watch` | Exécute les tests unitaires en mode watch (rafraîchissement automatique) |
 
 #### Tests End-to-End (Playwright)
 

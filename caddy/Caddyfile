@@ -1,12 +1,33 @@
 :80 {
 	root * /srv
-    file_server {
-        browse off
-    }
-	header Access-Control-Allow-Origin "{env.CORS_ALLOWED_HOSTS}"
 
-	 handle /favicon.ico {
-        root * /srv/public/
-        file_server
-    }
+	header {
+		# Never let the browser guess a type from the content: a file is
+		# only rendered as what its extension says.
+		X-Content-Type-Options nosniff
+
+		# Uploaded files and manifests are public on purpose: Mirador and
+		# other IIIF viewers fetch them cross-origin. "*" is fine for that;
+		# set a single origin in CORS_ALLOWED_HOSTS to restrict it.
+		Access-Control-Allow-Origin "{env.CORS_ALLOWED_HOSTS}"
+	}
+
+	# Everything that is not a raster image, JSON or PDF (HTML, SVG, XML,
+	# text, unknown types...) is rendered in a sandbox: an opaque origin with
+	# no access to cookies, storage or other files of this host, and no way
+	# to navigate the page that embeds it. Scripts stay allowed so the HTML
+	# navigation panel (/public/htmlTreeNav.js, injected into uploaded HTML)
+	# keeps working, in the MMU preview iframe and when opened in a new tab.
+	# PDF is left out because browsers refuse to render a sandboxed PDF.
+	@sandboxed not path_regexp (?i)\.(jpe?g|png|gif|webp|avif|tiff?|ico|json|jsonld|pdf)$
+	header @sandboxed Content-Security-Policy "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+
+	handle /favicon.ico {
+		root * /srv/public/
+		file_server
+	}
+
+	file_server {
+		browse off
+	}
 }

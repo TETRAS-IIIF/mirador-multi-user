@@ -1,7 +1,23 @@
 import { Settings } from '../features/admin/types/type.ts';
 
+/**
+ * Extensions a media upload may have. The backend enforces the same list
+ * (MEDIA_MIME_TYPES_BY_EXTENSION in
+ * backend/src/BaseEntities/media/utils/fileFilterMedia.ts): keep them in sync.
+ * SVG is not allowed (it can carry scripts); audio and video are added as links.
+ */
+export const MEDIA_UPLOAD_EXTENSIONS = [
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'tif', 'tiff',
+  'txt', 'md', 'csv', 'json', 'xml', 'html', 'htm', 'xhtml',
+  'pdf', 'rtf', 'odt', 'ods', 'odp', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+];
+
 export const isValidFileForUpload = (file: File) => {
-  return !isVideoOrAudioFile(file);
+  if (isVideoOrAudioFile(file)) return false;
+  const dot = file.name.lastIndexOf('.');
+  if (dot < 0) return false;
+  const extension = file.name.slice(dot + 1).toLowerCase();
+  return MEDIA_UPLOAD_EXTENSIONS.includes(extension);
 };
 
 export function isDataUrl(url: string | undefined): boolean {
@@ -39,9 +55,6 @@ export const getSettingValue = (
   );
 };
 
-// Note : you need to update also constant in backend/src/auth/utils.ts
-export const PASSWORD_MINIMUM_LENGTH = 8;
-
 export enum SettingKeys {
   ALLOW_NEW_USER = 'ALLOW_NEW_USER',
   ALLOW_PEERTUBE_MEDIA = 'ALLOW_PEERTUBE_MEDIA',
@@ -49,19 +62,28 @@ export enum SettingKeys {
   API_URL = 'API_URL',
   BACKEND_LOG_LVL = 'BACKEND_LOG_LVL',
   CADDY_URL = 'CADDY_URL',
+  IIIF_IMAGE_AUTH = 'IIIF_IMAGE_AUTH',
+  IIIF_IMAGE_SERVER = 'IIIF_IMAGE_SERVER',
   CLASSIC_AUTHENTICATION = 'CLASSIC_AUTHENTICATION',
   DB_SIZE = 'DB_SIZE',
   DISABLE_PROJECT_LOCK = 'DISABLE_PROJECT_LOCK',
   INSTANCE_NAME = 'INSTANCE_NAME',
   MAX_UPLOAD_SIZE = 'MAX_UPLOAD_SIZE',
   OPENID_CONNECTION = 'OPENID_CONNECTION',
+  PASSWORD_MIN_LENGTH = 'PASSWORD_MIN_LENGTH',
   SWAGGER_URL = 'SWAGGER_URL',
   UPLOAD_FOLDER_SIZE = 'UPLOAD_FOLDER_SIZE',
 }
 
-export const OPEN_ID_CONNECT_URL = import.meta.env.VITE_OIDC_ISSUER;
-export const OIDC_CLIENT_ID = import.meta.env.VITE_OIDC_CLIENT_ID;
-export const OIDC_REDIRECT_URI = import.meta.env.VITE_OIDC_REDIRECT_URI;
+/**
+ * Backend endpoint that starts an OpenID Connect login (PKCE, state and nonce
+ * kept in an httpOnly cookie) and redirects to the identity provider.
+ */
+export const OIDC_LOGIN_URL = `${import.meta.env.VITE_BACKEND_URL}/auth/oidc/login`;
+
+export function startOidcLogin() {
+  window.location.assign(OIDC_LOGIN_URL);
+}
 
 export function isValidUrl(string: string) {
   try {
@@ -71,5 +93,3 @@ export function isValidUrl(string: string) {
     return false;
   }
 }
-
-export const caddyUrl = import.meta.env.VITE_CADDY_URL;

@@ -35,6 +35,12 @@ import dayjs from 'dayjs';
 import { getUserManifests } from '../../features/manifest/api/getUserGroupManifests.ts';
 import { isAssistantEnabled } from '../../features/assistant/api.ts';
 import { hasStashedManifestProposal } from '../../features/assistant/manifestProposal.ts';
+import { AppSideBar } from './RightSideBar/AppSideBar.tsx';
+import {
+  menuOfPage,
+  pageOfMenu,
+} from '../../features/assistant/pageContext.ts';
+import { registerNavigator } from '../../features/assistant/uiBridge.ts';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -99,13 +105,13 @@ export const SideDrawer = ({
         intervalRef.current = null;
       }
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [miradorViewerRef.current, isMiradorRunning]);
 
   useEffect(() => {
     fetchUserPersonalGroup();
     loadPreferredLanguage();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [user]);
 
   const HandleSetIsRunning = () => {
@@ -130,6 +136,21 @@ export const SideDrawer = ({
     setSelectedProjectId(undefined);
     setSelectedContent(content);
   };
+
+  // The assistant's navigation: the same as a click in the menu.
+  const handleChangeContentRef = useRef(handleChangeContent);
+  handleChangeContentRef.current = handleChangeContent;
+  useEffect(
+    () =>
+      registerNavigator({
+        goToPage: (page) => {
+          handleChangeContentRef.current(menuOfPage(page));
+        },
+        currentPage: () =>
+          selectedProjectId ? 'project' : pageOfMenu(selectedContent),
+      }),
+    [selectedContent, selectedProjectId],
+  );
 
   const HandleSetUserProjects = (userProjects: Project[]) => {
     const uniqueProjects = Array.from(
@@ -351,7 +372,7 @@ export const SideDrawer = ({
 
   useEffect(() => {
     initializedWorkspace();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [selectedProjectId]);
 
   const projectSelected = useMemo(() => {
@@ -382,43 +403,74 @@ export const SideDrawer = ({
         user={user}
         handleGenerateSnapshot={handleGenerateSnapshot}
       />
+      {/*
+        The page column. Its transform makes elements fixed inside it (the
+        pages' floating buttons) sit against the column, not the window:
+        clear of the right side bar.
+        It doesn't scroll itself, so they stay pinned while the page scrolls.
+      */}
       <Box
+        id="mmu-page-column"
+        data-testid="page-column"
         sx={{
           flex: 1,
-          overflowY: 'auto',
           height: '100vh',
           minWidth: 0,
+          position: 'relative',
+          transform: 'translateZ(0)',
+          // What sticks out of the column (half-hidden toggles) stays hidden,
+          // as it did at the window's edge.
+          overflow: 'hidden',
         }}
       >
-        <Content
-          setMedias={setMedias}
-          HandleSetIsRunning={HandleSetIsRunning}
-          HandleSetUserProjects={HandleSetUserProjects}
-          fetchGroups={fetchGroups}
-          fetchManifestForUser={fetchManifestForUser}
-          fetchMediaForUser={fetchMediaForUser}
-          groups={groups}
-          handleDisconnectUser={handleDisconnectUser}
-          handleSetMiradorState={handleSetMiradorState}
-          manifests={manifests}
-          medias={medias}
-          miradorState={miradorState}
-          miradorViewerRef={miradorViewerRef}
-          projectSelected={projectSelected}
-          saveMiradorState={saveMiradorState}
-          selectedContent={selectedContent}
-          selectedProjectId={selectedProjectId}
-          setSelectedProjectId={setSelectedProjectId}
-          setShowSignOutModal={setShowSignOutModal}
-          setViewer={setViewer}
-          showSignOutModal={showSignOutModal}
-          user={user}
-          userPersonalGroup={userPersonalGroup!}
-          userProjects={userProjects}
-          viewer={viewer}
-          fetchProjects={fetchProjects}
-        />
+        <Box
+          sx={{
+            overflowY: 'auto',
+            height: '100%',
+          }}
+        >
+          <Content
+            setMedias={setMedias}
+            HandleSetIsRunning={HandleSetIsRunning}
+            HandleSetUserProjects={HandleSetUserProjects}
+            fetchGroups={fetchGroups}
+            fetchManifestForUser={fetchManifestForUser}
+            fetchMediaForUser={fetchMediaForUser}
+            groups={groups}
+            handleDisconnectUser={handleDisconnectUser}
+            handleSetMiradorState={handleSetMiradorState}
+            manifests={manifests}
+            medias={medias}
+            miradorState={miradorState}
+            miradorViewerRef={miradorViewerRef}
+            projectSelected={projectSelected}
+            saveMiradorState={saveMiradorState}
+            selectedContent={selectedContent}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
+            setShowSignOutModal={setShowSignOutModal}
+            setViewer={setViewer}
+            showSignOutModal={showSignOutModal}
+            user={user}
+            userPersonalGroup={userPersonalGroup!}
+            userProjects={userProjects}
+            viewer={viewer}
+            fetchProjects={fetchProjects}
+          />
+        </Box>
       </Box>
+      <AppSideBar
+        user={user}
+        userPersonalGroup={userPersonalGroup}
+        medias={medias}
+        manifests={manifests}
+        fetchMediaForUser={fetchMediaForUser}
+        fetchManifestForUser={fetchManifestForUser}
+        projectId={projectSelected?.id}
+        projectTitle={projectSelected?.title}
+        page={pageOfMenu(selectedContent)}
+        viewer={viewer}
+      />
     </Box>
   );
 };

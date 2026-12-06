@@ -59,7 +59,7 @@ import {
 import { TagMaker } from './TagsFactory/TagMaker.tsx';
 
 import { SnapshotFactory } from './SnapshotFactory.tsx';
-import { caddyUrl, isValidUrl } from '../../utils/utils.ts';
+import { isValidUrl } from '../../utils/utils.ts';
 import JsonEditorWithControls from './jsonAvancedEditor.tsx';
 import { getEditorLanguageFromMedia } from '../../features/media/utils/utils.ts';
 import { AdvancedTextEditor } from '../../features/media/component/AdvancedTextEditor.tsx';
@@ -70,6 +70,7 @@ import {
   readAssistantSettings,
   withAssistantSettings,
 } from '../../features/assistant/projectSettings.ts';
+import { hostedFileUrl } from '../../utils/mediaUrls.ts';
 
 interface ModalItemProps<T> {
   HandleOpenModalEdit: () => void;
@@ -251,7 +252,7 @@ export const MMUModalEdit = <
   useEffect(() => {
     const resolvedUrl = item.url?.includes('.')
       ? item.url
-      : `${caddyUrl}/${item.hash}/${item.path}`;
+      : hostedFileUrl(item);
 
     const textContent = async () => {
       if (objectTypes === OBJECT_TYPES.MEDIA && isEditable(item)) {
@@ -563,7 +564,7 @@ export const MMUModalEdit = <
     if (m.url) {
       ext = m.url.split('.').pop()?.toLowerCase();
     } else {
-      const url = `${caddyUrl}/${m.hash}/${m.path}`;
+      const url = hostedFileUrl(m);
       ext = url.split('.').pop()?.toLowerCase();
     }
     if (!ext) return false;
@@ -995,9 +996,9 @@ export const MMUModalEdit = <
                 language={getEditorLanguageFromMedia(
                   item.url?.includes('.')
                     ? item.url
-                    : `${caddyUrl}/${item.hash}/${item.path}`,
+                    : hostedFileUrl(item),
                 )}
-                url={item.url || `${caddyUrl}/${item.hash}/${item.path}`}
+                url={item.url || hostedFileUrl(item)}
                 onSave={handleSaveText}
               />
             </Grid>

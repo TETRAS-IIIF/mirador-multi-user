@@ -1,6 +1,7 @@
 import { Card, CardActions, SelectChangeEvent, Tooltip, Typography, } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { MMUModal } from './modal.tsx';
+import { pageColumn } from './pageColumn.ts';
 import { Dispatch, ReactNode, SetStateAction, useCallback, useState, } from 'react';
 import { MMUModalEdit } from './MMUModalEdit.tsx';
 import { ITEM_RIGHTS, MEDIA_TYPES, OBJECT_ORIGIN, OBJECT_TYPES, } from '../../utils/mmu_types.ts';
@@ -16,25 +17,7 @@ import { MMUCardIcon } from './MMUCardIcon.tsx';
 import { ListItem } from 'components/types.ts';
 import DownloadIcon from '@mui/icons-material/Download';
 import type { EditSuggestions } from '../../features/assistant/manifestProposal.ts';
-
-/** The edit form, with the assistant panel on its right when given. */
-const WithAssistantPanel = ({
-  panel,
-  children,
-}: {
-  panel?: ReactNode;
-  children: ReactNode;
-}) =>
-  panel ? (
-    <Grid container wrap="nowrap" spacing={2} sx={{ height: '80vh' }}>
-      <Grid size="grow" sx={{ minWidth: 0, overflowY: 'auto' }}>
-        {children}
-      </Grid>
-      <Grid sx={{ height: '100%' }}>{panel}</Grid>
-    </Grid>
-  ) : (
-    <>{children}</>
-  );
+import { fileServerUrl, hostedFileUrl } from '../../utils/mediaUrls.ts';
 
 interface IMMUCardProps<T, X> {
   id: number;
@@ -85,8 +68,11 @@ interface IMMUCardProps<T, X> {
     hash: string,
   ) => Promise<void>;
   thumbnailRefreshKey?: number;
-  /** Assistant panel shown next to the edit form (wider modal). */
-  assistantPanel?: ReactNode;
+  /**
+   * The assistant (in the dock) works on this edit form: the modal opens
+   * in the page column, so the dock beside it stays usable.
+   */
+  besideAssistant?: boolean;
   /** Values suggested by the assistant for the edit form. */
   assistantSuggestions?: EditSuggestions;
   /** Changing it rebuilds the edit form (values saved elsewhere). */
@@ -112,7 +98,7 @@ const MMUCard = <
   X extends { id: number },
 >({
   AddAccessListItemFunction,
-  assistantPanel,
+  besideAssistant,
   assistantSuggestions,
   editFormKey,
   DefaultButton,
@@ -154,7 +140,6 @@ const MMUCard = <
     refreshKey: thumbnailRefreshKey,
   });
   const { t, i18n } = useTranslation();
-  const caddyUrl = import.meta.env.VITE_CADDY_URL as string | undefined;
 
   const fetchData = useCallback(async () => {
     if (getAccessToItem && setItemList) {
@@ -189,15 +174,34 @@ const MMUCard = <
       }
     };
 
+  // A reader removes an item from their list; for a group, they leave it.
+  const removeFromListLabels =
+    objectTypes === OBJECT_TYPES.GROUP
+      ? {
+          tooltip: 'leaveGroupTooltip',
+          confirm: 'confirm_leave_group',
+          button: 'leaveGroupButton',
+        }
+      : {
+          tooltip:
+            objectTypes === OBJECT_TYPES.MANIFEST
+              ? 'removeManifestFromList'
+              : objectTypes === OBJECT_TYPES.MEDIA
+                ? 'removeMediaFromList'
+                : 'removeProjectFromList',
+          confirm: 'confirm_remove_item_from_list',
+          button: 'removeFromMyList',
+        };
+
   const handleConfirmRemoveFromListModal = () => {
     setOpenRemoveItemFromListModal((prev) => !prev);
   };
 
   const getDownloadUrl = (): string | undefined => {
-    if (item.path && caddyUrl) {
-      return `${caddyUrl}/${item.hash}/${item.path}`;
+    if (item.path && fileServerUrl()) {
+      return hostedFileUrl(item);
     }
-    if (item.path && !caddyUrl) {
+    if (item.path && !fileServerUrl()) {
       return item.path;
     }
     return item.url;
@@ -237,14 +241,20 @@ const MMUCard = <
 
   return (
     <Card>
-      <Grid container wrap="nowrap" sx={{ alignItems: 'center', height: 100 }}>
+      {/* The row shrinks with the page instead of making it scroll sideways
+          (the assistant dock takes part of the width): title and description
+          get an ellipsis, and on a narrow page the buttons wrap below. */}
+      <Grid container sx={{ alignItems: 'center', minHeight: 100 }}>
         <Grid
           container
           wrap="nowrap"
           spacing={1}
-          sx={{ alignItems: 'center', width: '100%' }}
+          sx={{ alignItems: 'center', flex: '1 1 320px', minWidth: 0 }}
         >
-          <Grid size={{ xs: 2, sm: 1 }} sx={{ flexShrink: 0 }}>
+          {/* The image's width, not a share of the row (a share is narrower
+              than the image, which then runs under the title). Block image:
+              a broken one keeps its 80px box instead of a line of alt text. */}
+          <Grid sx={{ flex: '0 0 90px', overflow: 'hidden' }}>
             {isLoading ? (
               <Grid sx={{ ml: 2 }}>
                 <LoadingSpinner />
@@ -254,6 +264,7 @@ const MMUCard = <
                 src={thumbnailUrl}
                 alt={t('thumbnailMissing')}
                 style={{
+                  display: 'block',
                   height: 80,
                   width: 80,
                   objectFit: 'contain',
@@ -346,9 +357,10 @@ const MMUCard = <
         <Grid
           sx={{
             alignSelf: 'center',
-            ml: 1,
-            flexShrink: 0,
-            flexBasis: 300,
+            ml: 'auto',
+            // 300px so the buttons line up across rows, more if they need it.
+            flex: '0 0 300px',
+            minWidth: 'max-content',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'end',
@@ -360,7 +372,7 @@ const MMUCard = <
                 <Grid sx={{ display: 'flex', alignItems: 'center' }}>
                   {rights === ITEM_RIGHTS.READER ? (
                     <ModalButton
-                      tooltipButton={t('removeProjectFromList')}
+                      tooltipButton={t(removeFromListLabels.tooltip)}
                       onClickFunction={handleConfirmRemoveFromListModal}
                       icon={<CancelIcon />}
                       disabled={false}
@@ -389,11 +401,11 @@ const MMUCard = <
           </CardActions>
 
           <MMUModal
-            width={assistantPanel ? 1400 : 1000}
+            width={1000}
             openModal={openModal}
             setOpenModal={HandleOpenModal}
+            container={besideAssistant ? pageColumn : undefined}
           >
-            <WithAssistantPanel panel={assistantPanel}>
               <MMUModalEdit
                 key={editFormKey}
                 assistantSuggestions={assistantSuggestions}
@@ -425,7 +437,6 @@ const MMUCard = <
                 thumbnailUrl={thumbnailUrl as string}
                 updateItem={updateItem}
               />
-            </WithAssistantPanel>
           </MMUModal>
         </Grid>
       </Grid>
@@ -439,10 +450,10 @@ const MMUCard = <
           deleteItem={handleRemoveFromList!}
           itemId={item.id}
           share={item.share}
-          content={t('confirm_remove_item_from_list', {
+          content={t(removeFromListLabels.confirm, {
             itemName: item.title ?? 'item',
           })}
-          buttonLabel={t('deleteDefinitely')}
+          buttonLabel={t(removeFromListLabels.button)}
         />
       </MMUModal>
     </Card>

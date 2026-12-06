@@ -1,12 +1,20 @@
 services:
 
   backend:
+    build:
+      target: dev
     volumes:
       - ./backend/.:/app
       - /app/node_modules
-    command: npm run start:debug
+    # Node inspector, dev only. It listens on the container's interfaces so
+    # the published port works, and is published on the host loopback only.
+    command: npx nest start --debug 0.0.0.0:9229 --watch
+    ports:
+      - "127.0.0.1:9229:9229"
 
   frontend:
+    build:
+      target: dev
     volumes:
       - ./frontend/.:/app/
       - /app/node_modules

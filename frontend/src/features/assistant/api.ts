@@ -1,5 +1,6 @@
 import storage from '../../utils/storage.ts';
 import { createSseParser } from './sse.ts';
+import type { Mention } from './mentions.ts';
 
 /** URL of the assistant stack. Empty: the assistant is not deployed. */
 export const ASSISTANT_URL: string = (
@@ -10,11 +11,27 @@ export const isAssistantEnabled = () => ASSISTANT_URL !== '';
 
 export type Region = { x: number; y: number; w: number; h: number };
 
+/** MMU pages outside a project, where the assistant is docked. */
+export type AssistantPage =
+  | 'projects'
+  | 'manifests'
+  | 'media'
+  | 'groups'
+  | 'annotations'
+  | 'settings'
+  | 'admin';
+
+/**
+ * The conversation outside projects (Manifests page and the other pages):
+ * the assistant keeps it under this project id.
+ */
+export const OUTSIDE_PROJECTS = 0;
+
 export type ChatContext = {
-  /** The open project; absent on the Manifests page. */
+  /** The open project; absent outside a project. */
   projectId?: number;
-  /** Manifests page: creating or editing a manifest. */
-  page?: 'project' | 'manifest-create' | 'manifest-edit';
+  /** Where the user is: the manifest form, or another page outside a project. */
+  page?: 'project' | 'manifest-create' | 'manifest-edit' | AssistantPage;
   /** Manifests page: the manifest being edited. */
   mmuManifestId?: number;
   manifestId?: string;
@@ -54,7 +71,14 @@ export type AssistantEvent =
   | {
       type: 'viewer';
       callId: string;
-      action: 'open_canvas' | 'zoom_to' | 'highlight';
+      /** Viewer actions, or page actions (navigate, filters, show a control). */
+      action:
+        | 'open_canvas'
+        | 'zoom_to'
+        | 'highlight'
+        | 'navigate'
+        | 'set_page_filters'
+        | 'show_control';
       args: Record<string, unknown>;
     }
   | {
@@ -86,6 +110,18 @@ export type AssistantEvent =
         }[];
       }[];
       thumbnail?: { mediaId: number; url: string } | null;
+    }
+  /**
+   * The assistant's publish plan (`propose_publish`): nothing was written,
+   * the user publishes the `publish` drafts with their own click.
+   */
+  | {
+      type: 'publish_plan';
+      projectId: number;
+      batchId: number | null;
+      summary: string;
+      publish: { id: string; label: string }[];
+      keep: { id: string; label: string; reason: string }[];
     }
   | { type: 'suggestions'; actions: string[] }
   | {
@@ -145,7 +181,11 @@ export async function streamChat(
     mode?: 'careful' | 'quick';
     /** A model id from getModels(); overrides `mode`. */
     model?: string;
+    /** The conversation to continue; absent: the user's current one. */
+    conversationId?: number;
     context: ChatContext;
+    /** Elements picked with @; the assistant checks each one. */
+    mentions?: Mention[];
   },
   onEvent: (event: AssistantEvent) => void,
   signal?: AbortSignal,
@@ -253,19 +293,86 @@ export const answerConfirm = (
   approved: boolean,
 ) => post(`/assistant/runs/${runId}/confirm`, { callId, approved });
 
-export const resetHistory = (projectId: number) =>
-  post('/assistant/history/reset', { projectId });
-
-export async function getHistory(projectId: number): Promise<{
+/** A conversation as the chat shows it: the user's and the assistant's text. */
+export type ConversationTranscript = {
+  /** Null: the user has no current conversation yet. */
+  conversationId: number | null;
+  title: string | null;
+  /** The last project the user chatted in, if any. */
+  projectId?: number | null;
+  projectTitle?: string | null;
   messages: { role: 'user' | 'assistant'; text: string }[];
-}> {
-  const response = await fetch(
-    `${ASSISTANT_URL}/assistant/history?projectId=${projectId}`,
-    { headers: headers(false) },
-  );
-  if (!response.ok) return { messages: [] };
+};
+
+/** One entry of the history menu. */
+export type ConversationSummary = {
+  id: number;
+  title: string | null;
+  createdAt: string;
+  updatedAt: string;
+  projectId: number | null;
+  projectTitle: string | null;
+};
+
+const EMPTY_TRANSCRIPT: ConversationTranscript = {
+  conversationId: null,
+  title: null,
+  messages: [],
+};
+
+const send = async <T>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> => {
+  const response = await fetch(`${ASSISTANT_URL}${path}`, {
+    method,
+    headers: headers(body !== undefined),
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!response.ok) throw new Error(`${path} failed (${response.status})`);
   return response.json();
-}
+};
+
+/**
+ * The user's current conversation: the one the dock continues on every page
+ * and in every project (empty if none, or if the assistant is unreachable).
+ */
+export const getCurrentConversation = () =>
+  send<ConversationTranscript>('GET', '/assistant/conversations/current').catch(
+    () => EMPTY_TRANSCRIPT,
+  );
+
+/** "New chat": a new conversation becomes the current one. */
+export const newConversation = () =>
+  send<ConversationTranscript>('POST', '/assistant/conversations', {});
+
+/** Reopens one of the user's conversations: the next messages continue it. */
+export const openConversation = (conversationId: number) =>
+  send<ConversationTranscript>('PUT', '/assistant/conversations/current', {
+    conversationId,
+  });
+
+/** The user's conversations, newest first. */
+export const listConversations = (limit = 20, offset = 0) =>
+  send<{
+    conversations: ConversationSummary[];
+    total: number;
+    currentId: number | null;
+  }>('GET', `/assistant/conversations?limit=${limit}&offset=${offset}`);
+
+export const renameConversation = (conversationId: number, title: string) =>
+  send<ConversationSummary>(
+    'PATCH',
+    `/assistant/conversations/${conversationId}`,
+    { title },
+  );
+
+export const deleteConversation = (conversationId: number) =>
+  send<{ deleted: boolean }>(
+    'DELETE',
+    `/assistant/conversations/${conversationId}`,
+  );
 
 /** The user's own usage this month (GET /assistant/usage). */
 export type UsageStatus = {
