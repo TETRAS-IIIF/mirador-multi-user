@@ -92,7 +92,15 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
   },
 }));
 
-import { AssistantDock } from './components/AssistantDock.tsx';
+import { useAssistantSidePanel } from './components/AssistantDock.tsx';
+import { RightSideBar } from '../../components/elements/RightSideBar/RightSideBar.tsx';
+import { resetSideBar } from '../../components/elements/RightSideBar/sideBarStore.ts';
+
+/** The assistant alone in the side bar. */
+function AssistantDock(props: Parameters<typeof useAssistantSidePanel>[0]) {
+  const panel = useAssistantSidePanel(props);
+  return <RightSideBar panels={[panel]} />;
+}
 
 const dock = (projectId?: number, page: AssistantPage = 'projects') => (
   <AssistantDock
@@ -128,6 +136,7 @@ describe('AssistantDock', () => {
       configurable: true,
     });
     window.localStorage.clear();
+    resetSideBar();
     mounts.mockClear();
     countAnnotations.mockClear();
     followRun.mockClear();
@@ -137,7 +146,7 @@ describe('AssistantDock', () => {
 
   it('starts collapsed: a strip with the open button, no panel', () => {
     render(dock());
-    expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('side-bar-strip')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'assistant.open' }),
     ).toBeInTheDocument();
@@ -148,8 +157,10 @@ describe('AssistantDock', () => {
     const { rerender } = render(dock(undefined, 'media'));
     fireEvent.click(screen.getByRole('button', { name: 'assistant.open' }));
     expect(screen.getByTestId('assistant-panel')).toHaveTextContent('on media');
-    expect(screen.queryByTestId('assistant-strip')).toBeNull();
-    expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('true');
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(
+      JSON.parse(window.localStorage.getItem('mmu.sideBar.layout')!),
+    ).toMatchObject({ open: true, slots: ['assistant', null] });
 
     // Another page: the same conversation, told the new page.
     rerender(dock(undefined, 'groups'));
@@ -161,8 +172,10 @@ describe('AssistantDock', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Collapse the assistant' }),
     );
-    expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
-    expect(window.localStorage.getItem('mmu.assistant.dockOpen')).toBe('false');
+    expect(screen.getByTestId('assistant-panel')).not.toBeVisible();
+    expect(
+      JSON.parse(window.localStorage.getItem('mmu.sideBar.layout')!),
+    ).toMatchObject({ open: false });
   });
 
   it('keeps one conversation (one panel) while the user enters and leaves projects', () => {
@@ -194,10 +207,19 @@ describe('AssistantDock', () => {
         new KeyboardEvent('keydown', { key: '/', ctrlKey: true }),
       );
     });
-    expect(screen.getByTestId('assistant-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-panel')).not.toBeVisible();
   });
 
   it('remembers that it was open', () => {
+    window.localStorage.setItem(
+      'mmu.sideBar.layout',
+      JSON.stringify({ open: true, slots: ['assistant', null] }),
+    );
+    render(dock(5));
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+  });
+
+  it('opens as the old dock did when it was open before the side bar', () => {
     window.localStorage.setItem('mmu.assistant.dockOpen', 'true');
     render(dock(5));
     expect(screen.getByTestId('assistant-panel')).toBeVisible();
