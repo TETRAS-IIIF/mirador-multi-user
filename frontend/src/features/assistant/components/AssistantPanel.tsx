@@ -11,6 +11,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import AddCommentOutlinedIcon from '@mui/icons-material/AddCommentOutlined';
 import CropFreeIcon from '@mui/icons-material/CropFree';
@@ -31,20 +32,38 @@ import { useMentions } from '../useMentions.ts';
 import { useMyUsage } from '../useMyUsage.ts';
 import { useDraftCount } from '../useDraftCount.ts';
 import { useDraftActions } from '../useDraftActions.ts';
+import { type AssistantPage, OUTSIDE_PROJECTS } from '../api.ts';
+import type { ManifestDiff } from '../manifestProposal.ts';
+import { FORM_SUGGESTIONS, PAGE_SUGGESTIONS } from '../pageContext.ts';
+import {
+  getManifestForm,
+  setManifestForm,
+  useManifestForm,
+  useManifestPage,
+} from '../manifestFormBridge.ts';
 import { AssistantModelSelect } from './AssistantModelSelect.tsx';
 import { AssistantJobList } from './AssistantJobList.tsx';
+import { AssistantHistoryMenu } from './AssistantHistoryMenu.tsx';
 import { MentionLookupProvider } from './MentionChip.tsx';
 import { AssistantChatItem } from './AssistantChatItem.tsx';
 import { AssistantComposer } from './AssistantComposer.tsx';
 import { UsageLine } from './UsageLine.tsx';
+import { JobStatusCard } from './JobStatus.tsx';
 import { JobState } from '../jobs.ts';
-import { AssistantContextBar } from './AssistantContextBar.tsx';
 
 /** What the collapsed dock shows: drafts waiting for review, jobs. */
 export type AssistantStatus = { draftCount: number; jobs: JobState[] };
 
 interface AssistantPanelProps {
-  projectId: number;
+  /**
+   * The open project, if any. It may change while the panel is mounted: the
+   * conversation goes on, and the project tools follow.
+   */
+  projectId?: number;
+  /** Its title, for the header. */
+  projectTitle?: string;
+  /** Outside a project: the MMU page the user is on. */
+  page?: AssistantPage;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
   language: string;
@@ -52,32 +71,54 @@ interface AssistantPanelProps {
   onClose: () => void;
   /** Drafts and jobs, for the collapsed dock's badges. */
   onStatusChange?: (status: AssistantStatus) => void;
-  /** What the assistant sees (shown under the header). */
-  contextText?: string;
   /** The signed-in user: their projects and metadata formats can be mentioned. */
   userId?: number;
   /** The user's media, already loaded by the page: they can be mentioned. */
   medias?: { id: number; title: string; mediaTypes?: string }[];
+  manifests?: { id: number; title: string; thumbnailUrl?: string }[];
+  /** Outside a project: the current background job (started in a project). */
+  job?: JobState | null;
+  jobProjectTitle?: string;
+  /** Takes the user to the job's project (its Open button). */
+  onOpenJobProject?: () => void;
+  onDismissJob?: () => void;
 }
 
-/** Side panel to chat with the assistant about the open project. */
+/**
+ * The assistant's conversation, the same on every page and in every
+ * project. In a project, the project tools are on: region selection,
+ * drafts, background jobs, review queue, viewer actions. Outside, the page
+ * the user is on, the manifest form, the current job and page suggestions.
+ */
 export function AssistantPanel({
-  projectId,
+  projectId: openProjectId,
+  projectTitle,
+  page = 'projects',
   viewer,
   language,
   onClose,
   onStatusChange,
-  contextText,
   userId,
   medias,
+  manifests,
+  job,
+  jobProjectTitle,
+  onOpenJobProject,
+  onDismissJob,
 }: AssistantPanelProps) {
   const { t } = useTranslation();
+  const projectId =
+    openProjectId === OUTSIDE_PROJECTS ? undefined : openProjectId;
+  const inProject = projectId !== undefined;
   const [jobDialogOpen, setJobDialogOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const fitHeight = useFitToWindow(panelRef);
-  const showDrafts = useCallback(() => getShowDrafts(projectId), [projectId]);
+  const showDrafts = useCallback(
+    () => (projectId !== undefined ? getShowDrafts(projectId) : false),
+    [projectId],
+  );
 
   const { models, model, chooseModel } = useAssistantModels();
   const region = useRegionSelection(viewer, projectId);
@@ -86,10 +127,26 @@ export function AssistantPanel({
     projectId,
     showDrafts,
   );
-  const mentions = useMentions({ viewer, userId, medias });
+  const mentions = useMentions({
+    viewer: inProject ? viewer : undefined,
+    userId,
+    medias,
+    manifests,
+  });
+  // The manifest form open with the assistant (Manifests page), if any.
+  const form = useManifestForm();
+  const manifestPage = useManifestPage();
+  const onManifestSaved = useCallback(
+    (id: number) => getManifestForm()?.onSaved?.(id),
+    [],
+  );
+  const formHere = inProject ? null : form;
   const chat = useAssistantChat({
     projectId,
-    viewer,
+    page: formHere?.page ?? page,
+    mmuManifestId: formHere?.mmuManifestId,
+    onManifestSaved,
+    viewer: inProject ? viewer : undefined,
     language,
     model,
     showDrafts,
@@ -97,22 +154,16 @@ export function AssistantPanel({
     followJob,
     encodeInput: mentions.encode,
   });
-  const { items, running, send } = chat;
+  const { items, running, send, setItems } = chat;
   const usage = useMyUsage(running);
   const { draftCount, updateDraftCount } = useDraftCount(projectId, running);
   const drafts = useDraftActions({
     projectId,
-    viewer,
+    viewer: inProject ? viewer : undefined,
     showDrafts,
-    setItems: chat.setItems,
+    setItems,
     onDecided: updateDraftCount,
   });
-
-  const regionLabel = t(
-    region.regionSelection
-      ? 'assistant.removeRegion'
-      : 'assistant.selectRegion',
-  );
 
   useEffect(() => {
     onStatusChange?.({ draftCount, jobs });
@@ -123,6 +174,82 @@ export function AssistantPanel({
     const list = messagesRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [items]);
+
+  // A proposal handed over by a project's assistant is already in the form.
+  useEffect(() => {
+    if (!formHere?.initialProposal) return;
+    const diff = formHere.initialProposal;
+    setItems((prev) => [...prev, { kind: 'manifest', diff, applied: true }]);
+    setManifestForm({ ...formHere, initialProposal: null });
+  }, [formHere, setItems]);
+
+  const proposalAction = (index: number, diff: ManifestDiff) => {
+    if (formHere) {
+      return {
+        label: t(
+          formHere.page === 'manifest-edit'
+            ? 'assistant.showInForm'
+            : 'assistant.fillForm',
+        ),
+        onClick: () => {
+          formHere.onProposal(diff);
+          setItems((prev) =>
+            prev.map((item, i) =>
+              i === index && item.kind === 'manifest'
+                ? { ...item, applied: true }
+                : item,
+            ),
+          );
+        },
+      };
+    }
+    // On the Manifests page: open the creation form with it.
+    if (!inProject && manifestPage && diff.newCanvases?.length) {
+      return {
+        label: t('assistant.reviewAndCreate'),
+        onClick: () => manifestPage.openCreation(diff),
+      };
+    }
+    return undefined;
+  };
+
+  // Where the user is, in the header: "Assistant · <context>".
+  const context = inProject
+    ? projectTitle
+    : formHere
+      ? formHere.page === 'manifest-edit'
+        ? t('assistant.contextManifestEdit', { title: formHere.title ?? '' })
+        : t('assistant.contextManifestCreate')
+      : t(`assistant.pageName.${page}`);
+  const title = context
+    ? `${t('assistant.title')} · ${context}`
+    : t('assistant.title');
+
+  // The assistant's own follow-ups first; outside a project, else what fits
+  // the page.
+  const suggestions =
+    chat.suggestions.length > 0 || inProject
+      ? chat.suggestions
+      : (formHere
+          ? FORM_SUGGESTIONS[formHere.page]
+          : PAGE_SUGGESTIONS[page]
+        ).map((key) => t(`assistant.pageSuggestion.${key}`));
+  const emptyText = inProject
+    ? t('assistant.empty')
+    : !formHere
+      ? t('assistant.emptyOutsideProject')
+      : t(
+          formHere.page === 'manifest-edit'
+            ? 'assistant.manifestEditIntro'
+            : 'assistant.manifestCreateIntro',
+        );
+
+  const regionLabel = t(
+    region.regionSelection
+      ? 'assistant.removeRegion'
+      : 'assistant.selectRegion',
+  );
+  const showModels = models.length > 1 && model;
 
   return (
     <Paper
@@ -150,53 +277,33 @@ export function AssistantPanel({
         sx={{
           alignItems: 'center',
           px: 1,
-          py: 1,
+          pt: 1,
+          pb: inProject || showModels ? 0 : 1,
           // Every header button fits the panel's width.
           '& .MuiIconButton-root': { p: 0.75 },
         }}
       >
-        <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-          {t('assistant.title')}
+        <AutoAwesomeIcon color="primary" sx={{ mx: 0.5 }} />
+        <Typography
+          variant="subtitle1"
+          noWrap
+          title={title}
+          data-testid="assistant-title"
+          sx={{ flex: 1, minWidth: 0 }}
+        >
+          {title}
         </Typography>
-        {models.length > 1 && model && (
-          <AssistantModelSelect
-            models={models}
-            model={model}
-            disabled={running}
-            onChange={chooseModel}
-          />
-        )}
-        <Tooltip title={t('assistant.suggestManifest')}>
-          <span>
-            <IconButton
-              aria-label={t('assistant.suggestManifest')}
-              disabled={running}
-              onClick={() =>
-                send(t('assistant.suggestManifestPrompt'), 'quick')
-              }
-            >
-              <AutoFixHighIcon />
-            </IconButton>
-          </span>
-        </Tooltip>
-        <Tooltip title={t('assistantJob.open')}>
-          <IconButton
-            aria-label={t('assistantJob.open')}
-            onClick={() => setJobDialogOpen(true)}
-          >
-            <PlaylistPlayIcon />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={t('reviewQueue.open')}>
-          <IconButton
-            aria-label={t('reviewQueue.open')}
-            onClick={() => setReviewOpen(true)}
-          >
-            <Badge badgeContent={draftCount} color="warning" max={999}>
-              <RateReviewIcon />
-            </Badge>
-          </IconButton>
-        </Tooltip>
+        <AssistantHistoryMenu
+          currentId={chat.conversationId}
+          disabled={running}
+          onOpen={chat.openConversation}
+          onRenamed={(id, renamed) => {
+            if (id === chat.conversationId) chat.setTitle(renamed);
+          }}
+          onDeleted={(id) => {
+            if (id === chat.conversationId) chat.forgetConversation();
+          }}
+        />
         <Tooltip title={t('assistant.newChat')}>
           <span>
             <IconButton
@@ -216,31 +323,92 @@ export function AssistantPanel({
           </IconButton>
         </Tooltip>
       </Stack>
-      {/* What the assistant sees, and asking about a region of it. */}
-      <AssistantContextBar
-        text={contextText ?? ''}
-        action={
-          <Tooltip title={regionLabel}>
-            <span>
-              <IconButton
-                size="small"
-                aria-label={regionLabel}
-                aria-pressed={region.selectingRegion}
-                color={
-                  region.selectingRegion || region.regionSelection
-                    ? 'primary'
-                    : 'default'
-                }
-                disabled={running}
-                onClick={region.toggleRegionSelection}
-              >
-                <CropFreeIcon fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-        }
-      />
-      <AssistantJobList jobs={jobs} onDismiss={dismissJob} />
+      {(inProject || showModels) && (
+        <Stack
+          direction="row"
+          data-testid="assistant-toolbar"
+          sx={{
+            alignItems: 'center',
+            px: 1,
+            pb: 0.5,
+            borderBottom: 1,
+            borderColor: 'divider',
+            '& .MuiIconButton-root': { p: 0.75 },
+          }}
+        >
+          {inProject && (
+            <>
+              {/* Ask about a region of the open canvas. */}
+              <Tooltip title={regionLabel}>
+                <span>
+                  <IconButton
+                    aria-label={regionLabel}
+                    aria-pressed={region.selectingRegion}
+                    color={
+                      region.selectingRegion || region.regionSelection
+                        ? 'primary'
+                        : 'default'
+                    }
+                    disabled={running || !viewer}
+                    onClick={region.toggleRegionSelection}
+                  >
+                    <CropFreeIcon />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title={t('assistant.suggestManifest')}>
+                <span>
+                  <IconButton
+                    aria-label={t('assistant.suggestManifest')}
+                    disabled={running}
+                    onClick={() =>
+                      send(t('assistant.suggestManifestPrompt'), 'quick')
+                    }
+                  >
+                    <AutoFixHighIcon />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title={t('assistantJob.open')}>
+                <IconButton
+                  aria-label={t('assistantJob.open')}
+                  onClick={() => setJobDialogOpen(true)}
+                >
+                  <PlaylistPlayIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={t('reviewQueue.open')}>
+                <IconButton
+                  aria-label={t('reviewQueue.open')}
+                  onClick={() => setReviewOpen(true)}
+                >
+                  <Badge badgeContent={draftCount} color="warning" max={999}>
+                    <RateReviewIcon />
+                  </Badge>
+                </IconButton>
+              </Tooltip>
+            </>
+          )}
+          <Box sx={{ flex: 1 }} />
+          {showModels && (
+            <AssistantModelSelect
+              models={models}
+              model={model}
+              disabled={running}
+              onChange={chooseModel}
+            />
+          )}
+        </Stack>
+      )}
+      {inProject && <AssistantJobList jobs={jobs} onDismiss={dismissJob} />}
+      {!inProject && job && (
+        <JobStatusCard
+          job={job}
+          projectTitle={jobProjectTitle}
+          onOpenProject={() => onOpenJobProject?.()}
+          onDismiss={() => onDismissJob?.()}
+        />
+      )}
       <Box
         ref={messagesRef}
         data-testid="assistant-messages"
@@ -254,7 +422,7 @@ export function AssistantPanel({
       >
         {items.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            {t('assistant.empty')}
+            {emptyText}
           </Typography>
         )}
         <MentionLookupProvider lookup={mentions.lookup}>
@@ -264,10 +432,15 @@ export function AssistantPanel({
                 key={index}
                 item={item}
                 models={models}
-                viewer={viewer}
+                viewer={inProject ? viewer : undefined}
                 drafts={drafts}
                 onAnswerConfirm={(approved) =>
                   chat.answerConfirmAt(index, approved)
+                }
+                proposalAction={
+                  item.kind === 'manifest'
+                    ? proposalAction(index, item.diff)
+                    : undefined
                 }
               />
             ))}
@@ -275,20 +448,22 @@ export function AssistantPanel({
           </Stack>
         </MentionLookupProvider>
       </Box>
-      {chat.suggestions.length > 0 && !running && (
+      {!running && suggestions.length > 0 && (
         <Stack
           direction="row"
           spacing={0.5}
-          sx={{ flexWrap: 'wrap', px: 1.5, pb: 1 }}
           useFlexGap
+          data-testid="assistant-suggestions"
+          sx={{ flexWrap: 'wrap', px: 1.5, pb: 1 }}
         >
-          {chat.suggestions.map((s) => (
+          {suggestions.map((s) => (
             <Chip
               key={s}
               label={s}
               onClick={() => send(s)}
               size="small"
               variant="outlined"
+              color={inProject ? 'default' : 'primary'}
             />
           ))}
         </Stack>
@@ -315,26 +490,30 @@ export function AssistantPanel({
         </Typography>
       )}
       {usage && <UsageLine usage={usage} />}
-      <JobDialog
-        open={jobDialogOpen}
-        onClose={() => setJobDialogOpen(false)}
-        projectId={projectId}
-        viewer={viewer}
-        model={model}
-        language={language}
-        onStarted={(startedRunId, title) => {
-          followJob(startedRunId, title);
-          toast(t('assistantJob.started', { title }));
-        }}
-      />
-      <DraftReviewDialog
-        open={reviewOpen}
-        onClose={() => setReviewOpen(false)}
-        projectId={projectId}
-        viewer={viewer}
-        showDrafts={showDrafts}
-        onChanged={updateDraftCount}
-      />
+      {projectId !== undefined && (
+        <>
+          <JobDialog
+            open={jobDialogOpen}
+            onClose={() => setJobDialogOpen(false)}
+            projectId={projectId}
+            viewer={viewer}
+            model={model}
+            language={language}
+            onStarted={(startedRunId, jobTitle) => {
+              followJob(startedRunId, jobTitle);
+              toast(t('assistantJob.started', { title: jobTitle }));
+            }}
+          />
+          <DraftReviewDialog
+            open={reviewOpen}
+            onClose={() => setReviewOpen(false)}
+            projectId={projectId}
+            viewer={viewer}
+            showDrafts={showDrafts}
+            onChanged={updateDraftCount}
+          />
+        </>
+      )}
     </Paper>
   );
 }

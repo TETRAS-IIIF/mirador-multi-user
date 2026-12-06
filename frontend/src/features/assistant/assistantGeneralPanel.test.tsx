@@ -6,8 +6,16 @@ vi.mock('./api.ts', async () => {
   return {
     ...actual,
     streamChat: vi.fn(),
-    getHistory: vi.fn(async () => ({ messages: [] })),
-    resetHistory: vi.fn(async () => ({})),
+    getCurrentConversation: vi.fn(async () => ({
+      conversationId: null,
+      title: null,
+      messages: [],
+    })),
+    newConversation: vi.fn(async () => ({
+      conversationId: 2,
+      title: null,
+      messages: [],
+    })),
     listRuns: vi.fn(async () => []),
     getMyUsage: vi.fn(async () => null),
     getModels: vi.fn(async () => null),
@@ -25,23 +33,28 @@ vi.mock('../metadata/api/getMetadataFormat.ts', () => ({
 }));
 
 import * as api from './api.ts';
-import { AssistantGeneralPanel } from './components/AssistantGeneralPanel.tsx';
+import { AssistantPanel } from './components/AssistantPanel.tsx';
 import { registerNavigator } from './uiBridge.ts';
 
-describe('AssistantGeneralPanel', () => {
+describe('AssistantPanel outside a project', () => {
   beforeEach(() => {
     vi.mocked(api.streamChat).mockReset();
     vi.mocked(api.streamChat).mockResolvedValue(undefined);
-    vi.mocked(api.getHistory).mockClear();
+    vi.mocked(api.getCurrentConversation).mockClear();
   });
 
   it('uses the conversation outside projects and sends the page, without a project', async () => {
     render(
-      <AssistantGeneralPanel page="media" language="fr" onClose={vi.fn()} />,
+      <AssistantPanel
+        viewer={undefined}
+        page="media"
+        language="fr"
+        onClose={vi.fn()}
+      />,
     );
-    expect(api.getHistory).toHaveBeenCalledWith(api.OUTSIDE_PROJECTS);
-    expect(screen.getByTestId('assistant-context')).toHaveTextContent(
-      'assistant.contextPage',
+    expect(api.getCurrentConversation).toHaveBeenCalled();
+    expect(screen.getByTestId('assistant-title')).toHaveTextContent(
+      'assistant.title · assistant.pageName.media',
     );
     expect(screen.getByText('assistant.emptyOutsideProject')).toBeTruthy();
     // No viewer: no region button.
@@ -62,7 +75,12 @@ describe('AssistantGeneralPanel', () => {
 
   it("offers the page's suggestions, and sends one on click", async () => {
     const { rerender } = render(
-      <AssistantGeneralPanel page="media" language="en" onClose={vi.fn()} />,
+      <AssistantPanel
+        viewer={undefined}
+        page="media"
+        language="en"
+        onClose={vi.fn()}
+      />,
     );
     const chips = screen.getByTestId('assistant-suggestions');
     expect(chips).toHaveTextContent('assistant.pageSuggestion.describeMedia');
@@ -71,7 +89,12 @@ describe('AssistantGeneralPanel', () => {
     );
 
     rerender(
-      <AssistantGeneralPanel page="groups" language="en" onClose={vi.fn()} />,
+      <AssistantPanel
+        viewer={undefined}
+        page="groups"
+        language="en"
+        onClose={vi.fn()}
+      />,
     );
     expect(screen.getByTestId('assistant-suggestions')).toHaveTextContent(
       'assistant.pageSuggestion.groupRights',
@@ -104,7 +127,12 @@ describe('AssistantGeneralPanel', () => {
       onEvent({ type: 'done', stopReason: 'end_turn' });
     });
     render(
-      <AssistantGeneralPanel page="projects" language="en" onClose={vi.fn()} />,
+      <AssistantPanel
+        viewer={undefined}
+        page="projects"
+        language="en"
+        onClose={vi.fn()}
+      />,
     );
     fireEvent.change(
       screen.getByRole('textbox', { name: /assistant.placeholder/ }),
@@ -135,7 +163,8 @@ describe('AssistantGeneralPanel', () => {
       stopReason: 'end_turn',
     };
     render(
-      <AssistantGeneralPanel
+      <AssistantPanel
+        viewer={undefined}
         page="media"
         language="en"
         onClose={vi.fn()}
@@ -161,7 +190,12 @@ describe('AssistantGeneralPanel', () => {
   it('collapses the dock', () => {
     const onClose = vi.fn();
     render(
-      <AssistantGeneralPanel page="projects" language="en" onClose={onClose} />,
+      <AssistantPanel
+        viewer={undefined}
+        page="projects"
+        language="en"
+        onClose={onClose}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'assistant.collapse' }));
     expect(onClose).toHaveBeenCalled();

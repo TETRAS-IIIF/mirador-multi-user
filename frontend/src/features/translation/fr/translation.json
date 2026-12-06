@@ -687,8 +687,6 @@
     "declined": "Refusé : rien n'a été enregistré",
     "savedInMmu_one": "Enregistré dans MMU : {{count}} modification",
     "savedInMmu_other": "Enregistré dans MMU : {{count}} modifications",
-    "contextPage": "Page {{page}}",
-    "contextProject": "Projet : {{project}}",
     "emptyOutsideProject": "Posez une question sur vos médias et vos manifestes, ou sur la façon de faire quelque chose dans MMU. Pour travailler sur les images et les annotations d'un projet, ouvrez le projet.",
     "pageName": {
       "projects": "Projets",
@@ -712,7 +710,17 @@
       "describeThisManifest": "Propose un titre, une description et des métadonnées pour ce manifeste"
     },
     "contextManifestCreate": "Création d’un manifeste",
-    "contextManifestEdit": "Modification de « {{title}} »"
+    "contextManifestEdit": "Modification de « {{title}} »",
+    "history": "Conversations passées",
+    "historyEmpty": "Aucune conversation passée pour l’instant.",
+    "historyMore": "Afficher plus",
+    "historyOutsideProjects": "Hors projet",
+    "renameConversation": "Renommer",
+    "conversationTitle": "Titre de la conversation",
+    "deleteConversation": "Supprimer",
+    "deleteConversationTitle": "Supprimer cette conversation ?",
+    "deleteConversationText": "« {{title}} » et ses messages seront supprimés définitivement.",
+    "cancel": "Annuler"
   },
   "assistantUsage": {
     "title": "Utilisation de l'assistant",
