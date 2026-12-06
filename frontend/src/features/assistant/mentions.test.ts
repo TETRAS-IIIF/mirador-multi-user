@@ -138,8 +138,19 @@ describe('mentions', () => {
       },
       { type: 'text', text: ', then stop' },
     ]);
-    expect(splitMentions('no token @[x](user:1)')).toEqual([
-      { type: 'text', text: 'no token @[x](user:1)' },
+    expect(splitMentions('no token @[x](robot:1)')).toEqual([
+      { type: 'text', text: 'no token @[x](robot:1)' },
+    ]);
+  });
+
+  it('users and groups are mentioned by their MMU id', () => {
+    const text = `ask ${mentionToken({ kind: 'user', id: '4', label: 'bob' })} in ${mentionToken({ kind: 'group', id: '20', label: 'Seminar 2027' })}`;
+    expect(text).toBe('ask @[bob](user:4) in @[Seminar 2027](group:20)');
+    expect(splitMentions(text)).toEqual([
+      { type: 'text', text: 'ask ' },
+      { type: 'mention', kind: 'user', id: '4', label: 'bob' },
+      { type: 'text', text: ' in ' },
+      { type: 'mention', kind: 'group', id: '20', label: 'Seminar 2027' },
     ]);
   });
 });

@@ -13,16 +13,19 @@ import {
   uniqueLabel,
 } from './mentions.ts';
 import {
+  type GroupLike,
   libraryCandidates,
   type MediaLike,
+  type PersonLike,
   viewerCandidates,
 } from './mentionCandidates.ts';
+import { loadVisiblePeople } from './mentionPeople.ts';
 
 interface UseMentionsOptions {
   /** The Mirador viewer, when one is open (project page). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer?: any;
-  /** The signed-in user, for their projects and metadata formats. */
+  /** The signed-in user, for their projects, metadata formats and groups. */
   userId?: number;
   /** The user's media, already loaded by the page. */
   medias?: MediaLike[];
@@ -49,22 +52,28 @@ export function useMentions({
   const [library, setLibrary] = useState<{
     projects?: { id: number; title?: string }[];
     metadataFormats?: { title: string }[];
+    groups?: GroupLike[];
+    people?: PersonLike[];
   }>({});
   const loading = useRef(false);
   /** Where the @ closed with Escape starts: not reopened until another @. */
   const dismissed = useRef<number | null>(null);
 
-  // Projects and metadata formats: read once, the first time @ is typed.
+  // Projects, metadata formats, groups and their members: read once, the
+  // first time @ is typed.
   const loadLibrary = useCallback(() => {
     if (loading.current || userId === undefined) return;
     loading.current = true;
     Promise.all([
       getUserAllProjects(userId).catch(() => []),
       getMetadataFormat(userId).catch(() => []),
-    ]).then(([projects, metadataFormats]) =>
+      loadVisiblePeople(userId).catch(() => ({ groups: [], people: [] })),
+    ]).then(([projects, metadataFormats, { groups, people }]) =>
       setLibrary({
         projects: Array.isArray(projects) ? projects : [],
         metadataFormats: Array.isArray(metadataFormats) ? metadataFormats : [],
+        groups,
+        people,
       }),
     );
   }, [userId]);

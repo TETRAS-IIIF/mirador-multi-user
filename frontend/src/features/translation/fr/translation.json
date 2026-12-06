@@ -626,7 +626,9 @@
       "annotation": "Annotation",
       "media": "Média",
       "project": "Projet",
-      "metadataFormat": "Format de métadonnées"
+      "metadataFormat": "Format de métadonnées",
+      "user": "Utilisateur",
+      "group": "Groupe"
     },
     "addWhileRunning": "Ajouter une consigne pendant le travail",
     "send": "Envoyer",
