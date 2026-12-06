@@ -134,12 +134,6 @@ export const deleteAnnotations = (filter: AnnotationFilter) =>
 export const countAnnotations = (filter: AnnotationFilter) =>
   call<{ count: number }>(`${base()}/count?${query(filter)}`);
 
-/** Count per canvas page id, e.g. drafts to review on each canvas. */
-export const countAnnotationsByPage = (filter: AnnotationFilter) =>
-  call<Record<string, number>>(
-    `${base()}/count?${query(filter, { groupBy: 'page' })}`,
-  );
-
 /** Annotations of a project matching the filter, oldest first. */
 export const listAnnotations = (filter: AnnotationFilter) =>
   call<AnnotationRow[]>(`${base()}?${query(filter)}`);

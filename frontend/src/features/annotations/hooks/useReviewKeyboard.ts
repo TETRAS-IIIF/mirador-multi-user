@@ -6,6 +6,7 @@ export interface ReviewKeyHandlers {
   accept: () => void;
   reject: () => void;
   edit: () => void;
+  describe: () => void;
   open: () => void;
   toggleSelect: () => void;
   close: () => void;
@@ -41,6 +42,9 @@ export const reviewAction = (
     case 'e':
     case 'E':
       return 'edit';
+    case 'd':
+    case 'D':
+      return 'describe';
     case 'o':
     case 'O':
       return 'open';

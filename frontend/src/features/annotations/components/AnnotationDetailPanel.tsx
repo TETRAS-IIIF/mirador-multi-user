@@ -21,7 +21,9 @@ import { Project } from '../../projects/types/types';
 import {
   formatAnnotationDate,
   getCanvasIdFromTarget,
+  toContent,
 } from '../annotationUtils';
+import { descriptionOf } from '../descriptionEdit';
 import { Annotation } from '../types';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
@@ -29,6 +31,7 @@ import { AnnotationOriginCell } from './AnnotationOriginCell';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
 import { AnnotationChanges } from './AnnotationChanges';
 import { TagEditor } from './TagEditor';
+import { DescriptionEditor } from './DescriptionEditor';
 
 /** Width of the panel: the two preview panes plus padding. */
 export const DETAIL_PANEL_WIDTH = 580;
@@ -49,6 +52,12 @@ interface AnnotationDetailPanelProps {
   onOpen: () => void;
   tagSuggestions?: string[];
   onTagsChange?: (add: string[], remove: string[]) => void;
+  /** The description is being edited in place. */
+  editingDescription?: boolean;
+  /** Starts editing the description in place (D, or a click on it). */
+  onEditDescription?: () => void;
+  onCancelDescription?: () => void;
+  onSaveDescription?: (text: string) => void;
 }
 
 const Shortcut = ({ children }: { children: string }) => (
@@ -87,12 +96,20 @@ export const AnnotationDetailPanel = ({
   onOpen,
   tagSuggestions = [],
   onTagsChange,
+  editingDescription = false,
+  onEditDescription,
+  onCancelDescription,
+  onSaveDescription,
 }: AnnotationDetailPanelProps) => {
   const { t } = useTranslation();
   const draft = anno.mmu?.status === 'draft';
   const note = uncertainty(anno as unknown as Record<string, unknown>);
   const target = Array.isArray(anno.target) ? anno.target[0] : anno.target;
   const canvasId = getCanvasIdFromTarget(target);
+  const description =
+    canEdit && onEditDescription && onSaveDescription
+      ? descriptionOf(toContent(anno))
+      : null;
 
   return (
     <Paper
@@ -196,7 +213,60 @@ export const AnnotationDetailPanel = ({
         </Alert>
       )}
 
-      <AnnotationBodyContent body={anno.body} searchQuery={searchQuery} />
+      {description && editingDescription ? (
+        <DescriptionEditor
+          initial={description}
+          busy={busy}
+          onSave={(text) => onSaveDescription?.(text)}
+          onCancel={() => onCancelDescription?.()}
+        />
+      ) : description ? (
+        <Tooltip
+          title={`${t('annotations.descriptionEdit.start')} (D)`}
+          placement="top-start"
+        >
+          <Box
+            role="button"
+            tabIndex={0}
+            aria-label={t('annotations.descriptionEdit.start')}
+            data-testid="panel-description"
+            onClick={(e) => {
+              // A link in the text still opens.
+              if ((e.target as Element).closest('a')) return;
+              onEditDescription?.();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onEditDescription?.();
+              }
+            }}
+            sx={{
+              cursor: 'text',
+              borderRadius: 1,
+              m: -0.5,
+              p: 0.5,
+              '&:hover, &:focus-visible': {
+                bgcolor: 'action.hover',
+                outline: 'none',
+              },
+            }}
+          >
+            {description.text ? (
+              <AnnotationBodyContent
+                body={anno.body}
+                searchQuery={searchQuery}
+              />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {t('annotations.descriptionEdit.empty')}
+              </Typography>
+            )}
+          </Box>
+        </Tooltip>
+      ) : (
+        <AnnotationBodyContent body={anno.body} searchQuery={searchQuery} />
+      )}
       <Box sx={{ mt: 1 }}>
         {canEdit && onTagsChange ? (
           <TagEditor

@@ -84,7 +84,7 @@
       "next": "Suivante",
       "close": "Fermer",
       "open": "Ouvrir dans le projet",
-      "shortcuts": "Clavier : J / K suivante et précédente, A accepter, R rejeter, E modifier, O ouvrir, X sélectionner, Échap fermer."
+      "shortcuts": "Clavier : J / K suivante et précédente, A accepter, R rejeter, D modifier la description, E modifier, O ouvrir, X sélectionner, Échap fermer."
     },
     "changes": {
       "title": "Ce qu'une personne a modifié",
@@ -129,6 +129,12 @@
       }
     },
     "where": "Où",
+    "descriptionEdit": {
+      "start": "Modifier la description",
+      "label": "Description",
+      "empty": "Pas de description : cliquez pour en ajouter une",
+      "formatting": "La mise en forme (gras, listes, liens) est réduite à des paragraphes si vous enregistrez ici. Utilisez la modification complète (E) pour la garder."
+    },
     "tagEdit": {
       "add": "Ajouter un tag",
       "updated_one": "Tags modifiés sur {{count}} annotation",

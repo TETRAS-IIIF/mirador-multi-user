@@ -34,6 +34,8 @@ import { AssistantRunsView } from './AssistantRunsView';
 import { RejectDialog } from './RejectDialog';
 import { BulkTagDialog } from './BulkTagDialog';
 import { useTagActions } from '../hooks/useTagActions';
+import { useDescriptionEdit } from '../hooks/useDescriptionEdit';
+import { descriptionOf } from '../descriptionEdit';
 import { useOpenProject } from '../../projects/hooks/useOpenProject';
 import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -280,6 +282,26 @@ export function AnnotationsContent({
   const focusedCanEdit = Boolean(
     focused && writable.has(String(focused.projectId)),
   );
+  const descriptionEdit = useDescriptionEdit(refresh);
+  // Id of the annotation whose description is edited in the panel: moving to
+  // another annotation leaves the editor.
+  const [describingId, setDescribingId] = useState<string | null>(null);
+  if (describingId !== null && describingId !== focus.focusedId) {
+    setDescribingId(null);
+  }
+  const describing = Boolean(focused && describingId === focus.focusedId);
+  const describeFocused = () => {
+    // Only when the panel can edit it in place (else the E dialog does).
+    if (focused && focusedCanEdit && descriptionOf(toContent(focused))) {
+      setDescribingId(focus.focusedId);
+    }
+  };
+  const saveDescription = async (text: string) => {
+    if (!focused) return;
+    if (await descriptionEdit.saveDescription(focused, text)) {
+      setDescribingId(null);
+    }
+  };
 
   const acceptFocused = async () => {
     if (!focused || !focusedCanEdit || !isDraft(focused)) return;
@@ -305,6 +327,7 @@ export function AnnotationsContent({
       !runsOpen &&
       !editing &&
       !rejecting &&
+      !describing &&
       !draftActions.busy,
     {
       next: focus.next,
@@ -312,6 +335,7 @@ export function AnnotationsContent({
       accept: acceptFocused,
       reject: rejectFocused,
       edit: () => focused && focusedCanEdit && setEditing(focused),
+      describe: describeFocused,
       open: openFocused,
       toggleSelect: () => focus.focusedId && toggleSelect(focus.focusedId),
       close: focus.close,
@@ -482,7 +506,9 @@ export function AnnotationsContent({
                 )}
                 canEdit={focusedCanEdit}
                 position={focus.position}
-                busy={draftActions.busy || tagActions.busy}
+                busy={
+                  draftActions.busy || tagActions.busy || descriptionEdit.busy
+                }
                 searchQuery={search.filters.q}
                 onClose={focus.close}
                 onPrevious={focus.previous}
@@ -495,6 +521,10 @@ export function AnnotationsContent({
                 onTagsChange={(add, remove) =>
                   tagActions.applyTags([focused], add, remove)
                 }
+                editingDescription={describing}
+                onEditDescription={describeFocused}
+                onCancelDescription={() => setDescribingId(null)}
+                onSaveDescription={saveDescription}
               />
             )}
           </Box>
