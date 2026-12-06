@@ -80,10 +80,32 @@ const assistantSets = (filters: Record<string, unknown>) =>
     });
   });
 
+/** An in-memory localStorage: some test environments (CI) have none. */
+const memoryStorage = () => {
+  let items: Record<string, string> = {};
+  return {
+    getItem: (key: string) => (key in items ? items[key] : null),
+    setItem: (key: string, value: string) => {
+      items[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete items[key];
+    },
+    clear: () => {
+      items = {};
+    },
+  };
+};
+const useStorage = (storage: unknown) =>
+  Object.defineProperty(window, 'localStorage', {
+    value: storage,
+    configurable: true,
+  });
+
 describe('collapsible annotation filters', () => {
-  let unregister: () => void;
+  let unregister: () => void = () => undefined;
   beforeEach(() => {
-    localStorage.clear();
+    useStorage(memoryStorage());
     unregister = registerNavigator({
       goToPage: () => undefined,
       currentPage: () => 'annotations',
@@ -136,26 +158,15 @@ describe('collapsible annotation filters', () => {
 
   it('works when the storage is blocked', async () => {
     stubFetch();
-    const getItem = vi
-      .spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => {
-        throw new Error('blocked');
-      });
-    const setItem = vi
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => {
-        throw new Error('blocked');
-      });
-    try {
-      renderPage();
-      await screen.findByText('No annotation found.');
-      expect(toggle().getAttribute('aria-expanded')).toBe('false');
-      fireEvent.click(toggle());
-      expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    } finally {
-      getItem.mockRestore();
-      setItem.mockRestore();
-    }
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    useStorage({ ...memoryStorage(), getItem: blocked, setItem: blocked });
+    renderPage();
+    await screen.findByText('No annotation found.');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
   });
 
   it('shows the filters the assistant sets as chips, while folded', async () => {
