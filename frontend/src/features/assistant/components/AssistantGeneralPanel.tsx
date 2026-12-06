@@ -12,7 +12,7 @@ import {
 } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import AddCommentOutlinedIcon from '@mui/icons-material/AddCommentOutlined';
 import { useTranslation } from 'react-i18next';
 import { type AssistantPage, OUTSIDE_PROJECTS } from '../api.ts';
 import type { ManifestDiff } from '../manifestProposal.ts';
@@ -203,7 +203,7 @@ export function AssistantGeneralPanel({
               disabled={running}
               onClick={chat.newChat}
             >
-              <RestartAltIcon />
+              <AddCommentOutlinedIcon />
             </IconButton>
           </span>
         </Tooltip>
