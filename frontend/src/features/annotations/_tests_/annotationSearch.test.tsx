@@ -268,7 +268,9 @@ describe('annotations page', () => {
     );
     await screen.findAllByTestId('origin-chip');
 
-    fireEvent.mouseDown(screen.getByLabelText('Status'));
+    // The full filter panel is folded by default.
+    fireEvent.click(screen.getByTestId('annotation-filters-toggle'));
+    fireEvent.mouseDown(await screen.findByLabelText('Status'));
     const listbox = await screen.findByRole('listbox');
     fireEvent.click(within(listbox).getByText(/Draft/));
 
