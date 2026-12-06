@@ -86,9 +86,6 @@
     "vitest": "^4.0.15"
   },
   "overrides": {
-    "immutable": "4.3.8",
-    "monaco-editor": {
-      "dompurify": "$dompurify"
-    }
+    "immutable": "4.3.8"
   }
 }
