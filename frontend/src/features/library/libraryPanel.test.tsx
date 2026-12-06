@@ -79,9 +79,30 @@ const titles = () =>
     .getAllByTestId('library-item')
     .map((item) => within(item).getAllByText(/./)[0].textContent);
 
+// Some test environments (CI) have no localStorage: use an in-memory one.
+const memoryStorage = (() => {
+  let items: Record<string, string> = {};
+  return {
+    getItem: (key: string) => (key in items ? items[key] : null),
+    setItem: (key: string, value: string) => {
+      items[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete items[key];
+    },
+    clear: () => {
+      items = {};
+    },
+  };
+})();
+
 describe('Library panel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(window, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+    });
     window.localStorage.clear();
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
