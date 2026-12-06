@@ -21,6 +21,7 @@ import { AnnotationOriginCell } from './AnnotationOriginCell';
 import { canvasFallbackName, CanvasNames } from '../regionPreview';
 import {
   formatAnnotationDate,
+  formatAnnotationShortDate,
   getAnnotationCanvasId,
 } from '../annotationUtils.ts';
 import { Project } from '../../projects/types/types';
@@ -77,6 +78,17 @@ export const AnnotationTableRow = ({
   }, [focused]);
   const { t } = useTranslation();
   const canvasId = getAnnotationCanvasId(anno);
+  const projectName = anno.projectName || String(anno.projectId);
+  const creator = anno.creator || t('annotations.unknown');
+  const fullDate = formatAnnotationDate(anno);
+  const canvasLabel = canvasId
+    ? [
+        canvasNames?.manifest,
+        canvasNames?.canvas ?? canvasFallbackName(canvasId),
+      ]
+        .filter(Boolean)
+        .join(' › ')
+    : '';
 
   return (
     <TableRow
@@ -95,6 +107,7 @@ export const AnnotationTableRow = ({
     >
       <TableCell padding="checkbox">
         <Checkbox
+          size="small"
           checked={isSelected}
           onChange={() => onToggleSelect(id)}
           onClick={(e) => e.stopPropagation()}
@@ -123,7 +136,7 @@ export const AnnotationTableRow = ({
             <AnnotationBodyContent body={anno.body} searchQuery={searchQuery} />
           </div>
         </Tooltip>
-        <Box sx={{ mt: 0.5 }}>
+        <Box sx={{ mt: 0.25 }}>
           <AnnotationBodyTags
             body={anno.body}
             searchQuery={searchQuery}
@@ -131,30 +144,41 @@ export const AnnotationTableRow = ({
           />
         </Box>
       </TableCell>
-      <TableCell sx={{ maxWidth: 260 }}>
-        <Link
-          component="button"
-          type="button"
-          title={t('annotations.panel.open')}
-          onClick={(e) => {
-            e.stopPropagation();
-            onProjectClick(anno.projectId, canvasId, anno);
-          }}
-          sx={{
-            textAlign: 'left',
-            cursor: 'pointer',
-            background: 'none',
-            border: 'none',
-            padding: 0,
-          }}
-        >
-          <HighlightText
-            text={anno.projectName || String(anno.projectId)}
-            highlight={searchQuery}
-          />
-        </Link>
+      <TableCell sx={{ maxWidth: 180 }}>
+        <Tooltip title={projectName} describeChild placement="top-start">
+          <Link
+            component="button"
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onProjectClick(anno.projectId, canvasId, anno);
+            }}
+            sx={{
+              display: 'block',
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              textAlign: 'left',
+              cursor: 'pointer',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+            }}
+          >
+            <HighlightText text={projectName} highlight={searchQuery} />
+          </Link>
+        </Tooltip>
         {canvasId && (
-          <Tooltip title={canvasId}>
+          <Tooltip
+            title={
+              <>
+                {canvasLabel}
+                <br />
+                {canvasId}
+              </>
+            }
+          >
             <Typography
               variant="caption"
               color="text.secondary"
@@ -162,24 +186,24 @@ export const AnnotationTableRow = ({
               noWrap
               data-testid="canvas-name"
             >
-              {[
-                canvasNames?.manifest,
-                canvasNames?.canvas ?? canvasFallbackName(canvasId),
-              ]
-                .filter(Boolean)
-                .join(' › ')}
+              {canvasLabel}
             </Typography>
           </Tooltip>
         )}
       </TableCell>
-      <TableCell>
-        <HighlightText
-          text={anno.creator || t('annotations.unknown')}
-          highlight={searchQuery}
-        />
+      <TableCell sx={{ maxWidth: 110 }}>
+        <Tooltip title={creator} describeChild placement="top-start">
+          <Typography variant="body2" noWrap data-testid="creator-cell">
+            <HighlightText text={creator} highlight={searchQuery} />
+          </Typography>
+        </Tooltip>
       </TableCell>
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
-        {formatAnnotationDate(anno) || '–'}
+        <Tooltip title={fullDate} describeChild placement="top-start">
+          <span data-testid="date-cell">
+            {formatAnnotationShortDate(anno) || '–'}
+          </span>
+        </Tooltip>
       </TableCell>
       <TableCell>
         <AnnotationOriginCell anno={anno} />

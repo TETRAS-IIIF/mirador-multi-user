@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatAnnotationDate,
+  formatAnnotationShortDate,
   getAnnotationTimestamp,
 } from '../annotationUtils.ts';
 
@@ -47,5 +48,28 @@ describe('formatAnnotationDate', () => {
 
   it('is empty without a date', () => {
     expect(formatAnnotationDate({})).toBe('');
+  });
+});
+
+describe('formatAnnotationShortDate', () => {
+  it('keeps the day of the editor creationDate', () => {
+    expect(
+      formatAnnotationShortDate({ creationDate: '29/11/2026 14:03' }),
+    ).toBe('29/11/2026');
+    expect(
+      formatAnnotationShortDate({ creationDate: '29/11/2026, 14:03' }),
+    ).toBe('29/11/2026');
+  });
+
+  it('is shorter than the full date for a W3C created date', () => {
+    const anno = { created: '2026-11-25T12:59:20.111Z' };
+    const short = formatAnnotationShortDate(anno);
+    expect(short).not.toBe('');
+    expect(formatAnnotationDate(anno).startsWith(short)).toBe(true);
+    expect(short.length).toBeLessThan(formatAnnotationDate(anno).length);
+  });
+
+  it('is empty without a date', () => {
+    expect(formatAnnotationShortDate({})).toBe('');
   });
 });

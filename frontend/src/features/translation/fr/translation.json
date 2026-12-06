@@ -45,6 +45,17 @@
     "originAi": "Assistant",
     "uncertainOnly": "Incertaines seulement",
     "filterByBatch": "Exécution de l'assistant",
+    "filterChips": {
+      "show": "Filtres",
+      "hide": "Masquer les filtres",
+      "project": "Projet",
+      "creator": "Créateur",
+      "tag": "Tag",
+      "canvas": "Canvas",
+      "batch": "Exécution",
+      "from": "Du",
+      "to": "Au"
+    },
     "origin": "Origine",
     "rowsPerPage": "Lignes par page",
     "selectPage": "Sélectionner cette page",
