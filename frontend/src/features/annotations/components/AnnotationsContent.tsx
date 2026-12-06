@@ -65,7 +65,7 @@ export function AnnotationsContent({
   const { t } = useTranslation();
 
   const search = useAnnotationSearch(userProjects);
-  const { setFilters } = search;
+  const { setFilters, setSort } = search;
   const { annotations, loading, refresh } = search;
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -118,10 +118,13 @@ export function AnnotationsContent({
           origin: filters.origin ?? '',
           uncertain: filters.uncertain ?? false,
           tags: filters.tags ?? [],
+          batchIds: (filters.batch_ids ?? []).map(String),
           q: filters.text ?? '',
         });
+        // The review list: oldest drafts first, as in the "To review" tab.
+        if (filters.status === 'draft') setSort('date', 'asc');
       }),
-    [setFilters],
+    [setFilters, setSort],
   );
   const showReview = (review: boolean) => {
     setRunsOpen(false);

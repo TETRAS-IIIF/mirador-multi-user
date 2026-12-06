@@ -111,6 +111,18 @@ export type AssistantEvent =
       }[];
       thumbnail?: { mediaId: number; url: string } | null;
     }
+  /**
+   * The assistant's publish plan (`propose_publish`): nothing was written,
+   * the user publishes the `publish` drafts with their own click.
+   */
+  | {
+      type: 'publish_plan';
+      projectId: number;
+      batchId: number | null;
+      summary: string;
+      publish: { id: string; label: string }[];
+      keep: { id: string; label: string; reason: string }[];
+    }
   | { type: 'suggestions'; actions: string[] }
   | {
       type: 'progress';

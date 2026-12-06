@@ -12,7 +12,11 @@ import { renderWithProviders } from '../../../test/test-utils';
 import { AnnotationsContent } from '../components/AnnotationsContent';
 import { FILTERS_OPEN_KEY } from '../components/AnnotationFilters';
 import { Project } from '../../projects/types/types';
-import { registerNavigator, runPageAction } from '../../assistant/uiBridge.ts';
+import {
+  registerNavigator,
+  reviewBatchOnPage,
+  runPageAction,
+} from '../../assistant/uiBridge.ts';
 
 // These tests render the whole page: slow with coverage on CI.
 vi.setConfig({ testTimeout: 30_000 });
@@ -230,6 +234,42 @@ describe('collapsible annotation filters', () => {
     fireEvent.click(within(status).getByTestId('CancelIcon'));
     expect(chips()).toEqual(['Tag: sea']);
     expect(screen.getByText('1 active filter(s)')).toBeTruthy();
+  });
+
+  it('shows a batch opened for review as a removable chip', async () => {
+    const calls = stubFetch();
+    renderPage();
+    await screen.findByText('No annotation found.');
+    // What a job card or a publish plan sends (reviewBatchOnPage).
+    await act(async () => {
+      await reviewBatchOnPage(7, 12, true);
+    });
+    expect(chips()).toEqual([
+      'Status: Draft',
+      'Uncertain only',
+      'Project: Project 7',
+      'Run: #12',
+    ]);
+    await waitFor(() => {
+      const last = calls.filter((c) => c.includes('/annotation/search?')).pop();
+      expect(last).toContain('batchId=12');
+      expect(last).toContain('status=draft');
+      expect(last).toContain('uncertain=true');
+    });
+
+    const batch = screen
+      .getAllByTestId('annotation-filter-chip')
+      .find((c) => c.textContent === 'Run: #12')!;
+    fireEvent.click(within(batch).getByTestId('CancelIcon'));
+    expect(chips()).toEqual([
+      'Status: Draft',
+      'Uncertain only',
+      'Project: Project 7',
+    ]);
+    await waitFor(() => {
+      const last = calls.filter((c) => c.includes('/annotation/search?')).pop();
+      expect(last).not.toContain('batchId=');
+    });
   });
 
   it('shows no chips once unfolded: the controls show the values', async () => {

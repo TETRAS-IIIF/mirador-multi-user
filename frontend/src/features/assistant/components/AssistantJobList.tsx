@@ -10,14 +10,30 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { stopRun } from '../api.ts';
 import type { JobState } from '../jobs.ts';
+import { BatchOutcome } from './BatchOutcome.tsx';
 
 interface AssistantJobListProps {
   jobs: JobState[];
   onDismiss: (runId: string) => void;
+  /** The open project: a finished job offers to publish its drafts. */
+  projectId?: number;
+  /** Opens the batch's drafts for review (`uncertain`: those only). */
+  onReviewBatch?: (batchId: number, uncertain: boolean) => void;
+  /** Drafts of a job were published. */
+  onPublished?: () => void;
 }
 
-/** Progress of the project's background jobs, with stop / dismiss. */
-export function AssistantJobList({ jobs, onDismiss }: AssistantJobListProps) {
+/**
+ * Progress of the project's background jobs, with stop / dismiss; once one
+ * ended, its drafts: publish the sure ones, review the uncertain ones.
+ */
+export function AssistantJobList({
+  jobs,
+  onDismiss,
+  projectId,
+  onReviewBatch,
+  onPublished,
+}: AssistantJobListProps) {
   const { t } = useTranslation();
   if (jobs.length === 0) return null;
   return (
@@ -73,6 +89,16 @@ export function AssistantJobList({ jobs, onDismiss }: AssistantJobListProps) {
                   count: job.drafts,
                 })}
           </Typography>
+          {job.finished && job.batchId != null && projectId !== undefined && (
+            <BatchOutcome
+              projectId={projectId}
+              batchId={job.batchId}
+              onReview={(uncertain) =>
+                onReviewBatch?.(job.batchId as number, uncertain)
+              }
+              onPublished={onPublished}
+            />
+          )}
         </Paper>
       ))}
     </Stack>

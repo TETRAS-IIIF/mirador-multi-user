@@ -207,6 +207,7 @@ export function AssistantDock({
             medias={medias}
             manifests={manifests}
             job={jobStatus.job}
+            jobProjectId={jobStatus.tracked?.projectId}
             jobProjectTitle={jobStatus.tracked?.projectTitle}
             onOpenJobProject={() => {
               const id = jobStatus.tracked?.projectId;
