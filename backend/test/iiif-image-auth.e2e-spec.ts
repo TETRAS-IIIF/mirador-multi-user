@@ -4,7 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { join } from 'path';
-import * as request from 'supertest';
+import request from 'supertest';
 import { IiifImageAuthModule } from '../src/iiif-image-auth/iiif-image-auth.module';
 import {
   createImageToken,

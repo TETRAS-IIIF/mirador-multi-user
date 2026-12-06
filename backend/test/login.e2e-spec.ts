@@ -5,7 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as path from 'path';
 import * as bcrypt from 'bcrypt';
-import * as request from 'supertest';
+import request from 'supertest';
 import { createServer } from 'http';
 import { AddressInfo } from 'net';
 import { AuthController } from '../src/auth/auth.controller';

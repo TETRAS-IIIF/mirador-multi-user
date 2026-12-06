@@ -8,7 +8,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { encodeOidcLoginChecks, OidcLoginChecks } from './oidc-login-cookie';
 import { TokenVersionService } from '../token-version/token-version.service';
 
