@@ -21,7 +21,7 @@ import { DrawerGenerateSnapshot } from './Drawer/DrawerGenerateSnapshot.tsx';
 import { Project } from '../../../features/projects/types/types.ts';
 import { User } from '../../../features/auth/types/types.ts';
 import { MENU_ELEMENT } from '../../../utils/utils.ts';
-import { SaveStatus } from '../../../features/projects/hooks/useProjectSaveStatus.ts';
+import { SaveStatusDisplay } from '../../../features/projects/hooks/useProjectSaveStatus.ts';
 
 const drawerWidth = 240;
 const openedMixin = (theme: Theme): CSSObject => ({
@@ -67,7 +67,7 @@ interface MMUDrawerProps {
   setShowSignOutModal: (show: boolean) => void;
   projectSelected: Project | null;
   saveProject: () => void;
-  saveStatus: SaveStatus;
+  saveStatus: SaveStatusDisplay;
   lastSavedAt: number | null;
   selectedContent: string;
   user: User;

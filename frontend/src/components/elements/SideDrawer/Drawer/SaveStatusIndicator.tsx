@@ -3,24 +3,26 @@ import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
 import CloudSyncOutlinedIcon from '@mui/icons-material/CloudSyncOutlined';
 import CloudQueueOutlinedIcon from '@mui/icons-material/CloudQueueOutlined';
 import CloudOffOutlinedIcon from '@mui/icons-material/CloudOffOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SaveStatus } from '../../../../features/projects/hooks/useProjectSaveStatus.ts';
+import { SaveStatusDisplay } from '../../../../features/projects/hooks/useProjectSaveStatus.ts';
 import { formatSavedAgo } from '../../../../features/projects/utils/formatSavedAgo.ts';
 
 interface SaveStatusIndicatorProps {
-  status: SaveStatus;
+  status: SaveStatusDisplay;
   lastSavedAt: number | null;
   onRetry: () => void;
   /** The drawer is expanded: show the text, not only the icon. */
   open: boolean;
 }
 
-const ICONS: Record<SaveStatus, typeof CloudDoneOutlinedIcon> = {
+const ICONS: Record<SaveStatusDisplay, typeof CloudDoneOutlinedIcon> = {
   saved: CloudDoneOutlinedIcon,
   saving: CloudSyncOutlinedIcon,
   dirty: CloudQueueOutlinedIcon,
   error: CloudOffOutlinedIcon,
+  readOnly: VisibilityOutlinedIcon,
 };
 
 export function SaveStatusIndicator({
@@ -40,11 +42,12 @@ export function SaveStatusIndicator({
     return () => clearInterval(id);
   }, [lastSavedAt]);
 
-  const labels: Record<SaveStatus, string> = {
+  const labels: Record<SaveStatusDisplay, string> = {
     saved: t('saveStatusSaved'),
     saving: t('saveStatusSaving'),
     dirty: t('saveStatusDirty'),
     error: t('saveStatusError'),
+    readOnly: t('saveStatusReadOnly'),
   };
   const label =
     status === 'saved' && lastSavedAt !== null

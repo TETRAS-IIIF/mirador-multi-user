@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error';
 
+/** What the workspace shows: a reader's workspace is never saved. */
+export type SaveStatusDisplay = SaveStatus | 'readOnly';
+
 /**
  * The parts of the Mirador state that the user changes: windows, views,
  * layout, settings. Fetched data (manifests, image info, annotations) is left
