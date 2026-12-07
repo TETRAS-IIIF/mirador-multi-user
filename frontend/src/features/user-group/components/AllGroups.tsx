@@ -151,7 +151,18 @@ export const AllGroups = ({
   );
 
   const handleDeleteGroup = async (groupId: number) => {
-    await deleteGroup(groupId);
+    try {
+      await deleteGroup(groupId);
+    } catch (error) {
+      console.error(error);
+      // The edit dialog stays open on the group.
+      toastError(t, {
+        what: t('groupDeleteFailed'),
+        error,
+        retry: () => handleDeleteGroup(groupId),
+      });
+      return;
+    }
     setOpenModalGroupId(null);
     fetchGroups();
   };

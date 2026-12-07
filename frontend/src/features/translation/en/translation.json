@@ -1418,5 +1418,8 @@
   "rightsChangeFailed": "The rights of \"{{name}}\" could not be changed. They are back to what they were.",
   "accessRemoveFailed": "The access could not be removed.",
   "groupLeaveFailed": "You could not leave the group.",
+  "groupDeleteFailed": "The group could not be deleted.",
+  "removeFromListFailed": "It could not be removed from your list.",
+  "languageSaveFailed": "Your language is applied here, but it could not be saved for your next visits.",
   "editTabsLabel": "Sections of this item"
 }

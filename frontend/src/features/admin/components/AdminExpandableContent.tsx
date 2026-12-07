@@ -4,6 +4,7 @@ import { initiateImpersonation } from '../api/initiateImpersonation.ts';
 import { validateUser } from '../api/validateUser.ts';
 import React from 'react';
 import { toastError } from '../../../utils/toastError.tsx';
+import toast from 'react-hot-toast';
 
 interface RowData {
   value: React.ReactNode;
@@ -37,7 +38,17 @@ export function AdminExpandableContent({
   }
 
   async function handleValidateUser() {
-    await validateUser(id);
+    try {
+      await validateUser(id);
+      toast.success(t('userValidated'));
+    } catch (error) {
+      console.error('Failed to validate user', error);
+      toastError(t, {
+        what: t('userValidationFail'),
+        error,
+        retry: handleValidateUser,
+      });
+    }
   }
 
   return (

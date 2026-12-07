@@ -5,6 +5,7 @@ import toast, { Toaster } from 'react-hot-toast';
 import { AllGroups } from './AllGroups';
 import { grantAccessToGroup } from '../api/grantAccessToGroup.ts';
 import { ChangeAccessToGroup } from '../api/ChangeAccessToGroup.ts';
+import { deleteGroup } from '../api/deleteGroup.ts';
 import { HttpError } from '../../../utils/errorMessage.ts';
 import { Selector } from '../../../components/Selector.tsx';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
@@ -19,9 +20,11 @@ vi.mock('../api/grantAccessToGroup.ts', () => ({ grantAccessToGroup: vi.fn() }))
 vi.mock('../api/ChangeAccessToGroup.ts', () => ({
   ChangeAccessToGroup: vi.fn(),
 }));
+vi.mock('../api/deleteGroup.ts', () => ({ deleteGroup: vi.fn() }));
 
 // The card is replaced by its props: the test calls the handlers directly.
 type CardProps = {
+  deleteItem: (itemId: number) => Promise<void>;
   setItemToAdd: (value: unknown) => void;
   setItemList: (value: unknown) => void;
   AddAccessListItemFunction: (itemId: number) => Promise<void>;
@@ -43,11 +46,12 @@ const user = { id: 1, name: 'Owner' } as User;
 const group = { id: 9, title: 'Team', ownerId: 1 } as UserGroup;
 const member = { user: { id: 2, name: 'Ana' }, rights: ITEM_RIGHTS.READER };
 
+const fetchGroups = vi.fn();
 const renderGroups = () =>
   render(
     <>
       <Toaster />
-      <AllGroups user={user} fetchGroups={vi.fn()} groups={[group]} />
+      <AllGroups user={user} fetchGroups={fetchGroups} groups={[group]} />
     </>,
   );
 
@@ -55,6 +59,7 @@ describe('AllGroups access errors', () => {
   beforeEach(() => {
     vi.mocked(grantAccessToGroup).mockReset();
     vi.mocked(ChangeAccessToGroup).mockReset();
+    vi.mocked(deleteGroup).mockReset();
   });
   afterEach(() => {
     act(() => toast.remove());
@@ -91,6 +96,23 @@ describe('AllGroups access errors', () => {
       await screen.findByText('not_allowed_to_modify_rights'),
     ).toBeInTheDocument();
     expect(screen.getByText('requestError.forbidden')).toBeInTheDocument();
+  });
+});
+
+describe('AllGroups delete errors', () => {
+  afterEach(() => {
+    act(() => toast.remove());
+  });
+
+  it('says the group was not deleted and does not reload the list', async () => {
+    vi.mocked(deleteGroup).mockRejectedValue(new HttpError(403));
+    renderGroups();
+    fetchGroups.mockClear();
+    await act(() => card.deleteItem(group.id));
+
+    expect(await screen.findByText('groupDeleteFailed')).toBeInTheDocument();
+    expect(screen.getByText('requestError.forbidden')).toBeInTheDocument();
+    expect(fetchGroups).not.toHaveBeenCalled();
   });
 });
 

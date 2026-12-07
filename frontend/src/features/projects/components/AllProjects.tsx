@@ -305,7 +305,17 @@ export const AllProjects = ({
       toast.error(t('share-project-error-message'));
       return;
     } else {
-      await removeProjectFromList(projectId);
+      try {
+        await removeProjectFromList(projectId);
+      } catch (error) {
+        console.error(error);
+        toastError(t, {
+          what: t('removeFromListFailed'),
+          error,
+          retry: () => handleRemoveProjectFromList(projectId, share),
+        });
+        return;
+      }
       toast.success(t('removedProjectFromList'));
       fetchProjects();
       return;

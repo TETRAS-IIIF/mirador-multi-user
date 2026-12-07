@@ -1417,6 +1417,9 @@
   "rightsChangeFailed": "Les droits de « {{name}} » n'ont pas pu être modifiés. Ils sont revenus à leur valeur précédente.",
   "accessRemoveFailed": "L'accès n'a pas pu être retiré.",
   "groupLeaveFailed": "Vous n'avez pas pu quitter le groupe.",
+  "groupDeleteFailed": "Le groupe n'a pas pu être supprimé.",
+  "removeFromListFailed": "L'élément n'a pas pu être retiré de votre liste.",
+  "languageSaveFailed": "La langue est appliquée ici, mais elle n'a pas pu être enregistrée pour vos prochaines visites.",
   "editTabsLabel": "Sections de cet élément",
   "classic_authentication": "Connexion avec e-mail et mot de passe"
 }

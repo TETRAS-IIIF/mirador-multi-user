@@ -614,7 +614,17 @@ export const AllManifests = ({
       toast.error(t('share-manifest-error-message'));
       return;
     } else {
-      await removeManifestFromList(manifestId);
+      try {
+        await removeManifestFromList(manifestId);
+      } catch (error) {
+        console.error(error);
+        toastError(t, {
+          what: t('removeFromListFailed'),
+          error,
+          retry: () => handleRemoveManifestFromList(manifestId, share),
+        });
+        return;
+      }
       toast.success(t('removedManifestFromList'));
       fetchManifestForUser();
     }
