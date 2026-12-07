@@ -1,7 +1,11 @@
 import Modal from '@mui/material/Modal';
 import { Box, DialogTitle, IconButton } from '@mui/material';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
+import {
+  UnsavedChangesContext,
+  useDiscardConfirm,
+} from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
 
 interface IOpenModalProps {
   openModal: boolean | number;
@@ -13,6 +17,12 @@ interface IOpenModalProps {
    * the assistant dock usable beside it.
    */
   container?: () => HTMLElement | null;
+  /**
+   * The content holds unsaved changes: Escape, a backdrop click or the close
+   * button ask before closing. Content can also report it itself with
+   * `useUnsavedChangesGuard`.
+   */
+  isDirty?: boolean;
 }
 
 const style = {
@@ -34,11 +44,18 @@ export const MMUModal = ({
   children,
   width,
   container,
+  isDirty = false,
 }: IOpenModalProps) => {
+  const [contentIsDirty, setContentIsDirty] = useState(false);
+  const { requestClose, confirmDialog } = useDiscardConfirm(
+    isDirty || contentIsDirty,
+  );
+  const close = () => requestClose(() => setOpenModal(false));
+
   return (
     <Modal
       open={openModal as boolean}
-      onClose={() => setOpenModal(false)}
+      onClose={close}
       container={container}
       disableEnforceFocus
       aria-labelledby="child-modal-title"
@@ -60,16 +77,16 @@ export const MMUModal = ({
             }}
           >
             <Box>
-              <IconButton
-                onClick={() => setOpenModal(false)}
-                sx={{ padding: 0 }}
-              >
+              <IconButton onClick={close} sx={{ padding: 0 }}>
                 <CloseIcon />
               </IconButton>
             </Box>
           </Box>
         </DialogTitle>
-        {children}
+        <UnsavedChangesContext.Provider value={setContentIsDirty}>
+          {children}
+        </UnsavedChangesContext.Provider>
+        {confirmDialog}
       </Box>
     </Modal>
   );

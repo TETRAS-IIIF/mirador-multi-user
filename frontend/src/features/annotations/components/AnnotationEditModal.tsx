@@ -10,6 +10,7 @@ import {
 import Editor from '@monaco-editor/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useUnsavedChangesGuard } from '../../../utils/customHooks/useUnsavedChangesGuard.tsx';
 
 interface AnnotationEditModalProps {
   open: boolean;
@@ -32,6 +33,13 @@ export const AnnotationEditModal = ({
 }: AnnotationEditModalProps) => {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
+  const isDirty =
+    open &&
+    annotation !== null &&
+    value !== '' &&
+    value !== JSON.stringify(annotation, null, 2);
+  // Escape and backdrop clicks ask first; Cancel discards on purpose.
+  const { requestClose, confirmDialog } = useUnsavedChangesGuard(isDirty);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,7 +61,12 @@ export const AnnotationEditModal = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog
+      open={open}
+      onClose={() => requestClose(onClose)}
+      maxWidth="md"
+      fullWidth
+    >
       <DialogTitle>{t('annotations.editAnnotation')}</DialogTitle>
       <DialogContent dividers>
         {error && (
@@ -95,6 +108,7 @@ export const AnnotationEditModal = ({
           </Button>
         )}
       </DialogActions>
+      {confirmDialog}
     </Dialog>
   );
 };

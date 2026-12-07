@@ -1,4 +1,5 @@
 import { ChangeEvent, useEffect, useState } from 'react';
+import { useUnsavedChangesGuard } from '../../../utils/customHooks/useUnsavedChangesGuard.tsx';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
@@ -66,6 +67,12 @@ export const ManifestCreationForm = ({
   // Parts filled in by the assistant and not edited since: shown as drafts.
   const [titleFromAssistant, setTitleFromAssistant] = useState(false);
   const [thumbnailFromAssistant, setThumbnailFromAssistant] = useState(false);
+  // The form lives in component state only: ask before leaving the page.
+  useUnsavedChangesGuard(
+    manifestTitle !== '' ||
+      manifestThumbnail !== '' ||
+      manifestCanvases.length > 0,
+  );
 
   useEffect(() => {
     if (!proposal) return;
