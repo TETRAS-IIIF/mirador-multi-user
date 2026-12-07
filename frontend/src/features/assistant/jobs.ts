@@ -36,21 +36,34 @@ export type JobState = {
   drafts: number;
   /** The batch its drafts are written in (known from the first draft). */
   batchId?: number | null;
+  /** What the job has cost so far, in USD (from its `usage` events). */
+  costUsd?: number;
+  /** What the job dialog estimated, when it was started from this page. */
+  estimateUsd?: number | null;
   finished: boolean;
   stopReason: string | null;
   error?: string;
 };
 
-export const newJob = (runId: string, title: string): JobState => ({
+export const newJob = (
+  runId: string,
+  title: string,
+  estimateUsd: number | null = null,
+): JobState => ({
   runId,
   title,
   done: 0,
   total: 0,
   drafts: 0,
   batchId: null,
+  costUsd: 0,
+  estimateUsd,
   finished: false,
   stopReason: null,
 });
+
+/** A cost as shown to the user: dollars with cents (`0.31`). */
+export const formatUsd = (usd: number) => usd.toFixed(2);
 
 /** The job after one of its events. */
 export function applyJobEvent(job: JobState, event: AssistantEvent): JobState {
@@ -68,6 +81,9 @@ export function applyJobEvent(job: JobState, event: AssistantEvent): JobState {
         drafts: job.drafts + 1,
         batchId: job.batchId ?? event.batchId,
       };
+    case 'usage':
+      // The job's running total, not this call's cost.
+      return { ...job, costUsd: event.costUsd };
     case 'error':
       return { ...job, error: event.message };
     case 'done':

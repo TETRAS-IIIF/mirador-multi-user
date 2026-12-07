@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fireEvent,
@@ -18,9 +19,27 @@ vi.mock('../mirador/api/gettingAnnotationPage.ts', () => ({
   gettingAnnotationPage: vi.fn(async () => []),
 }));
 vi.mock('react-hot-toast', () => {
-  const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() });
+  const toast = Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  });
   return { default: toast };
 });
+// The review queue and a batch's outcome load from MMU: stand-ins here.
+vi.mock('./components/DraftReviewDialog.tsx', () => ({
+  DraftReviewDialog: ({
+    open,
+    initialBatchId,
+  }: {
+    open: boolean;
+    initialBatchId?: number;
+  }) =>
+    open ? (
+      <div data-testid="review-dialog" data-batch={initialBatchId ?? ''} />
+    ) : null,
+}));
+vi.mock('./components/BatchOutcome.tsx', () => ({ BatchOutcome: () => null }));
 vi.mock('./api.ts', async () => {
   const actual = await vi.importActual<object>('./api.ts');
   return {
@@ -44,7 +63,12 @@ vi.mock('./api.ts', async () => {
 
 import toast from 'react-hot-toast';
 import * as api from './api.ts';
-import { applyJobEvent, newJob, workspaceManifests } from './jobs.ts';
+import {
+  applyJobEvent,
+  formatUsd,
+  newJob,
+  workspaceManifests,
+} from './jobs.ts';
 import { JobDialog } from './components/JobDialog.tsx';
 import { AssistantPanel } from './components/AssistantPanel.tsx';
 
@@ -117,6 +141,23 @@ describe('job helpers', () => {
       stopReason: 'cancelled',
     });
   });
+
+  it("keeps the job's running cost from its usage events", () => {
+    const usage = (costUsd: number): api.AssistantEvent => ({
+      type: 'usage',
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadTokens: 0,
+      costUsd,
+    });
+    let job = newJob('r1', 'Codex', 1.5);
+    expect(job).toMatchObject({ costUsd: 0, estimateUsd: 1.5 });
+    // Each event carries the job's total so far.
+    job = applyJobEvent(job, usage(0.12));
+    job = applyJobEvent(job, usage(0.3071));
+    expect(job.costUsd).toBe(0.3071);
+    expect(formatUsd(job.costUsd ?? 0)).toBe('0.31');
+  });
 });
 
 describe('JobDialog', () => {
@@ -162,7 +203,7 @@ describe('JobDialog', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /assistantJob.start/ }));
     await waitFor(() =>
-      expect(onStarted).toHaveBeenCalledWith('job-1', 'Codex Xolotl'),
+      expect(onStarted).toHaveBeenCalledWith('job-1', 'Codex Xolotl', 1),
     );
     expect(vi.mocked(api.startJob).mock.calls[0][0]).toMatchObject({
       canvasIds: [
@@ -197,7 +238,7 @@ describe('JobDialog', () => {
     await screen.findByTestId('job-estimate');
     fireEvent.click(screen.getByRole('button', { name: /assistantJob.start/ }));
     await waitFor(() =>
-      expect(onStarted).toHaveBeenCalledWith('job-1', 'Census of 1790'),
+      expect(onStarted).toHaveBeenCalledWith('job-1', 'Census of 1790', 1.5),
     );
     expect(vi.mocked(api.startJob).mock.calls[0][0]).toMatchObject({
       title: 'Census of 1790',
@@ -277,6 +318,70 @@ describe('panel and background runs', () => {
     expect(toast).toHaveBeenCalledWith('assistantJob.stopped');
     fireEvent.click(within(job).getByLabelText('assistantJob.dismiss'));
     expect(screen.queryByTestId('assistant-job')).toBeNull();
+  });
+
+  it('shows the cost, and ends with a toast opening the drafts', async () => {
+    vi.mocked(api.listRuns).mockResolvedValue([
+      {
+        runId: 'job-1',
+        kind: 'job',
+        title: 'Codex Xolotl',
+        startedAt: '',
+        finished: false,
+        stopReason: null,
+        events: 0,
+        progress: null,
+      },
+    ]);
+    let emit: (e: api.AssistantEvent) => void = () => undefined;
+    vi.mocked(api.followRun).mockImplementation(
+      (_id, _from, onEvent) =>
+        new Promise<void>(() => {
+          emit = onEvent;
+        }),
+    );
+    renderPanel();
+    const job = await screen.findByTestId('assistant-job');
+    expect(within(job).queryByTestId('assistant-job-cost')).toBeNull();
+
+    emit({
+      type: 'draft',
+      annotationId: 'a',
+      annotationPageId: 'p',
+      canvasId: 'https://example.org/canvas/9',
+      batchId: 12,
+      annotation: {},
+      cropUrl: null,
+    });
+    emit({
+      type: 'usage',
+      inputTokens: 10,
+      outputTokens: 5,
+      cacheReadTokens: 0,
+      costUsd: 0.3071,
+    });
+    await waitFor(() =>
+      expect(within(job).getByTestId('assistant-job-cost')).toHaveTextContent(
+        'assistantJob.cost',
+      ),
+    );
+
+    emit({ type: 'done', stopReason: 'end_turn' });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [content, options] = vi.mocked(toast.success).mock.calls[0];
+    expect(options).toMatchObject({ duration: expect.any(Number) });
+    expect(typeof content).toBe('function');
+    const renderToast = content as (t: { id: string }) => ReactElement;
+    render(renderToast({ id: 't1' }));
+    const shown = screen.getByTestId('assistant-job-done-toast');
+    expect(shown).toHaveTextContent('assistantJob.withCost');
+    expect(screen.queryByTestId('review-dialog')).toBeNull();
+    fireEvent.click(within(shown).getByText('assistantJob.reviewThem'));
+    expect(toast.dismiss).toHaveBeenCalledWith('t1');
+    expect(screen.getByTestId('review-dialog')).toHaveAttribute(
+      'data-batch',
+      '12',
+    );
   });
 
   it('takes over an answer still running', async () => {

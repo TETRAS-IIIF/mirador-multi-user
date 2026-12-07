@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { type AssistantEvent, followRun, renameRun } from './api.ts';
-import { applyJobEvent, type JobState, newJob } from './jobs.ts';
+import { applyJobEvent, formatUsd, type JobState, newJob } from './jobs.ts';
+import { showJobDoneToast } from './components/JobDoneToast.tsx';
 import { refreshCanvas, viewerContext } from './viewerBridge.ts';
 
 /** Background jobs of the open project, followed while the panel is open. */
@@ -11,6 +11,8 @@ export function useAssistantJobs(
   viewer: any,
   projectId: number | undefined,
   showDrafts: () => boolean,
+  /** Opens a batch's drafts for review (the end toast's "Review them"). */
+  onReviewBatch?: (batchId: number) => void,
 ) {
   const { t } = useTranslation();
   const [jobs, setJobs] = useState<JobState[]>([]);
@@ -29,13 +31,20 @@ export function useAssistantJobs(
     };
   }, [projectId]);
 
-  /** Follows a background job: progress, drafts, a notification at the end. */
-  const followJob = (runId: string, title: string) => {
+  /**
+   * Follows a background job: progress, drafts, cost, a notification at the
+   * end. `estimateUsd`: what the job dialog estimated, if started here.
+   */
+  const followJob = (
+    runId: string,
+    title: string,
+    estimateUsd: number | null = null,
+  ) => {
     if (jobFollowers.current.has(runId)) return;
     const controller = new AbortController();
     jobFollowers.current.set(runId, controller);
     jobTitles.current.set(runId, title);
-    setJobs((prev) => [...prev, newJob(runId, title)]);
+    setJobs((prev) => [...prev, newJob(runId, title, estimateUsd)]);
     const update = (event: AssistantEvent) =>
       setJobs((prev) =>
         prev.map((job) =>
@@ -43,13 +52,17 @@ export function useAssistantJobs(
         ),
       );
     let drafts = 0;
+    let costUsd = 0;
+    let batchId: number | null = null;
     followRun(
       runId,
       0,
       (event) => {
         update(event);
+        if (event.type === 'usage') costUsd = event.costUsd;
         if (event.type === 'draft') {
           drafts += 1;
+          batchId = batchId ?? event.batchId;
           // Show the job's drafts on the open canvas as they come.
           if (
             projectId !== undefined &&
@@ -61,7 +74,7 @@ export function useAssistantJobs(
           }
         }
         if (event.type === 'done') {
-          const message = t(
+          const outcome = t(
             event.stopReason === 'cancelled'
               ? 'assistantJob.stopped'
               : event.stopReason === 'end_turn'
@@ -69,8 +82,22 @@ export function useAssistantJobs(
                 : 'assistantJob.failed',
             { title: jobTitles.current.get(runId) ?? title, count: drafts },
           );
-          if (event.stopReason === 'end_turn') toast.success(message);
-          else toast(message);
+          const reviewBatch = batchId;
+          showJobDoneToast({
+            message:
+              costUsd > 0
+                ? t('assistantJob.withCost', {
+                    message: outcome,
+                    cost: formatUsd(costUsd),
+                  })
+                : outcome,
+            success: event.stopReason === 'end_turn',
+            reviewLabel: t('assistantJob.reviewThem'),
+            onReview:
+              drafts > 0 && reviewBatch !== null && onReviewBatch
+                ? () => onReviewBatch(reviewBatch)
+                : undefined,
+          });
         }
       },
       controller.signal,
