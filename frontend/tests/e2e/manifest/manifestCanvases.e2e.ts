@@ -115,7 +115,8 @@ test('reorders the canvases of a stored manifest and saves them', async ({
 
   await page.goto('/app/manifests', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Edit manifest' }).click();
-  await page.getByRole('tab', { name: 'Canvases' }).click();
+  // The tab's accessible name is its tooltip: find it by its text.
+  await page.getByRole('tab').filter({ hasText: 'Canvases' }).click();
 
   const labels = page.getByRole('textbox', { name: 'Canvas label' });
   await expect(labels).toHaveCount(2);
