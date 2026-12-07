@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { AssistantStatus } from './components/AssistantPanel.tsx';
 import type { AssistantEvent, AssistantPage } from './api.ts';
 
@@ -50,6 +50,7 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
     onStatusChange,
     job,
     onOpenJobProject,
+    reviewRequest = 0,
   }: {
     projectId?: number;
     page: string;
@@ -57,10 +58,16 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
     onStatusChange?: (status: AssistantStatus) => void;
     job?: { title: string } | null;
     onOpenJobProject?: () => void;
+    reviewRequest?: number;
   }) => {
     useEffect(() => {
       mounts();
     }, []);
+    // As the real panel: each new request opens the review dialog.
+    const [reviews, setReviews] = useState(0);
+    useEffect(() => {
+      if (reviewRequest > 0) setReviews((n) => n + 1);
+    }, [reviewRequest]);
     useEffect(() => {
       onStatusChange?.(
         projectId === undefined
@@ -87,6 +94,9 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
         <button onClick={onClose}>Collapse the assistant</button>
         {job && <span data-testid="general-job">{job.title}</span>}
         <button onClick={onOpenJobProject}>open job project</button>
+        {reviews > 0 && (
+          <span data-testid="review-dialog">reviews opened: {reviews}</span>
+        )}
       </div>
     );
   },
@@ -257,6 +267,34 @@ describe('AssistantDock', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'assistant.open' }));
     expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(mounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("the strip's review button opens the review dialog, showing the panel first", async () => {
+    render(dock(5));
+    fireEvent.click(await screen.findByLabelText('assistant.reviewDrafts'));
+    // The panel was hidden and not mounted yet: the request waits for it.
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(screen.getByTestId('review-dialog')).toHaveTextContent(
+      'reviews opened: 1',
+    );
+    expect(mounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("the strip's review button opens the review dialog when the panel is already shown", async () => {
+    render(dock(5));
+    fireEvent.click(screen.getByRole('button', { name: 'assistant.open' }));
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(screen.queryByTestId('review-dialog')).toBeNull();
+    fireEvent.click(screen.getByLabelText('assistant.reviewDrafts'));
+    expect(screen.getByTestId('review-dialog')).toHaveTextContent(
+      'reviews opened: 1',
+    );
+    // Again (e.g. after closing it): opens again.
+    fireEvent.click(screen.getByLabelText('assistant.reviewDrafts'));
+    expect(screen.getByTestId('review-dialog')).toHaveTextContent(
+      'reviews opened: 2',
+    );
     expect(mounts).toHaveBeenCalledTimes(1);
   });
 

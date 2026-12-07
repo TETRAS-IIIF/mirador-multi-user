@@ -187,6 +187,37 @@ describe('one conversation across pages and projects', () => {
     );
   });
 
+  it('opens the review dialog on each review request from the strip', async () => {
+    const panel = (reviewRequest: number) => (
+      <AssistantPanel
+        projectId={7}
+        projectTitle="Codex"
+        viewer={fakeViewer()}
+        language="en"
+        onClose={vi.fn()}
+        reviewRequest={reviewRequest}
+      />
+    );
+    const { rerender } = render(panel(0));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(panel(1));
+    expect(await screen.findByRole('dialog')).toBeVisible();
+  });
+
+  it('opens the review dialog when mounted with a pending review request', async () => {
+    render(
+      <AssistantPanel
+        projectId={7}
+        projectTitle="Codex"
+        viewer={fakeViewer()}
+        language="en"
+        onClose={vi.fn()}
+        reviewRequest={1}
+      />,
+    );
+    expect(await screen.findByRole('dialog')).toBeVisible();
+  });
+
   it('"New chat" starts a new conversation; the next message continues it', async () => {
     vi.mocked(api.newConversation).mockResolvedValue({
       conversationId: 9,
