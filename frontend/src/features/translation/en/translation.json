@@ -1191,5 +1191,23 @@
     "dropOnCanvasHint": "Drop a media from the Media panel on a canvas to replace its media, or here to add a canvas.",
     "created": "Manifest created",
     "openInViewer": "Open in the viewer"
+  },
+  "manifestCanvases": {
+    "tab": "Canvases",
+    "tabDescription": "Add, remove, reorder and rename the canvases of this manifest, or change their media",
+    "help": "Edit the canvases of this manifest as in the creation wizard. Annotations stay attached to the canvases you keep, even when you move or rename them.",
+    "linkedReadOnly": "This manifest is linked from another website: MMU does not store it, so its canvases can't be edited here. Edit it where it is hosted.",
+    "loading": "Loading the canvases…",
+    "noCanvas": "A manifest needs at least one canvas.",
+    "save": "Save canvases",
+    "undoChanges": "Undo changes",
+    "saved": "All changes saved ✓",
+    "saveFailed": "The canvases could not be saved. Your changes are still here: try again.",
+    "removeTitle": "Remove canvases with annotations?",
+    "removeWarning_one": "“{{label}}”: {{count}} annotation is attached to this canvas and will no longer be shown.",
+    "removeWarning_other": "“{{label}}”: {{count}} annotations are attached to this canvas and will no longer be shown.",
+    "removeUnknown": "“{{label}}”: annotations attached to this canvas, if any, will no longer be shown.",
+    "removeHint": "The annotations themselves are not deleted.",
+    "removeAndSave": "Remove and save"
   }
 }

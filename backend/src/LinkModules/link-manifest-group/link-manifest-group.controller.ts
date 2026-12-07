@@ -27,7 +27,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ManifestGroupRights } from '../../enum/rights';
 import { manifestOrigin } from '../../enum/origins';
-import { MediaInterceptor } from '../../utils/Custom_pipes/manifest-creation.pipe';
+import {
+  CreationMedia,
+  MediaInterceptor,
+  resolveCanvasMedia,
+} from '../../utils/Custom_pipes/manifest-creation.pipe';
+import { ResolveCanvasMediaDto } from './dto/ResolveCanvasMediaDto';
 import { manifestCreationDto } from './dto/manifestCreationDto';
 import { UpdateManifestDto } from '../../BaseEntities/manifest/dto/update-manifest.dto';
 import { UpdateManifestGroupRelation } from './dto/update-manifest-group-Relation';
@@ -271,6 +276,28 @@ export class LinkManifestGroupController {
   }
 
   @ApiOperation({
+    summary:
+      'Type, size and painting body of media to put on canvases of a manifest stored in MMU (canvas editor); nothing is saved',
+  })
+  @UseGuards(AuthGuard)
+  @Post('/manifest/:manifestId/canvas-media')
+  @HttpCode(200)
+  async resolveCanvasMedia(
+    @Param('manifestId') manifestId: string,
+    @Body() dto: ResolveCanvasMediaDto,
+    @Req() request,
+  ) {
+    const id = Number(manifestId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException('manifestId is required.');
+    }
+    const media = canvasMediaFromBody(dto.media);
+    return this.withRight(ActionType.UPDATE, request.user.sub, id, () =>
+      resolveCanvasMedia(media),
+    );
+  }
+
+  @ApiOperation({
     summary: 'Get all group that can access a manifest with his Id',
   })
   @UseGuards(AuthGuard)
@@ -405,4 +432,32 @@ export class LinkManifestGroupController {
       request.user.sub,
     );
   }
+}
+
+const optionalNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/**
+ * The media of a canvas-media request, keeping only the fields the creation
+ * pipeline reads. Each needs an http(s) URL.
+ */
+export function canvasMediaFromBody(media: unknown): CreationMedia[] {
+  if (!Array.isArray(media) || media.length === 0) {
+    throw new BadRequestException('media must be a non-empty array.');
+  }
+  return media.map((item, index) => {
+    const value =
+      item && typeof item === 'object' ? (item as any).value : undefined;
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) {
+      throw new BadRequestException(`media ${index + 1} needs an http(s) URL.`);
+    }
+    const { label, width, height, duration } = item as Record<string, unknown>;
+    return {
+      value: value.trim(),
+      label: typeof label === 'string' ? label : undefined,
+      width: optionalNumber(width),
+      height: optionalNumber(height),
+      duration: optionalNumber(duration),
+    };
+  });
 }

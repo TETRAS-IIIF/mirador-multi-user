@@ -61,6 +61,10 @@ import { TagMaker } from './TagsFactory/TagMaker.tsx';
 import { SnapshotFactory } from './SnapshotFactory.tsx';
 import { isValidUrl } from '../../utils/utils.ts';
 import JsonEditorWithControls from './jsonAvancedEditor.tsx';
+import { ManifestCanvasesTab } from '../../features/manifest/component/ManifestCanvasesTab.tsx';
+import { useManifestCanvasEditor } from '../../features/manifest/hooks/useManifestCanvasEditor.ts';
+import { resolveCanvasMedia } from '../../features/manifest/api/resolveCanvasMedia.ts';
+import { searchAnnotations } from '../../features/mirador/api/annotationApi.ts';
 import { getEditorLanguageFromMedia } from '../../features/media/utils/utils.ts';
 import { AdvancedTextEditor } from '../../features/media/component/AdvancedTextEditor.tsx';
 import { ReplaceModalContent } from '../../features/projects/ReplaceModalContent.tsx';
@@ -72,6 +76,9 @@ import {
 } from '../../features/assistant/projectSettings.ts';
 import { hostedFileUrl } from '../../utils/mediaUrls.ts';
 import { useUnsavedChangesGuard } from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
+
+/** Value of the "Canvases" tab (manifests). */
+const CANVASES_TAB = 8;
 
 interface ModalItemProps<T> {
   HandleOpenModalEdit: () => void;
@@ -279,7 +286,9 @@ export const MMUModalEdit = <
 
   // Fields saved by SAVE (tags, templates and the advanced editors save on
   // their own). The enclosing modal asks before discarding them.
+  const canvasEditor = useManifestCanvasEditor();
   const isDirty =
+    canvasEditor.dirty ||
     newItemTitle !== itemLabel ||
     newItemDescription !== description ||
     (newItemThumbnailUrl ?? '') !== (thumbnailUrl ?? '') ||
@@ -448,6 +457,7 @@ export const MMUModalEdit = <
     try {
       const manifest = await fetchManifest(item.hash!, item.path!);
       setJsonElementToEditInAdvancedEditor(manifest);
+      if (manifest) canvasEditor.load(manifest);
     } catch (error) {
       console.error(error);
     }
@@ -572,7 +582,15 @@ export const MMUModalEdit = <
         path: item.path!,
         hash: item.hash!,
       };
-      await updateManifestJson(newManifest);
+      try {
+        await updateManifestJson(newManifest);
+        setJsonElementToEditInAdvancedEditor(data.newData);
+        // The canvas editor shows the new JSON, unless it holds edits.
+        canvasEditor.load(data.newData);
+      } catch (error) {
+        console.error('Failed to save item', error);
+        toast.error(t('editSaveFailed'));
+      }
     }
     if (objectTypes === OBJECT_TYPES.PROJECT && item.userWorkspace) {
       if (updateItem) {
@@ -585,6 +603,22 @@ export const MMUModalEdit = <
       }
     }
   };
+
+  /** Saves the JSON made by the canvas editor; rejects when it fails. */
+  const saveManifestCanvases = async (json: Record<string, unknown>) => {
+    await updateManifestJson({
+      manifestId: item.id,
+      json,
+      origin: item.origin! as OBJECT_ORIGIN,
+      path: item.path!,
+      hash: item.hash!,
+    });
+    setJsonElementToEditInAdvancedEditor(json as Record<string, string>);
+  };
+
+  /** Annotations attached to a canvas, in the projects the user can read. */
+  const countCanvasAnnotations = async (canvasId: string) =>
+    (await searchAnnotations({ canvases: [canvasId], pageSize: 1 })).total;
 
   const handleUpdateTemplates = async (updatedTemplates: Template[]) => {
     if (updateItem) {
@@ -677,6 +711,7 @@ export const MMUModalEdit = <
               <span>{t('general')}</span>
             </Tooltip>
           }
+          value={0}
           {...a11yProps(0)}
         />
 
@@ -688,6 +723,7 @@ export const MMUModalEdit = <
               </span>
             </Tooltip>
           }
+          value={1}
           {...a11yProps(2)}
         />
 
@@ -704,7 +740,20 @@ export const MMUModalEdit = <
                 </Badge>
               </Tooltip>
             }
+            value={2}
             {...a11yProps(1)}
+          />
+        )}
+
+        {objectTypes === OBJECT_TYPES.MANIFEST && (
+          <Tab
+            label={
+              <Tooltip title={t('manifestCanvases.tabDescription')}>
+                <span>{t('manifestCanvases.tab')}</span>
+              </Tooltip>
+            }
+            value={CANVASES_TAB}
+            {...a11yProps(CANVASES_TAB)}
           />
         )}
 
@@ -718,6 +767,7 @@ export const MMUModalEdit = <
                   <span>{t('advancedEdit')}</span>
                 </Tooltip>
               }
+              value={3}
               {...a11yProps(3)}
               disabled
             />
@@ -729,6 +779,7 @@ export const MMUModalEdit = <
                 <span>{t('advancedEdit')}</span>
               </Tooltip>
             }
+            value={3}
             {...a11yProps(3)}
           />
         )}
@@ -740,6 +791,7 @@ export const MMUModalEdit = <
                 <span>{t('template')}</span>
               </Tooltip>
             }
+            value={4}
             {...a11yProps(4)}
           />
         )}
@@ -751,6 +803,7 @@ export const MMUModalEdit = <
                 <span>{t('tags')}</span>
               </Tooltip>
             }
+            value={5}
             {...a11yProps(5)}
           />
         )}
@@ -762,6 +815,7 @@ export const MMUModalEdit = <
                 <span>{t('snapshots')}</span>
               </Tooltip>
             }
+            value={6}
             {...a11yProps(6)}
           />
         )}
@@ -773,6 +827,7 @@ export const MMUModalEdit = <
                 <span>{t('assistantSettings.tab')}</span>
               </Tooltip>
             }
+            value={7}
             {...a11yProps(7)}
           />
         )}
@@ -821,9 +876,7 @@ export const MMUModalEdit = <
                   current={newItemTitle || undefined}
                   onReject={() => settle('title')}
                   onAccept={() => {
-                    setNewItemTitle(
-                      pendingSuggestion('title')!.slice(0, 255),
-                    );
+                    setNewItemTitle(pendingSuggestion('title')!.slice(0, 255));
                     settle('title');
                   }}
                 />
@@ -1048,9 +1101,7 @@ export const MMUModalEdit = <
                 value={advancedText}
                 onChange={setAdvancedText}
                 language={getEditorLanguageFromMedia(
-                  item.url?.includes('.')
-                    ? item.url
-                    : hostedFileUrl(item),
+                  item.url?.includes('.') ? item.url : hostedFileUrl(item),
                 )}
                 url={item.url || hostedFileUrl(item)}
                 onSave={handleSaveText}
@@ -1058,6 +1109,18 @@ export const MMUModalEdit = <
             </Grid>
           )}
         </CustomTabPanel>
+        {objectTypes === OBJECT_TYPES.MANIFEST && (
+          <CustomTabPanel value={tabValue} index={CANVASES_TAB}>
+            <ManifestCanvasesTab
+              editor={canvasEditor}
+              linked={item.origin === OBJECT_ORIGIN.LINK}
+              save={saveManifestCanvases}
+              resolveMedia={(media) => resolveCanvasMedia(item.id, media)}
+              countAnnotations={countCanvasAnnotations}
+              t={t}
+            />
+          </CustomTabPanel>
+        )}
         <CustomTabPanel value={tabValue} index={4}>
           <Grid
             container
@@ -1139,7 +1202,12 @@ export const MMUModalEdit = <
               margin: 0,
             }}
           >
-            <Grid container sx={{ flexDirection: 'row' }} spacing={1} columns={4}>
+            <Grid
+              container
+              sx={{ flexDirection: 'row' }}
+              spacing={1}
+              columns={4}
+            >
               <Grid>
                 {rights === ITEM_RIGHTS.ADMIN && tabValue === 0 && (
                   <Tooltip
@@ -1193,7 +1261,7 @@ export const MMUModalEdit = <
                   )}
               </Grid>
             </Grid>
-            {tabValue != 3 && (
+            {tabValue !== 3 && tabValue !== CANVASES_TAB && (
               <Grid
                 container
                 sx={{

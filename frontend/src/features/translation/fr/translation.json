@@ -1179,5 +1179,23 @@
     "dropOnCanvasHint": "Déposez un média du panneau Médias sur un canevas pour remplacer son média, ou ici pour ajouter un canevas.",
     "created": "Manifeste créé",
     "openInViewer": "Ouvrir dans la visionneuse"
+  },
+  "manifestCanvases": {
+    "tab": "Canevas",
+    "tabDescription": "Ajouter, supprimer, réordonner et renommer les canevas de ce manifeste, ou changer leur média",
+    "help": "Modifiez les canevas de ce manifeste comme dans l'assistant de création. Les annotations restent attachées aux canevas que vous gardez, même déplacés ou renommés.",
+    "linkedReadOnly": "Ce manifeste est lié depuis un autre site : MMU ne le stocke pas, ses canevas ne peuvent donc pas être modifiés ici. Modifiez-le là où il est hébergé.",
+    "loading": "Chargement des canevas…",
+    "noCanvas": "Un manifeste doit avoir au moins un canevas.",
+    "save": "Enregistrer les canevas",
+    "undoChanges": "Annuler les modifications",
+    "saved": "Toutes les modifications sont enregistrées ✓",
+    "saveFailed": "Les canevas n'ont pas pu être enregistrés. Vos modifications sont toujours là : réessayez.",
+    "removeTitle": "Supprimer des canevas annotés ?",
+    "removeWarning_one": "« {{label}} » : {{count}} annotation est attachée à ce canevas et ne sera plus affichée.",
+    "removeWarning_other": "« {{label}} » : {{count}} annotations sont attachées à ce canevas et ne seront plus affichées.",
+    "removeUnknown": "« {{label}} » : les annotations attachées à ce canevas, s'il y en a, ne seront plus affichées.",
+    "removeHint": "Les annotations elles-mêmes ne sont pas supprimées.",
+    "removeAndSave": "Supprimer et enregistrer"
   }
 }
