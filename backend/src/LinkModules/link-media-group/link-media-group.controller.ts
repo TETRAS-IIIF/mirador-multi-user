@@ -43,6 +43,7 @@ import { assertGroupRight } from '../../utils/group-rights';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
+import { parseUploadTags } from '../../BaseEntities/media/utils/mediaTags';
 
 @ApiBearerAuth()
 @Controller('link-media-group')
@@ -120,7 +121,9 @@ export class LinkMediaGroupController {
       throw new BadRequestException('No file uploaded.');
     }
     let userGroup: UserGroup;
+    let tags: string[] | null;
     try {
+      tags = parseUploadTags(uploadMediaDto.tags);
       userGroup = await this.targetGroupForNewMedia(
         req.user.sub,
         uploadMediaDto.user_group,
@@ -142,6 +145,7 @@ export class LinkMediaGroupController {
       hash: req.generatedHash,
       origin: mediaOrigin.UPLOAD,
       mediaTypes: req.fileType,
+      ...(tags ? { tags } : {}),
     };
     return await this.linkMediaGroupService.createMedia(mediaToCreate);
   }

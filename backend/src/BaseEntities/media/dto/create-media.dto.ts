@@ -9,6 +9,9 @@ export class CreateMediaDto {
   title: string;
 
   description: string;
+
+  /** Set by the server (upload), never read from a request body. */
+  tags?: string[];
   @IsOptional()
   user_group: UserGroup;
 }

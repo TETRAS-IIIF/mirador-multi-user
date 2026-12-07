@@ -612,6 +612,7 @@ describe('global validation whitelist (e2e)', () => {
           description: 'D',
           thumbnailUrl: 't',
           metadata: { a: 1 },
+          tags: ['Codex', 'vol 1'],
           hash: 'other',
           path: 'p',
           origin: 'upload',
@@ -625,7 +626,19 @@ describe('global validation whitelist (e2e)', () => {
         description: 'D',
         thumbnailUrl: 't',
         metadata: { a: 1 },
+        tags: ['Codex', 'vol 1'],
       });
+    });
+
+    it.each([
+      ['not an array', 'Codex'],
+      ['not strings', [1]],
+      ['too long', ['x'.repeat(101)]],
+    ])('update refuses tags that are %s (400)', async (_, tags) => {
+      await http()
+        .patch('/link-media-group/media')
+        .send({ id: 8, tags })
+        .expect(400);
     });
   });
 

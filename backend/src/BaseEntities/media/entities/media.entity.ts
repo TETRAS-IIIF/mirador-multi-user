@@ -38,6 +38,10 @@ export class Media {
   @Column({ type: 'json', nullable: true })
   metadata: any;
 
+  /** Free labels (e.g. the folder a file was uploaded from). */
+  @Column({ type: 'json', nullable: true })
+  tags: string[] | null;
+
   @Column({ type: 'enum', enum: mediaOrigin })
   origin: mediaOrigin;
 
