@@ -125,8 +125,18 @@ function FakeAnnotationsPage() {
 }
 
 describe('First-time shortcut tips', () => {
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  // In-memory storage: Node 25+ has its own global localStorage, which is
+  // undefined without --localstorage-file and hides happy-dom's.
+  beforeEach(() => {
+    const items = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, String(value)),
+      removeItem: (key: string) => items.delete(key),
+      clear: () => items.clear(),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('shows the workspace tip once, until dismissed, per user', async () => {
     const { unmount } = renderWithProviders(
