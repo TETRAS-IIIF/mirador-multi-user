@@ -14,6 +14,7 @@ import { DrawerElementAdmin } from './Drawer/DrawerElementAdmin';
 import { ItemButton } from '../SideBar/ItemButton';
 import SettingsIcon from '@mui/icons-material/Settings';
 import LogoutIcon from '@mui/icons-material/Logout';
+import KeyboardIcon from '@mui/icons-material/Keyboard';
 import MuiDrawer from '@mui/material/Drawer';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +23,11 @@ import { Project } from '../../../features/projects/types/types.ts';
 import { User } from '../../../features/auth/types/types.ts';
 import { MENU_ELEMENT } from '../../../utils/utils.ts';
 import { SaveStatusDisplay } from '../../../features/projects/hooks/useProjectSaveStatus.ts';
+import { openShortcutHelp } from '../../../features/commandPalette/helpBridge.ts';
+import {
+  formatShortcut,
+  SHORTCUTS,
+} from '../../../features/commandPalette/shortcuts.ts';
 
 const drawerWidth = 240;
 const openedMixin = (theme: Theme): CSSObject => ({
@@ -146,6 +152,22 @@ export function MMUDrawer({
               icon={<SettingsIcon />}
               text={t('settings')}
               action={() => handleChangeContent(MENU_ELEMENT.SETTING)}
+            />
+          </ListItem>
+        </Tooltip>
+        <Tooltip
+          title={t('shortcutHelp.menuTooltip', {
+            key: formatShortcut(SHORTCUTS.help.keys),
+          })}
+          placement="right"
+        >
+          <ListItem sx={{ padding: 0 }}>
+            <ItemButton
+              open={isSideDrawerExpanded}
+              selected={false}
+              icon={<KeyboardIcon />}
+              text={t('shortcutHelp.title')}
+              action={openShortcutHelp}
             />
           </ListItem>
         </Tooltip>
