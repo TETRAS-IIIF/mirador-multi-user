@@ -119,9 +119,7 @@ describe('ManifestCreationForm layers', () => {
     });
     // Let the browser "read" the image, then submit once.
     await waitFor(() => expect(imageRead).toBe(true), { timeout: 5000 });
-    await user.click(
-      screen.getByRole('button', { name: 'actionsDial.create' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'actionsDial.create' }));
 
     await waitFor(() => expect(handleSubmit).toHaveBeenCalledTimes(1));
     const canvases = handleSubmit.mock.calls[0][2];

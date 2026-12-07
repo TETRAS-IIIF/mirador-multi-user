@@ -94,7 +94,7 @@ export const AllMedias = ({
 
   useEffect(() => {
     fetchMediaForUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, []);
 
   const handleChangeTab = (_event: SyntheticEvent, newValue: number) => {
@@ -337,177 +337,158 @@ export const AllMedias = ({
   return (
     <Box sx={{ padding: 2 }}>
       <MediaDropZone onFilesDropped={uploadFiles}>
+      <Grid container wrap="nowrap" sx={{ flexDirection: 'column' }} spacing={1}>
         <Grid
           container
-          wrap="nowrap"
-          sx={{ flexDirection: 'column' }}
-          spacing={1}
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            position: 'sticky',
+            top: 0,
+            zIndex: 1000,
+            backgroundColor: '#dcdcdc',
+            paddingBottom: '10px',
+          }}
         >
+          <Grid>
+            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+              <Tabs
+                value={mediaTabShown}
+                onChange={handleChangeTab}
+                aria-label="basic tabs"
+              >
+                <Tab label={t('All')} {...a11yProps(0)} />
+                <Tab label={t('Videos')} {...a11yProps(1)} />
+                <Tab label={t('Images')} {...a11yProps(2)} />
+                <Tab label={t('other')} {...a11yProps(3)} />
+              </Tabs>
+            </Box>
+          </Grid>
+          <Grid>
+            <VisuallyHiddenInput {...fileInputProps} />
+            <VisuallyHiddenInput {...folderInputProps} />
+          </Grid>
           <Grid
             container
+            spacing={2}
             sx={{
               alignItems: 'center',
-              justifyContent: 'space-between',
-              position: 'sticky',
-              top: 0,
-              zIndex: 1000,
-              backgroundColor: '#dcdcdc',
-              paddingBottom: '10px',
+              justifyContent: 'flex-end',
+              width: 'auto',
+              paddingTop: 1,
+              paddingBottom: 1,
             }}
           >
             <Grid>
-              <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                <Tabs
-                  value={mediaTabShown}
-                  onChange={handleChangeTab}
-                  aria-label="basic tabs"
-                >
-                  <Tab label={t('All')} {...a11yProps(0)} />
-                  <Tab label={t('Videos')} {...a11yProps(1)} />
-                  <Tab label={t('Images')} {...a11yProps(2)} />
-                  <Tab label={t('other')} {...a11yProps(3)} />
-                </Tabs>
-              </Box>
+              <SearchBar
+                setFilter={handleMediaFilter}
+                label={t('filterMedia')}
+              />
             </Grid>
             <Grid>
-              <VisuallyHiddenInput {...fileInputProps} />
-              <VisuallyHiddenInput {...folderInputProps} />
+              <SortItemSelector<Media>
+                sortField={sortField}
+                setSortField={setSortField}
+                fields={[TITLE, UPDATED_AT]}
+              />
             </Grid>
-            <Grid
-              container
-              spacing={2}
-              sx={{
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                width: 'auto',
-                paddingTop: 1,
-                paddingBottom: 1,
-              }}
-            >
-              <Grid>
-                <SearchBar
-                  setFilter={handleMediaFilter}
-                  label={t('filterMedia')}
-                />
-              </Grid>
-              <Grid>
-                <SortItemSelector<Media>
-                  sortField={sortField}
-                  setSortField={setSortField}
-                  fields={[TITLE, UPDATED_AT]}
-                />
-              </Grid>
-              <Grid>
-                <Tooltip
-                  title={t(sortOrder === 'asc' ? 'sortAsc' : 'sortDesc')}
-                >
-                  <IconButton onClick={toggleSortOrder}>
-                    {sortOrder === 'asc' ? (
-                      <ArrowDropUpIcon />
-                    ) : (
-                      <ArrowDropDownIcon />
-                    )}
-                  </IconButton>
-                </Tooltip>
-              </Grid>
+            <Grid>
+              <Tooltip title={t(sortOrder === 'asc' ? 'sortAsc' : 'sortDesc')}>
+                <IconButton onClick={toggleSortOrder}>
+                  {sortOrder === 'asc' ? (
+                    <ArrowDropUpIcon />
+                  ) : (
+                    <ArrowDropDownIcon />
+                  )}
+                </IconButton>
+              </Tooltip>
             </Grid>
           </Grid>
-          {!medias.length && (
-            <Grid container sx={{ justifyContent: 'center' }}>
-              <Typography variant="h6" component="h2">
-                {t('noMediaYet')}
-              </Typography>
-            </Grid>
-          )}
+        </Grid>
+        {!medias.length && (
+          <Grid container sx={{ justifyContent: 'center' }}>
+            <Typography variant="h6" component="h2">
+              {t('noMediaYet')}
+            </Typography>
+          </Grid>
+        )}
+        <Grid
+          container
+          spacing={1}
+          wrap="nowrap"
+          sx={{ flexDirection: 'column', marginBottom: '70px' }}
+        >
           <Grid
             container
             spacing={1}
             wrap="nowrap"
-            sx={{ flexDirection: 'column', marginBottom: '70px' }}
+            sx={{ flexDirection: 'column' }}
           >
-            <Grid
-              container
-              spacing={1}
-              wrap="nowrap"
-              sx={{ flexDirection: 'column' }}
-            >
-              {medias.length > 0 &&
-                (currentPageData.length > 0 ? (
-                  currentPageData.map((media: Media) => (
-                    <Grid key={media.id}>
-                      <MediaCard
-                        media={{
-                          ...media,
-                          thumbnailUrl: media.thumbnailUrl
-                            ? media.thumbnailUrl
-                            : media.hash &&
-                                media.mediaTypes === MEDIA_TYPES.IMAGE
-                              ? mediaThumbnailUrl(media)
-                              : undefined,
-                        }}
-                        thumbnailRefreshKey={thumbRefreshKey}
-                        ownerId={media.idCreator}
-                        getAccessToMedia={getAccessToMedia}
-                        getOptionLabel={getOptionLabel}
-                        getGroupByOption={getGroupByOption}
-                        HandleOpenModal={HandleOpenModal}
-                        HandleDeleteMedia={HandleDeleteMedia}
-                        handleGrantAccess={handleGrantAccess}
-                        HandleCopyToClipBoard={HandleCopyToClipBoard}
-                        handleReplaceItem={handleReplaceItem}
-                        HandleUpdateMedia={HandleUpdateMedia}
-                        handleChangeRights={handleChangeRights}
-                        handleLookingForUserGroups={handleLookingForUserGroups}
-                        handleRemoveAccessToMedia={handleRemoveAccessToMedia}
-                        openModalMediaId={openModalMediaId}
-                        listOfGroup={listOfGroup}
-                        setGroupList={setGroupList}
-                        setUserToAdd={setUserToAdd}
-                        handleRemoveMediaFromList={handleRemoveMediaFromList}
-                      />
-                    </Grid>
-                  ))
-                ) : (
-                  <Grid
-                    container
-                    sx={{ justifyContent: 'center', alignItems: 'center' }}
-                  >
-                    <Typography variant="h6" component="h2">
-                      {t('noMatchingMediaFilter')}
-                    </Typography>
+            {medias.length > 0 &&
+              (currentPageData.length > 0 ? (
+                currentPageData.map((media: Media) => (
+                  <Grid key={media.id}>
+                    <MediaCard
+                      media={{
+                        ...media,
+                        thumbnailUrl: media.thumbnailUrl
+                          ? media.thumbnailUrl
+                          : media.hash && media.mediaTypes === MEDIA_TYPES.IMAGE
+                            ? mediaThumbnailUrl(media)
+                            : undefined,
+                      }}
+                      thumbnailRefreshKey={thumbRefreshKey}
+                      ownerId={media.idCreator}
+                      getAccessToMedia={getAccessToMedia}
+                      getOptionLabel={getOptionLabel}
+                      getGroupByOption={getGroupByOption}
+                      HandleOpenModal={HandleOpenModal}
+                      HandleDeleteMedia={HandleDeleteMedia}
+                      handleGrantAccess={handleGrantAccess}
+                      HandleCopyToClipBoard={HandleCopyToClipBoard}
+                      handleReplaceItem={handleReplaceItem}
+                      HandleUpdateMedia={HandleUpdateMedia}
+                      handleChangeRights={handleChangeRights}
+                      handleLookingForUserGroups={handleLookingForUserGroups}
+                      handleRemoveAccessToMedia={handleRemoveAccessToMedia}
+                      openModalMediaId={openModalMediaId}
+                      listOfGroup={listOfGroup}
+                      setGroupList={setGroupList}
+                      setUserToAdd={setUserToAdd}
+                      handleRemoveMediaFromList={handleRemoveMediaFromList}
+                    />
                   </Grid>
-                ))}
-            </Grid>
-            <PaginationControls
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-            />
+                ))
+              ) : (
+                <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                  <Typography variant="h6" component="h2">
+                    {t('noMatchingMediaFilter')}
+                  </Typography>
+                </Grid>
+              ))}
           </Grid>
-          <Grid>
-            <DrawerLinkMedia
-              isPending={isPending}
-              toggleModalMediaCreation={() =>
-                setModalLinkMediaIsOpen(!modalLinkMediaIsOpen)
-              }
-              CreateMediaWithLink={createMediaWithLink}
-              modalCreateMediaIsOpen={modalLinkMediaIsOpen}
-            />
-          </Grid>
-          <Grid
-            sx={{
-              position: 'fixed',
-              right: '10px',
-              bottom: '3px',
-              zIndex: 999,
-            }}
-          >
-            <SpeedDialTooltipOpen
-              actions={actions}
-              assistantControl="media-add"
-            />
-          </Grid>
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
         </Grid>
+        <Grid>
+          <DrawerLinkMedia
+            isPending={isPending}
+            toggleModalMediaCreation={() =>
+              setModalLinkMediaIsOpen(!modalLinkMediaIsOpen)
+            }
+            CreateMediaWithLink={createMediaWithLink}
+            modalCreateMediaIsOpen={modalLinkMediaIsOpen}
+          />
+        </Grid>
+        <Grid
+          sx={{ position: 'fixed', right: '10px', bottom: '3px', zIndex: 999 }}
+        >
+          <SpeedDialTooltipOpen actions={actions} assistantControl="media-add" />
+        </Grid>
+      </Grid>
       </MediaDropZone>
       <Grid sx={{ width: '100%', height: '100%' }}>
         <MediaFooter />

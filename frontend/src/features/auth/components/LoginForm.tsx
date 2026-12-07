@@ -1,16 +1,16 @@
-import { Button, Box } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import FormField from 'components/elements/FormField.tsx';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { LoginFormData, LoginSchema } from '../types/types.ts';
-import { useLogin } from '../../../utils/auth.tsx';
-import { LoginCredentialsDTO } from '../api/login.ts';
-import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
-import { BackendError, ErrorCode } from '../../../utils/error.code.ts';
-import { SubscriptionRequired } from './SubscriptionRequired.tsx';
+import { Button, Box } from "@mui/material";
+import Grid from "@mui/material/Grid";
+import FormField from "components/elements/FormField.tsx";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { LoginFormData, LoginSchema } from "../types/types.ts";
+import { useLogin } from "../../../utils/auth.tsx";
+import { LoginCredentialsDTO } from "../api/login.ts";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useState } from "react";
+import { BackendError, ErrorCode } from "../../../utils/error.code.ts";
+import { SubscriptionRequired } from "./SubscriptionRequired.tsx";
 
 export const LoginForm = () => {
   const navigate = useNavigate();
@@ -27,34 +27,25 @@ export const LoginForm = () => {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormData>({
     resolver: zodResolver(LoginSchema),
-    mode: 'onSubmit',
+    mode: "onSubmit",
   });
 
   const onSubmit = async (data: LoginCredentialsDTO) => {
     setSubscriptionUrl(undefined);
     try {
-      await loginUser(data, { onSuccess: () => navigate('/app/my-projects') });
+      await loginUser(data, { onSuccess: () => navigate("/app/my-projects") });
     } catch (error) {
       if ((error as BackendError)?.code === ErrorCode.SUBSCRIPTION_REQUIRED) {
         setSubscriptionUrl((error as BackendError).subscriptionUrl ?? null);
         return;
       }
-      console.error('Login error:', error);
+      console.error("Login error:", error);
     }
   };
 
   return (
-    <Box
-      component="form"
-      onSubmit={handleSubmit(onSubmit)}
-      noValidate
-      sx={{ width: '100%' }}
-    >
-      <Grid
-        container
-        spacing={{ xs: 2, sm: 2.5 }}
-        sx={{ flexDirection: 'column', width: '100%' }}
-      >
+    <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ width: "100%" }}>
+      <Grid container spacing={{ xs: 2, sm: 2.5 }} sx={{ flexDirection: 'column', width: "100%" }}>
         {subscriptionUrl !== undefined && (
           <Grid size={12}>
             <SubscriptionRequired subscriptionUrl={subscriptionUrl} />
@@ -63,7 +54,7 @@ export const LoginForm = () => {
         <Grid size={12}>
           <FormField
             type="email"
-            placeholder={t('mail')}
+            placeholder={t("mail")}
             name="mail"
             required
             register={register}
@@ -72,10 +63,10 @@ export const LoginForm = () => {
           />
         </Grid>
 
-        <Grid size={12}>
+        <Grid  size={12}>
           <FormField
             type="password"
-            placeholder={t('password')}
+            placeholder={t("password")}
             name="password"
             required
             register={register}
@@ -85,14 +76,14 @@ export const LoginForm = () => {
         </Grid>
 
         <Grid size={12}>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
             <Button
               type="button"
               variant="text"
-              onClick={() => (window.location.href = '/forgot-password')}
-              sx={{ px: 0, minWidth: 0, textTransform: 'none' }}
+              onClick={() => (window.location.href = "/forgot-password")}
+              sx={{ px: 0, minWidth: 0, textTransform: "none" }}
             >
-              {t('forgot-password')}
+              {t("forgot-password")}
             </Button>
           </Box>
         </Grid>
@@ -105,7 +96,7 @@ export const LoginForm = () => {
             disabled={isSubmitting}
             sx={{ py: 1.25, borderRadius: 2 }}
           >
-            {t('submit')}
+            {t("submit")}
           </Button>
         </Grid>
       </Grid>

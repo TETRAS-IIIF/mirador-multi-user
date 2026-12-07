@@ -1,4 +1,4 @@
-import storage from '../../../utils/storage.ts';
+import storage from "../../../utils/storage.ts";
 
 export const gettingAnnotationPage = async (
   annotationPageId: string,
@@ -12,7 +12,7 @@ export const gettingAnnotationPage = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/annotation-page/${encodedURI}/${projectId}${includeDrafts ? '?drafts=true' : ''}`,
       {
-        method: 'GET',
+        method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
         },

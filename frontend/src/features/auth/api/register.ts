@@ -1,5 +1,5 @@
-import { UserResponse } from '../export';
-import storage from '../../../utils/storage.ts';
+import { UserResponse } from "../export";
+import storage from "../../../utils/storage.ts";
 
 export type RegisterCredentialsDTO = {
   name: string;
@@ -14,9 +14,9 @@ export const register = async (
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-user-group/user`,
     {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
         // An admin creating an account from the admin panel: the backend
         // allows it even when public sign-up is disabled.
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -25,7 +25,7 @@ export const register = async (
         name: data.name,
         mail: data.mail,
         password: data.password,
-        preferredLanguage: navigator.language.split('-')[0],
+        preferredLanguage: navigator.language.split("-")[0],
       }),
     },
   );
@@ -33,14 +33,14 @@ export const register = async (
     if (response.status === 409) {
       // RegisterForm reads `status` to show the translated message.
       throw Object.assign(
-        new Error('a user with this email or username already exists'),
+        new Error("a user with this email or username already exists"),
         { status: 409 },
       );
     }
     if (response.status === 403) {
-      throw new Error('Account creation is disabled');
+      throw new Error("Account creation is disabled");
     }
-    throw new Error('Failed to create user');
+    throw new Error("Failed to create user");
   }
   const user = await response.json();
   return user;

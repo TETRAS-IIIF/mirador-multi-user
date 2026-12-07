@@ -1,11 +1,4 @@
-import {
-  Box,
-  Grid,
-  IconButton,
-  styled,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, Grid, IconButton, styled, Tooltip, Typography } from '@mui/material';
 import {
   ChangeEvent,
   ReactNode,
@@ -315,7 +308,7 @@ export const AllManifests = ({
 
   useEffect(() => {
     fetchManifestForUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, []);
 
   const HandleCopyToClipBoard = async (path: string) => {
@@ -606,8 +599,7 @@ export const AllManifests = ({
                       DefaultButton={
                         <Grid
                           container
-                          spacing={1}
-                          sx={{ flexDirection: 'row' }}
+                          spacing={1} sx={{ flexDirection: 'row' }}
                           wrap="nowrap"
                         >
                           <Grid>
@@ -697,10 +689,7 @@ export const AllManifests = ({
                 ))}
               </Grid>
             ) : (
-              <Grid
-                container
-                sx={{ justifyContent: 'center', alignItems: 'center' }}
-              >
+              <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
                 <Typography variant="h6" component="h2">
                   {t('noMatchingManifestFilter')}
                 </Typography>

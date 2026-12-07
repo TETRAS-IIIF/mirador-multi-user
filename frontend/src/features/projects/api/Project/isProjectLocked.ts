@@ -1,14 +1,14 @@
-import storage from '../../../../utils/storage.ts';
+import storage from "../../../../utils/storage.ts";
 
 export const isProjectLocked = async (projectId: number) => {
   const token = storage.getToken();
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-group-project/project/isLocked/${projectId}`,
     {
-      method: 'GET',
+      method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
     },
   );

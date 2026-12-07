@@ -1,12 +1,12 @@
-import i18n from 'i18next';
+import i18n from "i18next";
 
 export const loadLanguage = async (lng: string): Promise<void> => {
-  if (!i18n.hasResourceBundle(lng, 'translation')) {
+  if (!i18n.hasResourceBundle(lng, "translation")) {
     try {
       const translations = await import(`./${lng}/translation.json`);
       i18n.addResourceBundle(
         lng,
-        'translation',
+        "translation",
         translations.default || translations,
       );
     } catch (error) {

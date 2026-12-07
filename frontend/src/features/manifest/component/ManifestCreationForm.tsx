@@ -83,7 +83,9 @@ export const ManifestCreationForm = ({
       // A new proposal replaces the assistant's earlier canvases and keeps
       // those the user built.
       setManifestCanvases((prev) => [
-        ...prev.filter((c) => !c.fromAssistant && c.media.some((m) => m.value)),
+        ...prev.filter(
+          (c) => !c.fromAssistant && c.media.some((m) => m.value),
+        ),
         ...proposal.canvases,
       ]);
     }

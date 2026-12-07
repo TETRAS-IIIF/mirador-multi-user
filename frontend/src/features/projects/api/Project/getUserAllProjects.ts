@@ -1,12 +1,12 @@
-import storage from '../../../../utils/storage.ts';
-import dayjs from 'dayjs';
+import storage from "../../../../utils/storage.ts";
+import dayjs from "dayjs";
 
 export const getUserAllProjects = async (userPersonalGroupId: number) => {
   const token = storage.getToken();
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-group-project/user/projects/${userPersonalGroupId}`,
     {
-      method: 'GET',
+      method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
       },

@@ -76,17 +76,11 @@ export const makeUserSchema = (
     .object({
       mail: z
         .string({
-          error: (issue) =>
-            typeErrorMessage(
-              issue,
-              'email is required',
-              'Email must be a string',
-            ),
+          error: (issue) => typeErrorMessage(issue, 'email is required', 'Email must be a string'),
         })
         .email(),
       name: z.string({
-        error: (issue) =>
-          typeErrorMessage(issue, 'Name is required', 'Name must be a string'),
+        error: (issue) => typeErrorMessage(issue, 'Name is required', 'Name must be a string'),
       }),
       password: z.string(),
       confirmPassword: z.string(),
@@ -114,8 +108,7 @@ export const UserSchema = makeUserSchema();
 export const LoginSchema: ZodType<LoginFormData, LoginFormData> = z.object({
   mail: z
     .string({
-      error: (issue) =>
-        typeErrorMessage(issue, 'email is required', 'Email must be a string'),
+      error: (issue) => typeErrorMessage(issue, 'email is required', 'Email must be a string'),
     })
     .email(),
   password: z.string(),

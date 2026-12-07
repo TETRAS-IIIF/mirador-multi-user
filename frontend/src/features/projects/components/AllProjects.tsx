@@ -1,10 +1,6 @@
 import { Box, Grid, IconButton, Tooltip, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Project,
-  ProjectGroup,
-  ProjectGroupUpdateDto,
-} from '../types/types.ts';
+import { Project, ProjectGroup, ProjectGroupUpdateDto, } from '../types/types.ts';
 import IState from '../../mirador/interface/IState.ts';
 import { User } from '../../auth/types/types.ts';
 import { deleteProject } from '../api/Project/deleteProject.ts';
@@ -27,11 +23,7 @@ import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import { updateAccessToProject } from '../api/Project/UpdateAccessToProject.ts';
 import SettingsIcon from '@mui/icons-material/Settings';
-import {
-  ITEM_RIGHTS,
-  OBJECT_TYPES,
-  USER_GROUP_TYPES,
-} from '../../../utils/mmu_types.ts';
+import { ITEM_RIGHTS, OBJECT_TYPES, USER_GROUP_TYPES, } from '../../../utils/mmu_types.ts';
 import toast from 'react-hot-toast';
 import { duplicateProject } from '../api/Project/duplicateProject.ts';
 import { useTranslation } from 'react-i18next';
@@ -40,11 +32,7 @@ import { SortItemSelector } from '../../../components/elements/sortItemSelector.
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeProjectFromList } from '../api/Project/removeProjectFromList.ts';
-import {
-  TITLE,
-  UPDATED_AT,
-  useCurrentPageData,
-} from '../../../utils/customHooks/filterHook.ts';
+import { TITLE, UPDATED_AT, useCurrentPageData, } from '../../../utils/customHooks/filterHook.ts';
 import { MMUModal } from '../../../components/elements/modal.tsx';
 import { ModalProjectAlreadyOpenByUser } from './ModalProjectAlreadyOpenByUser.tsx';
 import { useOpenProject } from '../hooks/useOpenProject.ts';
@@ -108,7 +96,7 @@ export const AllProjects = ({
     fetchProjects();
     fetchUserPersonalGroup();
     fetchManifestForUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [openModalProjectId]);
 
   const deleteUserProject = async (projectId: number) => {
@@ -435,10 +423,7 @@ export const AllProjects = ({
                       </Grid>
                     ))
                   ) : (
-                    <Grid
-                      container
-                      sx={{ justifyContent: 'center', alignItems: 'center' }}
-                    >
+                    <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
                       <Typography variant="h6" component="h2">
                         {t('noProjectMatchFilter')}
                       </Typography>

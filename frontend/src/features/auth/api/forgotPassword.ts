@@ -2,9 +2,9 @@ export const forgotPassword = async (email: string) => {
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/auth/forgot-password`,
     {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({ email: email }),
     },

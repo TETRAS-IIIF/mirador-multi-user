@@ -1,15 +1,15 @@
-import storage from '../../../utils/storage.ts';
-import { RemoveProjectToGroupDto } from '../types/types.ts';
+import storage from "../../../utils/storage.ts";
+import { RemoveProjectToGroupDto } from "../types/types.ts";
 
 export const removeProjectToGroup = async (dto: RemoveProjectToGroupDto) => {
   const token = storage.getToken();
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-group-project/project/${dto.projectId}/${dto.groupId}`,
     {
-      method: 'DELETE',
+      method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
     },
   );

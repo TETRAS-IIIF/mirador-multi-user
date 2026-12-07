@@ -1,11 +1,11 @@
-import storage from '../../../utils/storage.ts';
+import storage from "../../../utils/storage.ts";
 
 export const lookingForUsers = async (partialUserName: string) => {
   const token = storage.getToken();
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-user-group/looking-for-user/${partialUserName}`,
     {
-      method: 'GET',
+      method: "GET",
       headers: {
         authorization: `Bearer ${token}`,
       },

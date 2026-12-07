@@ -61,14 +61,15 @@ export const collectDroppedFiles = (
   const entries = items
     .filter((item) => item.kind === 'file')
     .map(
-      (item) => (item.webkitGetAsEntry?.() as unknown as Entry | null) ?? null,
+      (item) =>
+        (item.webkitGetAsEntry?.() as unknown as Entry | null) ?? null,
     );
 
   if (entries.length === 0 || entries.some((entry) => entry === null)) {
     // No entry support: plain files only.
     return Promise.resolve(Array.from(dataTransfer.files));
   }
-  return Promise.all((entries as Entry[]).map(collectFromEntry)).then((files) =>
-    files.flat(),
+  return Promise.all((entries as Entry[]).map(collectFromEntry)).then(
+    (files) => files.flat(),
   );
 };

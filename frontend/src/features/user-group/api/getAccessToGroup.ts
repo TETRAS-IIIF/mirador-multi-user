@@ -1,4 +1,4 @@
-import storage from '../../../utils/storage.ts';
+import storage from "../../../utils/storage.ts";
 
 export const getAccessToGroup = async (userId: number, groupId: number) => {
   try {
@@ -6,7 +6,7 @@ export const getAccessToGroup = async (userId: number, groupId: number) => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-user-group/access/${userId}/${groupId}`,
       {
-        method: 'GET',
+        method: "GET",
         headers: {
           authorization: `Bearer ${token}`,
         },

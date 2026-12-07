@@ -9,7 +9,7 @@ export const getAccessToMedia = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-media-group/media/${mediaId}`,
       {
-        method: 'GET',
+        method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -21,7 +21,7 @@ export const getAccessToMedia = async (
 
     return await response.json();
   } catch (error) {
-    console.error('Error in getALlMediaGroups:', error);
+    console.error("Error in getALlMediaGroups:", error);
     return [];
   }
 };

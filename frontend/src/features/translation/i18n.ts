@@ -1,34 +1,34 @@
-import i18n from 'i18next';
-import { initReactI18next } from 'react-i18next';
-import en from './en/translation.json';
-import dayjs from 'dayjs';
-import localizedFormat from 'dayjs/plugin/localizedFormat';
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+import en from "./en/translation.json";
+import dayjs from "dayjs";
+import localizedFormat from "dayjs/plugin/localizedFormat";
 
-import 'dayjs/locale/en';
-import 'dayjs/locale/fr';
-import 'dayjs/locale/es';
+import "dayjs/locale/en";
+import "dayjs/locale/fr";
+import "dayjs/locale/es";
 
 dayjs.extend(localizedFormat);
 
 const getDetectedLanguage = (): string => {
   const savedLanguage =
-    typeof window !== 'undefined'
-      ? window.localStorage?.getItem('i18nextLng')
+    typeof window !== "undefined"
+      ? window.localStorage?.getItem("i18nextLng")
       : undefined;
   if (savedLanguage) {
     return savedLanguage;
   }
 
   const browserLanguage =
-    typeof navigator !== 'undefined'
-      ? navigator.language?.split('-')[0]
+    typeof navigator !== "undefined"
+      ? navigator.language?.split("-")[0]
       : undefined;
-  return browserLanguage || 'en';
+  return browserLanguage || "en";
 };
 
 // 🟢 Initialize i18next
 i18n.use(initReactI18next).init({
-  fallbackLng: 'en',
+  fallbackLng: "en",
   lng: getDetectedLanguage(),
   interpolation: { escapeValue: false },
   resources: {
@@ -37,12 +37,12 @@ i18n.use(initReactI18next).init({
 });
 
 const loadLanguage = async (lng: string): Promise<void> => {
-  if (!i18n.hasResourceBundle(lng, 'translation')) {
+  if (!i18n.hasResourceBundle(lng, "translation")) {
     try {
       const translations = await import(`./${lng}/translation.json`);
       i18n.addResourceBundle(
         lng,
-        'translation',
+        "translation",
         translations.default || translations,
       );
     } catch (error) {
@@ -50,8 +50,8 @@ const loadLanguage = async (lng: string): Promise<void> => {
     }
   }
 
-  const availableLocales = ['en', 'fr'];
-  const localeToSet = availableLocales.includes(lng) ? lng : 'en';
+  const availableLocales = ["en", "fr"];
+  const localeToSet = availableLocales.includes(lng) ? lng : "en";
 
   dayjs.locale(localeToSet);
   console.log(`✅ Day.js locale set to: ${dayjs.locale()}`);
@@ -64,8 +64,8 @@ const detectedLng = getDetectedLanguage();
 loadLanguage(detectedLng);
 
 export const availableLanguages = [
-  { code: 'en', label: 'English' },
-  { code: 'fr', label: 'Français' },
+  { code: "en", label: "English" },
+  { code: "fr", label: "Français" },
 ];
 
 export { loadLanguage };

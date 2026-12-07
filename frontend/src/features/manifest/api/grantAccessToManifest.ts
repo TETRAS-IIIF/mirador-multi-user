@@ -1,5 +1,5 @@
-import storage from '../../../utils/storage.ts';
-import { grantAccessToManifestDto } from '../types/types.ts';
+import storage from "../../../utils/storage.ts";
+import { grantAccessToManifestDto } from "../types/types.ts";
 
 export const grantAccessToManifest = async (
   grantAccessToManifestDto: grantAccessToManifestDto,
@@ -9,10 +9,10 @@ export const grantAccessToManifest = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-manifest-group/manifest/add`,
       {
-        method: 'POST',
+        method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify(grantAccessToManifestDto),
       },
@@ -24,7 +24,7 @@ export const grantAccessToManifest = async (
     const data = await response.json();
     return data;
   } catch (error) {
-    console.error('Error granting access to manifest:', error);
+    console.error("Error granting access to manifest:", error);
     throw error;
   }
 };

@@ -42,8 +42,10 @@ type ToolbarProps = {
   onOpenW3CValidator: () => void;
   color?: 'default' | 'primary';
   dense?: boolean;
-  fileURL: string | null;
+  fileURL : string | null;
 };
+
+
 
 export const EditorToolbar = ({
   title,
@@ -67,63 +69,60 @@ export const EditorToolbar = ({
   color = 'default',
   dense = false,
 }: ToolbarProps) => {
+
   const openPreview = () => {
-    if (fileURL) {
-      window.open(fileURL + '?mode=full', '_blank', 'noopener,noreferrer');
+    if(fileURL){
+      window.open(fileURL + "?mode=full", '_blank', 'noopener,noreferrer');
     }
-  };
+  }
 
   return (
-    <AppBar position="static" color={color} elevation={0}>
-      <Toolbar variant={dense ? 'dense' : 'regular'} sx={{ gap: 1 }}>
-        <Typography
-          variant={dense ? 'subtitle2' : 'h6'}
-          sx={{ flex: 1, minWidth: 120 }}
-        >
-          {title}
-        </Typography>
-        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-          <IconButton size="small" onClick={onUndo} title={t('undo')}>
-            <UndoIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={onRedo} title={t('redo')}>
-            <RedoIcon fontSize="small" />
-          </IconButton>
-          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-          <IconButton size="small" onClick={onSearch} title={t('search')}>
-            <SearchIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={onReplace} title={t('replace')}>
-            <FindReplaceIcon fontSize="small" />
-          </IconButton>
-          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-          <IconButton size="small" onClick={onFormat} title={t('formatCode')}>
-            <AutoFixHighIcon fontSize="small" />
-          </IconButton>
-          {isHtmlFile && (
-            <>
-              <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-              <IconButton
-                size="small"
-                onClick={onHighlightClick}
-                title={t('advancedEditor.highlightText')}
+  <AppBar position="static" color={color} elevation={0}>
+    <Toolbar variant={dense ? 'dense' : 'regular'} sx={{ gap: 1 }}>
+      <Typography variant={dense ? 'subtitle2' : 'h6'} sx={{ flex: 1, minWidth: 120 }}>
+        {title}
+      </Typography>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+        <IconButton size="small" onClick={onUndo} title={t('undo')}>
+          <UndoIcon fontSize="small" />
+        </IconButton>
+        <IconButton size="small" onClick={onRedo} title={t('redo')}>
+          <RedoIcon fontSize="small" />
+        </IconButton>
+        <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+        <IconButton size="small" onClick={onSearch} title={t('search')}>
+          <SearchIcon fontSize="small" />
+        </IconButton>
+        <IconButton size="small" onClick={onReplace} title={t('replace')}>
+          <FindReplaceIcon fontSize="small" />
+        </IconButton>
+        <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+        <IconButton size="small" onClick={onFormat} title={t('formatCode')}>
+          <AutoFixHighIcon fontSize="small" />
+        </IconButton>
+        {
+          isHtmlFile && (
+          <>
+            <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+            <IconButton
+              size="small"
+              onClick={onHighlightClick}
+              title={t('advancedEditor.highlightText')}
+            >
+              <HighlightIcon fontSize="small" />
+            </IconButton>
+            <IconButton onClick={onRemoveHighlights} title={t('advancedEditor.removeAllHighlights')}>
+              <HighlightOffIcon sx={{ textDecoration: 'line-through' }} />
+            </IconButton>
+            <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+            <IconButton
+              title={t('advancedEditor.validateWithW3C')}
+              onClick={onOpenW3CValidator}
               >
-                <HighlightIcon fontSize="small" />
-              </IconButton>
-              <IconButton
-                onClick={onRemoveHighlights}
-                title={t('advancedEditor.removeAllHighlights')}
-              >
-                <HighlightOffIcon sx={{ textDecoration: 'line-through' }} />
-              </IconButton>
-              <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-              <IconButton
-                title={t('advancedEditor.validateWithW3C')}
-                onClick={onOpenW3CValidator}
-              >
-                <PublicIcon />
-              </IconButton>
-              {fileURL && (
+              <PublicIcon />
+            </IconButton>
+            {
+              fileURL && (
                 <>
                   <IconButton
                     title={t('advancedEditor.openPreview')}
@@ -134,49 +133,46 @@ export const EditorToolbar = ({
                 </>
               )}
             </>
-          )}
-          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-          <IconButton size="small" onClick={onZoomOut} title={t('zoomOut')}>
-            <ZoomOutIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={onZoomIn} title={t('zoomIn')}>
-            <ZoomInIcon fontSize="small" />
-          </IconButton>
-          <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-          <IconButton
-            size="small"
-            onClick={onSave}
-            title={isDirty ? t('saveUnsaved') : t('save')}
-            disabled={!isDirty}
-          >
-            <SaveIcon fontSize="small" />
-          </IconButton>
-          {isDirty && (
-            <Box
-              sx={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                bgcolor: 'error.main',
-              }}
-              title={t('unsavedChanges')}
-            />
-          )}
-        </Stack>
-        <IconButton
-          onClick={onToggleFullscreen}
-          title={
-            fullscreenIcon === 'exit' ? t('exitFullscreen') : t('fullscreen')
-          }
-          sx={{ ml: 1 }}
-        >
-          {fullscreenIcon === 'exit' ? (
-            <FullscreenExitIcon />
-          ) : (
-            <FullscreenIcon />
-          )}
+          )
+        }
+        <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+        <IconButton size="small" onClick={onZoomOut} title={t('zoomOut')}>
+          <ZoomOutIcon fontSize="small" />
         </IconButton>
-      </Toolbar>
-    </AppBar>
+        <IconButton size="small" onClick={onZoomIn} title={t('zoomIn')}>
+          <ZoomInIcon fontSize="small" />
+        </IconButton>
+        <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+        <IconButton
+          size="small"
+          onClick={onSave}
+          title={isDirty ? t('saveUnsaved') : t('save')}
+          disabled={!isDirty}
+        >
+          <SaveIcon fontSize="small" />
+        </IconButton>
+        {isDirty && (
+          <Box
+            sx={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              bgcolor: 'error.main',
+            }}
+            title={t('unsavedChanges')}
+          />
+        )}
+      </Stack>
+      <IconButton
+        onClick={onToggleFullscreen}
+        title={fullscreenIcon === 'exit' ? t('exitFullscreen') : t('fullscreen')}
+        sx={{ ml: 1 }}
+      >
+        {fullscreenIcon === 'exit' ? <FullscreenExitIcon /> : <FullscreenIcon />}
+      </IconButton>
+    </Toolbar>
+  </AppBar>
   );
-};
+}
+
+

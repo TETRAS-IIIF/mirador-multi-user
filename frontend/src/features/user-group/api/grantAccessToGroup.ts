@@ -1,6 +1,6 @@
-import storage from '../../../utils/storage.ts';
-import { UserGroup } from '../types/types.ts';
-import { User } from '../../auth/types/types.ts';
+import storage from "../../../utils/storage.ts";
+import { UserGroup } from "../types/types.ts";
+import { User } from "../../auth/types/types.ts";
 
 export const grantAccessToGroup = async (user: User, user_group: UserGroup) => {
   const token = storage.getToken();
@@ -13,9 +13,9 @@ export const grantAccessToGroup = async (user: User, user_group: UserGroup) => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-user-group/access`,
       {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
