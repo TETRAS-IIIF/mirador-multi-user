@@ -83,7 +83,7 @@ describe('OpenIdConnect callback page', () => {
 
     renderCallback('?code=c1&state=s1');
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/'));
     expect(startOidcLoginMock).not.toHaveBeenCalled();
   });
 
@@ -92,7 +92,7 @@ describe('OpenIdConnect callback page', () => {
 
     renderCallback('?code=c1&state=s1');
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/'));
     expect(startOidcLoginMock).not.toHaveBeenCalled();
   });
 
@@ -102,7 +102,7 @@ describe('OpenIdConnect callback page', () => {
 
     renderCallback('?error=login_required');
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/'));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

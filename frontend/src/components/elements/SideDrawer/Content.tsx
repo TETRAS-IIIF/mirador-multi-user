@@ -35,6 +35,7 @@ interface ContentProps {
   selectedContent: string;
   selectedProjectId: number | undefined;
   setMedias: Dispatch<SetStateAction<Media[]>>;
+  showProjects: () => void;
   setSelectedProjectId: (id: number | undefined) => void;
   setShowSignOutModal: (show: boolean) => void;
   setViewer: (viewer: any) => void;
@@ -66,6 +67,7 @@ export function Content({
   selectedProjectId,
   setMedias,
   setSelectedProjectId,
+  showProjects,
   setShowSignOutModal,
   setViewer,
   showSignOutModal,
@@ -146,6 +148,7 @@ export function Content({
             userProjects={userProjects}
             setSelectedProjectId={setSelectedProjectId}
             handleSetMiradorState={handleSetMiradorState}
+            showProjects={showProjects}
           />
         )}
       {showSignOutModal && (

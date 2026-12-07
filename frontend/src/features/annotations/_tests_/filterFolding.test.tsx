@@ -67,6 +67,7 @@ const renderPage = () =>
         userProjects={projects}
         setSelectedProjectId={() => undefined}
         handleSetMiradorState={() => undefined}
+        showProjects={() => undefined}
       />
     </MemoryRouter>,
   );

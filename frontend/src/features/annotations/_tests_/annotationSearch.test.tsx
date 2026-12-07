@@ -283,6 +283,7 @@ describe('annotations page', () => {
           userProjects={projects}
           setSelectedProjectId={() => undefined}
           handleSetMiradorState={() => undefined}
+          showProjects={() => undefined}
         />
       </MemoryRouter>,
     );
@@ -310,6 +311,7 @@ describe('annotations page', () => {
           userProjects={projects}
           setSelectedProjectId={() => undefined}
           handleSetMiradorState={() => undefined}
+          showProjects={() => undefined}
         />
       </MemoryRouter>,
     );
