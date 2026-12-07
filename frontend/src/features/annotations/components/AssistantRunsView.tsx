@@ -16,16 +16,18 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
-import dayjs from 'dayjs';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import {
   acceptRun,
   AssistantRun,
   listMyRuns,
+  renameBatch,
   revertRun,
 } from '../../mirador/api/annotationApi';
+import { batchLabel } from '../../assistant/batchLabel';
+import { InlineRename } from '../../assistant/components/InlineRename';
 import { Project } from '../../projects/types/types';
 import { ANNOTATIONS_QUERY_KEY } from '../hooks/useAnnotationSearch';
 import { ReviewStatsTable } from './ReviewStatsTable';
@@ -126,12 +128,25 @@ export const AssistantRunsView = ({
     queryKey: [...ANNOTATIONS_QUERY_KEY, 'runs'],
     queryFn: listMyRuns,
   });
+  const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [force, setForce] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const projectTitle = (id: number) =>
     userProjects.find((p) => p.id === id)?.title ?? `#${id}`;
+
+  /** Renames a run; the filters' list of runs shows the new name too. */
+  const rename = async (run: AssistantRun, title: string) => {
+    await renameBatch(run.id, title);
+    await Promise.all(
+      ['runs', 'facets'].map((key) =>
+        queryClient.invalidateQueries({
+          queryKey: [...ANNOTATIONS_QUERY_KEY, key],
+        }),
+      ),
+    );
+  };
 
   const askRevert = async (run: AssistantRun) => {
     setBusy(true);
@@ -207,9 +222,17 @@ export const AssistantRunsView = ({
                 flexWrap: 'wrap',
               }}
             >
-              <Typography variant="subtitle1">
-                #{run.id} · {run.kind}
-              </Typography>
+              <Box sx={{ width: '100%', minWidth: 0 }}>
+                <InlineRename
+                  value={run.title ?? ''}
+                  allowEmpty
+                  onSave={(title) => rename(run, title)}
+                >
+                  <Typography variant="subtitle1" noWrap>
+                    {batchLabel(run, t)}
+                  </Typography>
+                </InlineRename>
+              </Box>
               <Chip
                 size="small"
                 label={t(`annotations.runs.status.${run.status}`, {
@@ -221,7 +244,6 @@ export const AssistantRunsView = ({
                 {[
                   projectTitle(run.projectId),
                   run.model,
-                  dayjs(run.createdAt).format('L LT'),
                   t('annotations.runs.proposed', { count: run.proposedCount }),
                 ].join(' · ')}
               </Typography>

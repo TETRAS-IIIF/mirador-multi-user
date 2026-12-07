@@ -102,7 +102,9 @@ export class AnnotationBatchController {
     return this.annotationService.getBatch(Number(id));
   }
 
-  @ApiOperation({ summary: 'Update status or token usage of a batch' })
+  @ApiOperation({
+    summary: 'Update the name, status or token usage of a batch',
+  })
   @Patch(':id')
   async update(
     @Param('id') id: string,

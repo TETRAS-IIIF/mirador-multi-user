@@ -131,7 +131,7 @@ export function AssistantPanel({
 
   const { models, model, chooseModel } = useAssistantModels();
   const region = useRegionSelection(viewer, projectId);
-  const { jobs, followJob, dismissJob } = useAssistantJobs(
+  const { jobs, followJob, dismissJob, renameJob } = useAssistantJobs(
     viewer,
     projectId,
     showDrafts,
@@ -412,6 +412,7 @@ export function AssistantPanel({
         <AssistantJobList
           jobs={jobs}
           onDismiss={dismissJob}
+          onRename={renameJob}
           projectId={projectId}
           onReviewBatch={(batchId, uncertain) =>
             setReview({ batchId, uncertain })

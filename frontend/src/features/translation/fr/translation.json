@@ -835,7 +835,8 @@
     "failedShort_other": "Interrompue · {{count}} brouillons conservés",
     "dismiss": "Masquer",
     "openProject": "Ouvrir le projet",
-    "inProject": "Dans « {{project}} »"
+    "inProject": "Dans « {{project}} »",
+    "name": "Nom (facultatif)"
   },
   "batchPublish": {
     "counts_one": "{{count}} brouillon : {{sure}} sûr, {{uncertain}} incertain",
@@ -958,5 +959,15 @@
     "dock": "Remettre {{title}} dans la barre latérale",
     "focusWindow": "Afficher la fenêtre {{title}}",
     "popOutBlocked": "Le navigateur a bloqué la nouvelle fenêtre : autorisez les fenêtres pop-up pour ce site et réessayez."
+  },
+  "batch": {
+    "kind": {
+      "chat": "Discussion",
+      "job": "Tâche de fond"
+    },
+    "untitled": "Lot",
+    "rename": "Renommer",
+    "renameLabel": "Nom",
+    "renameFailed": "Impossible de renommer. Réessayez."
   }
 }

@@ -33,6 +33,7 @@ import { refreshCanvas, showAnnotation } from '../viewerBridge.ts';
 import { setShowDrafts } from '../draftsState.ts';
 import { canvasLabel, canvasOfPage } from '../reviewQueue.ts';
 import { isUncertain } from '../batchPublish.ts';
+import { batchLabel } from '../batchLabel.ts';
 
 type Props = {
   open: boolean;
@@ -289,11 +290,10 @@ export function DraftReviewDialog({
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [current]);
 
-  const batchLabel = (id: number | null) => {
+  const labelOf = (id: number | null, withModel = false) => {
     const job = batches.find((b) => b.id === id);
     if (!job) return id === null ? t('reviewQueue.noBatch') : `#${id}`;
-    const date = job.createdAt ? new Date(job.createdAt).toLocaleString() : '';
-    return `#${job.id} · ${date}${job.model ? ` · ${job.model}` : ''}`;
+    return batchLabel(job, t, withModel ? [job.model] : []);
   };
 
   return (
@@ -344,7 +344,7 @@ export function DraftReviewDialog({
               <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
               {batchIds.map((id) => (
                 <MenuItem key={id} value={id}>
-                  {batchLabel(id === 'null' ? null : Number(id))}
+                  {labelOf(id === 'null' ? null : Number(id))}
                 </MenuItem>
               ))}
             </TextField>
@@ -467,7 +467,7 @@ export function DraftReviewDialog({
                           canvasOfPage(draft.annotationPageId),
                         )}
                         {' · '}
-                        {batchLabel(draft.batchId)}
+                        {labelOf(draft.batchId, true)}
                       </Typography>
                       <Box sx={{ flexGrow: 1 }} />
                       <Button size="small" onClick={() => show(draft)}>

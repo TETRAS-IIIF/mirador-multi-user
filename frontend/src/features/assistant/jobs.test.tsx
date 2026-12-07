@@ -18,7 +18,7 @@ vi.mock('../mirador/api/gettingAnnotationPage.ts', () => ({
   gettingAnnotationPage: vi.fn(async () => []),
 }));
 vi.mock('react-hot-toast', () => {
-  const toast = Object.assign(vi.fn(), { success: vi.fn() });
+  const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() });
   return { default: toast };
 });
 vi.mock('./api.ts', async () => {
@@ -36,6 +36,7 @@ vi.mock('./api.ts', async () => {
     listRuns: vi.fn(async () => []),
     followRun: vi.fn(async () => undefined),
     stopRun: vi.fn(async () => ({})),
+    renameRun: vi.fn(),
     estimateJob: vi.fn(),
     startJob: vi.fn(),
   };
@@ -184,6 +185,25 @@ describe('JobDialog', () => {
     expect(vi.mocked(api.startJob).mock.calls[0][0].canvasIds).toBeUndefined();
   });
 
+  it('sends the name typed, the manifest label being the default', async () => {
+    const { onStarted } = renderDialog();
+    const name = screen.getByLabelText('assistantJob.name');
+    expect(name).toHaveAttribute('placeholder', 'Codex Xolotl');
+    fireEvent.change(name, { target: { value: '  Census of 1790 ' } });
+    fireEvent.change(screen.getByLabelText('assistantJob.instructions'), {
+      target: { value: 'Tag dates' },
+    });
+    fireEvent.click(screen.getByText('assistantJob.estimateButton'));
+    await screen.findByTestId('job-estimate');
+    fireEvent.click(screen.getByRole('button', { name: /assistantJob.start/ }));
+    await waitFor(() =>
+      expect(onStarted).toHaveBeenCalledWith('job-1', 'Census of 1790'),
+    );
+    expect(vi.mocked(api.startJob).mock.calls[0][0]).toMatchObject({
+      title: 'Census of 1790',
+    });
+  });
+
   it("shows the assistant's message when it refuses", async () => {
     vi.mocked(api.estimateJob).mockRejectedValue(
       new api.AssistantRequestError('No canvas to annotate in this manifest.'),
@@ -287,6 +307,87 @@ describe('panel and background runs', () => {
       0,
       expect.any(Function),
       expect.anything(),
+    );
+  });
+
+  it('renames a job from its card, and keeps the name as it runs', async () => {
+    vi.mocked(api.listRuns).mockResolvedValue([
+      {
+        runId: 'job-1',
+        kind: 'job',
+        title: 'Codex Xolotl',
+        startedAt: '',
+        finished: false,
+        stopReason: null,
+        events: 0,
+        progress: null,
+      },
+    ]);
+    let emit: (e: api.AssistantEvent) => void = () => undefined;
+    vi.mocked(api.followRun).mockImplementation(
+      (_id, _from, onEvent) =>
+        new Promise<void>(() => {
+          emit = onEvent;
+        }),
+    );
+    vi.mocked(api.renameRun).mockResolvedValue({
+      runId: 'job-1',
+      title: 'Census',
+    });
+    renderPanel();
+    const job = await screen.findByTestId('assistant-job');
+
+    // Esc cancels.
+    fireEvent.click(within(job).getByLabelText('batch.rename'));
+    const field = within(job).getByLabelText('batch.renameLabel');
+    expect(field).toHaveValue('Codex Xolotl');
+    fireEvent.change(field, { target: { value: 'Other' } });
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(job).toHaveTextContent('Codex Xolotl');
+    expect(api.renameRun).not.toHaveBeenCalled();
+
+    // Enter saves.
+    fireEvent.click(within(job).getByLabelText('batch.rename'));
+    const again = within(job).getByLabelText('batch.renameLabel');
+    fireEvent.change(again, { target: { value: ' Census ' } });
+    fireEvent.keyDown(again, { key: 'Enter' });
+    await waitFor(() => expect(job).toHaveTextContent('Census'));
+    expect(api.renameRun).toHaveBeenCalledWith('job-1', 'Census');
+    expect(within(job).queryByLabelText('batch.renameLabel')).toBeNull();
+
+    // Progress events don't bring the old name back.
+    emit({ type: 'progress', done: 1, total: 3, label: 'f. 2' });
+    await waitFor(() => expect(job).toHaveTextContent('assistantJob.progress'));
+    expect(job).toHaveTextContent('Census');
+    expect(job).not.toHaveTextContent('Codex Xolotl');
+  });
+
+  it('keeps the field open when the rename fails', async () => {
+    vi.mocked(api.listRuns).mockResolvedValue([
+      {
+        runId: 'job-1',
+        kind: 'job',
+        title: 'Codex Xolotl',
+        startedAt: '',
+        finished: false,
+        stopReason: null,
+        events: 0,
+        progress: null,
+      },
+    ]);
+    vi.mocked(api.followRun).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(api.renameRun).mockRejectedValue(new Error('404'));
+    renderPanel();
+    const job = await screen.findByTestId('assistant-job');
+    fireEvent.click(within(job).getByLabelText('batch.rename'));
+    const field = within(job).getByLabelText('batch.renameLabel');
+    fireEvent.change(field, { target: { value: 'Census' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('batch.renameFailed'),
+    );
+    expect(within(job).getByLabelText('batch.renameLabel')).toHaveValue(
+      'Census',
     );
   });
 });

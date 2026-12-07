@@ -18,6 +18,12 @@ export class CreateAnnotationBatchDto {
   @MaxLength(32)
   kind: string;
 
+  /** Name shown to people. Trimmed; empty means none. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  title?: string;
+
   @IsOptional()
   scope?: any;
 
@@ -32,6 +38,12 @@ export class CreateAnnotationBatchDto {
 }
 
 export class UpdateAnnotationBatchDto {
+  /** New name. Trimmed; an empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  title?: string;
+
   @IsOptional()
   @IsIn(Object.values(AnnotationBatchStatus))
   status?: AnnotationBatchStatus;

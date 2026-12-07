@@ -19,7 +19,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MultiSelectFilter } from './MultiSelectFilter.tsx';
@@ -27,6 +26,7 @@ import { AnnotationSearchFilters } from '../hooks/useAnnotationSearch.ts';
 import { AnnotationFacets } from '../../mirador/api/annotationApi.ts';
 import { Project } from '../../projects/types/types.ts';
 import { canvasFallbackName } from '../regionPreview.ts';
+import { batchLabel } from '../../assistant/batchLabel.ts';
 
 /** localStorage key: whether the full filter panel is unfolded. */
 export const FILTERS_OPEN_KEY = 'mmu.annotations.filtersOpen';
@@ -84,18 +84,10 @@ export const AnnotationFilters = ({
       new Map(
         (facets?.batches ?? []).map((b) => [
           String(b.id),
-          [
-            `#${b.id}`,
-            b.kind,
-            b.model,
-            dayjs(b.createdAt).format('L'),
-            projectTitles.get(String(b.projectId)),
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          batchLabel(b, t, [b.model, projectTitles.get(String(b.projectId))]),
         ]),
       ),
-    [facets, projectTitles],
+    [facets, projectTitles, t],
   );
 
   // Folded by default: the search field and the active filters as chips.

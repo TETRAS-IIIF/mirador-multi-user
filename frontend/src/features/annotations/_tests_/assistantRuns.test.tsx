@@ -24,6 +24,7 @@ const run = {
   id: 12,
   projectId: 7,
   kind: 'describe',
+  title: 'Figures of the codex' as string | null,
   model: 'claude-opus-5-5',
   instructions: 'Describe every figure',
   status: 'done',
@@ -37,7 +38,7 @@ const run = {
   counts: { draft: 4, published: 5, editedByHuman: 2, rejected: 1 },
 };
 
-type Call = { url: string; method: string };
+type Call = { url: string; method: string; body?: string };
 
 const setup = () => {
   const calls: Call[] = [];
@@ -46,7 +47,12 @@ const setup = () => {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      calls.push({ url, method });
+      calls.push({ url, method, body: init?.body as string | undefined });
+      if (method === 'PATCH' && url.endsWith('/annotation-batch/12')) {
+        const { title } = JSON.parse(String(init?.body));
+        run.title = title || null;
+        return Response.json(run);
+      }
       if (url.endsWith('/annotation-batch/mine')) return Response.json([run]);
       if (url.endsWith('/annotation/review-stats')) {
         return Response.json([
@@ -123,7 +129,7 @@ describe('assistant runs', () => {
   it('shows what became of each run', async () => {
     setup();
     const card = await openRuns();
-    expect(card.textContent).toContain('#12 · describe');
+    expect(card.textContent).toContain('Figures of the codex · #12 · ');
     expect(card.textContent).toContain('Seven');
     expect(card.textContent).toContain('10 proposed');
     const counts = within(card).getByTestId('run-counts').textContent;
@@ -131,6 +137,41 @@ describe('assistant runs', () => {
     expect(counts).toContain('2 edited');
     expect(counts).toContain('4 waiting');
     expect(counts).toContain('1 rejected');
+  });
+
+  it('renames a run; an empty name shows its kind', async () => {
+    const calls = setup();
+    const card = await openRuns();
+    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }));
+    const field = within(card).getByLabelText('Name');
+    expect(field).toHaveValue('Figures of the codex');
+    fireEvent.change(field, { target: { value: 'Census' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-run').textContent).toContain(
+        'Census · #12',
+      ),
+    );
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toBe(
+      JSON.stringify({ title: 'Census' }),
+    );
+
+    fireEvent.click(
+      within(screen.getByTestId('assistant-run')).getByRole('button', {
+        name: 'Rename',
+      }),
+    );
+    const again = within(screen.getByTestId('assistant-run')).getByLabelText(
+      'Name',
+    );
+    fireEvent.change(again, { target: { value: '' } });
+    fireEvent.keyDown(again, { key: 'Enter' });
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-run').textContent).toContain(
+        'describe · #12',
+      ),
+    );
+    run.title = 'Figures of the codex';
   });
 
   it('reviews the drafts of a run in the To review tab', async () => {

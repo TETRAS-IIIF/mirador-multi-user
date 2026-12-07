@@ -31,6 +31,10 @@ export class AnnotationBatch {
   @Column({ length: 32 })
   kind: string;
 
+  /** Name shown to people (chat title, job name); null shows a kind label. */
+  @Column({ type: 'varchar', length: 200, nullable: true, default: null })
+  title: string | null;
+
   /** What the job covers: manifest, canvas list, region... */
   @Column({ type: 'json', nullable: true })
   scope: any;

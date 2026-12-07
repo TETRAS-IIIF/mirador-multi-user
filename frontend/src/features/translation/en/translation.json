@@ -847,7 +847,8 @@
     "failedShort_other": "Ended early · {{count}} drafts kept",
     "dismiss": "Dismiss",
     "openProject": "Open the project",
-    "inProject": "In “{{project}}”"
+    "inProject": "In “{{project}}”",
+    "name": "Name (optional)"
   },
   "batchPublish": {
     "counts_one": "{{count}} draft: {{sure}} sure, {{uncertain}} uncertain",
@@ -970,5 +971,15 @@
     "dock": "Move {{title}} back to the side bar",
     "focusWindow": "Show the {{title}} window",
     "popOutBlocked": "The browser blocked the new window: allow pop-ups for this site and try again."
+  },
+  "batch": {
+    "kind": {
+      "chat": "Chat",
+      "job": "Background job"
+    },
+    "untitled": "Batch",
+    "rename": "Rename",
+    "renameLabel": "Name",
+    "renameFailed": "Could not rename it. Try again."
   }
 }
