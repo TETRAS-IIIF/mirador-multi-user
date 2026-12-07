@@ -36,6 +36,7 @@ import { TITLE, UPDATED_AT, useCurrentPageData, } from '../../../utils/customHoo
 import { MMUModal } from '../../../components/elements/modal.tsx';
 import { ModalProjectAlreadyOpenByUser } from './ModalProjectAlreadyOpenByUser.tsx';
 import { useOpenProject } from '../hooks/useOpenProject.ts';
+import { registerProjectCreation } from '../projectCreationBridge.ts';
 
 interface AllProjectsProps {
   user: User;
@@ -86,6 +87,12 @@ export const AllProjects = ({
     itemsPerPage,
     filter: projectFilter,
   });
+
+  // "New project" from the search box opens the creation form here.
+  useEffect(
+    () => registerProjectCreation(() => setModalCreateProjectIsOpen(true)),
+    [],
+  );
 
   const fetchUserPersonalGroup = async () => {
     const personalGroup = await getUserPersonalGroup(user.id);
