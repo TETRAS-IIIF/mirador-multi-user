@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { run, sqlStore } from '../src/manifest-image-services/cli';
 
 /**

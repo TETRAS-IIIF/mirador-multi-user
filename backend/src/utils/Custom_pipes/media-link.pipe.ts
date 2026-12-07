@@ -10,7 +10,7 @@ import { Observable } from 'rxjs';
 import { join } from 'path';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { safeFetch } from '../safe-fetch/safe-fetch';
 import { generateRandomHash } from '../hashGenerator';
 import { UPLOAD_FOLDER } from '../constants';

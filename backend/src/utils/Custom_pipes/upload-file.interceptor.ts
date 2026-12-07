@@ -7,7 +7,7 @@ import {
   Type,
 } from '@nestjs/common';
 import * as fs from 'fs';
-import * as multer from 'multer';
+import multer from 'multer';
 import { transformException } from '@nestjs/platform-express/multer/multer/multer.utils';
 import { Observable } from 'rxjs';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';

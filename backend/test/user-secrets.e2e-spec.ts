@@ -4,7 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as path from 'path';
-import * as request from 'supertest';
+import request from 'supertest';
 // Auth first: importing it after the link-user-group module hits an import
 // cycle and leaves LinkUserGroupService undefined for AuthService.
 import { AuthController } from '../src/auth/auth.controller';

@@ -16,7 +16,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as request from 'supertest';
+import request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { AuthGuard } from '../src/auth/auth.guard';
 import { LinkGroupProjectController } from '../src/LinkModules/link-group-project/link-group-project.controller';
