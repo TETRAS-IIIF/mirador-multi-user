@@ -12,6 +12,10 @@ interface AssistantSuggestionProps {
   /** Copy instead of accept (fields the form cannot fill). */
   copyOnly?: boolean;
   label?: string;
+  /** Text of the accept button ("Accept" by default). */
+  acceptLabel?: string;
+  /** Text of the reject button ("Reject" by default). */
+  rejectLabel?: string;
 }
 
 /** A value suggested by the assistant, under the field it is for. */
@@ -22,6 +26,8 @@ export function AssistantSuggestion({
   onReject,
   copyOnly,
   label,
+  acceptLabel,
+  rejectLabel,
 }: AssistantSuggestionProps) {
   const { t } = useTranslation();
   // In a window of its own, the clipboard needs that (focused) window.
@@ -46,7 +52,7 @@ export function AssistantSuggestion({
         <Stack direction="row" spacing={1} sx={{ ml: 'auto !important' }}>
           {onReject && (
             <Button size="small" color="inherit" onClick={onReject}>
-              {t('assistant.reject')}
+              {rejectLabel ?? t('assistant.reject')}
             </Button>
           )}
           {copyOnly ? (
@@ -61,7 +67,7 @@ export function AssistantSuggestion({
           ) : (
             onAccept && (
               <Button size="small" variant="contained" onClick={onAccept}>
-                {t('assistant.accept')}
+                {acceptLabel ?? t('assistant.accept')}
               </Button>
             )
           )}

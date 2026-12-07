@@ -1,5 +1,6 @@
 import {
   Box,
+  Button,
   Grid,
   IconButton,
   Tab,
@@ -57,6 +58,9 @@ import {
   MEDIA_TYPES_TABS,
   USER_GROUP_TYPES,
 } from '../../../utils/mmu_types.ts';
+import { OBJECT_TYPES } from '../../../utils/mmu_types.ts';
+import { MetadataTable } from '../../metadata/components/MetadataTable.tsx';
+import TableChartIcon from '@mui/icons-material/TableChart';
 import { reuploadMedia } from '../api/reuploadMedia.ts';
 import { updateMedia } from '../api/updateMedia.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
@@ -78,6 +82,8 @@ export const AllMedias = ({
   fetchMediaForUser,
   setMedias,
 }: IAllMediasProps) => {
+  // Metadata of the listed media in a table instead of cards.
+  const [tableView, setTableView] = useState(false);
   const [openModalMediaId, setOpenModalMediaId] = useState<number | null>(null);
   const [userGroupsSearch, setUserGroupSearch] = useState<LinkUserGroup[]>([]);
   const [userToAdd, setUserToAdd] = useState<LinkUserGroup | null>(null);
@@ -385,6 +391,18 @@ export const AllMedias = ({
                 label={t('filterMedia')}
               />
             </Grid>
+            {medias.length > 0 && !tableView && (
+              <Grid>
+                <Tooltip describeChild title={t('metadataTable.openTooltip')}>
+                  <Button
+                    startIcon={<TableChartIcon />}
+                    onClick={() => setTableView(true)}
+                  >
+                    {t('metadataTable.open')}
+                  </Button>
+                </Tooltip>
+              </Grid>
+            )}
             <Grid>
               <SortItemSelector<Media>
                 sortField={sortField}
@@ -424,8 +442,18 @@ export const AllMedias = ({
             wrap="nowrap"
             sx={{ flexDirection: 'column' }}
           >
+            {/* Kept while the filter shows nothing: its unsaved edits stay. */}
+            {medias.length > 0 && tableView && (
+              <MetadataTable
+                items={currentPageData}
+                objectType={OBJECT_TYPES.MEDIA}
+                userId={user.id}
+                onClose={() => setTableView(false)}
+              />
+            )}
             {medias.length > 0 &&
               (currentPageData.length > 0 ? (
+                !tableView &&
                 currentPageData.map((media: Media) => (
                   <Grid key={media.id}>
                     <MediaCard

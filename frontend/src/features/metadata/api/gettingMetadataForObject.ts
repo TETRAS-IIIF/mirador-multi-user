@@ -1,27 +1,33 @@
 import storage from '../../../utils/storage.ts';
 import { OBJECT_TYPES } from '../../../utils/mmu_types.ts';
 
-export const gettingMetadataForObject = async (
+/** Metadata saved for an object, one entry per format. Throws on failure. */
+export const fetchMetadataForObject = async (
   objectId: number,
   objectType: OBJECT_TYPES,
 ) => {
   const token = storage.getToken();
-  try {
-    const response = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/metadata/${objectType}/${objectId}`,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/metadata/${objectType}/${objectId}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-    );
-    if (!response.ok) {
-      throw new Error(`Error getting metadata: ${response.statusText}`);
-    }
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`Error getting metadata: ${response.statusText}`);
+  }
+  return await response.json();
+};
 
-    const metadata = await response.json();
-    return metadata;
+export const gettingMetadataForObject = async (
+  objectId: number,
+  objectType: OBJECT_TYPES,
+) => {
+  try {
+    return await fetchMetadataForObject(objectId, objectType);
   } catch (error) {
     console.error('Error getting metadata:', error);
     return [];

@@ -735,7 +735,6 @@
     "createWithAssistant": "Create with the assistant",
     "suggestedByAssistant": "Suggested by the assistant",
     "filledByAssistant": "Filled in by the assistant: check it before saving",
-    "metadataSuggestionsHelp": "Suggested by the assistant: copy each value into its field below.",
     "removedValue": "(removed)",
     "saveChanges": "Save these changes",
     "approved": "Approved",
@@ -1262,5 +1261,49 @@
       "target-mismatch": "Points to \"{{target}}\", not to its canvas \"{{canvas}}\".",
       "too-many-issues": "More than {{max}} problems: only the first {{max}} are listed."
     }
+  },
+  "metadataForm": {
+    "format": "Format",
+    "uploadTemplate": "… Upload a new metadata template",
+    "downloadExample": "… Download an example of metadata templates",
+    "hostedHint": "Saved in MMU and also written into the metadata of this IIIF manifest.",
+    "linkedHint": "Linked manifest: the metadata is stored in MMU only; the linked manifest is not changed."
+  },
+  "metadataSuggestions": {
+    "help": "Suggested by the assistant. Apply a value to fill its field below: nothing is saved until you click Save.",
+    "apply": "Apply",
+    "ignore": "Ignore",
+    "applyAll": "Apply all ({{count}})",
+    "applyAllTooltip": "Fill every field below with its suggested value. You can undo each one before saving.",
+    "applied": "{{label}}: suggestion applied, not saved yet",
+    "undo": "Undo",
+    "noField": "No field of the selected format matches “{{label}}”: copy the value if you need it."
+  },
+  "metadataTable": {
+    "open": "Table view",
+    "openTooltip": "Edit the metadata of the listed items in a table",
+    "close": "Back to cards",
+    "title": "Metadata table",
+    "format": "Format",
+    "noFormat": "No metadata format yet: add one from the Metadata tab of an item.",
+    "name": "Name",
+    "actions": "Save",
+    "save": "Save",
+    "saveTooltip": "Save the changes of this row",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Saved ✓",
+    "discard": "Undo changes",
+    "discardTooltip": "Put back the saved values of this row",
+    "saveError": "The metadata of “{{title}}” was not saved. Your changes are kept: click Retry.",
+    "loadError": "Could not load the metadata of this item: it cannot be edited here.",
+    "unsavedCell": "Not saved yet",
+    "unsavedRows_one": "{{count}} row not saved yet",
+    "unsavedRows_other": "{{count}} rows not saved yet",
+    "help": "Click a cell or use the arrow keys to move. Enter or typing edits a cell, Tab goes to the next cell, Escape cancels. Paste a column copied from a spreadsheet to fill the cells below.",
+    "hostedHint": "Manifests stored in MMU: the metadata is also written into the IIIF manifest. Linked manifests: stored in MMU only.",
+    "linked": "Linked",
+    "linkedTooltip": "Linked manifest: the metadata is stored in MMU only.",
+    "readOnly": "Read only: you cannot edit this item."
   }
 }

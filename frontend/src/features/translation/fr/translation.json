@@ -722,7 +722,6 @@
     "createWithAssistant": "Créer avec l'assistant",
     "suggestedByAssistant": "Suggéré par l'assistant",
     "filledByAssistant": "Rempli par l'assistant : vérifiez avant d'enregistrer",
-    "metadataSuggestionsHelp": "Suggéré par l'assistant : copiez chaque valeur dans son champ ci-dessous.",
     "removedValue": "(supprimé)",
     "saveChanges": "Enregistrer ces modifications",
     "approved": "Approuvé",
@@ -1250,5 +1249,49 @@
       "target-mismatch": "Pointe vers « {{target}} », pas vers son canevas « {{canvas}} ».",
       "too-many-issues": "Plus de {{max}} problèmes : seuls les {{max}} premiers sont listés."
     }
+  },
+  "metadataForm": {
+    "format": "Format",
+    "uploadTemplate": "… Importer un nouveau modèle de métadonnées",
+    "downloadExample": "… Télécharger un exemple de modèles de métadonnées",
+    "hostedHint": "Enregistrées dans MMU et écrites aussi dans les métadonnées de ce manifeste IIIF.",
+    "linkedHint": "Manifeste lié : les métadonnées sont enregistrées dans MMU seulement ; le manifeste lié n’est pas modifié."
+  },
+  "metadataSuggestions": {
+    "help": "Suggéré par l’assistant. Appliquez une valeur pour remplir son champ ci-dessous : rien n’est enregistré avant que vous cliquiez sur Enregistrer.",
+    "apply": "Appliquer",
+    "ignore": "Ignorer",
+    "applyAll": "Tout appliquer ({{count}})",
+    "applyAllTooltip": "Remplir chaque champ ci-dessous avec la valeur suggérée. Vous pouvez annuler chacune avant d’enregistrer.",
+    "applied": "{{label}} : suggestion appliquée, pas encore enregistrée",
+    "undo": "Annuler",
+    "noField": "Aucun champ du format choisi ne correspond à « {{label}} » : copiez la valeur si besoin."
+  },
+  "metadataTable": {
+    "open": "Vue tableau",
+    "openTooltip": "Modifier les métadonnées des éléments listés dans un tableau",
+    "close": "Retour aux cartes",
+    "title": "Tableau des métadonnées",
+    "format": "Format",
+    "noFormat": "Aucun format de métadonnées : ajoutez-en un depuis l’onglet Métadonnées d’un élément.",
+    "name": "Nom",
+    "actions": "Enregistrer",
+    "save": "Enregistrer",
+    "saveTooltip": "Enregistrer les modifications de cette ligne",
+    "saving": "Enregistrement…",
+    "retry": "Réessayer",
+    "saved": "Enregistré ✓",
+    "discard": "Annuler les modifications",
+    "discardTooltip": "Remettre les valeurs enregistrées de cette ligne",
+    "saveError": "Les métadonnées de « {{title}} » n’ont pas été enregistrées. Vos modifications sont conservées : cliquez sur Réessayer.",
+    "loadError": "Impossible de charger les métadonnées de cet élément : il ne peut pas être modifié ici.",
+    "unsavedCell": "Pas encore enregistré",
+    "unsavedRows_one": "{{count}} ligne pas encore enregistrée",
+    "unsavedRows_other": "{{count}} lignes pas encore enregistrées",
+    "help": "Cliquez sur une cellule ou utilisez les flèches pour vous déplacer. Entrée ou la saisie modifie une cellule, Tab passe à la cellule suivante, Échap annule. Collez une colonne copiée d’un tableur pour remplir les cellules en dessous.",
+    "hostedHint": "Manifestes stockés dans MMU : les métadonnées sont aussi écrites dans le manifeste IIIF. Manifestes liés : enregistrées dans MMU seulement.",
+    "linked": "Lié",
+    "linkedTooltip": "Manifeste lié : les métadonnées sont enregistrées dans MMU seulement.",
+    "readOnly": "Lecture seule : vous ne pouvez pas modifier cet élément."
   }
 }
