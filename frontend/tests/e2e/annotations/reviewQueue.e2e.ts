@@ -106,7 +106,7 @@ test('review six drafts: three with the buttons, three with the keys', async ({
   );
   await expect(items).toHaveCount(6);
   await expect(queue.getByTestId('review-ai-label').first()).toHaveText(
-    'Suggested by AI, not yet checked',
+    'Suggested by AI (claude-opus-5-5) · not yet checked',
   );
   await expect(focused).toContainText('Draft number 1');
 
