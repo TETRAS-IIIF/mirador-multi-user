@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { toContent } from '../annotationUtils.ts';
@@ -26,12 +27,18 @@ export const AnnotationEditDialog = ({
   canAccept = false,
 }: AnnotationEditDialogProps) => {
   const { t } = useTranslation();
+  // Stable across re-renders (a reload after a conflict re-renders this
+  // dialog): a new object would reset the editor and lose the edits.
+  const editedContent = useMemo(
+    () => (annotation ? toContent(annotation) : null),
+    [annotation],
+  );
 
+  /** Resolves once saved; rejects with the message to show in the editor. */
   const handleSave = async (edited: Record<string, any>, accept = false) => {
     if (!annotation) return;
     if (!annotation.id) {
-      toast.error(t('annotations.errors.noAnnotationPageId'));
-      return;
+      throw new Error(t('annotations.errors.noAnnotationPageId'));
     }
 
     // Only this annotation is updated; its id cannot change.
@@ -58,26 +65,26 @@ export const AnnotationEditDialog = ({
             : 'annotations.saveSuccess',
         ),
       );
-      onClose();
       onChanged?.();
     } catch (e) {
       console.error(e);
       const conflict = e instanceof AnnotationApiError && e.status === 409;
-      toast.error(
+      if (conflict) onChanged?.();
+      throw new Error(
         t(
           conflict
-            ? 'annotations.errors.changedMeanwhile'
+            ? 'annotations.errors.changedMeanwhileKeepEdits'
             : 'annotations.errors.saveFailed',
         ),
+        { cause: e },
       );
-      if (conflict) onChanged?.();
     }
   };
 
   return (
     <AnnotationEditModal
       open={annotation !== null}
-      annotation={annotation ? toContent(annotation) : null}
+      annotation={editedContent}
       annotationId={annotation?.id ?? null}
       onClose={onClose}
       onSave={(edited) => handleSave(edited)}
