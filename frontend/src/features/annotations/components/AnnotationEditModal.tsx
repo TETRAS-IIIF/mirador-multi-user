@@ -38,7 +38,8 @@ export const AnnotationEditModal = ({
     annotation !== null &&
     value !== '' &&
     value !== JSON.stringify(annotation, null, 2);
-  // Escape and backdrop clicks ask first; Cancel discards on purpose.
+  // Escape, backdrop and Cancel ask first while the JSON holds edits, which
+  // includes while those edits are being saved.
   const { requestClose, confirmDialog } = useUnsavedChangesGuard(isDirty);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,7 +92,9 @@ export const AnnotationEditModal = ({
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t('annotations.cancel')}</Button>
+        <Button onClick={() => requestClose(onClose)}>
+          {t('annotations.cancel')}
+        </Button>
         <Button
           onClick={() => handleSave()}
           variant={onSaveAndAccept ? 'outlined' : 'contained'}
