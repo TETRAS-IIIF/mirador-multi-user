@@ -536,6 +536,8 @@
   "saveChanges": "Save Changes",
   "saveError": "Error while saving",
   "saveMAJ": "SAVE",
+  "editSaveFailed": "Your changes could not be saved. They are still in the form: try again.",
+  "retry": "Retry",
   "saveProject": "Save project",
   "saveTemplate": "Save the template",
   "saveUnsaved": "Save (unsaved changes)",

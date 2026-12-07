@@ -101,7 +101,8 @@ interface ModalItemProps<T> {
   setItemToAdd?: Dispatch<SetStateAction<{ title: string } | null>>;
   setSearchInput: Dispatch<SetStateAction<string>>;
   thumbnailUrl?: string | null;
-  updateItem?: (newItem: T) => void;
+  /** Saves the item. Must reject when the save fails: the dialog then stays open. */
+  updateItem?: (newItem: T) => void | Promise<void>;
   fetchItems?: () => void;
   handleReplaceItem?: (
     file: File,
@@ -359,7 +360,7 @@ export const MMUModalEdit = <
       );
     }
     if (updateItem) {
-      updateItem(itemToUpdate);
+      await updateItem(itemToUpdate);
     }
   };
 
@@ -460,9 +461,33 @@ export const MMUModalEdit = <
       : ([''] as unknown as Promise<string[]>);
   };
 
-  const handleSubmit = () => {
-    handleUpdateItem();
-    HandleOpenModalEdit();
+  const [saving, setSaving] = useState(false);
+
+  // Closes only once the save succeeded; on failure the form keeps its state.
+  const handleSubmit = async () => {
+    setSaving(true);
+    try {
+      await handleUpdateItem();
+      HandleOpenModalEdit();
+    } catch (error) {
+      console.error('Failed to save item', error);
+      toast.error((toastItem) => (
+        <span>
+          {t('editSaveFailed')}
+          <Button
+            size="small"
+            onClick={() => {
+              toast.dismiss(toastItem.id);
+              handleSubmit();
+            }}
+          >
+            {t('retry')}
+          </Button>
+        </span>
+      ));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const confirmDuplicate = (itemId: number) => {
@@ -513,6 +538,15 @@ export const MMUModalEdit = <
     }
   };
 
+  const saveOrReport = async (save: void | Promise<void>) => {
+    try {
+      await save;
+    } catch (error) {
+      console.error('Failed to save item', error);
+      toast.error(t('editSaveFailed'));
+    }
+  };
+
   const handleUpdateAdvancedEditMetadata = async (data: any) => {
     if (objectTypes === OBJECT_TYPES.MANIFEST) {
       const newManifest = {
@@ -526,11 +560,11 @@ export const MMUModalEdit = <
     }
     if (objectTypes === OBJECT_TYPES.PROJECT && item.userWorkspace) {
       if (updateItem) {
-        updateItem(
-          {
+        await saveOrReport(
+          updateItem({
             ...item,
             userWorkspace: data.newData,
-          }!,
+          }),
         );
       }
     }
@@ -538,10 +572,12 @@ export const MMUModalEdit = <
 
   const handleUpdateTemplates = async (updatedTemplates: Template[]) => {
     if (updateItem) {
-      updateItem({
-        ...item,
-        noteTemplate: updatedTemplates,
-      });
+      await saveOrReport(
+        updateItem({
+          ...item,
+          noteTemplate: updatedTemplates,
+        }),
+      );
       // Not ideal to have this setState here, but we need to trigger the refresh
       // The best will be updateItem triggering refresh
       setTemplates(updatedTemplates);
@@ -550,10 +586,12 @@ export const MMUModalEdit = <
 
   const handleUpdateTags = async (updatedTagList: string[]) => {
     if (updateItem) {
-      updateItem({
-        ...item,
-        tags: updatedTagList,
-      });
+      await saveOrReport(
+        updateItem({
+          ...item,
+          tags: updatedTagList,
+        }),
+      );
     }
   };
 
@@ -1165,6 +1203,7 @@ export const MMUModalEdit = <
                     variant="contained"
                     type="submit"
                     onClick={handleSubmit}
+                    disabled={saving}
                   >
                     <SaveIcon />
                     {t('saveMAJ')}

@@ -122,22 +122,20 @@ export const AllProjects = ({
       };
     }
     const updatedResponse = await updateProject({ ...updatedProject });
-    if (updatedResponse) {
-      toast.success(
-        <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-          {t('projectSaved', { projectTitle: updatedResponse.title })}
-        </div>,
-      );
-    } else {
-      toast.error(
-        <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-          {t('projectSavedFailed', {
-            projectTitle: updatedProject.project.title,
-          })}
-        </div>,
+    fetchProjects();
+    if (!updatedResponse) {
+      // The edit dialog stays open and reports the failure.
+      throw new Error(
+        t('projectSavedFailed', {
+          projectTitle: updatedProject.project.title,
+        }),
       );
     }
-    fetchProjects();
+    toast.success(
+      <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+        {t('projectSaved', { projectTitle: updatedResponse.title })}
+      </div>,
+    );
   };
 
   const {
