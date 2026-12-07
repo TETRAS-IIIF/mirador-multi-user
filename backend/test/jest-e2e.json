@@ -4,8 +4,6 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.ts$": "ts-jest",
-    "^.+\\.js$": ["ts-jest", { "tsconfig": { "allowJs": true } }]
-  },
-  "transformIgnorePatterns": ["/node_modules/(?!(jsdom/node_modules/)?parse5/)"]
+    "^.+\\.ts$": "ts-jest"
+  }
 }

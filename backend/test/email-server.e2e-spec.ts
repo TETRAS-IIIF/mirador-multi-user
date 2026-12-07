@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
-import * as request from 'supertest';
+import request from 'supertest';
 import { EmailServerController } from '../src/utils/email/email.controller';
 import { EmailServerService } from '../src/utils/email/email.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';

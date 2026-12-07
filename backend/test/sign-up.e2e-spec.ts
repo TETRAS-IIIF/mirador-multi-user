@@ -4,7 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as path from 'path';
-import * as request from 'supertest';
+import request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { LinkUserGroupController } from '../src/LinkModules/link-user-group/link-user-group.controller';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';

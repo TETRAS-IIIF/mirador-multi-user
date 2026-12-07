@@ -7,7 +7,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { promises as fsp } from 'fs';
 import { resolve, sep } from 'path';
 import { UPLOAD_FOLDER } from '../constants';

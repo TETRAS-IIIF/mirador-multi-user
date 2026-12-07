@@ -7,7 +7,7 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import {
   ManifestRow,
   migrateManifests,

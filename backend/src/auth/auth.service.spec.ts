@@ -15,7 +15,7 @@ import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-g
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
-import * as bcryptModule from 'bcrypt';
+import bcryptModule from 'bcrypt';
 
 describe('AuthService', () => {
   let service: AuthService;
