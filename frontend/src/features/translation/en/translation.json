@@ -966,7 +966,11 @@
     "moveRight": "Move {{title}} to the right",
     "sideBySide": "Put the panels side by side",
     "stacked": "Stack the panels",
-    "dropHere": "Drop here"
+    "dropHere": "Drop here",
+    "popOut": "Move {{title}} to a new window",
+    "dock": "Move {{title}} back to the side bar",
+    "focusWindow": "Show the {{title}} window",
+    "popOutBlocked": "The browser blocked the new window: allow pop-ups for this site and try again."
   },
   "batch": {
     "kind": {

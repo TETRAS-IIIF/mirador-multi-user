@@ -954,7 +954,11 @@
     "moveRight": "Déplacer {{title}} à droite",
     "sideBySide": "Mettre les panneaux côte à côte",
     "stacked": "Empiler les panneaux",
-    "dropHere": "Déposer ici"
+    "dropHere": "Déposer ici",
+    "popOut": "Déplacer {{title}} dans une nouvelle fenêtre",
+    "dock": "Remettre {{title}} dans la barre latérale",
+    "focusWindow": "Afficher la fenêtre {{title}}",
+    "popOutBlocked": "Le navigateur a bloqué la nouvelle fenêtre : autorisez les fenêtres pop-up pour ce site et réessayez."
   },
   "batch": {
     "kind": {
