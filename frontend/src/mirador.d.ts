@@ -22,6 +22,12 @@ declare module 'mirador' {
     annotationJson: unknown,
   ) => unknown;
   export const setCanvas: (windowId: string, canvasId: string) => unknown;
+  export const addResource: (
+    manifestId: string,
+    manifestJson?: unknown,
+    payload?: Record<string, unknown>,
+  ) => unknown;
+  export const addWindow: (options: Record<string, unknown>) => unknown;
   export const getConfig: (state: unknown) => Record<string, unknown>;
   export const getVisibleCanvasIds: (
     state: unknown,

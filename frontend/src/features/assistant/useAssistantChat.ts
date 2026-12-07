@@ -29,6 +29,7 @@ import { type Mention, requestMentions } from './mentions.ts';
 import {
   activeWindow,
   refreshCanvas,
+  addManifestToProject,
   runViewerAction,
   viewerContext,
 } from './viewerBridge.ts';
@@ -168,9 +169,9 @@ export function useAssistantChat({
         break;
       }
       case 'viewer': {
-        const { viewer } = placeRef.current;
+        const { viewer, projectId } = placeRef.current;
         const runId = runIdRef.current;
-        const answer = (result: string) => {
+        const answer = (result: unknown) => {
           if (runId)
             answerViewer(runId, event.callId, result).catch(console.error);
         };
@@ -179,6 +180,9 @@ export function useAssistantChat({
           runPageAction(event.action, event.args)
             .then(answer)
             .catch((error) => answer(`The page action failed: ${error}`));
+        } else if (event.action === 'add_manifest') {
+          // Approved by the user (confirm card) before the backend asks.
+          answer(addManifestToProject(viewer, projectId, event.args));
         } else {
           answer(runViewerAction(viewer, event.action, event.args));
         }
