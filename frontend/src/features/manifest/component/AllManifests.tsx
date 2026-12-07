@@ -137,6 +137,11 @@ export const AllManifests = ({
   userPersonalGroup,
 }: IAllManifests) => {
   const [createManifestIsOpen, setCreateManifestIsOpen] = useState(false);
+  // The media library's "Create manifest from selection" gives the media.
+  const [creationMedias, setCreationMedias] = useState<{
+    key: number;
+    medias: Media[];
+  } | null>(null);
   // The open edit modal is in the URL: /app/manifests/:manifestId.
   const location = useLocation();
   const navigate = useNavigate();
@@ -273,12 +278,14 @@ export const AllManifests = ({
   );
 
   const HandleCreateManifestIsOpen = () => {
+    setCreationMedias(null);
     setCreateManifestIsOpen(!createManifestIsOpen);
     closeAssistantForm('manifest-create');
   };
 
   /** The creation form, with the assistant (in the dock) working on it. */
   const openCreationWithAssistant = (proposal?: ManifestDiff) => {
+    setCreationMedias(null);
     setCreateManifestIsOpen(true);
     if (proposal) setCreationProposal(toCreationProposal(proposal));
     setManifestForm({
@@ -308,7 +315,13 @@ export const AllManifests = ({
 
   // The Library's "Create a manifest" opens the creation form here.
   useEffect(
-    () => registerManifestCreation(() => setCreateManifestIsOpen(true)),
+    () =>
+      registerManifestCreation((selected) => {
+        setCreationMedias(
+          selected?.length ? { key: Date.now(), medias: selected } : null,
+        );
+        setCreateManifestIsOpen(true);
+      }),
     [],
   );
 
@@ -817,6 +830,8 @@ export const AllManifests = ({
                 <Grid container wrap="nowrap" spacing={2}>
                   <Grid size="grow" sx={{ minWidth: 0 }}>
                     <ManifestCreationWizard
+                      key={creationMedias?.key}
+                      initialMedias={creationMedias?.medias}
                       handleSubmit={handleSubmitManifestCreationForm}
                       t={t}
                       proposal={creationProposal}

@@ -222,6 +222,48 @@ describe('media upload (e2e)', () => {
     await upload(exact, 'exact.txt', 'text/plain').expect(201);
   });
 
+  describe('tags (folder upload)', () => {
+    const uploadWithTags = (tags: string) =>
+      http()
+        .post('/link-media-group/media/upload')
+        .set('Authorization', `Bearer ${token}`)
+        .field('idCreator', '1')
+        .field('user_group', JSON.stringify({ id: 1 }))
+        .field('tags', tags)
+        .attach('file', Buffer.from('x'), {
+          filename: 'p01.txt',
+          contentType: 'text/plain',
+        });
+
+    it('stores the tags sent with the file, trimmed and once each', async () => {
+      await uploadWithTags(JSON.stringify([' Codex ', 'Codex', ''])).expect(
+        201,
+      );
+      expect(created[created.length - 1].tags).toEqual(['Codex']);
+    });
+
+    it('stores no tag when none is sent', async () => {
+      await upload('x', 'p02.txt', 'text/plain').expect(201);
+      expect(created[created.length - 1]).not.toHaveProperty('tags');
+    });
+
+    it.each([
+      ['not JSON', 'Codex'],
+      ['not an array', JSON.stringify({ a: 1 })],
+      ['not strings', JSON.stringify([1])],
+      ['too long', JSON.stringify(['x'.repeat(101)])],
+    ])(
+      'refuses tags that are %s (400) and leaves no folder',
+      async (_, tags) => {
+        const before = folders().length;
+        const count = created.length;
+        await uploadWithTags(tags).expect(400);
+        expect(folders()).toHaveLength(before);
+        expect(created).toHaveLength(count);
+      },
+    );
+  });
+
   it('answers 400 when no file is sent', async () => {
     await http()
       .post('/link-media-group/media/upload')

@@ -81,6 +81,12 @@ export interface ManifestCreationWizardProps {
     input: CreationInput,
     signal: AbortSignal,
   ) => Promise<CreationPreview>;
+  /**
+   * Media chosen beforehand (the media library's "Create manifest from
+   * selection"): one canvas each, in this order; the wizard opens at step 2.
+   * Read once, when the wizard mounts.
+   */
+  initialMedias?: Media[];
 }
 
 const STEPS = [
@@ -125,11 +131,18 @@ export const ManifestCreationWizard = ({
   fetchMediaForUser,
   onCancel,
   previewCreation,
+  initialMedias,
 }: ManifestCreationWizardProps) => {
-  const [step, setStep] = useState(MEDIA_STEP);
+  const [step, setStep] = useState(() =>
+    initialMedias?.length ? ORDER_STEP : MEDIA_STEP,
+  );
   const [manifestTitle, setManifestTitle] = useState('');
   const [manifestThumbnail, setManifestThumbnail] = useState('');
-  const [canvases, setCanvases] = useState<IIIFCanvases[]>([]);
+  const [canvases, setCanvases] = useState<IIIFCanvases[]>(() =>
+    (initialMedias ?? []).map((media) =>
+      canvasFromMedia(draggedMediaOf(media)),
+    ),
+  );
   const [titleFromAssistant, setTitleFromAssistant] = useState(false);
   const [thumbnailFromAssistant, setThumbnailFromAssistant] = useState(false);
   const [isCreating, setIsCreating] = useState(false);

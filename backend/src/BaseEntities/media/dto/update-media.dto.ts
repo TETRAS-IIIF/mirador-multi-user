@@ -1,4 +1,12 @@
-import { Allow, IsOptional } from 'class-validator';
+import {
+  Allow,
+  ArrayMaxSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import { MEDIA_TAG_MAX_LENGTH, MEDIA_TAGS_MAX } from '../utils/mediaTags';
 
 /**
  * Media fields a client may change. The UI sends the whole media: where the
@@ -19,4 +27,11 @@ export class UpdateMediaDto {
 
   @IsOptional()
   metadata?: any;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MEDIA_TAGS_MAX)
+  @IsString({ each: true })
+  @MaxLength(MEDIA_TAG_MAX_LENGTH, { each: true })
+  tags?: string[];
 }

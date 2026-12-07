@@ -10,6 +10,8 @@ export type CreateMediaDto = {
   idCreator: number;
   user_group: UserGroup;
   file: File;
+  /** Stored on the new media (e.g. the name of the uploaded folder). */
+  tags?: string[];
 };
 
 export type LinkMediaDto = {
@@ -35,6 +37,8 @@ export type Media = {
   share?: string;
   shared?: boolean;
   thumbnailUrl?: string;
+  /** Free labels; null or absent when the media has none. */
+  tags?: string[] | null;
 };
 
 export type YoutubeVideoJson = {
