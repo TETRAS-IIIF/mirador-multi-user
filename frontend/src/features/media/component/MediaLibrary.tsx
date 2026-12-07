@@ -16,10 +16,8 @@ import { Media } from '../types/types.ts';
 import { User } from '../../auth/types/types.ts';
 import { UserGroup } from '../../user-group/types/types.ts';
 import { MEDIA_TYPES } from '../../../utils/mmu_types.ts';
-import { hostedFileUrl, mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
-import placeholder from '../../../assets/Placeholder.svg';
-import videoPlaceHolder from '../../../assets/video_placeholder.webp';
-import otherPlaceHolder from '../../../assets/other_placeholder.webp';
+import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
+import { thumbnailOf } from '../utils/mediaThumbnail.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { createMediaLink } from '../api/createMediaWithLink.ts';
 import { isHTMLMediaFile } from '../utils/utils.ts';
@@ -46,10 +44,11 @@ import {
   sortLibraryItems,
   useLibraryPrefs,
 } from '../../library/libraryUtils.ts';
+import { libraryCandidates } from '../../assistant/mentionCandidates.ts';
 import {
-  libraryCandidates,
-  webUrl,
-} from '../../assistant/mentionCandidates.ts';
+  draggedMediaOf,
+  MEDIA_DRAG_TYPE,
+} from '../../manifest/utils/mediaToCanvas.ts';
 import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
 import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
 
@@ -65,20 +64,6 @@ interface MediaLibraryProps {
   canMention: boolean;
 }
 
-const thumbnailOf = (media: Media): string => {
-  if (media.mediaTypes === MEDIA_TYPES.IMAGE) {
-    return media.hash
-      ? mediaThumbnailUrl(media)
-      : (webUrl(media.thumbnailUrl) ?? placeholder);
-  }
-  if (media.mediaTypes === MEDIA_TYPES.VIDEO) {
-    return media.hash
-      ? mediaThumbnailUrl(media)
-      : (webUrl(media.thumbnailUrl) ?? videoPlaceHolder);
-  }
-  return otherPlaceHolder;
-};
-
 const badgeOf = (media: Media) => {
   if (media.mediaTypes === MEDIA_TYPES.VIDEO) return <OndemandVideoIcon />;
   if (media.mediaTypes === MEDIA_TYPES.OTHER) return <DescriptionIcon />;
@@ -88,6 +73,13 @@ const badgeOf = (media: Media) => {
 /** The media's link: on MMU's file server, or the external URL. */
 const mediaLink = (media: Media) =>
   media.path ? hostedFileUrl(media) : `${media.url}`;
+
+/** Dragged along with the link: the manifest form makes a canvas of it. */
+const dragDataOf = (media: Media) =>
+  media.mediaTypes === MEDIA_TYPES.IMAGE ||
+  media.mediaTypes === MEDIA_TYPES.VIDEO
+    ? { [MEDIA_DRAG_TYPE]: JSON.stringify(draggedMediaOf(media)) }
+    : undefined;
 
 const isOther = (media: Media) =>
   media.mediaTypes !== MEDIA_TYPES.IMAGE &&
@@ -238,6 +230,7 @@ export const MediaLibrary = ({
             badge={badgeOf(media)}
             actions={actionsOf(media)}
             link={mediaLink(media)}
+            dragData={dragDataOf(media)}
           />
         ))}
       </LibraryGrid>
@@ -254,6 +247,7 @@ export const MediaLibrary = ({
             date={formatLibraryDate(media.updated_at)}
             actions={actionsOf(media)}
             link={mediaLink(media)}
+            dragData={dragDataOf(media)}
           />
         ))}
       </Box>

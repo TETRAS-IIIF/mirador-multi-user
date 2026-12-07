@@ -196,13 +196,15 @@ export const LibraryActions = ({ actions }: { actions: LibraryAction[] }) => (
  * A tile or row can be dragged: its link goes along, to drop in the
  * annotation editor's fields (or anywhere a URL is accepted).
  */
-const dragProps = (link?: string) =>
+const dragProps = (link?: string, dragData?: Record<string, string>) =>
   link
     ? {
         draggable: true,
         onDragStart: (event: DragEvent) => {
           event.dataTransfer?.setData('text/uri-list', link);
           event.dataTransfer?.setData('text/plain', link);
+          for (const [type, value] of Object.entries(dragData ?? {}))
+            event.dataTransfer?.setData(type, value);
           if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
         },
       }
@@ -215,16 +217,19 @@ export const LibraryTile = ({
   badge,
   actions,
   link,
+  dragData,
 }: {
   thumbnail: string;
   title: string;
   badge?: ReactNode;
   actions: LibraryAction[];
   link?: string;
+  /** More drag data (type → value), sent with the link. */
+  dragData?: Record<string, string>;
 }) => (
   <Box
     data-testid="library-item"
-    {...dragProps(link)}
+    {...dragProps(link, dragData)}
     sx={{
       border: 1,
       borderColor: 'divider',
@@ -291,6 +296,7 @@ export const LibraryRow = ({
   date,
   actions,
   link,
+  dragData,
 }: {
   thumbnail: string;
   title: string;
@@ -298,12 +304,14 @@ export const LibraryRow = ({
   date: string;
   actions: LibraryAction[];
   link?: string;
+  /** More drag data (type → value), sent with the link. */
+  dragData?: Record<string, string>;
 }) => (
   <Stack
     data-testid="library-item"
     direction="row"
     spacing={1}
-    {...dragProps(link)}
+    {...dragProps(link, dragData)}
     sx={{
       alignItems: 'center',
       py: 0.5,

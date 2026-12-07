@@ -1,4 +1,12 @@
-import { Box, Grid, IconButton, styled, Tooltip, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  Grid,
+  IconButton,
+  styled,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import {
   ChangeEvent,
   ReactNode,
@@ -20,7 +28,8 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import toast from 'react-hot-toast';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
-import { ManifestCreationForm } from './ManifestCreationForm.tsx';
+import { ManifestCreationWizard } from './ManifestCreationWizard.tsx';
+import { Media } from '../../media/types/types.ts';
 import SpeedDialTooltipOpen from '../../../components/elements/SpeedDial.tsx';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import AddLinkIcon from '@mui/icons-material/AddLink';
@@ -102,12 +111,26 @@ interface IAllManifests {
   user: User;
   fetchManifestForUser: () => void;
   manifests: Manifest[];
+  /** The user's media, offered by the creation wizard. */
+  medias?: Media[];
+  fetchMediaForUser?: () => void;
+  /** Where the wizard's uploads go. */
+  userPersonalGroup?: UserGroup;
 }
+
+/** Address of a hosted manifest in the viewer ("Open in Mirador"). */
+const viewerUrlOf = (manifest: { hash?: string; path: string }) =>
+  manifest.hash
+    ? `${window.location.origin}/manifest/${manifest.hash}/${manifest.path}`
+    : `${window.location.origin}/manifest/${encodeURI(manifest.path)}`;
 
 export const AllManifests = ({
   manifests,
   fetchManifestForUser,
   user,
+  medias,
+  fetchMediaForUser,
+  userPersonalGroup,
 }: IAllManifests) => {
   const [createManifestIsOpen, setCreateManifestIsOpen] = useState(false);
   // The open edit modal is in the URL: /app/manifests/:manifestId.
@@ -395,30 +418,47 @@ export const AllManifests = ({
     [fetchManifestForUser, modalLinkManifestIsOpen, mutateAsync, t, user.id],
   );
 
+  /** Creates the manifest; throws on failure so the wizard keeps all. */
   const handleSubmitManifestCreationForm = async (
     manifestThumbnail: string,
     manifestTitle: string,
     manifestCanvases: ManifestCanvases[],
   ) => {
-    try {
-      for (const canvases of manifestCanvases) {
-        if (canvases.media[0].value.length <= 0) {
-          return toast.error(t('no_media_error'));
-        }
-      }
-      await createManifest({
-        manifestMedias: manifestCanvases,
-        title: manifestTitle,
-        idCreator: user.id,
-        manifestThumbnail: manifestThumbnail,
-      });
-      fetchManifestForUser();
-      setCreateManifestIsOpen(false);
-      setCreationProposal(undefined);
-      closeAssistantForm('manifest-create');
-    } catch (error) {
-      toast.error('Error processing media: ' + error);
-    }
+    const created = await createManifest({
+      manifestMedias: manifestCanvases,
+      title: manifestTitle,
+      idCreator: user.id,
+      manifestThumbnail: manifestThumbnail,
+    });
+    fetchManifestForUser();
+    setCreateManifestIsOpen(false);
+    setCreationProposal(undefined);
+    closeAssistantForm('manifest-create');
+    const manifest: { hash?: string; path?: string } | undefined =
+      created?.manifest ?? created;
+    toast.success(
+      (shown) => (
+        <span>
+          {t('manifestWizard.created')}
+          {manifest?.path && (
+            <Button
+              size="small"
+              sx={{ ml: 1 }}
+              onClick={() => {
+                window.open(
+                  viewerUrlOf({ hash: manifest.hash, path: manifest.path! }),
+                  '_blank',
+                );
+                toast.dismiss(shown.id);
+              }}
+            >
+              {t('manifestWizard.openInViewer')}
+            </Button>
+          )}
+        </span>
+      ),
+      { duration: 10_000 },
+    );
   };
 
   const handleLookingForUserGroups = async (
@@ -662,18 +702,8 @@ export const AllManifests = ({
                           <Grid>
                             <ModalButton
                               tooltipButton={t('OpenInMirador')}
-                              onClickFunction={
-                                manifest.hash
-                                  ? () =>
-                                      window.open(
-                                        `${window.location.origin}/manifest/${manifest.hash}/${manifest.path}`,
-                                        '_blank',
-                                      )
-                                  : () =>
-                                      window.open(
-                                        `${window.location.origin}/manifest/${encodeURI(manifest.path)}`,
-                                        '_blank',
-                                      )
+                              onClickFunction={() =>
+                                window.open(viewerUrlOf(manifest), '_blank')
                               }
                               disabled={false}
                               icon={<OpenInNewIcon />}
@@ -750,10 +780,15 @@ export const AllManifests = ({
               <Box sx={{ flexGrow: 1, padding: 2 }}>
                 <Grid container wrap="nowrap" spacing={2}>
                   <Grid size="grow" sx={{ minWidth: 0 }}>
-                    <ManifestCreationForm
+                    <ManifestCreationWizard
                       handleSubmit={handleSubmitManifestCreationForm}
                       t={t}
                       proposal={creationProposal}
+                      medias={medias}
+                      fetchMediaForUser={fetchMediaForUser}
+                      userId={user.id}
+                      userPersonalGroup={userPersonalGroup}
+                      onCancel={HandleCreateManifestIsOpen}
                     />
                   </Grid>
                 </Grid>

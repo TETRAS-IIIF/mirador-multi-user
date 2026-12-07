@@ -16,10 +16,51 @@ export const emptyMedia = (title: string): MediaField => ({
   type: undefined,
 });
 
+let lastCanvasId = 0;
+
+/**
+ * A new id for a canvas of the form. Ids are stable: React keys and moves
+ * follow the canvas, not its position, so a removed or moved canvas never
+ * takes another one's state. They are never sent to MMU.
+ */
+export const newCanvasId = () => `canvas-${++lastCanvasId}`;
+
+/** Gives an id to every canvas that has none (assistant proposals...). */
+export const withCanvasIds = (canvases: IIIFCanvases[]): IIIFCanvases[] =>
+  canvases.every((canvas) => canvas.id)
+    ? canvases
+    : canvases.map((canvas) =>
+        canvas.id ? canvas : { ...canvas, id: newCanvasId() },
+      );
+
 export const newCanvas = (canvases: IIIFCanvases[]): IIIFCanvases[] => [
   ...canvases,
-  { media: [emptyMedia(`media-${canvases.length + 1}`)] },
+  { id: newCanvasId(), media: [emptyMedia(`media-${canvases.length + 1}`)] },
 ];
+
+/** Moves a canvas to another position; out-of-range moves change nothing. */
+export const moveCanvas = (
+  canvases: IIIFCanvases[],
+  from: number,
+  to: number,
+): IIIFCanvases[] => {
+  if (
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= canvases.length ||
+    to >= canvases.length
+  )
+    return canvases;
+  const next = [...canvases];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+};
+
+/** Position of a canvas from its id, -1 when it is gone. */
+export const canvasIndexById = (canvases: IIIFCanvases[], id: string) =>
+  canvases.findIndex((canvas) => canvas.id === id);
 
 export const removeCanvas = (
   canvases: IIIFCanvases[],
