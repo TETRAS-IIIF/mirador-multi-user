@@ -961,6 +961,128 @@ describeDb('annotation rows (e2e, real DB)', () => {
       ).body;
       expect(reader).toMatchObject({ models: [], drafts: 0, batches: [] });
     });
+
+    describe("the assistant's confidence", () => {
+      const confidenceOf = async (id: string) =>
+        (
+          await db.query(
+            'SELECT confidence FROM annotation WHERE annotationId = ?',
+            [id],
+          )
+        )[0]?.confidence ?? null;
+      const draftWith = (id: string, confidence?: string) =>
+        as(
+          EDITOR,
+          http()
+            .post('/annotation')
+            .send({
+              projectId: PROJECT,
+              annotationPageId: PAGE,
+              content: { ...rich(id), ...(confidence ? { confidence } : {}) },
+              model: 'claude-opus-5-5',
+            }),
+          true,
+        ).expect(201);
+      const order = (body: any) => body.items.map((i: any) => i.id);
+
+      beforeEach(async () => {
+        // d1 (from above) has no confidence: not rated.
+        await draftWith('c-high', 'high');
+        await draftWith('c-low', 'low');
+        await draftWith('c-medium', 'medium');
+      });
+
+      it('keeps the column in step with the content on create and update', async () => {
+        expect(await confidenceOf('c-low')).toBe('low');
+        expect(await confidenceOf('d1')).toBeNull();
+        // The assistant revises its draft: the column follows.
+        await as(
+          EDITOR,
+          http()
+            .patch(`/annotation/${PROJECT}/c-low`)
+            .send({ content: { ...rich('c-low'), confidence: 'high' } }),
+          true,
+        ).expect(200);
+        expect(await confidenceOf('c-low')).toBe('high');
+        // A person removes it: not rated any more.
+        await as(
+          EDITOR,
+          http()
+            .patch(`/annotation/${PROJECT}/c-low`)
+            .send({ content: rich('c-low') }),
+        ).expect(200);
+        expect(await confidenceOf('c-low')).toBeNull();
+        // An unknown value is not stored.
+        await as(
+          EDITOR,
+          http()
+            .patch(`/annotation/${PROJECT}/c-medium`)
+            .send({ content: { ...rich('c-medium'), confidence: 'sure' } }),
+          true,
+        ).expect(200);
+        expect(await confidenceOf('c-medium')).toBeNull();
+      });
+
+      it('serves it in search, filters and sorts on it, low first', async () => {
+        const drafts = await search(EDITOR, 'status=draft&sort=confidence');
+        expect(order(drafts)).toEqual(['c-low', 'c-medium', 'd1', 'c-high']);
+        expect(drafts.items.map((i: any) => i.confidence)).toEqual([
+          'low',
+          'medium',
+          null,
+          'high',
+        ]);
+        expect(drafts.items[0].content.confidence).toBe('low');
+        expect(
+          order(
+            await search(EDITOR, 'status=draft&sort=confidence&order=desc'),
+          ),
+        ).toEqual(['c-high', 'd1', 'c-medium', 'c-low']);
+        expect(ids(await search(EDITOR, 'confidence=low,medium'))).toEqual([
+          'c-low',
+          'c-medium',
+        ]);
+        expect(ids(await search(EDITOR, 'confidence=high'))).toEqual([
+          'c-high',
+        ]);
+        expect(
+          ids(await search(EDITOR, 'status=draft&confidence=unknown')),
+        ).toEqual(['d1']);
+        expect(
+          ids(await search(EDITOR, 'confidence=high&confidence=unknown')),
+        ).toEqual(['c-high', 'd1', 'o1', 'p1', 'p2']);
+        await as(
+          EDITOR,
+          http().get('/annotation/search?confidence=sure'),
+        ).expect(400);
+        const facets = (
+          await as(EDITOR, http().get('/annotation/search/facets')).expect(200)
+        ).body;
+        expect(facets).toMatchObject({
+          checkCarefullyDrafts: 2,
+          confidentDrafts: 1,
+        });
+      });
+
+      it('leaves rights unchanged: drafts stay hidden from readers and outsiders', async () => {
+        expect((await search(READER, 'confidence=low,medium,high')).total).toBe(
+          0,
+        );
+        expect(
+          (await search(OUTSIDER, 'sort=confidence&confidence=high')).total,
+        ).toBe(0);
+        await http().get('/annotation/search?confidence=high').expect(401);
+      });
+
+      it('fills it for older rows on refresh', async () => {
+        await db.query(
+          'UPDATE annotation SET confidence = NULL, searchFieldsVersion = 0',
+        );
+        await service.refreshSearchFields();
+        expect(await confidenceOf('c-medium')).toBe('medium');
+        expect(await confidenceOf('d1')).toBeNull();
+      });
+    });
   });
 
   describe("the assistant's version, kept when a person edits", () => {

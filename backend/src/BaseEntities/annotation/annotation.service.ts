@@ -248,12 +248,13 @@ export class AnnotationService
       for (const row of rows) {
         const f = deriveSearchFields(row.content);
         await this.dataSource.query(
-          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
+          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `confidence` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
           [
             f.searchText,
             f.creatorName,
             JSON.stringify(f.tags),
             f.uncertain ? 1 : 0,
+            f.confidence,
             f.annotatedAt,
             f.searchFieldsVersion,
             row.id,
@@ -1412,6 +1413,20 @@ export class AnnotationService
       );
     }
     if (dto.uncertain) qb.andWhere('a.uncertain = 1');
+    if (dto.confidence?.length) {
+      const levels = dto.confidence.filter((c) => c !== 'unknown');
+      const unknown = dto.confidence.includes('unknown');
+      qb.andWhere(
+        new Brackets((w) => {
+          if (levels.length) {
+            w.orWhere('a.confidence IN (:...confidence)', {
+              confidence: levels,
+            });
+          }
+          if (unknown) w.orWhere('a.confidence IS NULL');
+        }),
+      );
+    }
     if (dto.editedByHuman) qb.andWhere('a.editedByHuman = 1');
     if (dto.dateFrom) {
       qb.andWhere(`${dateExpr} >= :dateFrom`, { dateFrom: dto.dateFrom });
@@ -1435,6 +1450,9 @@ export class AnnotationService
     creator: 'a.creatorName',
     project: 'a.projectId',
     status: 'a.status',
+    // "Check carefully" first: low, medium, not rated, then high.
+    confidence:
+      "CASE a.confidence WHEN 'low' THEN 0 WHEN 'medium' THEN 1 WHEN 'high' THEN 3 ELSE 2 END",
   };
 
   async search(scope: AnnotationSearchScope, dto: AnnotationSearchDto) {
@@ -1444,7 +1462,11 @@ export class AnnotationService
     );
     const total = await qb.getCount();
     const sort = AnnotationService.SORTS[dto.sort ?? 'date'];
-    const order = dto.order === 'asc' ? 'ASC' : 'DESC';
+    // Confidence reads low first unless asked otherwise; the rest newest first.
+    const order =
+      (dto.order ?? (dto.sort === 'confidence' ? 'asc' : 'desc')) === 'asc'
+        ? 'ASC'
+        : 'DESC';
     const rows = await qb
       .addSelect(sort, 'sort_key')
       .orderBy('sort_key', order)
@@ -1487,6 +1509,14 @@ export class AnnotationService
       base()
         .select('SUM(a.status = :draft)', 'drafts')
         .addSelect('SUM(a.status = :draft AND a.uncertain = 1)', 'uncertain')
+        .addSelect(
+          "SUM(a.status = :draft AND a.confidence IN ('low', 'medium'))",
+          'checkCarefully',
+        )
+        .addSelect(
+          "SUM(a.status = :draft AND a.confidence = 'high')",
+          'confident',
+        )
         .setParameter('draft', AnnotationStatus.DRAFT)
         .getRawOne(),
     ]);
@@ -1521,6 +1551,10 @@ export class AnnotationService
       })),
       drafts: Number(counts?.drafts ?? 0),
       uncertainDrafts: Number(counts?.uncertain ?? 0),
+      /** Drafts the assistant rated low or medium. */
+      checkCarefullyDrafts: Number(counts?.checkCarefully ?? 0),
+      /** Drafts the assistant rated high. */
+      confidentDrafts: Number(counts?.confident ?? 0),
     };
   }
 
@@ -1546,6 +1580,7 @@ export class AnnotationService
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       uncertain: row.uncertain ?? false,
+      confidence: row.confidence ?? null,
       content: toClientAnnotation(row),
     };
   }

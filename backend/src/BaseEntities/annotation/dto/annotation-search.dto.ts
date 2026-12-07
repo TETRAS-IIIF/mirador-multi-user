@@ -16,7 +16,12 @@ export const SEARCH_SORTS = [
   'creator',
   'project',
   'status',
+  'confidence',
 ] as const;
+
+/** `confidence` filter values: a level, or `unknown` (not rated). */
+export const CONFIDENCE_FILTERS = ['low', 'medium', 'high', 'unknown'] as const;
+export type ConfidenceFilter = (typeof CONFIDENCE_FILTERS)[number];
 
 export interface AnnotationSearchDto {
   projectIds?: number[];
@@ -29,6 +34,7 @@ export interface AnnotationSearchDto {
   canvases?: string[];
   q?: string;
   uncertain?: boolean;
+  confidence?: ConfidenceFilter[];
   editedByHuman?: boolean;
   dateFrom?: Date;
   dateTo?: Date;
@@ -107,6 +113,21 @@ export function parseSearchQuery(
     dto.q = query.q.trim().slice(0, 200);
   }
   dto.uncertain = isTrue(query.uncertain);
+  const confidence = list(
+    typeof query.confidence === 'string'
+      ? query.confidence.split(',')
+      : query.confidence,
+  );
+  if (
+    confidence?.some(
+      (c) => !(CONFIDENCE_FILTERS as readonly string[]).includes(c),
+    )
+  ) {
+    throw new BadRequestException(
+      `confidence must be one of ${CONFIDENCE_FILTERS.join(', ')}`,
+    );
+  }
+  dto.confidence = confidence as ConfidenceFilter[] | undefined;
   dto.editedByHuman = isTrue(query.editedByHuman);
   dto.dateFrom = date('dateFrom', query.dateFrom);
   dto.dateTo = date('dateTo', query.dateTo, true);

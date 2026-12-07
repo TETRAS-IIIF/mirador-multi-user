@@ -14,7 +14,11 @@ import {
   VersionColumn,
 } from 'typeorm';
 import { AnnotationBatch } from './annotation-batch.entity';
-import { deriveSearchFields } from '../annotation-search.utils';
+import {
+  CONFIDENCE_LEVELS,
+  type Confidence,
+  deriveSearchFields,
+} from '../annotation-search.utils';
 
 export enum AnnotationStatus {
   DRAFT = 'draft',
@@ -146,6 +150,13 @@ export class Annotation {
   /** The assistant flagged it (`assessing` body). */
   @Column({ default: false })
   uncertain: boolean;
+
+  /**
+   * How sure the assistant was (`confidence` in the content): the review
+   * queue shows "Check carefully" (low, medium) first. Null: not rated.
+   */
+  @Column({ type: 'enum', enum: CONFIDENCE_LEVELS, nullable: true })
+  confidence: Confidence | null;
 
   /** `creationDate` or `created` of the content; null when it has none. */
   @Column({ type: 'datetime', nullable: true })

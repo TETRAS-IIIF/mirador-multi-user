@@ -70,6 +70,30 @@ describe('deriveSearchFields', () => {
     row.refreshSearchFields();
     expect(row.tags).toEqual(['ship']);
   });
+
+  it("reads the assistant's confidence, null when absent or unknown", () => {
+    expect(deriveSearchFields({ confidence: 'low' }).confidence).toBe('low');
+    expect(deriveSearchFields({ confidence: 'medium' }).confidence).toBe(
+      'medium',
+    );
+    expect(deriveSearchFields({ confidence: 'high' }).confidence).toBe('high');
+    expect(deriveSearchFields(content).confidence).toBeNull();
+    expect(deriveSearchFields({ confidence: 'sure' }).confidence).toBeNull();
+    expect(deriveSearchFields({ confidence: 3 }).confidence).toBeNull();
+  });
+
+  it('keeps the confidence column in step with the content on every save', () => {
+    const row = new Annotation();
+    row.content = { confidence: 'low' };
+    row.refreshSearchFields();
+    expect(row.confidence).toBe('low');
+    row.content = { confidence: 'high' };
+    row.refreshSearchFields();
+    expect(row.confidence).toBe('high');
+    row.content = {};
+    row.refreshSearchFields();
+    expect(row.confidence).toBeNull();
+  });
 });
 
 describe('search helpers', () => {
@@ -125,6 +149,16 @@ describe('parseSearchQuery', () => {
     expect(dto.dateTo?.toISOString()).toBe('2026-11-30T23:59:59.999Z');
   });
 
+  it('reads the confidence filter and sort', () => {
+    expect(
+      parseSearchQuery({ confidence: 'low,unknown', sort: 'confidence' }),
+    ).toMatchObject({ confidence: ['low', 'unknown'], sort: 'confidence' });
+    expect(parseSearchQuery({ confidence: ['high'] }).confidence).toEqual([
+      'high',
+    ]);
+    expect(parseSearchQuery({}).confidence).toBeUndefined();
+  });
+
   it.each([
     [{ status: 'nope' }],
     [{ origin: 'robot' }],
@@ -133,6 +167,7 @@ describe('parseSearchQuery', () => {
     [{ page: '-1' }],
     [{ sort: 'random' }],
     [{ dateFrom: 'yesterday' }],
+    [{ confidence: 'sure' }],
   ])('refuses %o', (query) => {
     expect(() => parseSearchQuery(query)).toThrow(BadRequestException);
   });
