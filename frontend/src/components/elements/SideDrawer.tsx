@@ -41,6 +41,11 @@ import {
   pageOfMenu,
 } from '../../features/assistant/pageContext.ts';
 import { registerNavigator } from '../../features/assistant/uiBridge.ts';
+import {
+  useAutosave,
+  useProjectSaveStatus,
+} from '../../features/projects/hooks/useProjectSaveStatus.ts';
+import { useBeforeUnloadGuard } from '../../utils/customHooks/useBeforeUnloadGuard.ts';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -83,30 +88,17 @@ export const SideDrawer = ({
   const [groups, setGroups] = useState<UserGroup[]>([]);
   const [isMiradorRunning, setIsMiradorRunning] = useState(false);
 
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const miradorViewerRef = useRef<MiradorViewerHandle>(null);
 
   const { t, i18n } = useTranslation();
 
-  useEffect(() => {
-    if (miradorViewerRef.current !== null) {
-      if (!intervalRef.current) {
-        intervalRef.current = setInterval(() => {
-          saveProject();
-        }, 50000);
-      }
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
-  }, [miradorViewerRef.current, isMiradorRunning]);
+  const isWorkspaceOpen = Boolean(selectedProjectId && viewer?.store);
+  const saveStatus = useProjectSaveStatus(
+    isWorkspaceOpen ? viewer.store : undefined,
+  );
+  const { beginSave, endSave } = saveStatus;
+  const saveFailedRef = useRef(false);
+  useBeforeUnloadGuard(isWorkspaceOpen && saveStatus.status !== 'saved');
 
   useEffect(() => {
     fetchUserPersonalGroup();
@@ -228,32 +220,44 @@ export const SideDrawer = ({
   const saveMiradorState = useCallback(async () => {
     const miradorViewer = miradorViewerRef.current?.setViewer();
     if (selectedProjectId) {
-      const projectToUpdate: Project = userProjects.find(
+      const currentProject = userProjects.find(
         (projectUser) => projectUser.id == selectedProjectId,
-      )!;
-      projectToUpdate.userWorkspace = miradorViewer!;
-      if (projectToUpdate) {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { rights, share, shared, ...projectWithoutRights } =
-          projectToUpdate;
-        const updatedResponse = await updateProject({
+      );
+      if (!currentProject || !miradorViewer) return;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { rights, share, shared, ...projectWithoutRights } = {
+        ...currentProject,
+        userWorkspace: miradorViewer,
+      };
+      beginSave(miradorViewer);
+      let updatedResponse;
+      try {
+        updatedResponse = await updateProject({
           project: projectWithoutRights,
         });
-        if (updatedResponse) {
-          toast.success(
-            <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-              {t('projectSaved', { projectTitle: updatedResponse.title })}
-            </div>,
-          );
-        } else {
-          toast.error(
-            <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-              {t('projectSavedFailed', {
-                projectTitle: projectToUpdate.title,
-              })}
-            </div>,
-          );
-        }
+      } catch (error) {
+        console.error(error);
+      }
+      endSave(Boolean(updatedResponse));
+      if (updatedResponse) {
+        saveFailedRef.current = false;
+        setUserProjects((projects) =>
+          projects.map((project) =>
+            project.id === currentProject.id
+              ? { ...project, userWorkspace: miradorViewer }
+              : project,
+          ),
+        );
+      } else if (!saveFailedRef.current) {
+        // Once per failure streak: the status line keeps showing it.
+        saveFailedRef.current = true;
+        toast.error(
+          <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+            {t('projectSavedFailed', {
+              projectTitle: currentProject.title,
+            })}
+          </div>,
+        );
       }
     } else {
       const project: CreateProjectDto = {
@@ -274,6 +278,8 @@ export const SideDrawer = ({
       }
     }
   }, [
+    beginSave,
+    endSave,
     handleSaveProject,
     selectedProjectId,
     setSelectedProjectId,
@@ -302,13 +308,18 @@ export const SideDrawer = ({
   };
 
   const saveProject = async (redirect?: boolean) => {
-    if (redirect !== true) {
-      await handleLock({ projectId: selectedProjectId!, lock: true });
-    } else {
-      await handleLock({ projectId: selectedProjectId!, lock: false });
+    try {
+      await handleLock({
+        projectId: selectedProjectId!,
+        lock: redirect !== true,
+      });
+    } catch (error) {
+      console.error(error);
     }
     await saveMiradorState();
   };
+
+  useAutosave(() => saveProject(), isWorkspaceOpen);
 
   const handleDisconnectUser = () => {
     handleDisconnect();
@@ -399,6 +410,8 @@ export const SideDrawer = ({
         handleChangeContent={handleChangeContent}
         projectSelected={projectSelected}
         saveProject={saveProject}
+        saveStatus={saveStatus.status}
+        lastSavedAt={saveStatus.lastSavedAt}
         setShowSignOutModal={setShowSignOutModal}
         user={user}
         handleGenerateSnapshot={handleGenerateSnapshot}

@@ -1,0 +1,168 @@
+import { act, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SideDrawer } from './SideDrawer.tsx';
+import { updateProject } from '../../features/projects/api/Project/updateProject.ts';
+import { getUserAllProjects } from '../../features/projects/api/Project/getUserAllProjects.ts';
+import toast from 'react-hot-toast';
+import type { User } from '../../features/auth/types/types.ts';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
+}));
+vi.mock('react-hot-toast', () => ({
+  default: { success: vi.fn(), error: vi.fn() },
+}));
+vi.mock('../../features/translation/i18n.ts', () => ({
+  loadLanguage: vi.fn(),
+}));
+vi.mock('../../features/projects/api/Project/updateProject.ts', () => ({
+  updateProject: vi.fn(),
+}));
+vi.mock('../../features/projects/api/Project/getUserAllProjects.ts', () => ({
+  getUserAllProjects: vi.fn(),
+}));
+vi.mock('../../features/projects/api/Project/createProject.ts', () => ({
+  createProject: vi.fn(),
+}));
+vi.mock('../../features/projects/api/Project/handleLock.ts', () => ({
+  handleLock: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../../features/projects/api/group/getUserPersonalGroup.ts', () => ({
+  getUserPersonalGroup: vi.fn().mockResolvedValue(null),
+}));
+vi.mock('../../features/user-group/api/getAllUserGroups.ts', () => ({
+  getAllUserGroups: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('../../features/media/api/getUserMedias.ts', () => ({
+  getUserMedias: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('../../features/manifest/api/getUserGroupManifests.ts', () => ({
+  getUserManifests: vi.fn().mockResolvedValue([]),
+}));
+vi.mock(
+  '../../features/projects/api/snapshot/generateProjectSnapShot.ts',
+  () => ({
+    generateSnapshot: vi.fn(),
+  }),
+);
+vi.mock('./RightSideBar/AppSideBar.tsx', () => ({ AppSideBar: () => null }));
+// The drawer only shows the status it is given.
+vi.mock('./SideDrawer/MMUDrawer', () => ({
+  MMUDrawer: ({ saveStatus }: { saveStatus: string }) => (
+    <div data-testid="status">{saveStatus}</div>
+  ),
+}));
+
+const workspace = { windows: { w1: {} }, viewers: {}, manifests: {} };
+const store = {
+  getState: () => workspace,
+  subscribe: () => () => {},
+};
+
+// Stands for the project page: mounts the viewer handle, and lets the test
+// change the project the way the rest of the app does.
+vi.mock('./SideDrawer/Content', () => ({
+  Content: ({
+    miradorViewerRef,
+    HandleSetUserProjects,
+    userProjects,
+  }: {
+    miradorViewerRef: { current: unknown };
+    HandleSetUserProjects: (projects: unknown[]) => void;
+    userProjects: { title: string }[];
+  }) => {
+    useEffect(() => {
+      miradorViewerRef.current = {
+        setViewer: () => workspace,
+        saveProject: () => {},
+      };
+    }, [miradorViewerRef]);
+    return (
+      <>
+        <span data-testid="title">{userProjects[0]?.title}</span>
+        <button
+          onClick={() =>
+            HandleSetUserProjects([
+              { ...userProjects[0], title: 'Renamed project' },
+            ])
+          }
+        >
+          rename
+        </button>
+      </>
+    );
+  },
+}));
+
+const user = { id: 7, name: 'Ann' } as User;
+const project = { id: 1, title: 'First title', rights: 'ADMIN' };
+
+const renderDrawer = () =>
+  render(
+    <SideDrawer
+      user={user}
+      handleDisconnect={vi.fn()}
+      selectedProjectId={1}
+      setSelectedProjectId={vi.fn()}
+      setViewer={vi.fn()}
+      viewer={{ store }}
+    />,
+  );
+
+describe('SideDrawer autosave', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(getUserAllProjects).mockResolvedValue([project]);
+    vi.mocked(updateProject).mockReset();
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const autosave = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(50_000);
+    });
+
+  it('saves the latest project, quietly, without changing it in place', async () => {
+    vi.mocked(updateProject).mockImplementation(async ({ project }) => project);
+    renderDrawer();
+    expect(await screen.findByTestId('title')).toHaveTextContent('First title');
+
+    act(() => screen.getByText('rename').click());
+    expect(screen.getByTestId('title')).toHaveTextContent('Renamed project');
+
+    await autosave();
+
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    const saved = vi.mocked(updateProject).mock.calls[0][0].project;
+    expect(saved).toMatchObject({
+      id: 1,
+      title: 'Renamed project',
+      userWorkspace: workspace,
+    });
+    expect(saved).not.toHaveProperty('rights');
+    expect(project).not.toHaveProperty('userWorkspace');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByTestId('status')).toHaveTextContent('saved');
+  });
+
+  it('reports a failed save once, and keeps the error status', async () => {
+    vi.mocked(updateProject).mockResolvedValue(undefined);
+    renderDrawer();
+    await screen.findByTestId('title');
+
+    await autosave();
+    await autosave();
+
+    expect(updateProject).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('status')).toHaveTextContent('error');
+  });
+});

@@ -3,17 +3,23 @@ import { ItemButton } from '../../SideBar/ItemButton';
 import WorkIcon from '@mui/icons-material/Work';
 import SaveIcon from '@mui/icons-material/Save';
 import { useTranslation } from 'react-i18next';
+import { SaveStatusIndicator } from './SaveStatusIndicator.tsx';
+import { SaveStatus } from '../../../../features/projects/hooks/useProjectSaveStatus.ts';
 
 interface DrawerElementSaveProjectProps {
   open: boolean;
   projectSelected: any;
   saveProject: () => void;
+  saveStatus: SaveStatus;
+  lastSavedAt: number | null;
 }
 
 export function DrawerElementSaveProject({
   open,
   projectSelected,
   saveProject,
+  saveStatus,
+  lastSavedAt,
 }: DrawerElementSaveProjectProps) {
   const { t } = useTranslation();
 
@@ -42,6 +48,12 @@ export function DrawerElementSaveProject({
           />
         </ListItem>
       </Tooltip>
+      <SaveStatusIndicator
+        status={saveStatus}
+        lastSavedAt={lastSavedAt}
+        onRetry={saveProject}
+        open={open}
+      />
     </List>
   );
 }
