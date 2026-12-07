@@ -48,7 +48,7 @@ test('the Media panel moves to a window of its own and back', async ({
     route.fulfill(json([])),
   );
 
-  await page.goto('/app/my-projects', { waitUntil: 'networkidle' });
+  await page.goto('/app/projects', { waitUntil: 'networkidle' });
   const library = page.getByTestId('media-library');
   await expect(library.getByText('Codex plate')).toBeVisible();
 

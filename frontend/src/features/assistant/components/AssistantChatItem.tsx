@@ -143,7 +143,7 @@ export function AssistantChatItem({
                     // the proposal; this project stays open.
                     stashManifestProposal(item.diff);
                     window.open(
-                      `${window.location.origin}/app/my-projects`,
+                      `${window.location.origin}/app/manifests`,
                       '_blank',
                     );
                   },

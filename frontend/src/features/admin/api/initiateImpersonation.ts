@@ -32,7 +32,7 @@ export const initiateImpersonation = async (userId: number) => {
     if (access_token) {
       storage.setToken(access_token);
       storage.setIsImpersonating(true);
-      window.location.href = '/app/my-projects';
+      window.location.href = '/app/projects';
     }
   } catch (error) {
     console.error('Failed to initiate impersonation', error);
@@ -59,7 +59,7 @@ export const handleImpersonationCallback = async (
 
     storage.setToken(access_token);
     storage.setIsImpersonating(true);
-    window.location.href = '/app/my-projects';
+    window.location.href = '/app/projects';
   } catch (error) {
     console.error('Failed to handle impersonation callback', error);
     sessionStorage.removeItem('impersonation_processing');

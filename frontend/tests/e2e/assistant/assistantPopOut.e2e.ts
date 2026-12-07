@@ -72,7 +72,7 @@ test('the assistant moves to a window of its own and answers there', async ({
     return route.fulfill({ status: 404, body: '' });
   });
 
-  await page.goto('/app/my-projects', { waitUntil: 'networkidle' });
+  await page.goto('/app/projects', { waitUntil: 'networkidle' });
   const header = page.getByTestId('side-panel-header-assistant');
   await expect(header).toBeVisible();
 

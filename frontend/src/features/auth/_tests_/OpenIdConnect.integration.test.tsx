@@ -53,7 +53,7 @@ describe('OpenIdConnect callback page', () => {
     renderCallback('?code=c1&state=s1&iss=https%3A%2F%2Fidp');
 
     await waitFor(() =>
-      expect(navigateMock).toHaveBeenCalledWith('/app/my-projects'),
+      expect(navigateMock).toHaveBeenCalledWith('/app/projects'),
     );
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/auth\/openid-exchange$/);

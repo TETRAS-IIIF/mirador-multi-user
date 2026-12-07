@@ -116,7 +116,7 @@ describe('LoginPage integration', () => {
       <MemoryRouter initialEntries={['/auth/login']}>
         <Routes>
           <Route path="/auth/login" element={<LoginForm />} />
-          <Route path="/app/my-projects" element={<p>projects page</p>} />
+          <Route path="/app/projects" element={<p>projects page</p>} />
         </Routes>
       </MemoryRouter>,
     );

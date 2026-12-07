@@ -142,7 +142,7 @@ test('an admin sees the assistant usage in the admin panel', async ({
   });
 
   await page.setViewportSize({ width: 1400, height: 1000 });
-  await page.goto('/app/my-projects');
+  await page.goto('/app/projects');
   await page.getByRole('button', { name: /^admin$/i }).click();
 
   const dashboard = page.getByTestId('assistant-usage-dashboard');

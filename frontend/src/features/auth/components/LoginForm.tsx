@@ -33,7 +33,7 @@ export const LoginForm = () => {
   const onSubmit = async (data: LoginCredentialsDTO) => {
     setSubscriptionUrl(undefined);
     try {
-      await loginUser(data, { onSuccess: () => navigate("/app/my-projects") });
+      await loginUser(data, { onSuccess: () => navigate("/app/projects") });
     } catch (error) {
       if ((error as BackendError)?.code === ErrorCode.SUBSCRIPTION_REQUIRED) {
         setSubscriptionUrl((error as BackendError).subscriptionUrl ?? null);

@@ -980,5 +980,7 @@
     "rename": "Renommer",
     "renameLabel": "Nom",
     "renameFailed": "Impossible de renommer. Réessayez."
-  }
+  },
+  "projectNotAvailable": "Ce projet n’existe pas ou vous n’y avez plus accès.",
+  "manifestNotAvailable": "Ce manifeste n’existe pas ou vous n’y avez plus accès."
 }

@@ -44,7 +44,7 @@ export const OpenIdConnect = () => {
       try {
         await tryToConnectWithOpenIdConnect({ code, state, iss });
         clearOidcLoginRestart();
-        navigate('/app/my-projects');
+        navigate('/app/projects');
       } catch (err) {
         if (
           err instanceof OpenIdLoginError &&
