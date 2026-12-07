@@ -15,6 +15,7 @@ import {
 import SaveIcon from '@mui/icons-material/Save';
 import UndoIcon from '@mui/icons-material/Undo';
 import { CanvasListEditor, type CanvasListT } from './CanvasListEditor.tsx';
+import { ManifestSaveErrorDetails } from '../validation/ManifestSaveErrorDetails.tsx';
 import type { ManifestCanvasEditor } from '../hooks/useManifestCanvasEditor.ts';
 import {
   canvasesMissingMedia,
@@ -57,7 +58,7 @@ export const ManifestCanvasesTab = ({
   t,
 }: ManifestCanvasesTabProps) => {
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const [warnings, setWarnings] = useState<RemovedWarning[] | null>(null);
   const { manifest, model, canvases, setCanvases, dirty, pendingSizes } =
@@ -85,7 +86,7 @@ export const ManifestCanvasesTab = ({
   const doSave = async () => {
     setWarnings(null);
     setSaving(true);
-    setError(false);
+    setError(null);
     try {
       const json = await manifestWithCanvases(
         manifest,
@@ -98,7 +99,7 @@ export const ManifestCanvasesTab = ({
       setSaved(true);
     } catch (e) {
       console.error('Failed to save canvases', e);
-      setError(true);
+      setError(e ?? new Error('Save failed'));
     } finally {
       setSaving(false);
     }
@@ -138,7 +139,7 @@ export const ManifestCanvasesTab = ({
         <Alert severity="warning">{t('manifestCanvases.noCanvas')}</Alert>
       )}
       {missing && <Alert severity="warning">{t('no_media_error')}</Alert>}
-      {error && (
+      {error !== null && (
         <Alert
           severity="error"
           action={
@@ -148,6 +149,7 @@ export const ManifestCanvasesTab = ({
           }
         >
           {t('manifestCanvases.saveFailed')}
+          <ManifestSaveErrorDetails error={error} t={t} fallback="" />
         </Alert>
       )}
       <Stack
@@ -171,7 +173,7 @@ export const ManifestCanvasesTab = ({
           disabled={!dirty || saving}
           onClick={() => {
             editor.reset();
-            setError(false);
+            setError(null);
           }}
         >
           {t('manifestCanvases.undoChanges')}

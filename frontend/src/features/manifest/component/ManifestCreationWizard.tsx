@@ -15,6 +15,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckIcon from '@mui/icons-material/Check';
 import ImageIcon from '@mui/icons-material/Image';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import toast from 'react-hot-toast';
 import { useUnsavedChangesGuard } from '../../../utils/customHooks/useUnsavedChangesGuard.tsx';
 import { FieldForm } from '../../../components/elements/FieldForm.tsx';
@@ -43,6 +44,14 @@ import {
   labelFromFileName,
 } from '../utils/mediaToCanvas.ts';
 import { useMediaSizes } from '../hooks/useMediaSizes.ts';
+import type {
+  CreationInput,
+  CreationPreview,
+} from '../validation/manifestValidation.ts';
+import { useDebouncedCheck } from '../validation/useDebouncedCheck.ts';
+import { ManifestChecks } from '../validation/ManifestIssueList.tsx';
+import { ManifestSaveErrorDetails } from '../validation/ManifestSaveErrorDetails.tsx';
+import { ManifestPreviewDialog } from './ManifestPreviewDialog.tsx';
 
 export interface ManifestCreationWizardProps {
   /** Creates the manifest; rejects when it failed (the wizard keeps all). */
@@ -63,6 +72,15 @@ export interface ManifestCreationWizardProps {
   fetchMediaForUser?: () => void;
   /** Leaves the wizard ("Cancel"); asks first when something was entered. */
   onCancel?: () => void;
+  /**
+   * Builds, without saving, the manifest the creation would write: shown in
+   * the viewer ("Check" step) and checked (last step). Without it, the
+   * wizard shows thumbnails only.
+   */
+  previewCreation?: (
+    input: CreationInput,
+    signal: AbortSignal,
+  ) => Promise<CreationPreview>;
 }
 
 const STEPS = [
@@ -75,7 +93,10 @@ const STEPS = [
 
 const MEDIA_STEP = 0;
 const ORDER_STEP = 1;
+const PREVIEW_STEP = 3;
 const CREATE_STEP = 4;
+
+const noPreview = () => Promise.reject(new Error('No preview'));
 
 /** Folder pages are uploaded in any order: sort them by name, naturally. */
 const byName = (a: Media, b: Media) =>
@@ -103,6 +124,7 @@ export const ManifestCreationWizard = ({
   userPersonalGroup,
   fetchMediaForUser,
   onCancel,
+  previewCreation,
 }: ManifestCreationWizardProps) => {
   const [step, setStep] = useState(MEDIA_STEP);
   const [manifestTitle, setManifestTitle] = useState('');
@@ -111,7 +133,9 @@ export const ManifestCreationWizard = ({
   const [titleFromAssistant, setTitleFromAssistant] = useState(false);
   const [thumbnailFromAssistant, setThumbnailFromAssistant] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [createFailed, setCreateFailed] = useState(false);
+  const [createError, setCreateError] = useState<unknown>(null);
+  const createFailed = createError !== null;
+  const [previewed, setPreviewed] = useState<object | null>(null);
 
   const isDirty =
     manifestTitle !== '' || manifestThumbnail !== '' || canvases.length > 0;
@@ -119,6 +143,21 @@ export const ManifestCreationWizard = ({
     isDirty && !isCreating,
   );
   const pendingSizes = useMediaSizes(canvases, setCanvases);
+  // The manifest as MMU would build it, once the sizes are known.
+  const dryRun = useDebouncedCheck<CreationInput, CreationPreview>(
+    {
+      manifestThumbnail,
+      title: manifestTitle.trim(),
+      canvases: canvases.map(withoutFormMarks),
+    },
+    previewCreation ?? noPreview,
+    {
+      enabled:
+        previewCreation !== undefined &&
+        step >= PREVIEW_STEP &&
+        pendingSizes === 0,
+    },
+  );
 
   useEffect(() => {
     if (!proposal) return;
@@ -246,15 +285,15 @@ export const ManifestCreationWizard = ({
 
   const create = async () => {
     setIsCreating(true);
-    setCreateFailed(false);
+    setCreateError(null);
     try {
       await handleSubmit(
         manifestThumbnail,
         manifestTitle.trim(),
         canvases.map(withoutFormMarks),
       );
-    } catch {
-      setCreateFailed(true);
+    } catch (error) {
+      setCreateError(error);
     } finally {
       setIsCreating(false);
     }
@@ -358,6 +397,34 @@ export const ManifestCreationWizard = ({
       <Typography variant="body2" color="text.secondary">
         {t('manifestWizard.previewHelp')}
       </Typography>
+      {previewCreation && (
+        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <Button
+            variant="outlined"
+            startIcon={
+              dryRun.checking && !dryRun.result ? (
+                <CircularProgress size={16} />
+              ) : (
+                <VisibilityIcon />
+              )
+            }
+            disabled={!dryRun.result}
+            onClick={() => setPreviewed(dryRun.result?.manifest ?? null)}
+          >
+            {t('manifestPreview.open')}
+          </Button>
+          {dryRun.error !== null && (
+            <Alert severity="warning" sx={{ alignSelf: 'stretch' }}>
+              {t('manifestPreview.failed')}
+              <ManifestSaveErrorDetails
+                error={dryRun.error}
+                t={t}
+                fallback=""
+              />
+            </Alert>
+          )}
+        </Stack>
+      )}
     </Stack>
   );
 
@@ -433,8 +500,19 @@ export const ManifestCreationWizard = ({
           </Typography>
         </Stack>
       )}
+      {previewCreation && (
+        <ManifestChecks
+          validation={dryRun.result?.validation ?? null}
+          checking={dryRun.checking}
+          failed={dryRun.error !== null}
+          t={t}
+        />
+      )}
       {createFailed && (
-        <Alert severity="error">{t('manifestWizard.createFailed')}</Alert>
+        <Alert severity="error" data-testid="manifest-create-failed">
+          {t('manifestWizard.createFailed')}
+          <ManifestSaveErrorDetails error={createError} t={t} fallback="" />
+        </Alert>
       )}
       <Box>
         <Button
@@ -523,6 +601,11 @@ export const ManifestCreationWizard = ({
         </>
       )}
       {confirmDialog}
+      <ManifestPreviewDialog
+        manifest={previewed}
+        onClose={() => setPreviewed(null)}
+        t={t}
+      />
     </Stack>
   );
 };

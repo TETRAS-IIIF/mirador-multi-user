@@ -55,6 +55,7 @@ import { requestManifestCreation } from '../../library/libraryBridge.ts';
 import { libraryCandidates } from '../../assistant/mentionCandidates.ts';
 import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
 import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
+import { toastManifestSaveError } from '../validation/toastManifestSaveError.tsx';
 
 interface ManifestLibraryProps {
   manifests: Manifest[];
@@ -166,8 +167,8 @@ export const ManifestLibrary = ({
       await uploadManifest({ idCreator: user.id, file });
       fetchManifestForUser();
       toast.success(t('manifestCreated'));
-    } catch {
-      // uploadManifest already says why (wrong format).
+    } catch (error) {
+      toastManifestSaveError(error, t, t('manifestUploadFailed'));
     }
   };
 

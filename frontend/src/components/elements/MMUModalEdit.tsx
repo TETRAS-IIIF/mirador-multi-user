@@ -76,6 +76,10 @@ import {
 } from '../../features/assistant/projectSettings.ts';
 import { hostedFileUrl } from '../../utils/mediaUrls.ts';
 import { useUnsavedChangesGuard } from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
+import { ManifestJsonChecks } from '../../features/manifest/validation/ManifestJsonChecks.tsx';
+import { toastManifestSaveError } from '../../features/manifest/validation/toastManifestSaveError.tsx';
+import { ManifestPreviewDialog } from '../../features/manifest/component/ManifestPreviewDialog.tsx';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 
 /** Value of the "Canvases" tab (manifests). */
 const CANVASES_TAB = 8;
@@ -287,6 +291,10 @@ export const MMUModalEdit = <
   // Fields saved by SAVE (tags, templates and the advanced editors save on
   // their own). The enclosing modal asks before discarding them.
   const canvasEditor = useManifestCanvasEditor();
+  // Manifest shown in the read-only viewer ("Preview"), if any.
+  const [previewedManifest, setPreviewedManifest] = useState<object | null>(
+    null,
+  );
   const isDirty =
     canvasEditor.dirty ||
     newItemTitle !== itemLabel ||
@@ -589,7 +597,7 @@ export const MMUModalEdit = <
         canvasEditor.load(data.newData);
       } catch (error) {
         console.error('Failed to save item', error);
-        toast.error(t('editSaveFailed'));
+        toastManifestSaveError(error, t, t('editSaveFailed'));
       }
     }
     if (objectTypes === OBJECT_TYPES.PROJECT && item.userWorkspace) {
@@ -1085,6 +1093,24 @@ export const MMUModalEdit = <
                 <JsonEditorWithControls
                   initialData={jsonElementToEditInAdvancedEditor}
                   onUpdate={handleUpdateAdvancedEditMetadata}
+                  {...(objectTypes === OBJECT_TYPES.MANIFEST && {
+                    toolbarExtra: (data) => (
+                      <Button
+                        startIcon={<VisibilityIcon />}
+                        disabled={!data || typeof data !== 'object'}
+                        onClick={() => setPreviewedManifest(data as object)}
+                      >
+                        {t('manifestPreview.open')}
+                      </Button>
+                    ),
+                    footer: (data, showPath) => (
+                      <ManifestJsonChecks
+                        json={data}
+                        t={t}
+                        onSelectPath={showPath}
+                      />
+                    ),
+                  })}
                 />
               </Grid>
             )}
@@ -1298,6 +1324,13 @@ export const MMUModalEdit = <
           </Grid>
         )}
       </Grid>
+      {objectTypes === OBJECT_TYPES.MANIFEST && (
+        <ManifestPreviewDialog
+          manifest={previewedManifest}
+          onClose={() => setPreviewedManifest(null)}
+          t={t}
+        />
+      )}
       {openDeleteModal && (
         <MMUModal
           width={400}

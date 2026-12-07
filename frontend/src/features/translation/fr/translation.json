@@ -1139,7 +1139,7 @@
     "cancel": "Annuler",
     "create": "Créer le manifeste",
     "retry": "Réessayer",
-    "createFailed": "Le manifeste n'a pas pu être créé. Vos choix sont conservés : lisez le message ci-dessus, puis Réessayer.",
+    "createFailed": "Le manifeste n'a pas pu être créé. Vos choix sont conservés : corrigez ce qui est indiqué ci-dessous, puis Réessayer.",
     "readyToCreate_one": "Prêt à créer « {{title}} » avec {{count}} canevas.",
     "readyToCreate_other": "Prêt à créer « {{title}} » avec {{count}} canevas.",
     "readingSizes": "Lecture de la taille de vos médias…",
@@ -1197,5 +1197,58 @@
     "removeUnknown": "« {{label}} » : les annotations attachées à ce canevas, s'il y en a, ne seront plus affichées.",
     "removeHint": "Les annotations elles-mêmes ne sont pas supprimées.",
     "removeAndSave": "Supprimer et enregistrer"
+  },
+  "manifestUploadFailed": "Le manifeste n'a pas pu être téléversé.",
+  "manifestPreview": {
+    "open": "Aperçu",
+    "title": "Aperçu du manifeste",
+    "readOnly": "Lecture seule : rien n'est enregistré",
+    "close": "Fermer l'aperçu",
+    "failed": "L'aperçu n'a pas pu être construit."
+  },
+  "manifestIssues": {
+    "errors_one": "{{count}} erreur",
+    "errors_other": "{{count}} erreurs",
+    "warnings_one": "{{count}} avertissement",
+    "warnings_other": "{{count}} avertissements",
+    "checking": "Vérification du manifeste…",
+    "checkFailed": "Le manifeste n'a pas pu être vérifié pour l'instant. Vous pouvez quand même l'enregistrer.",
+    "summaryValid": "Manifeste IIIF Presentation {{version}} valide.",
+    "summaryWarnings": "Manifeste IIIF Presentation {{version}} valide, avec des points à améliorer.",
+    "summaryErrors": "Ce n'est pas un manifeste IIIF Presentation {{version}} valide : certaines visionneuses risquent de ne pas l'afficher.",
+    "showInEditor": "Afficher dans l'éditeur",
+    "refused": "Le manifeste n'a pas été enregistré : ce n'est pas du IIIF valide.",
+    "moreErrors_one": "et {{count}} autre erreur.",
+    "moreErrors_other": "et {{count}} autres erreurs.",
+    "where": {
+      "manifest": "Manifeste",
+      "canvas": "Canevas {{index}}",
+      "page": "Page d'annotations {{index}}",
+      "annotation": "Annotation {{index}}"
+    },
+    "codes": {
+      "invalid-json": "Le fichier n'est pas un JSON valide.",
+      "not-an-object": "Ceci doit être un objet JSON.",
+      "not-an-array": "« {{field}} » doit être une liste.",
+      "missing-context": "Le « @context » manque : il devrait valoir « {{expected}} ».",
+      "unknown-context": "Le « @context » ne contient pas « {{expected}} » : il est vérifié comme un manifeste Presentation 3.",
+      "missing-id": "« {{field}} » manque.",
+      "invalid-id": "« {{field}} » doit être un texte (une URI).",
+      "id-not-http": "« {{field}} » devrait être une adresse web (http ou https).",
+      "duplicate-id": "Même identifiant que {{other}} : la visionneuse ne peut pas les distinguer.",
+      "wrong-type": "« {{field}} » devrait valoir « {{expected}} ».",
+      "missing-label": "Il n'y a pas de titre (« label »).",
+      "invalid-label": "Le titre (« label ») devrait être une table de langues, par exemple { \"fr\": [\"Titre\"] }.",
+      "missing-items": "La liste des canevas manque.",
+      "empty-items": "Rien à afficher : la liste est vide.",
+      "missing-dimensions": "Pas de taille : indiquez « width » et « height » (images) ou « duration » (audio, vidéo).",
+      "incomplete-dimensions": "« {{field}} » manque : la largeur et la hauteur vont ensemble.",
+      "invalid-dimension": "« {{field}} » doit être un nombre entier positif.",
+      "invalid-duration": "« duration » doit être un nombre de secondes positif.",
+      "missing-body": "Pas de « body » : rien ne sera affiché.",
+      "missing-target": "Pas de « target ».",
+      "target-mismatch": "Pointe vers « {{target}} », pas vers son canevas « {{canvas}} ».",
+      "too-many-issues": "Plus de {{max}} problèmes : seuls les {{max}} premiers sont listés."
+    }
   }
 }

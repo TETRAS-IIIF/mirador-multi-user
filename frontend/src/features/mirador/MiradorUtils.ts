@@ -30,6 +30,7 @@ export enum MiradorMode {
   SNAPSHOT = 'snapshot',
   WORKSPACE_EDITOR = 'workspace_editor',
   WORKSPACE_READER = 'workspace_reader',
+  PREVIEW = 'preview',
 }
 
 /**
@@ -86,6 +87,37 @@ export function getDefaultMiradorManifestConfig(
   };
 }
 
+/**
+ * Config of a read-only preview of a manifest not saved yet: its JSON is
+ * given to Mirador (never fetched), one window that cannot be closed, no
+ * workspace controls and no plugin, so nothing can be edited or saved.
+ * @param refId the id of the div hosting the Mirador viewer
+ * @param manifestId id under which Mirador keeps the manifest
+ * @param manifest the IIIF JSON to show
+ * @param language
+ */
+export function getMiradorPreviewConfig(
+  refId: string,
+  manifestId: string,
+  manifest: object,
+  language: string = 'en',
+) {
+  return {
+    id: refId,
+    windows: [{ manifestId, manifest }],
+    window: {
+      allowClose: false,
+      allowMaximize: false,
+    },
+    workspace: { type: 'mosaic', allowNewWindows: false },
+    workspaceControlPanel: { enabled: false },
+    annotations: {
+      htmlSanitizationRuleSet: 'liberal',
+    },
+    language,
+  };
+}
+
 // TODO not perfect to use username and not userid
 export function getDefaultMiradorWorkspaceConfig(
   refId: string,
@@ -121,6 +153,8 @@ export type MiradorViewerAdditionalProps = {
   project?: Project;
   user?: User;
   manifestURL?: string;
+  /** PREVIEW: the manifest JSON to show. */
+  manifest?: object;
 };
 
 /**
@@ -146,6 +180,21 @@ export function getMiradorViewer(
         ),
         [...getViewPlugins()],
       );
+    case MiradorMode.PREVIEW: {
+      const manifest = params!.manifest!;
+      const id =
+        (manifest as { id?: unknown; '@id'?: unknown }).id ??
+        (manifest as { '@id'?: unknown })['@id'];
+      return Mirador.viewer(
+        getMiradorPreviewConfig(
+          containerId,
+          typeof id === 'string' && id ? id : 'mmu-manifest-preview',
+          manifest,
+          language,
+        ),
+        [],
+      );
+    }
     case MiradorMode.SNAPSHOT:
       return Mirador.viewer(
         getDefaultMiradorSnapshotConfig(containerId, language),
