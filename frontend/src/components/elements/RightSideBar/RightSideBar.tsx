@@ -76,8 +76,6 @@ export interface SideBarPanel {
   stripExtra?: ReactNode;
   /** Mounted the first time the panel is shown, then kept (hidden or not). */
   content: ReactNode;
-  /** Can be moved to a browser window of its own. */
-  popOut?: boolean;
 }
 
 interface RightSideBarProps {
@@ -90,8 +88,8 @@ interface RightSideBarProps {
  * or side by side, with a draggable divider. Each panel folds to its
  * header; dragging a header to the other slot moves the panel there.
  * Panels are never remounted once shown: a hidden or moved panel keeps its
- * state (the assistant's conversation goes on). A panel that allows it can
- * also move to a browser window of its own, and comes back to the bar when
+ * state (the assistant's conversation goes on). Any panel can also move to
+ * a browser window of its own, and comes back to the bar when
  * that window is closed: its content is rendered in a portal whose element
  * moves between the bar and the window.
  */
@@ -492,21 +490,17 @@ export function RightSideBar({ panels }: RightSideBarProps) {
                       </IconButton>
                     </Tooltip>
                   )}
-                  {panel.popOut && (
-                    <Tooltip
-                      title={t('sideBar.popOut', { title: panel.title })}
+                  <Tooltip title={t('sideBar.popOut', { title: panel.title })}>
+                    <IconButton
+                      size="small"
+                      aria-label={t('sideBar.popOut', {
+                        title: panel.title,
+                      })}
+                      onClick={() => popOut(panel)}
                     >
-                      <IconButton
-                        size="small"
-                        aria-label={t('sideBar.popOut', {
-                          title: panel.title,
-                        })}
-                        onClick={() => popOut(panel)}
-                      >
-                        <OpenInNewIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  )}
+                      <OpenInNewIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                   <Tooltip title={panel.hideLabel}>
                     <IconButton
                       size="small"

@@ -49,7 +49,6 @@ export function AppSideBar(props: AppSideBarProps) {
     icon: <PermMediaOutlinedIcon />,
     showLabel: t('library.openMedia'),
     hideLabel: t('library.closeMedia'),
-    popOut: true,
     content: group ? (
       <MediaLibrary
         medias={props.medias}
@@ -66,7 +65,6 @@ export function AppSideBar(props: AppSideBarProps) {
     icon: <ArticleOutlinedIcon />,
     showLabel: t('library.openManifests'),
     hideLabel: t('library.closeManifests'),
-    popOut: true,
     content: group ? (
       <ManifestLibrary
         manifests={props.manifests}

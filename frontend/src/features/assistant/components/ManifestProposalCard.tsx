@@ -1,6 +1,7 @@
 import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import LayersIcon from '@mui/icons-material/Layers';
 import { useTranslation } from 'react-i18next';
+import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
 import type { ManifestDiff } from '../manifestProposal.ts';
 
 interface ManifestProposalCardProps {
@@ -18,6 +19,8 @@ export function ManifestProposalCard({
   applied,
 }: ManifestProposalCardProps) {
   const { t } = useTranslation();
+  // In a window of its own, the clipboard needs that (focused) window.
+  const panelWindow = usePanelWindow();
   const canvases = diff.newCanvases ?? [];
   const layered = canvases.filter((c) => c.layers.length > 1).length;
   const previews = canvases
@@ -60,7 +63,7 @@ export function ManifestProposalCard({
             <Button
               size="small"
               onClick={() =>
-                navigator.clipboard?.writeText(String(f.suggested))
+                panelWindow.navigator.clipboard?.writeText(String(f.suggested))
               }
             >
               {t('assistant.copy')}
