@@ -200,7 +200,11 @@
       "cancel": "Annuler",
       "confirm_one": "Supprimer {{count}} annotation",
       "confirm_other": "Supprimer {{count}} annotations"
-    }
+    },
+    "filterByConfidence": "Confiance de l'IA",
+    "confidenceCheck": "À vérifier de près",
+    "confidenceConfident": "Semble fiable",
+    "confidenceUnrated": "Non évalué"
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copier le code de l'Iframe",
@@ -826,7 +830,17 @@
     "layoutList": "Liste seule",
     "previousPage": "Page précédente",
     "nextPage": "Page suivante",
-    "page": "Page {{page}} sur {{pages}}"
+    "page": "Page {{page}} sur {{pages}}",
+    "checkCarefullyHint": "L'assistant n'était pas sûr de celui-ci.",
+    "looksConfident": "Semble fiable",
+    "looksConfidentHint": "L'assistant était sûr de celui-ci. Cela reste une suggestion : vérifiez en cas de doute.",
+    "acceptConfident_one": "Accepter tous les fiables ({{count}})",
+    "acceptConfident_other": "Accepter tous les fiables ({{count}})",
+    "acceptConfidentTitle": "Accepter les brouillons fiables ?",
+    "acceptConfidentText_one": "{{count}} brouillon est marqué « Semble fiable ». Il sera accepté ; les brouillons à vérifier de près restent dans la liste. Vous pouvez annuler pendant quelques secondes.",
+    "acceptConfidentText_other": "{{count}} brouillons sont marqués « Semble fiable ». Ils seront acceptés ; les brouillons à vérifier de près restent dans la liste. Vous pouvez annuler pendant quelques secondes.",
+    "acceptConfidentConfirm_one": "Accepter {{count}} brouillon",
+    "acceptConfidentConfirm_other": "Accepter {{count}} brouillons"
   },
   "assistantJob": {
     "open": "Tâche de fond : annoter tout un manifeste",

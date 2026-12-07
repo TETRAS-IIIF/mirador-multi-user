@@ -1,10 +1,15 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
   Checkbox,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   FormControlLabel,
   IconButton,
   Paper,
@@ -29,6 +34,7 @@ import {
 } from '../../mirador/api/annotationApi';
 import { withEditedContent } from '../../assistant/draftEdit';
 import { uncertainty } from '../../assistant/uncertainty';
+import { byConfidence, confidenceOf } from '../confidence';
 import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
 import type { ReviewLayout } from '../hooks/useReviewLayout';
 import {
@@ -76,9 +82,13 @@ export interface ReviewQueueProps {
   sx?: SxProps<Theme>;
 }
 
-/** What waits for the user's confirmation: a bulk accept or a reject. */
+/**
+ * What waits for the user's confirmation: a bulk accept, a reject, or
+ * accepting the drafts the assistant was confident about.
+ */
 type Pending =
   | { kind: 'accept'; items: ReviewItem[] }
+  | { kind: 'acceptConfident'; items: ReviewItem[] }
   | { kind: 'reject'; items: ReviewItem[] };
 
 /** The annotation as the JSON editor takes it. */
@@ -116,7 +126,9 @@ export function ReviewQueue({
   sx,
 }: ReviewQueueProps) {
   const { t } = useTranslation();
-  const queue = useReviewQueue(items, { onChanged });
+  // "Check carefully" first: low, medium, not rated, then "Looks confident".
+  const ordered = useMemo(() => byConfidence(items), [items]);
+  const queue = useReviewQueue(ordered, { onChanged });
   const { visible, focused, selectedVisible, allSelected } = queue;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -129,6 +141,15 @@ export function ReviewQueue({
     selectedVisible.length > 0 ? selectedVisible : visible
   ).filter(canEdit);
   const sureTargets = bulkTargets.filter((i) => !uncertainty(i.content));
+  // Kept while the confirm dialog fades out, so its count does not flash 0.
+  const confirmCount = useRef(0);
+  if (pending?.kind === 'acceptConfident') {
+    confirmCount.current = pending.items.length;
+  }
+  /** Only the drafts the assistant rated high ("Looks confident"). */
+  const confidentTargets = bulkTargets.filter(
+    (i) => confidenceOf(i.content) === 'high',
+  );
 
   // Leaving the item being edited ends its edit.
   if (editingKey !== null && editingKey !== queue.focusedKey && !saving) {
@@ -399,6 +420,23 @@ export function ReviewQueue({
                     })}
                   </Button>
                 )}
+              {confidentTargets.length > 0 && (
+                <Button
+                  variant="outlined"
+                  color="success"
+                  onClick={() =>
+                    setPending({
+                      kind: 'acceptConfident',
+                      items: confidentTargets,
+                    })
+                  }
+                  data-testid="accept-confident"
+                >
+                  {t('reviewQueue.acceptConfident', {
+                    count: confidentTargets.length,
+                  })}
+                </Button>
+              )}
             </>
           )}
         </Stack>
@@ -477,6 +515,38 @@ export function ReviewQueue({
         )}
       </Box>
 
+      <Dialog
+        open={pending?.kind === 'acceptConfident'}
+        onClose={() => setPending(null)}
+        aria-labelledby="accept-confident-title"
+      >
+        <DialogTitle id="accept-confident-title">
+          {t('reviewQueue.acceptConfidentTitle')}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {t('reviewQueue.acceptConfidentText', {
+              count: confirmCount.current,
+            })}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPending(null)}>{t('assistant.no')}</Button>
+          <Button
+            variant="contained"
+            data-testid="accept-confident-confirm"
+            onClick={() => {
+              const targets = pending?.items ?? [];
+              setPending(null);
+              void queue.decide('accept', targets);
+            }}
+          >
+            {t('reviewQueue.acceptConfidentConfirm', {
+              count: confirmCount.current,
+            })}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <RejectDialog
         open={pending?.kind === 'reject'}
         count={pending?.items.length ?? 0}

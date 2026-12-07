@@ -16,6 +16,7 @@ import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
 import { useTranslation } from 'react-i18next';
 import { draftTags, draftText } from '../../assistant/draftContent';
 import { uncertainty } from '../../assistant/uncertainty';
+import { confidenceOf, needsCareful } from '../confidence';
 import { provenanceLabel } from '../provenance';
 import { DraftEditForm } from '../../assistant/components/DraftEditForm';
 import type { ItemStatus, ReviewItem } from '../hooks/useReviewQueue';
@@ -90,6 +91,9 @@ export function ReviewQueueItem({
 }: ReviewQueueItemProps) {
   const { t } = useTranslation();
   const note = uncertainty(item.content);
+  const confidence = confidenceOf(item.content);
+  // Rated by the assistant: its rating decides; else its note, if any.
+  const careful = confidence ? needsCareful(confidence) : Boolean(note);
   const failed = status?.kind === 'failed' ? status : null;
   return (
     <Box
@@ -147,13 +151,26 @@ export function ReviewQueueItem({
               data-testid="review-ai-label"
             />
           )}
-          {note && (
-            <Tooltip title={note}>
+          {careful && (
+            <Tooltip title={note ?? t('reviewQueue.checkCarefullyHint')}>
               <Chip
                 size="small"
                 color="warning"
+                variant={confidence === 'medium' ? 'outlined' : 'filled'}
                 label={t('reviewQueue.checkCarefully')}
                 data-testid="review-uncertain"
+                data-confidence={confidence ?? undefined}
+              />
+            </Tooltip>
+          )}
+          {confidence === 'high' && (
+            <Tooltip title={t('reviewQueue.looksConfidentHint')}>
+              <Chip
+                size="small"
+                color="success"
+                variant="outlined"
+                label={t('reviewQueue.looksConfident')}
+                data-testid="review-confident"
               />
             </Tooltip>
           )}

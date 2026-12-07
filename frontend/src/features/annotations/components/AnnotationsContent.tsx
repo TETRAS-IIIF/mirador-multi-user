@@ -122,16 +122,19 @@ export function AnnotationsContent({
           batchIds: (filters.batch_ids ?? []).map(String),
           q: filters.text ?? '',
         });
-        // The review list: oldest drafts first, as in the "To review" tab.
-        if (filters.status === 'draft') setSort('date', 'asc');
+        // The review list as in the "To review" tab: "Check carefully"
+        // first, oldest first within each level.
+        if (filters.status === 'draft') setSort('confidence', 'asc');
       }),
     [setFilters, setSort],
   );
   const showReview = (review: boolean) => {
     setRunsOpen(false);
     search.setFilters({ status: review ? 'draft' : '' });
-    // Oldest drafts first: review in the order the assistant wrote them.
-    search.setSort('date', review ? 'asc' : 'desc');
+    // "Check carefully" first (low, medium, not rated, then confident);
+    // within each level, in the order the assistant wrote them.
+    if (review) search.setSort('confidence', 'asc');
+    else search.setSort('date', 'desc');
   };
 
   // A new page of results starts with nothing selected.

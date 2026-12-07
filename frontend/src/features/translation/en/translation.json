@@ -212,7 +212,11 @@
       "cancel": "Cancel",
       "confirm_one": "Delete {{count}} annotation",
       "confirm_other": "Delete {{count}} annotations"
-    }
+    },
+    "filterByConfidence": "AI confidence",
+    "confidenceCheck": "Check carefully",
+    "confidenceConfident": "Looks confident",
+    "confidenceUnrated": "Not rated"
   },
   "annotTitle": "Annotations",
   "Copy_iframe_code": "Copy Iframe Code",
@@ -838,7 +842,17 @@
     "layoutList": "List only",
     "previousPage": "Previous page",
     "nextPage": "Next page",
-    "page": "Page {{page}} of {{pages}}"
+    "page": "Page {{page}} of {{pages}}",
+    "checkCarefullyHint": "The assistant was not sure about this one.",
+    "looksConfident": "Looks confident",
+    "looksConfidentHint": "The assistant was sure about this one. Still a suggestion: check it if in doubt.",
+    "acceptConfident_one": "Accept all confident ({{count}})",
+    "acceptConfident_other": "Accept all confident ({{count}})",
+    "acceptConfidentTitle": "Accept the confident drafts?",
+    "acceptConfidentText_one": "{{count}} draft is marked \"Looks confident\". It will be accepted; the drafts to check carefully stay in the list. You can undo for a few seconds.",
+    "acceptConfidentText_other": "{{count}} drafts are marked \"Looks confident\". They will be accepted; the drafts to check carefully stay in the list. You can undo for a few seconds.",
+    "acceptConfidentConfirm_one": "Accept {{count}} draft",
+    "acceptConfidentConfirm_other": "Accept {{count}} drafts"
   },
   "assistantJob": {
     "open": "Background job: annotate a whole manifest",

@@ -15,6 +15,8 @@ export interface AnnotationMeta {
   /** The assistant's version is kept (a person changed it). */
   hasOriginal: boolean;
   uncertain: boolean;
+  /** How sure the assistant was; null: not rated. */
+  confidence?: 'low' | 'medium' | 'high' | null;
   createdById: number | null;
   acceptedById: number | null;
   /** Name of the person who accepted the draft (as it was then). */

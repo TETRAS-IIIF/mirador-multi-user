@@ -9,11 +9,25 @@ import {
   AnnotationSearchParams,
   AnnotationSearchRow,
   AnnotationSortKey,
+  ConfidenceFilter,
   getAnnotationFacets,
   searchAnnotations,
 } from '../../mirador/api/annotationApi';
 import { Project } from '../../projects/types/types';
 import { Annotation, AnnotationOrigin, AnnotationStatus } from '../types';
+
+/**
+ * The AI confidence filter, in plain words: "Check carefully" (low or
+ * medium), "Looks confident" (high), or not rated.
+ */
+export type ConfidenceChoice = '' | 'check' | 'confident' | 'unrated';
+
+const CONFIDENCE_LEVELS: Record<ConfidenceChoice, ConfidenceFilter[]> = {
+  '': [],
+  check: ['low', 'medium'],
+  confident: ['high'],
+  unrated: ['unknown'],
+};
 
 export interface AnnotationSearchFilters {
   q: string;
@@ -25,6 +39,7 @@ export interface AnnotationSearchFilters {
   status: AnnotationStatus | '';
   origin: AnnotationOrigin | '';
   uncertain: boolean;
+  confidence: ConfidenceChoice;
   dateFrom: Dayjs | null;
   dateTo: Dayjs | null;
 }
@@ -39,6 +54,7 @@ export const EMPTY_FILTERS: AnnotationSearchFilters = {
   status: '',
   origin: '',
   uncertain: false,
+  confidence: '',
   dateFrom: null,
   dateTo: null,
 };
@@ -71,6 +87,7 @@ export const toTableAnnotation = (
     editedByHuman: row.editedByHuman,
     hasOriginal: Boolean(row.hasOriginal),
     uncertain: row.uncertain,
+    confidence: row.confidence ?? null,
     createdById: row.createdById,
     acceptedById: row.acceptedById,
     acceptedBy: row.acceptedBy ?? null,
@@ -94,6 +111,7 @@ export const toSearchParams = (
   status: filters.status || undefined,
   origin: filters.origin || undefined,
   uncertain: filters.uncertain || undefined,
+  confidence: CONFIDENCE_LEVELS[filters.confidence],
   // Whole local days.
   dateFrom: filters.dateFrom?.startOf('day').toISOString(),
   dateTo: filters.dateTo?.endOf('day').toISOString(),
@@ -114,6 +132,7 @@ export const countActiveFilters = (filters: AnnotationSearchFilters) =>
     filters.status !== '',
     filters.origin !== '',
     filters.uncertain,
+    filters.confidence !== '',
     filters.dateFrom !== null,
     filters.dateTo !== null,
   ].filter(Boolean).length;

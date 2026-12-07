@@ -205,8 +205,12 @@ export const listBatches = (projectId: number) =>
 
 // ─── Annotations page: search across the user's projects ──────────────────
 
+/** `confidence`: "Check carefully" first (low, medium, not rated, high). */
 export type AnnotationSortKey =
-  'date' | 'updated' | 'creator' | 'project' | 'status';
+  'date' | 'updated' | 'creator' | 'project' | 'status' | 'confidence';
+
+/** The assistant's confidence, or `unknown` for drafts it did not rate. */
+export type ConfidenceFilter = 'low' | 'medium' | 'high' | 'unknown';
 
 export type AnnotationSearchParams = {
   projectIds?: number[];
@@ -219,6 +223,7 @@ export type AnnotationSearchParams = {
   canvases?: string[];
   q?: string;
   uncertain?: boolean;
+  confidence?: ConfidenceFilter[];
   editedByHuman?: boolean;
   /** ISO dates, inclusive. */
   dateFrom?: string;
@@ -231,6 +236,8 @@ export type AnnotationSearchParams = {
 
 export type AnnotationSearchRow = AnnotationRow & {
   uncertain: boolean;
+  /** How sure the assistant was; null: not rated. */
+  confidence?: 'low' | 'medium' | 'high' | null;
   /** A person changed this AI annotation: its original is kept. */
   hasOriginal?: boolean;
   createdById: number | null;
@@ -265,6 +272,10 @@ export type AnnotationFacets = {
   }[];
   drafts: number;
   uncertainDrafts: number;
+  /** Drafts rated low or medium ("Check carefully"). */
+  checkCarefullyDrafts?: number;
+  /** Drafts rated high ("Looks confident"). */
+  confidentDrafts?: number;
 };
 
 const LIST_PARAMS: [keyof AnnotationSearchParams, string][] = [
@@ -274,6 +285,7 @@ const LIST_PARAMS: [keyof AnnotationSearchParams, string][] = [
   ['creators', 'creator'],
   ['tags', 'tag'],
   ['canvases', 'canvas'],
+  ['confidence', 'confidence'],
 ];
 
 /** Query string of a search; lists are repeated (`?tag=a&tag=b`). */
