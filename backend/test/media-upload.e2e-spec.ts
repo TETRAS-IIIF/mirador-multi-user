@@ -1,10 +1,10 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
-import * as request from 'supertest';
+import request from 'supertest';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { LinkMediaGroupController } from '../src/LinkModules/link-media-group/link-media-group.controller';
 import { LinkMediaGroupService } from '../src/LinkModules/link-media-group/link-media-group.service';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';

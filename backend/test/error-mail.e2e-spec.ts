@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { MailTransportService } from '../src/utils/email/mail-transport.service';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { UsersService } from '../src/BaseEntities/users/users.service';
