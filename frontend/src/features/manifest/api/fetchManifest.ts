@@ -6,7 +6,7 @@ export const fetchManifest = async (
 ): Promise<Record<string, string> | undefined> => {
   try {
     const response = await fetch(uploadedFileUrl(hash, path), {
-      method: "GET",
+      method: 'GET',
     });
 
     if (!response.ok) {

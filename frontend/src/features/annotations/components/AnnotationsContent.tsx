@@ -15,7 +15,7 @@ import toast from 'react-hot-toast';
 
 import { Project } from '../../projects/types/types';
 import IState from '../../mirador/interface/IState';
-import { deleteAnnotation } from '../../mirador/api/annotationApi.ts';
+import { reviewWithUndo } from '../reviewUndo';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
 import {
@@ -189,50 +189,9 @@ export function AnnotationsContent({
     [userProjects, openProject, t],
   );
 
-  // Deleting asks first: it cannot be undone.
+  // Deleting asks first, then offers to undo for a few seconds.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  const handleBulkDelete = async () => {
-    const selectedAnnotations = annotations.filter((a, i) =>
-      selected.has(getAnnotationId(a, i)),
-    );
-
-    for (const anno of selectedAnnotations) {
-      const project = userProjects.find((p) => p.id === anno.projectId);
-
-      if (!project) {
-        toast.error(t('annotations.errors.projectNotFound'));
-        continue;
-      }
-
-      if (
-        project.rights !== ITEM_RIGHTS.ADMIN &&
-        project.rights !== ITEM_RIGHTS.EDITOR
-      ) {
-        toast.error(
-          t('annotations.errors.noPermission', { projectName: project.title }),
-        );
-        continue;
-      }
-
-      try {
-        if (!anno.id) {
-          toast.error(t('annotations.errors.noAnnotationPageId'));
-          continue;
-        }
-
-        // Deletes this annotation only, not the whole canvas page.
-        await deleteAnnotation(Number(anno.projectId), String(anno.id));
-      } catch (error) {
-        toast.error(t('annotations.errors.deleteFailed'));
-        console.error(error);
-      }
-    }
-
-    setSelected(new Set());
-    await refresh();
-  };
 
   const selectedEditable = useMemo(
     () =>
@@ -243,6 +202,20 @@ export function AnnotationsContent({
       ),
     [annotations, selected, writable],
   );
+  /** Deletes the selection in editable projects, one request per project. */
+  const handleBulkDelete = async () => {
+    const targets = selectedEditable
+      .filter((anno) => anno.id)
+      .map((anno) => ({
+        projectId: Number(anno.projectId),
+        id: String(anno.id),
+      }));
+    setSelected(new Set());
+    if (targets.length) {
+      await reviewWithUndo('delete', targets, { t, onChanged: refresh });
+    }
+  };
+
   const tagActions = useTagActions(refresh);
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
   const tagSuggestions = useMemo(

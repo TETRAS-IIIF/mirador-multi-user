@@ -152,13 +152,19 @@ describe('side panel', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const setup = () => {
-    const calls: { url: string; method: string }[] = [];
+    const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
-        calls.push({ url, method });
+        calls.push({ url, method, body: init?.body as string | undefined });
+        if (method === 'POST' && url.endsWith('/annotation/review-actions')) {
+          const { ids } = JSON.parse(String(init?.body));
+          return Response.json({
+            results: ids.map((id: string) => ({ id, ok: true })),
+          });
+        }
         if (url.includes('/search/facets')) {
           return Response.json({
             creators: [],
@@ -218,7 +224,10 @@ describe('side panel', () => {
     await waitFor(() =>
       expect(
         calls.some(
-          (c) => c.method === 'POST' && c.url.endsWith('/7/p2/accept'),
+          (c) =>
+            c.url.endsWith('/review-actions') &&
+            c.body ===
+              JSON.stringify({ projectId: 7, action: 'accept', ids: ['p2'] }),
         ),
       ).toBe(true),
     );
@@ -248,6 +257,6 @@ describe('side panel', () => {
 
     const searchBox = screen.getByLabelText('Search...');
     fireEvent.keyDown(searchBox, { key: 'a' });
-    expect(calls.some((c) => c.url.endsWith('/accept'))).toBe(false);
+    expect(calls.some((c) => c.url.endsWith('/review-actions'))).toBe(false);
   });
 });

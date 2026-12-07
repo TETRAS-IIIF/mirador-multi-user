@@ -1,14 +1,17 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
-export const removeManifestToGroup = async (manifestId: number, groupId:number) => {
+export const removeManifestToGroup = async (
+  manifestId: number,
+  groupId: number,
+) => {
   const token = storage.getToken();
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-manifest-group/manifest/${manifestId}/${groupId}`,
     {
-      method: "DELETE",
+      method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
+        'Content-Type': 'application/json',
       },
     },
   );

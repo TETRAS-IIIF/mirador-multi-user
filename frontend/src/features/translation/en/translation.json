@@ -94,7 +94,7 @@
       "rejectCount": "Reject ({{count}})",
       "rejectConfirmTitle_one": "Reject {{count}} draft?",
       "rejectConfirmTitle_other": "Reject {{count}} drafts?",
-      "rejectConfirmText": "Rejected drafts are deleted. This cannot be undone.",
+      "rejectConfirmText": "Rejected drafts are removed. You can undo it for a few seconds.",
       "allTab": "All annotations",
       "reviewTab": "To review",
       "saveAndAccept": "Save and accept",
@@ -199,7 +199,7 @@
       "title_other": "Delete {{count}} annotations?",
       "projects_one": "They are in {{count}} project.",
       "projects_other": "They are in {{count}} projects.",
-      "warning": "This cannot be undone.",
+      "warning": "You can undo it for a few seconds.",
       "readOnly_one": "{{count}} selected annotation is in a project you can only read: it will be kept.",
       "readOnly_other": "{{count}} selected annotations are in projects you can only read: they will be kept.",
       "cancel": "Cancel",
@@ -981,5 +981,24 @@
     "rename": "Rename",
     "renameLabel": "Name",
     "renameFailed": "Could not rename it. Try again."
+  },
+  "reviewUndo": {
+    "undo": "Undo",
+    "undone_one": "{{count}} change undone",
+    "undone_other": "{{count}} changes undone",
+    "undoFailed_one": "{{count}} change could not be undone (changed meanwhile or gone)",
+    "undoFailed_other": "{{count}} changes could not be undone (changed meanwhile or gone)",
+    "deleted_one": "{{count}} annotation deleted",
+    "deleted_other": "{{count}} annotations deleted",
+    "deleteFailed_one": "{{count}} annotation could not be deleted",
+    "deleteFailed_other": "{{count}} annotations could not be deleted",
+    "restored_one": "{{count}} annotation restored",
+    "restored_other": "{{count}} annotations restored",
+    "restoreFailed_one": "{{count}} annotation could not be restored",
+    "restoreFailed_other": "{{count}} annotations could not be restored",
+    "unaccepted_one": "{{count}} annotation back to draft",
+    "unaccepted_other": "{{count}} annotations back to draft",
+    "unacceptFailed_one": "{{count}} annotation could not go back to draft",
+    "unacceptFailed_other": "{{count}} annotations could not go back to draft"
   }
 }

@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const deleteMedia = async (mediaId: number) => {
   const token = storage.getToken();
@@ -6,7 +6,7 @@ export const deleteMedia = async (mediaId: number) => {
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-media-group/media/${mediaId}`,
     {
-      method: "DELETE",
+      method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,
       },

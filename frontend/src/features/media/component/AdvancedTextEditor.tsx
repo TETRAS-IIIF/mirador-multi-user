@@ -60,38 +60,46 @@ export const AdvancedTextEditor = ({
 
   const { t } = useTranslation();
   const isHtmlFile = language.toLowerCase() === 'html';
-  console.log("IsHtmlFile", isHtmlFile);
-
+  console.log('IsHtmlFile', isHtmlFile);
 
   const openW3CValidator = () => {
-    console.log(url)
+    console.log(url);
     if (!isHtmlFile || !url) return;
 
     // save file before redirecting
-    const validatorUrl = `https://validator.w3.org/nu/?doc=` + encodeURIComponent(url);
+    const validatorUrl =
+      `https://validator.w3.org/nu/?doc=` + encodeURIComponent(url);
 
     // Open the W3C Validator in a new tab
     window.open(validatorUrl, '_blank', 'noopener,noreferrer');
   };
 
-
-  const isValidTextSelection = useCallback((selectedText: string) => {
-    if (!selectedText || selectedText.trim().length === 0)
-      return { valid: false, reason: t("advancedEditor.noTextSelected") };
-    if (selectedText.includes('<') || selectedText.includes('>'))
-      return {
-        valid: false,
-        reason: t("advancedEditor.selectionContainHTMLElements"),
-      };
-    if (/\s*=\s*["']/.test(selectedText))
-      return { valid: false, reason: t('advancedEditor.selectionContainHTMLAttributes') };
-    if (
-      selectedText.trim().startsWith('<span') &&
-      selectedText.trim().endsWith('</span>')
-    )
-      return { valid: false, reason: t('advancedEditor.textAlreadyHighlighted') };
-    return { valid: true };
-  }, [t]);
+  const isValidTextSelection = useCallback(
+    (selectedText: string) => {
+      if (!selectedText || selectedText.trim().length === 0)
+        return { valid: false, reason: t('advancedEditor.noTextSelected') };
+      if (selectedText.includes('<') || selectedText.includes('>'))
+        return {
+          valid: false,
+          reason: t('advancedEditor.selectionContainHTMLElements'),
+        };
+      if (/\s*=\s*["']/.test(selectedText))
+        return {
+          valid: false,
+          reason: t('advancedEditor.selectionContainHTMLAttributes'),
+        };
+      if (
+        selectedText.trim().startsWith('<span') &&
+        selectedText.trim().endsWith('</span>')
+      )
+        return {
+          valid: false,
+          reason: t('advancedEditor.textAlreadyHighlighted'),
+        };
+      return { valid: true };
+    },
+    [t],
+  );
 
   const isSelectionInTextContent = useCallback(
     (model: monaco.editor.ITextModel, selection: monaco.Selection) => {
@@ -114,13 +122,22 @@ export const AdvancedTextEditor = ({
       if (lastOpenTag > lastCloseTag) {
         const tagContent = beforeSelection.substring(lastOpenTag);
         if (tagContent.includes('='))
-          return { valid: false, reason: t('advancedEditor.selectionContainHTMLAttributes')};
-        return { valid: false, reason: t("advancedEditor.selectionContainHTMLElements")}
+          return {
+            valid: false,
+            reason: t('advancedEditor.selectionContainHTMLAttributes'),
+          };
+        return {
+          valid: false,
+          reason: t('advancedEditor.selectionContainHTMLElements'),
+        };
       }
 
       const selectedText = model.getValueInRange(selection);
       if (selectedText.includes('<') || selectedText.includes('>'))
-        return { valid: false, reason: t("advancedEditor.selectionContainHTMLElements")};
+        return {
+          valid: false,
+          reason: t('advancedEditor.selectionContainHTMLElements'),
+        };
       return { valid: true };
     },
     [t],
@@ -143,7 +160,9 @@ export const AdvancedTextEditor = ({
 
     const domNode = editor.getDomNode();
     if (!domNode) return;
-    const position = editor.getScrolledVisiblePosition(selection.getStartPosition());
+    const position = editor.getScrolledVisiblePosition(
+      selection.getStartPosition(),
+    );
     if (!position) return;
 
     const editorRect = domNode.getBoundingClientRect();
@@ -162,7 +181,8 @@ export const AdvancedTextEditor = ({
 
   useEffect(
     () => () => {
-      if (selectionTimeoutRef.current) clearTimeout(selectionTimeoutRef.current);
+      if (selectionTimeoutRef.current)
+        clearTimeout(selectionTimeoutRef.current);
     },
     [],
   );
@@ -231,7 +251,7 @@ export const AdvancedTextEditor = ({
     if (!editor) return;
     const selection = editor.getSelection();
     if (!selection || selection.isEmpty())
-      return setErrorMessage(t("advancedEditor.noTextSelected"));
+      return setErrorMessage(t('advancedEditor.noTextSelected'));
 
     const model = editor.getModel();
     if (!model) return;
@@ -239,11 +259,15 @@ export const AdvancedTextEditor = ({
 
     const textValidation = isValidTextSelection(selectedText);
     if (!textValidation.valid)
-      return setErrorMessage(textValidation.reason || t("advancedEditor.invalidSelection"));
+      return setErrorMessage(
+        textValidation.reason || t('advancedEditor.invalidSelection'),
+      );
 
     const contextValidation = isSelectionInTextContent(model, selection);
     if (!contextValidation.valid)
-      return setErrorMessage(contextValidation.reason || t("advancedEditor.invalidSelection"));
+      return setErrorMessage(
+        contextValidation.reason || t('advancedEditor.invalidSelection'),
+      );
 
     setHighlightMenuAnchor(event.currentTarget);
   };
@@ -263,8 +287,8 @@ export const AdvancedTextEditor = ({
     if (!validation.valid || !contextValidation.valid) {
       setErrorMessage(
         validation.reason ||
-        contextValidation.reason ||
-        t("advancedEditor.impossibleToHighlight"),
+          contextValidation.reason ||
+          t('advancedEditor.impossibleToHighlight'),
       );
       setHighlightMenuAnchor(null);
       setShowColorPicker(false);
@@ -272,10 +296,13 @@ export const AdvancedTextEditor = ({
     }
 
     const highlightedText = `<span class="${className}">${selectedText}</span>`;
-    editor.executeEdits('highlight', [{ range: selection, text: highlightedText }]);
+    editor.executeEdits('highlight', [
+      { range: selection, text: highlightedText },
+    ]);
     editor.setPosition({
       lineNumber: selection.endLineNumber,
-      column: selection.endColumn + highlightedText.length - selectedText.length,
+      column:
+        selection.endColumn + highlightedText.length - selectedText.length,
     });
     editor.focus();
     setHighlightMenuAnchor(null);
@@ -300,7 +327,9 @@ export const AdvancedTextEditor = ({
         editorRef.current = editor;
         editor.updateOptions({ fontSize });
         editor.onDidChangeCursorSelection(handleSelectionChange);
-        editor.onDidBlurEditorText(() => setTimeout(() => setShowColorPicker(false), 200));
+        editor.onDidBlurEditorText(() =>
+          setTimeout(() => setShowColorPicker(false), 200),
+        );
       }}
       theme="vs"
       options={{
@@ -389,7 +418,13 @@ export const AdvancedTextEditor = ({
             open={dialogOpen}
             onClose={exitDialog}
             slotProps={{
-              paper: { sx: { display: 'flex', flexDirection: 'column', height: '100vh' } },
+              paper: {
+                sx: {
+                  display: 'flex',
+                  flexDirection: 'column',
+                  height: '100vh',
+                },
+              },
             }}
           >
             <EditorToolbar

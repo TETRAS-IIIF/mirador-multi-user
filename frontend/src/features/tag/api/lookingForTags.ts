@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const lookingForTags = async (partialString: string) => {
   try {
@@ -6,7 +6,7 @@ export const lookingForTags = async (partialString: string) => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/tag/looking-for-tag/${partialString}`,
       {
-        method: "POST",
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
         },

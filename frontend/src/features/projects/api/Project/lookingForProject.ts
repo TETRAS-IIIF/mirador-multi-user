@@ -1,5 +1,5 @@
-import storage from "../../../../utils/storage.ts";
-import { ProjectUser } from "../../types/types.ts";
+import storage from '../../../../utils/storage.ts';
+import { ProjectUser } from '../../types/types.ts';
 
 export const lookingForProject = async (
   partialProjectName: string,
@@ -9,7 +9,7 @@ export const lookingForProject = async (
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-group-project/search/${userGroupId}/${partialProjectName}`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         authorization: `Bearer ${token}`,
       },

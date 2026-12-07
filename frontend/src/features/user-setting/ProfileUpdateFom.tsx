@@ -1,12 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Button, IconButton, InputAdornment, TextField, Typography, } from '@mui/material';
+import {
+  Box,
+  Button,
+  IconButton,
+  InputAdornment,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { useUser } from '../../utils/auth.tsx';
 import { useUpdateUser } from '../../utils/customHooks/useUpdateProfile.ts';
 import { getSettingValue, SettingKeys } from '../../utils/utils.ts';
-import { getPasswordMinLength, passwordPolicyError, } from '../../utils/passwordPolicy.ts';
+import {
+  getPasswordMinLength,
+  passwordPolicyError,
+} from '../../utils/passwordPolicy.ts';
 import { useAdminSettings } from '../../utils/customHooks/useAdminSettings.ts';
 
 export const ProfileUpdateForm = () => {
@@ -39,8 +49,7 @@ export const ProfileUpdateForm = () => {
 
   const updateUserMutation = useUpdateUser();
   // Changing the mail needs the current password, like a password change.
-  const mailChanged =
-    !!user.data && formValues.mail.trim() !== user.data.mail;
+  const mailChanged = !!user.data && formValues.mail.trim() !== user.data.mail;
   useEffect(() => {
     setFormValues((prev) => ({
       ...prev,
@@ -163,8 +172,8 @@ export const ProfileUpdateForm = () => {
       <TextField
         slotProps={{
           htmlInput: {
-          maxLength: 255,
-        },
+            maxLength: 255,
+          },
         }}
         label={t('name')}
         name="name"
@@ -179,8 +188,8 @@ export const ProfileUpdateForm = () => {
       <TextField
         slotProps={{
           htmlInput: {
-          maxLength: 255,
-        },
+            maxLength: 255,
+          },
         }}
         label={t('mail')}
         name="mail"
@@ -193,18 +202,18 @@ export const ProfileUpdateForm = () => {
         sx={{ mb: 2 }}
       />
       {(allowClassic || mailChanged) && (
-          <TextField
-            label={t('oldPassword')}
-            name="oldPassword"
-            type={showPassword.oldPassword ? 'text' : 'password'}
-            value={formValues.oldPassword}
-            onChange={handleChange}
-            error={!!errors.oldPassword}
-            helperText={errors.oldPassword}
-            fullWidth
-            sx={{ mb: 2 }}
-            slotProps={{
-              input: {
+        <TextField
+          label={t('oldPassword')}
+          name="oldPassword"
+          type={showPassword.oldPassword ? 'text' : 'password'}
+          value={formValues.oldPassword}
+          onChange={handleChange}
+          error={!!errors.oldPassword}
+          helperText={errors.oldPassword}
+          fullWidth
+          sx={{ mb: 2 }}
+          slotProps={{
+            input: {
               endAdornment: (
                 <InputAdornment position="end">
                   <IconButton
@@ -220,9 +229,9 @@ export const ProfileUpdateForm = () => {
                 </InputAdornment>
               ),
             },
-              htmlInput: { maxLength: 255 },
-            }}
-          />
+            htmlInput: { maxLength: 255 },
+          }}
+        />
       )}
       {allowClassic && (
         <>
@@ -241,21 +250,21 @@ export const ProfileUpdateForm = () => {
             sx={{ mb: 2 }}
             slotProps={{
               input: {
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    onClick={() => togglePasswordVisibility('newPassword')}
-                    edge="end"
-                  >
-                    {showPassword.newPassword ? (
-                      <VisibilityOff />
-                    ) : (
-                      <Visibility />
-                    )}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() => togglePasswordVisibility('newPassword')}
+                      edge="end"
+                    >
+                      {showPassword.newPassword ? (
+                        <VisibilityOff />
+                      ) : (
+                        <Visibility />
+                      )}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
               htmlInput: { maxLength: 255 },
             }}
           />
@@ -272,21 +281,23 @@ export const ProfileUpdateForm = () => {
             sx={{ mb: 2 }}
             slotProps={{
               input: {
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    onClick={() => togglePasswordVisibility('confirmPassword')}
-                    edge="end"
-                  >
-                    {showPassword.confirmPassword ? (
-                      <VisibilityOff />
-                    ) : (
-                      <Visibility />
-                    )}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() =>
+                        togglePasswordVisibility('confirmPassword')
+                      }
+                      edge="end"
+                    >
+                      {showPassword.confirmPassword ? (
+                        <VisibilityOff />
+                      ) : (
+                        <Visibility />
+                      )}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
               htmlInput: { maxLength: 255 },
             }}
           />

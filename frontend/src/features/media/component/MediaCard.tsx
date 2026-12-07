@@ -87,10 +87,7 @@ export const MediaCard = ({
               tooltipButton={t('tooltipMediaLink')}
               onClickFunction={
                 media.path
-                  ? () =>
-                      HandleCopyToClipBoard(
-                        hostedFileUrl(media),
-                      )
+                  ? () => HandleCopyToClipBoard(hostedFileUrl(media))
                   : () => HandleCopyToClipBoard(media.url)
               }
               disabled={false}
@@ -102,11 +99,7 @@ export const MediaCard = ({
               tooltipButton={t('openInNewTab')}
               onClickFunction={
                 media.path
-                  ? () =>
-                      window.open(
-                        hostedFileUrl(media),
-                        '_blank',
-                      )
+                  ? () => window.open(hostedFileUrl(media), '_blank')
                   : () => window.open(media.url, '_blank')
               }
               disabled={false}

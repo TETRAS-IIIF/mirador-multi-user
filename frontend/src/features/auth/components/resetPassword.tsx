@@ -66,8 +66,7 @@ export const ResetPassword = () => {
   };
 
   const isCompleted = Boolean(success);
-  const canSubmit =
-    password.length > 0 && confirmPassword.length > 0;
+  const canSubmit = password.length > 0 && confirmPassword.length > 0;
 
   return (
     <Layout

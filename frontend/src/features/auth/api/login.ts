@@ -1,8 +1,8 @@
-import { UserResponse } from "../types/types.ts";
-import toast from "react-hot-toast";
-import storage from "../../../utils/storage.ts";
-import { t } from "i18next";
-import { backendError, ErrorCode } from "../../../utils/error.code.ts";
+import { UserResponse } from '../types/types.ts';
+import toast from 'react-hot-toast';
+import storage from '../../../utils/storage.ts';
+import { t } from 'i18next';
+import { backendError, ErrorCode } from '../../../utils/error.code.ts';
 
 export type LoginCredentialsDTO = {
   mail: string;
@@ -16,39 +16,39 @@ export const login = async (
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/auth/login`,
     {
-      method: "POST",
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "cache-control": "no-store",
-        pragma: "no-cache",
+        'Content-Type': 'application/json',
+        'cache-control': 'no-store',
+        pragma: 'no-cache',
       },
       body: JSON.stringify(data),
-      cache: "no-store",
+      cache: 'no-store',
     },
   );
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     if (data?.code === ErrorCode.SUBSCRIPTION_REQUIRED) {
       // Shown by the login form, with the subscription link.
-      throw backendError(data, "Subscription required");
+      throw backendError(data, 'Subscription required');
     }
     toast.error(
       t(
         response.status === 429
-          ? "tooManyAttempts"
+          ? 'tooManyAttempts'
           : data?.code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE
-            ? "subscriptionCheckUnavailable"
-            : "userLoginFailed",
+            ? 'subscriptionCheckUnavailable'
+            : 'userLoginFailed',
       ),
     );
-    throw new Error("Failed to log user");
+    throw new Error('Failed to log user');
   }
 
   const { access_token } = await response.json();
   const profileResponse = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/auth/profile`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         Authorization: `Bearer ${access_token}`,
       },

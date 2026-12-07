@@ -1,15 +1,14 @@
 import { Manifest } from '../types/types.ts';
-import storage from "../../../utils/storage.ts";
-import dayjs from "dayjs";
+import storage from '../../../utils/storage.ts';
+import dayjs from 'dayjs';
 
-export const getUserManifests = async (
-): Promise<Manifest[]> => {
+export const getUserManifests = async (): Promise<Manifest[]> => {
   const token = storage.getToken();
 
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-manifest-group/manifests`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
       },

@@ -1,11 +1,11 @@
-import storage from "../../../../utils/storage.ts";
+import storage from '../../../../utils/storage.ts';
 
 export const duplicateProject = async (projectId: number) => {
   const token = storage.getToken();
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-group-project/project/duplicate/${projectId}`,
     {
-      method: "POST",
+      method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
       },

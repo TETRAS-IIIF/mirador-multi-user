@@ -9,11 +9,11 @@ type FloatingColorPickerProps = {
 };
 
 export const FloatingColorPicker = ({
-                                      position,
-                                      highlightColors,
-                                      onSelect,
-                                      onRequestClose,
-                                    }: FloatingColorPickerProps) => (
+  position,
+  highlightColors,
+  onSelect,
+  onRequestClose,
+}: FloatingColorPickerProps) => (
   <Paper
     elevation={8}
     sx={{

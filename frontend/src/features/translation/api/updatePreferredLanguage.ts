@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const updatePreferredLanguage = async (
   userId: number,
@@ -10,10 +10,10 @@ export const updatePreferredLanguage = async (
       const response = await fetch(
         `${import.meta.env.VITE_BACKEND_URL}/link-user-group/updateLanguage/${userId}`,
         {
-          method: "PATCH",
+          method: 'PATCH',
           headers: {
             Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
+            'Content-Type': 'application/json',
           },
           body: JSON.stringify({ preferredLanguage }),
         },

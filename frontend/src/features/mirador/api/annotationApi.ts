@@ -100,7 +100,8 @@ export type RejectionReason = (typeof REJECTION_REASONS)[number];
 
 /**
  * Deletes one annotation. For an assistant draft it is a rejection: the
- * reason and comment, if any, are recorded (the draft is not kept).
+ * reason and comment, if any, are recorded. The annotation can be restored
+ * (`reviewActions('restore', …)`) until it is purged.
  */
 export const deleteAnnotation = (
   projectId: number,
@@ -130,6 +131,51 @@ export const acceptAnnotations = (filter: AnnotationFilter) =>
 
 export const deleteAnnotations = (filter: AnnotationFilter) =>
   call<{ deleted: number }>(`${base()}?${query(filter)}`, { method: 'DELETE' });
+
+export type ReviewAction =
+  'accept' | 'unaccept' | 'reject' | 'delete' | 'restore';
+
+export type ReviewActionResult =
+  | {
+      id: string;
+      ok: true;
+      /** accept, unaccept, restore: the annotation as it is now. */
+      annotation?: AnnotationRow;
+      rejected?: boolean;
+    }
+  | { id: string; ok: false; status: number; message: string };
+
+/** Most ids the backend takes in one review-actions request. */
+export const MAX_REVIEW_ACTION_IDS = 500;
+
+/**
+ * One review action on many annotations of a project, in one request. Each
+ * id succeeds or fails on its own; results come back in the order of `ids`.
+ */
+export const reviewActions = (
+  projectId: number,
+  action: ReviewAction,
+  ids: string[],
+  options: {
+    reason?: RejectionReason;
+    comment?: string;
+    /** unaccept: `mmu:version` per id, as returned by the accept. */
+    expectedVersions?: Record<string, string>;
+  } = {},
+) =>
+  call<{ results: ReviewActionResult[] }>(`${base()}/review-actions`, {
+    method: 'POST',
+    body: JSON.stringify({
+      projectId,
+      action,
+      ids,
+      ...(options.reason ? { reason: options.reason } : {}),
+      ...(options.comment?.trim() ? { comment: options.comment.trim() } : {}),
+      ...(options.expectedVersions
+        ? { expectedVersions: options.expectedVersions }
+        : {}),
+    }),
+  });
 
 export const countAnnotations = (filter: AnnotationFilter) =>
   call<{ count: number }>(`${base()}/count?${query(filter)}`);

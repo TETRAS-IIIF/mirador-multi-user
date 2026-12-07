@@ -7,7 +7,7 @@ export const getUserMedias = async (): Promise<Media[]> => {
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-media-group/medias`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
       },

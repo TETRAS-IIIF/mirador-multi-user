@@ -369,9 +369,7 @@ describe('@ mentions in the assistant panel', () => {
     type('@mapas');
     const project = await screen.findByRole('option', { name: /Mapas/ });
     expect(thumbnailOf(project)).toBeUndefined();
-    expect(
-      within(project).getByTestId('FolderIcon'),
-    ).toBeInTheDocument();
+    expect(within(project).getByTestId('FolderIcon')).toBeInTheDocument();
   });
 
   it('shows thumbnails in chips, a preview on hover, and opens the media in a new tab', async () => {

@@ -1,5 +1,5 @@
-import storage from "../../../utils/storage.ts";
-import { changeAccessToGroupDto } from "../types/types.ts";
+import storage from '../../../utils/storage.ts';
+import { changeAccessToGroupDto } from '../types/types.ts';
 
 export const ChangeAccessToGroup = async (
   groupId: number,
@@ -10,10 +10,10 @@ export const ChangeAccessToGroup = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-user-group/change-access`,
       {
-        method: "PATCH",
+        method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           rights: updateData.rights,

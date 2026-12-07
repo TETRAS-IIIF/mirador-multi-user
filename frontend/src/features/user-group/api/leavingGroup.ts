@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const leavingGroup = async (groupId: number) => {
   try {
@@ -7,7 +7,7 @@ export const leavingGroup = async (groupId: number) => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-user-group/leaving-group/${groupId}}`,
       {
-        method: "DELETE",
+        method: 'DELETE',
         headers: {
           authorization: `Bearer ${token}`,
         },

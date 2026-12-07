@@ -22,7 +22,6 @@ export const getAppLogs = async (): Promise<Blob> => {
   return response.blob();
 };
 
-
 export const useAppLogs = () => {
   return useMutation({
     mutationFn: getAppLogs,

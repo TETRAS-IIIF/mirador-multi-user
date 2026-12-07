@@ -1,5 +1,5 @@
-import { User } from "../../auth/types/types.ts";
-import storage from "../../../utils/storage.ts";
+import { User } from '../../auth/types/types.ts';
+import storage from '../../../utils/storage.ts';
 
 export const getAllUsers = async (): Promise<User[]> => {
   const token = storage.getToken();
@@ -7,14 +7,14 @@ export const getAllUsers = async (): Promise<User[]> => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-user-group/users`,
       {
-        method: "GET",
+        method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
         },
       },
     );
     if (!response.ok) {
-      throw new Error("Failed to fetch user");
+      throw new Error('Failed to fetch user');
     }
     return await response.json();
   } catch (error) {

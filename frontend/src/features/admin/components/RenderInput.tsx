@@ -36,10 +36,10 @@ export const RenderInput = ({ setting, handleChange }: IRenderInputProps) => {
           onChange={(e) => handleChange(setting.id, e.target.value)}
           slotProps={{
             input: {
-            endAdornment: (
-              <InputAdornment position="end">{t('mb')}</InputAdornment>
-            ),
-          },
+              endAdornment: (
+                <InputAdornment position="end">{t('mb')}</InputAdornment>
+              ),
+            },
             htmlInput: { min: 1 },
           }}
         />

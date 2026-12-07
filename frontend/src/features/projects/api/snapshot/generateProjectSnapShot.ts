@@ -1,4 +1,4 @@
-import storage from "../../../../utils/storage.ts";
+import storage from '../../../../utils/storage.ts';
 
 interface IdtoProjectSnapshotProps {
   title: string;
@@ -15,10 +15,10 @@ export const generateSnapshot = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-group-project/snapshot/`,
       {
-        method: "POST",
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           ...dtoProjectSnapshot,
@@ -32,6 +32,6 @@ export const generateSnapshot = async (
 
     return await response.json();
   } catch (error) {
-    console.error("Error in snapshot generation:", error);
+    console.error('Error in snapshot generation:', error);
   }
 };

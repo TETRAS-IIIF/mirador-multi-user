@@ -19,18 +19,21 @@ type HighlightMenuProps = {
 };
 
 export const HighlightMenu = ({
-                                anchorEl,
-                                open,
-                                highlightColors,
-                                onClose,
-                                onSelect,
-                                errorMessage,
-                                onErrorClose,
-                              }: HighlightMenuProps) => (
+  anchorEl,
+  open,
+  highlightColors,
+  onClose,
+  onSelect,
+  errorMessage,
+  onErrorClose,
+}: HighlightMenuProps) => (
   <>
     <Menu anchorEl={anchorEl} open={open} onClose={onClose}>
       {highlightColors.map((colorOption) => (
-        <MenuItem key={colorOption.className} onClick={() => onSelect(colorOption.className)}>
+        <MenuItem
+          key={colorOption.className}
+          onClick={() => onSelect(colorOption.className)}
+        >
           <ListItemIcon>
             <Box
               sx={{

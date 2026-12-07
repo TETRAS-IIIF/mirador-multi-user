@@ -38,11 +38,7 @@ interface allGroupsProps {
   groups: UserGroup[];
 }
 
-export const AllGroups = ({
-  user,
-  fetchGroups,
-  groups,
-}: allGroupsProps) => {
+export const AllGroups = ({ user, fetchGroups, groups }: allGroupsProps) => {
   const [modalGroupCreationIsOpen, setModalGroupCreationIsOpen] =
     useState(false);
   const [openModalGroupId, setOpenModalGroupId] = useState<number | null>(null); // Updated state
@@ -74,7 +70,7 @@ export const AllGroups = ({
 
   useEffect(() => {
     fetchGroups();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [openModalGroupId, user]);
   const handleCreateGroup = async (title: string) => {
     try {
@@ -192,7 +188,10 @@ export const AllGroups = ({
             }}
           >
             <Grid>
-              <SearchBar label={t('filterGroups')} setFilter={handleGroupFilter} />
+              <SearchBar
+                label={t('filterGroups')}
+                setFilter={handleGroupFilter}
+              />
             </Grid>
             <Grid>
               <SortItemSelector<UserGroup>
@@ -272,7 +271,10 @@ export const AllGroups = ({
                   </Grid>
                 ))
               ) : (
-                <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                <Grid
+                  container
+                  sx={{ justifyContent: 'center', alignItems: 'center' }}
+                >
                   <Typography variant="h6" component="h2">
                     {t('noMatchingGroupFilter')}
                   </Typography>

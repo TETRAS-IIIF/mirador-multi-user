@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const impersonateUser = async (
   impersonateToken: string,
@@ -9,10 +9,10 @@ export const impersonateUser = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/impersonation/impersonate`,
       {
-        method: "POST",
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({ token: impersonateToken, userId: userId }),
       },
@@ -22,11 +22,11 @@ export const impersonateUser = async (
 
     const { access_token } = responseJson;
     if (!token) {
-      console.error("token is undefined", token);
+      console.error('token is undefined', token);
     }
 
     return access_token;
   } catch (error) {
-    console.error("Failed to validate impersonation", error);
+    console.error('Failed to validate impersonation', error);
   }
 };

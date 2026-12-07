@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const tagging = async (tagTitle: string, objectId: number) => {
   try {
@@ -6,10 +6,10 @@ export const tagging = async (tagTitle: string, objectId: number) => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/tagging/assign`,
       {
-        method: "POST",
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           tagTitle,

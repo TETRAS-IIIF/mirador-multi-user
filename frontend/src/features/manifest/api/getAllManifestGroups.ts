@@ -1,6 +1,6 @@
-import { ProjectGroup } from "../../projects/types/types.ts";
-import storage from "../../../utils/storage.ts";
-import dayjs from "dayjs";
+import { ProjectGroup } from '../../projects/types/types.ts';
+import storage from '../../../utils/storage.ts';
+import dayjs from 'dayjs';
 
 export const getAllManifestGroups = async (
   manifestId: number,
@@ -10,7 +10,7 @@ export const getAllManifestGroups = async (
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-manifest-group/manifest/${manifestId}`,
       {
-        method: "GET",
+        method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -27,7 +27,7 @@ export const getAllManifestGroups = async (
       updated_at: dayjs(manifest.updated_at),
     }));
   } catch (error) {
-    console.error("Error in getGroupsAccessToManifest:", error);
+    console.error('Error in getGroupsAccessToManifest:', error);
     return [];
   }
 };

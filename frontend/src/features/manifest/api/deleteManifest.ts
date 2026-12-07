@@ -1,4 +1,4 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
 
 export const deleteManifest = async (manifestId: number) => {
   const token = storage.getToken();
@@ -6,7 +6,7 @@ export const deleteManifest = async (manifestId: number) => {
     const response = await fetch(
       `${import.meta.env.VITE_BACKEND_URL}/link-manifest-group/manifest/${manifestId}`,
       {
-        method: "DELETE",
+        method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -20,7 +20,7 @@ export const deleteManifest = async (manifestId: number) => {
     const data = await response.json();
     return data;
   } catch (error) {
-    console.error("Error deleting manifest:", error);
+    console.error('Error deleting manifest:', error);
     throw error;
   }
 };

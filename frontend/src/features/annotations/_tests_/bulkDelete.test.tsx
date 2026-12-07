@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import toast, { Toaster } from 'react-hot-toast';
 import { renderWithProviders } from '../../../test/test-utils';
 import { AnnotationSearchRow } from '../../mirador/api/annotationApi';
 import { AnnotationsContent } from '../components/AnnotationsContent';
@@ -21,7 +22,23 @@ vi.mock('../../projects/hooks/useOpenProject', () => ({
   }),
 }));
 
-type Call = { url: string; method: string };
+type Call = { url: string; method: string; body?: string };
+
+/** The undo toast with this message (earlier tests leave theirs). */
+const undoToast = (message: string) =>
+  waitFor(() => {
+    const found = screen
+      .getAllByTestId('undo-toast')
+      .find((e) => e.textContent?.includes(message));
+    expect(found).toBeTruthy();
+    return found!;
+  });
+
+/** Review actions sent to the bulk route, in order. */
+const sent = (calls: Call[]) =>
+  calls
+    .filter((c) => c.url.endsWith('/annotation/review-actions'))
+    .map((c) => JSON.parse(String(c.body)));
 
 const row = (
   id: string,
@@ -58,7 +75,13 @@ const stubBackend = (items: AnnotationSearchRow[]) => {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      calls.push({ url, method });
+      calls.push({ url, method, body: init?.body as string | undefined });
+      if (method === 'POST' && url.endsWith('/annotation/review-actions')) {
+        const { ids } = JSON.parse(String(init?.body));
+        return Response.json({
+          results: ids.map((id: string) => ({ id, ok: true })),
+        });
+      }
       if (url.includes('/search/facets')) {
         return Response.json({
           creators: [],
@@ -89,6 +112,8 @@ const stubBackend = (items: AnnotationSearchRow[]) => {
 const renderPage = () =>
   renderWithProviders(
     <MemoryRouter>
+      {/* The undo toasts. */}
+      <Toaster />
       <AnnotationsContent
         userProjects={[
           { id: 7, title: 'P7', rights: 'editor' } as unknown as Project,
@@ -100,7 +125,8 @@ const renderPage = () =>
     </MemoryRouter>,
   );
 
-const deletes = (calls: Call[]) => calls.filter((c) => c.method === 'DELETE');
+const deletes = (calls: Call[]) =>
+  sent(calls).filter((body) => body.action === 'delete');
 
 /** Selects the whole page and clicks "Delete selected". */
 const askToDelete = async () => {
@@ -113,7 +139,10 @@ const askToDelete = async () => {
 };
 
 describe('deleting selected annotations', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    toast.remove();
+  });
 
   it('asks first, says what will be deleted and kept, and Cancel deletes nothing', async () => {
     const calls = stubBackend([
@@ -125,7 +154,7 @@ describe('deleting selected annotations', () => {
     const dialog = await askToDelete();
     expect(within(dialog).getByText('Delete 2 annotations?')).toBeTruthy();
     expect(dialog.textContent).toContain('They are in 1 project.');
-    expect(dialog.textContent).toContain('This cannot be undone.');
+    expect(dialog.textContent).toContain('You can undo it for a few seconds.');
     expect(dialog.textContent).toContain(
       '1 selected annotation is in a project you can only read: it will be kept.',
     );
@@ -150,10 +179,22 @@ describe('deleting selected annotations', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Delete 2 annotations' }),
     );
-    await waitFor(() => expect(deletes(calls)).toHaveLength(2));
-    expect(deletes(calls).map((c) => decodeURIComponent(c.url))).toEqual([
-      expect.stringContaining('x1'),
-      expect.stringContaining('x2'),
-    ]);
+    // One request for the project, read-only ones left out.
+    await waitFor(() =>
+      expect(deletes(calls)).toEqual([
+        { projectId: 7, action: 'delete', ids: ['x1', 'x2'] },
+      ]),
+    );
+    // Undo restores them.
+    const shown = await undoToast('2 annotations deleted');
+    // The toast is not in the accessibility tree until shown: by text.
+    fireEvent.click(within(shown).getByText('Undo'));
+    await waitFor(() =>
+      expect(sent(calls).at(-1)).toEqual({
+        projectId: 7,
+        action: 'restore',
+        ids: ['x1', 'x2'],
+      }),
+    );
   }, 20000);
 });
