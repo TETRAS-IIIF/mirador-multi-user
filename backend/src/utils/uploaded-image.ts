@@ -5,7 +5,7 @@
  * Used when creating manifests and when adding image services to the
  * manifests created before (manifest-image-services script).
  **********************************************************/
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { promises as fsp } from 'fs';
 
 const IMAGE_TYPES: Record<string, string> = {

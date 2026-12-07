@@ -3,7 +3,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import * as request from 'supertest';
+import request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { Annotation } from '../src/BaseEntities/annotation/entities/annotation.entity';
 import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotation-batch.entity';
