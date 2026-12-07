@@ -244,6 +244,8 @@ export type JobRequest = {
   instructions: string;
   model?: string;
   language?: string;
+  /** The job's name; the manifest label when absent. */
+  title?: string;
 };
 
 export type JobEstimate = {
@@ -257,9 +259,13 @@ export type JobEstimate = {
 /** Error with the assistant's message (e.g. "Manifest … is not in this project"). */
 export class AssistantRequestError extends Error {}
 
-const postJson = async <T>(path: string, body: unknown): Promise<T> => {
+const sendJson = async <T>(
+  method: 'POST' | 'PATCH',
+  path: string,
+  body: unknown,
+): Promise<T> => {
   const response = await fetch(`${ASSISTANT_URL}${path}`, {
-    method: 'POST',
+    method,
     headers: headers(),
     body: JSON.stringify(body),
   });
@@ -273,11 +279,22 @@ const postJson = async <T>(path: string, body: unknown): Promise<T> => {
   return response.json();
 };
 
+const postJson = <T>(path: string, body: unknown) =>
+  sendJson<T>('POST', path, body);
+
 export const estimateJob = (body: JobRequest) =>
   postJson<JobEstimate>('/assistant/jobs/estimate', body);
 
 export const startJob = (body: JobRequest) =>
   postJson<{ runId: string }>('/assistant/jobs', body);
+
+/** Renames a job; the agents backend renames its batch too. */
+export const renameRun = (runId: string, title: string) =>
+  sendJson<{ runId: string; title: string }>(
+    'PATCH',
+    `/assistant/runs/${runId}`,
+    { title },
+  );
 
 export const stopRun = (runId: string) =>
   post(`/assistant/runs/${runId}/stop`, {});

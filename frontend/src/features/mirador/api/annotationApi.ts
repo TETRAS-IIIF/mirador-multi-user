@@ -143,6 +143,8 @@ export type AnnotationBatch = {
   id: number;
   projectId: number;
   kind: string;
+  /** Chat title or job name; null: none (older batches). */
+  title: string | null;
   model: string;
   instructions: string | null;
   status: string;
@@ -207,6 +209,7 @@ export type AnnotationFacets = {
     id: number;
     projectId: number;
     kind: string;
+    title: string | null;
     model: string;
     status: string;
     createdAt: string;
@@ -292,6 +295,13 @@ const batchBase = () => `${import.meta.env.VITE_BACKEND_URL}/annotation-batch`;
 
 /** Runs of every project where the user can write, newest first. */
 export const listMyRuns = () => call<AssistantRun[]>(`${batchBase()}/mine`);
+
+/** Renames a run; an empty title clears it. */
+export const renameBatch = (id: number, title: string) =>
+  call<AnnotationBatch>(`${batchBase()}/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title }),
+  });
 
 /** Publishes every draft still waiting in a run. */
 export const acceptRun = (id: number) =>

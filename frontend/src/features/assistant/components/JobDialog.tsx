@@ -53,6 +53,7 @@ export function JobDialog({
   );
   const [manifestId, setManifestId] = useState('');
   const [instructions, setInstructions] = useState('');
+  const [title, setTitle] = useState('');
   const [estimate, setEstimate] = useState<JobEstimate | null>(null);
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState(0);
@@ -63,6 +64,7 @@ export function JobDialog({
     if (!open) return;
     setEstimate(null);
     setError(null);
+    setTitle('');
     setManifestId(activeWindow(viewer)?.manifestId ?? manifests[0]?.id ?? '');
   }, [open, viewer, manifests]);
 
@@ -71,6 +73,7 @@ export function JobDialog({
     manifestId,
     instructions,
     language,
+    ...(title.trim() ? { title: title.trim() } : {}),
     ...(model ? { model } : {}),
     ...(canvasIds ? { canvasIds } : {}),
   });
@@ -111,7 +114,7 @@ export function JobDialog({
       const { runId } = await startJob(
         request(all ? undefined : selected.map((c) => c.id)),
       );
-      onStarted(runId, estimate.manifestLabel);
+      onStarted(runId, title.trim() || estimate.manifestLabel);
       onClose();
     });
 
@@ -139,6 +142,20 @@ export function JobDialog({
               </MenuItem>
             ))}
           </TextField>
+          <TextField
+            size="small"
+            label={t('assistantJob.name')}
+            placeholder={
+              estimate?.manifestLabel ??
+              manifests.find((m) => m.id === manifestId)?.label
+            }
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            slotProps={{
+              htmlInput: { maxLength: 200 },
+              inputLabel: { shrink: true },
+            }}
+          />
           <TextField
             label={t('assistantJob.instructions')}
             placeholder={t('assistantJob.instructionsPlaceholder')}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { type AssistantEvent, followRun } from './api.ts';
+import { type AssistantEvent, followRun, renameRun } from './api.ts';
 import { applyJobEvent, type JobState, newJob } from './jobs.ts';
 import { refreshCanvas, viewerContext } from './viewerBridge.ts';
 
@@ -15,6 +15,8 @@ export function useAssistantJobs(
   const { t } = useTranslation();
   const [jobs, setJobs] = useState<JobState[]>([]);
   const jobFollowers = useRef(new Map<string, AbortController>());
+  /** Current name of each job (renamed while it runs), for the end toast. */
+  const jobTitles = useRef(new Map<string, string>());
 
   // Stop following when the panel closes or the project changes.
   useEffect(() => {
@@ -32,6 +34,7 @@ export function useAssistantJobs(
     if (jobFollowers.current.has(runId)) return;
     const controller = new AbortController();
     jobFollowers.current.set(runId, controller);
+    jobTitles.current.set(runId, title);
     setJobs((prev) => [...prev, newJob(runId, title)]);
     const update = (event: AssistantEvent) =>
       setJobs((prev) =>
@@ -64,7 +67,7 @@ export function useAssistantJobs(
               : event.stopReason === 'end_turn'
                 ? 'assistantJob.finished'
                 : 'assistantJob.failed',
-            { title, count: drafts },
+            { title: jobTitles.current.get(runId) ?? title, count: drafts },
           );
           if (event.stopReason === 'end_turn') toast.success(message);
           else toast(message);
@@ -81,5 +84,18 @@ export function useAssistantJobs(
   const dismissJob = (runId: string) =>
     setJobs((prev) => prev.filter((j) => j.runId !== runId));
 
-  return { jobs, followJob, dismissJob };
+  /**
+   * Renames a job (and its batch, through the agents backend). Only this
+   * state holds the name: progress events never carry it.
+   */
+  const renameJob = async (runId: string, title: string) => {
+    const result = await renameRun(runId, title);
+    const name = result?.title || title;
+    jobTitles.current.set(runId, name);
+    setJobs((prev) =>
+      prev.map((job) => (job.runId === runId ? { ...job, title: name } : job)),
+    );
+  };
+
+  return { jobs, followJob, dismissJob, renameJob };
 }

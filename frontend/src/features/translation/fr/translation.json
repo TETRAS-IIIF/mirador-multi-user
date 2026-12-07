@@ -835,7 +835,8 @@
     "failedShort_other": "Interrompue · {{count}} brouillons conservés",
     "dismiss": "Masquer",
     "openProject": "Ouvrir le projet",
-    "inProject": "Dans « {{project}} »"
+    "inProject": "Dans « {{project}} »",
+    "name": "Nom (facultatif)"
   },
   "batchPublish": {
     "counts_one": "{{count}} brouillon : {{sure}} sûr, {{uncertain}} incertain",
@@ -954,5 +955,15 @@
     "sideBySide": "Mettre les panneaux côte à côte",
     "stacked": "Empiler les panneaux",
     "dropHere": "Déposer ici"
+  },
+  "batch": {
+    "kind": {
+      "chat": "Discussion",
+      "job": "Tâche de fond"
+    },
+    "untitled": "Lot",
+    "rename": "Renommer",
+    "renameLabel": "Nom",
+    "renameFailed": "Impossible de renommer. Réessayez."
   }
 }

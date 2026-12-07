@@ -141,6 +141,37 @@ describe('DraftReviewDialog', () => {
     expect(items()[0]).toHaveTextContent('Tenochtitlan');
   });
 
+  it('names the batches by their title, in the filter and on each draft', async () => {
+    vi.mocked(annotationApi.listBatches).mockResolvedValueOnce([
+      {
+        id: 2,
+        projectId: 7,
+        kind: 'chat',
+        title: 'Places of the codex',
+        model: 'claude-opus-5-5',
+        instructions: null,
+        status: 'done',
+        createdAt: '2026-11-29T10:00:00.000Z',
+      },
+    ]);
+    renderDialog();
+    await waitFor(() =>
+      expect(items()[2]).toHaveTextContent('Places of the codex · #2'),
+    );
+    // The model stays on the draft rows.
+    expect(items()[2]).toHaveTextContent('claude-opus-5-5');
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: 'reviewQueue.batch' }),
+    );
+    const options = within(screen.getByRole('listbox'))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(options).toContainEqual(
+      expect.stringMatching(/^Places of the codex · #2 · /),
+    );
+    expect(options).toContain('#1');
+  });
+
   it('accepts and rejects one draft, and refreshes its canvas', async () => {
     const { onChanged } = renderDialog();
     await waitFor(() => expect(items()).toHaveLength(3));

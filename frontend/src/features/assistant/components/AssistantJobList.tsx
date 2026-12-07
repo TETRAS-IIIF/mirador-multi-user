@@ -11,10 +11,13 @@ import { useTranslation } from 'react-i18next';
 import { stopRun } from '../api.ts';
 import type { JobState } from '../jobs.ts';
 import { BatchOutcome } from './BatchOutcome.tsx';
+import { InlineRename } from './InlineRename.tsx';
 
 interface AssistantJobListProps {
   jobs: JobState[];
   onDismiss: (runId: string) => void;
+  /** Renames a job; without it, the name can't be changed. */
+  onRename?: (runId: string, title: string) => Promise<unknown>;
   /** The open project: a finished job offers to publish its drafts. */
   projectId?: number;
   /** Opens the batch's drafts for review (`uncertain`: those only). */
@@ -30,6 +33,7 @@ interface AssistantJobListProps {
 export function AssistantJobList({
   jobs,
   onDismiss,
+  onRename,
   projectId,
   onReviewBatch,
   onPublished,
@@ -46,9 +50,20 @@ export function AssistantJobList({
           data-testid="assistant-job"
         >
           <Stack direction="row" sx={{ alignItems: 'center' }} spacing={1}>
-            <Typography variant="body2" sx={{ flexGrow: 1 }} noWrap>
-              {job.title}
-            </Typography>
+            {onRename ? (
+              <InlineRename
+                value={job.title}
+                onSave={(title) => onRename(job.runId, title)}
+              >
+                <Typography variant="body2" noWrap>
+                  {job.title}
+                </Typography>
+              </InlineRename>
+            ) : (
+              <Typography variant="body2" sx={{ flexGrow: 1 }} noWrap>
+                {job.title}
+              </Typography>
+            )}
             {job.finished ? (
               <IconButton
                 size="small"
