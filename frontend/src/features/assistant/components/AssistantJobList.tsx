@@ -9,7 +9,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { stopRun } from '../api.ts';
-import { formatUsd, type JobState } from '../jobs.ts';
+import { jobCostText, type JobState } from '../jobs.ts';
 import { BatchOutcome } from './BatchOutcome.tsx';
 import { InlineRename } from './InlineRename.tsx';
 
@@ -104,21 +104,14 @@ export function AssistantJobList({
                   count: job.drafts,
                 })}
           </Typography>
-          {((job.costUsd ?? 0) > 0 || job.estimateUsd != null) && (
+          {jobCostText(job, t) && (
             <Typography
               variant="caption"
               color="text.secondary"
               component="div"
               data-testid="assistant-job-cost"
             >
-              {job.estimateUsd != null
-                ? t('assistantJob.costWithEstimate', {
-                    cost: formatUsd(job.costUsd ?? 0),
-                    estimate: formatUsd(job.estimateUsd),
-                  })
-                : t('assistantJob.cost', {
-                    cost: formatUsd(job.costUsd ?? 0),
-                  })}
+              {jobCostText(job, t)}
             </Typography>
           )}
           {job.finished && job.batchId != null && projectId !== undefined && (

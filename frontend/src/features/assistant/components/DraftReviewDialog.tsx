@@ -28,7 +28,7 @@ import { draftTags } from '../draftContent.ts';
 import { refreshCanvas, showAnnotation } from '../viewerBridge.ts';
 import { setShowDrafts } from '../draftsState.ts';
 import { canvasLabel, canvasOfPage } from '../reviewQueue.ts';
-import { isUncertain } from '../batchPublish.ts';
+import { isSure } from '../batchPublish.ts';
 import { batchLabel } from '../batchLabel.ts';
 
 /** Filters of the queue; '' is "all". */
@@ -172,7 +172,7 @@ export function DraftReviewDialog({
             (filters.batch === ALL || String(d.batchId) === filters.batch) &&
             (filters.tag === ALL ||
               draftTags(d.content).includes(filters.tag)) &&
-            (!filters.uncertainOnly || isUncertain(d)),
+            (!filters.uncertainOnly || !isSure(d)),
         )
         .map((d) => {
           const canvasId = canvasOfPage(d.annotationPageId);
