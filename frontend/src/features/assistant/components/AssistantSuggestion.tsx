@@ -1,6 +1,7 @@
 import { Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useTranslation } from 'react-i18next';
+import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
 
 interface AssistantSuggestionProps {
   suggested: string;
@@ -23,6 +24,8 @@ export function AssistantSuggestion({
   label,
 }: AssistantSuggestionProps) {
   const { t } = useTranslation();
+  // In a window of its own, the clipboard needs that (focused) window.
+  const panelWindow = usePanelWindow();
   return (
     <Paper
       variant="outlined"
@@ -49,7 +52,9 @@ export function AssistantSuggestion({
           {copyOnly ? (
             <Button
               size="small"
-              onClick={() => navigator.clipboard?.writeText(suggested)}
+              onClick={() =>
+                panelWindow.navigator.clipboard?.writeText(suggested)
+              }
             >
               {t('assistant.copy')}
             </Button>

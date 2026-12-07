@@ -39,14 +39,13 @@ function Content({ id }: { id: string }) {
   }, [id]);
   return <div data-testid={`content-${id}`}>{id} content</div>;
 }
-const panel = (id: string, popOut = false): SideBarPanel => ({
+const panel = (id: string): SideBarPanel => ({
   id,
   title: id,
   icon: <span>{id[0]}</span>,
   showLabel: `Show ${id}`,
   hideLabel: `Hide ${id}`,
   content: <Content id={id} />,
-  popOut,
 });
 
 /** A browser window as window.open returns it, with a real document. */
@@ -72,7 +71,7 @@ function fakeWindow() {
 }
 
 const renderBar = () =>
-  render(<RightSideBar panels={[panel('assistant'), panel('media', true)]} />);
+  render(<RightSideBar panels={[panel('assistant'), panel('media')]} />);
 
 function popOutMedia() {
   const win = fakeWindow();
@@ -166,10 +165,13 @@ describe('Side-bar panel in a window of its own', () => {
     expect(getSideBarLayout().slots).toContain('media');
   });
 
-  it('offers the window only to panels that allow it', () => {
+  it('offers the window to every panel', () => {
     renderBar();
     fireEvent.click(screen.getByRole('button', { name: 'Show assistant' }));
-    expect(screen.queryByRole('button', { name: 'sideBar.popOut' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show media' }));
+    expect(
+      screen.getAllByRole('button', { name: 'sideBar.popOut' }),
+    ).toHaveLength(2);
   });
 
   it('closes the windows when the bar goes away', () => {
