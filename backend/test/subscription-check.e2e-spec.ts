@@ -11,7 +11,7 @@ import {
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import * as http from 'http';
 import { AddressInfo } from 'net';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { UsersService } from '../src/BaseEntities/users/users.service';

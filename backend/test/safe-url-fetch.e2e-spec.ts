@@ -8,7 +8,7 @@ import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import * as request from 'supertest';
+import request from 'supertest';
 import { LinkManifestGroupController } from '../src/LinkModules/link-manifest-group/link-manifest-group.controller';
 import { LinkManifestGroupService } from '../src/LinkModules/link-manifest-group/link-manifest-group.service';
 import { LinkManifestGroup } from '../src/LinkModules/link-manifest-group/entities/link-manifest-group.entity';

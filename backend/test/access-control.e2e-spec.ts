@@ -20,7 +20,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as request from 'supertest';
+import request from 'supertest';
 import { LinkMediaGroupController } from '../src/LinkModules/link-media-group/link-media-group.controller';
 import { LinkMediaGroupService } from '../src/LinkModules/link-media-group/link-media-group.service';
 import { LinkMediaGroup } from '../src/LinkModules/link-media-group/entities/link-media-group.entity';
