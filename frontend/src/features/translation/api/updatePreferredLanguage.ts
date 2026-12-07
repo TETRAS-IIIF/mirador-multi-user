@@ -1,31 +1,25 @@
-import storage from "../../../utils/storage.ts";
+import storage from '../../../utils/storage.ts';
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
+/**
+ * Saves the user's language. Throws an HttpError when refused, or the fetch
+ * error when the server can't be reached; the session is kept either way.
+ */
 export const updatePreferredLanguage = async (
   userId: number,
   preferredLanguage: string,
 ) => {
-  try {
-    const token = storage.getToken();
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/link-user-group/updateLanguage/${userId}`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ preferredLanguage }),
-        },
-      );
-
-      return await response.json();
-    } catch (error) {
-      storage.clearToken();
-      throw error;
-    }
-  } catch (error: any) {
-    console.error(error.message);
-    throw new error();
-  }
+  const token = storage.getToken();
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/link-user-group/updateLanguage/${userId}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ preferredLanguage }),
+    },
+  );
+  throwIfNotOk(response, 'Language update');
 };

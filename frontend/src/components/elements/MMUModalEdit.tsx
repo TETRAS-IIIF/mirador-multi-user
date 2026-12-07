@@ -99,7 +99,7 @@ interface ModalItemProps<T> {
   handleDeleteSnapshot?: (snapshotId: number, projectId: number) => void;
   handleSelectorChange: (
     listItem: ListItem,
-  ) => (event: SelectChangeEvent) => Promise<void>;
+  ) => (event: SelectChangeEvent) => Promise<void | boolean>;
   getGroupByOption?: (option: any) => string;
   isGroups?: boolean;
   item: T;

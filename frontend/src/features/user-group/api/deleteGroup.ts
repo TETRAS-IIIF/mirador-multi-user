@@ -1,4 +1,5 @@
 import storage from "../../../utils/storage.ts";
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
 export const deleteGroup = async (groupId: number) => {
   const token = storage.getToken();
@@ -11,5 +12,5 @@ export const deleteGroup = async (groupId: number) => {
       },
     },
   );
-  return await response.json();
+  throwIfNotOk(response, 'Group deletion');
 };

@@ -1,5 +1,6 @@
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
 import storage from '../../../utils/storage.ts';
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
 export const updateAccessToManifest = async (
   manifestId: number,
@@ -22,5 +23,5 @@ export const updateAccessToManifest = async (
       }),
     },
   );
-  return await response.json();
+  throwIfNotOk(response, 'Manifest rights change');
 };

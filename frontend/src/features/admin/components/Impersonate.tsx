@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { handleImpersonationCallback } from '../api/initiateImpersonation.ts';
+import { toastError } from '../../../utils/toastError.tsx';
 
 export const Impersonate = () => {
   const navigate = useNavigate();
@@ -22,6 +23,8 @@ export const Impersonate = () => {
           await handleImpersonationCallback(token, Number(userId));
         } catch (error) {
           console.error('Failed to impersonate user:', error);
+          // The token is single-use: no Retry, start again from the admin panel.
+          toastError(t, { what: t('impersonateLinkFailed'), error });
           navigate('/');
         }
       } else {

@@ -7,7 +7,8 @@ import { ITEM_RIGHTS } from '../utils/mmu_types.ts';
 
 export interface SelectorProps {
   value: string;
-  onChange?: (event: SelectChangeEvent) => void;
+  /** Resolving to false (change refused) puts the previous value back. */
+  onChange?: (event: SelectChangeEvent) => unknown;
   rights: ITEM_RIGHTS[];
 }
 
@@ -19,11 +20,12 @@ export const Selector = ({
   const { t } = useTranslation();
   const [localValue, setLocalValue] = useState(value);
 
-  const handleLocalChange = (event: SelectChangeEvent<string>) => {
+  const handleLocalChange = async (event: SelectChangeEvent<string>) => {
     const newValue = event.target.value;
+    const previous = localValue;
     setLocalValue(newValue);
-    if (onChange) {
-      onChange(event);
+    if (onChange && (await onChange(event)) === false) {
+      setLocalValue(previous);
     }
   };
   return (
