@@ -90,23 +90,62 @@ export function pageItems(content: any): any[] {
   return Array.isArray(content.items) ? content.items : [];
 }
 
+/** A W3C agent as written in annotation content. */
+export interface ProvenanceAgent {
+  type: 'Person';
+  name: string;
+}
+
 /**
- * W3C provenance on a published AI annotation: `generator` is the model
- * (a Software agent), `creator` the person who accepted it. MAE shows
- * `creator` as a plain user name, so that shape is kept.
+ * W3C provenance written when a person accepts a draft (on the server, so no
+ * client can forget it):
+ * - `generator` and `creator` already in the content (the assistant writes
+ *   them) are kept. Older drafts without them get `generator` from the
+ *   row's model (AI only) and `creator` = the person who accepted it, as a
+ *   plain user name (MAE shows `creator` as a string).
+ * - `modified` (W3C) is the time of the accept.
+ * - The reviewer goes into `reviewedBy` and `lastReviewed`, the schema.org
+ *   terms for "who checked this content, and when": the W3C model has no
+ *   reviewer, and `mmu:` keys are stripped from stored content.
+ * - `lastEditor` (read by MAE) is the reviewer, as before.
  */
 export function withAcceptProvenance(
   content: Record<string, any>,
   model: string | null,
   userName: string | undefined,
+  at: Date,
+  ai = true,
 ): Record<string, any> {
   const next = { ...content };
-  if (model) {
+  if (ai && model && !next.generator) {
     next.generator = { type: 'Software', name: model };
   }
+  const when = at.toISOString();
+  next.modified = when;
   if (userName) {
-    next.creator = userName;
+    if (ai && !next.creator) next.creator = userName;
     next.lastEditor = userName;
+    next.reviewedBy = { type: 'Person', name: userName } as ProvenanceAgent;
+    next.lastReviewed = when;
   }
+  return next;
+}
+
+/**
+ * Undoes `withAcceptProvenance` when an accept is undone: the reviewer and
+ * the accept time go away; `creator` and `generator` stay (they say who
+ * made the draft).
+ */
+export function withoutAcceptProvenance(
+  content: Record<string, any>,
+): Record<string, any> {
+  const next = { ...content };
+  const reviewer = next.reviewedBy?.name;
+  if (next.lastReviewed && next.modified === next.lastReviewed) {
+    delete next.modified;
+  }
+  if (reviewer && next.lastEditor === reviewer) delete next.lastEditor;
+  delete next.reviewedBy;
+  delete next.lastReviewed;
   return next;
 }

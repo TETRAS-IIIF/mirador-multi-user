@@ -452,7 +452,59 @@ describeDb('annotation rows (e2e, real DB)', () => {
       name: 'claude-opus-5-5',
     });
     expect(page.items[0].creator).toBe('editor');
+    expect(page.items[0].reviewedBy).toEqual({
+      type: 'Person',
+      name: 'editor',
+    });
+    expect(page.items[0].modified).toBe(page.items[0].lastReviewed);
+    expect(res.body.acceptedBy).toBe('editor');
+    expect(page.items[0].modified).toBe(
+      new Date(res.body.acceptedAt).toISOString(),
+    );
     expect(page.items[0]['mmu:status']).toBeUndefined();
+  });
+
+  it("keeps the assistant's creator and generator on accept, and shows the reviewer in search", async () => {
+    const creator = { type: 'Person', name: 'Ada' };
+    const generator = {
+      type: 'Software',
+      name: 'MMU assistant (claude-opus-5-5)',
+      model: 'claude-opus-5-5',
+    };
+    await as(
+      EDITOR,
+      http()
+        .post('/annotation')
+        .send({
+          projectId: PROJECT,
+          annotationPageId: PAGE,
+          content: { ...anno('p2'), creator, generator },
+          model: 'claude-opus-5-5',
+        }),
+      true,
+    ).expect(201);
+    // The assistant cannot accept its own draft.
+    await as(
+      EDITOR,
+      http().post(`/annotation/${PROJECT}/p2/accept`),
+      true,
+    ).expect(403);
+    await as(READER, http().post(`/annotation/${PROJECT}/p2/accept`)).expect(
+      403,
+    );
+    await as(EDITOR, http().post(`/annotation/${PROJECT}/p2/accept`)).expect(
+      201,
+    );
+    const [item] = (await getPage(READER)).items;
+    expect(item.creator).toEqual(creator);
+    expect(item.generator).toEqual(generator);
+    expect(item.reviewedBy).toEqual({ type: 'Person', name: 'editor' });
+    const found = (
+      await as(EDITOR, http().get('/annotation/search')).expect(200)
+    ).body.items.find((i: any) => i.id === 'p2');
+    expect(found.acceptedBy).toBe('editor');
+    expect(found.acceptedAt).toBeTruthy();
+    expect(found.content.reviewedBy.name).toBe('editor');
   });
 
   it('saving a draft from the editor publishes it and marks it edited by a human', async () => {
@@ -1330,7 +1382,20 @@ describeDb('annotation rows (e2e, real DB)', () => {
           .post(`/annotation/${PROJECT}/s2/unaccept`)
           .send({ expectedVersion: version }),
       ).expect(200);
-      expect(res.body).toMatchObject({ status: 'draft', acceptedById: null });
+      expect(res.body).toMatchObject({
+        status: 'draft',
+        acceptedById: null,
+        acceptedBy: null,
+        acceptedAt: null,
+      });
+      // The reviewer leaves the content with the accept.
+      expect(res.body.content.reviewedBy).toBeUndefined();
+      expect(res.body.content.lastReviewed).toBeUndefined();
+      expect(res.body.content.modified).toBeUndefined();
+      expect(accepted.content.reviewedBy).toEqual({
+        type: 'Person',
+        name: 'editor',
+      });
       expect(await pageIds(READER)).toEqual([]);
       expect(await pageIds(EDITOR, true)).toEqual(['s2']);
       // An annotation created as published was never a draft.
@@ -1395,6 +1460,10 @@ describeDb('annotation rows (e2e, real DB)', () => {
         ['nope', false, 404],
       ]);
       expect((await pageIds(READER)).sort()).toEqual(['b1', 'b2', 'h1']);
+      expect(accepted[0].annotation).toMatchObject({
+        acceptedBy: 'editor',
+        content: { reviewedBy: { type: 'Person', name: 'editor' } },
+      });
 
       const undone = (
         await review(EDITOR, {
@@ -1410,6 +1479,8 @@ describeDb('annotation rows (e2e, real DB)', () => {
         ['b1', true, undefined],
         ['b2', false, 409],
       ]);
+      expect(undone[0].annotation.content.reviewedBy).toBeUndefined();
+      expect(undone[0].annotation.acceptedBy).toBeNull();
 
       // Reject refuses published annotations; delete takes them.
       const rejected = (

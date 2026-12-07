@@ -41,6 +41,7 @@ import {
   annotationVersion,
   toClientAnnotation,
   withAcceptProvenance,
+  withoutAcceptProvenance,
   withCreatedDate,
 } from './annotation.utils';
 import {
@@ -809,6 +810,9 @@ export class AnnotationService
         }
         fresh.status = AnnotationStatus.DRAFT;
         fresh.acceptedById = null;
+        fresh.acceptedByName = null;
+        fresh.acceptedAt = null;
+        fresh.content = withoutAcceptProvenance(fresh.content);
         return m.save(fresh);
       },
     );
@@ -1020,11 +1024,18 @@ export class AnnotationService
   }
 
   private applyAccept(row: Annotation, caller: Caller) {
+    const at = new Date();
     row.status = AnnotationStatus.PUBLISHED;
     row.acceptedById = caller.id;
-    if (row.origin === AnnotationOrigin.AI) {
-      row.content = withAcceptProvenance(row.content, row.model, caller.name);
-    }
+    row.acceptedByName = caller.name?.slice(0, 300) || null;
+    row.acceptedAt = at;
+    row.content = withAcceptProvenance(
+      row.content,
+      row.model,
+      caller.name,
+      at,
+      row.origin === AnnotationOrigin.AI,
+    );
   }
 
   // ─── Queries and bulk actions ─────────────────────────────────────────────
@@ -1529,6 +1540,9 @@ export class AnnotationService
       hasOriginal: row.originalContent != null,
       createdById: row.createdById ?? null,
       acceptedById: row.acceptedById ?? null,
+      /** Name of the person who accepted it, as it was at that time. */
+      acceptedBy: row.acceptedByName ?? null,
+      acceptedAt: row.acceptedAt ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       uncertain: row.uncertain ?? false,

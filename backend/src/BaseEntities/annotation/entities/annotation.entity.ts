@@ -87,6 +87,13 @@ export class Annotation {
   @Column({ nullable: true })
   acceptedById: number | null;
 
+  /** Name of the person who accepted the draft, when they did. */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  acceptedByName: string | null;
+
+  @Column({ type: 'datetime', precision: 6, nullable: true })
+  acceptedAt: Date | null;
+
   /**
    * Incremented on every save. Served as `mmu:version`; an update sent with an
    * older `expectedVersion` is refused (someone else saved meanwhile).
