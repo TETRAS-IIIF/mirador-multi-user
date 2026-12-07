@@ -20,11 +20,13 @@ import {
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
-      options && 'count' in options
-        ? `${key}:${options.count}`
-        : options && 'title' in options
-          ? `${key}:${options.title}`
-          : key,
+      options && 'tag' in options
+        ? `${key}:${options.tag}${'count' in options ? `:${options.count}` : ''}${'title' in options ? `:${options.title}` : ''}`
+        : options && 'count' in options
+          ? `${key}:${options.count}`
+          : options && 'title' in options
+            ? `${key}:${options.title}`
+            : key,
     i18n: { language: 'en' },
   }),
 }));
@@ -48,9 +50,25 @@ vi.mock('../../user-group/api/lookingForUserGroups.ts', () => ({
   lookingForUserGroups,
 }));
 
-// The card itself (MMUCard) is not under test here.
+// The card itself (MMUCard) is not under test here: its props are kept so
+// that the handlers AllMedias gives it can be called.
+const cardProps = vi.hoisted(() => ({}) as Record<number, any>);
 vi.mock('../component/MediaCard.tsx', () => ({
-  MediaCard: ({ media }: { media: Media }) => <div>{media.title}</div>,
+  MediaCard: (props: { media: Media }) => {
+    cardProps[props.media.id] = props;
+    return <div>{props.media.title}</div>;
+  },
+}));
+
+const sharingApi = vi.hoisted(() => ({
+  updateAccessToMedia: vi.fn(),
+  removeAccessToMedia: vi.fn(),
+}));
+vi.mock('../api/updateAccessToMedia.ts', () => ({
+  updateAccessToMedia: sharingApi.updateAccessToMedia,
+}));
+vi.mock('../api/removeAccessToMedia.ts', () => ({
+  removeAccessToMedia: sharingApi.removeAccessToMedia,
 }));
 vi.mock('../../../utils/customHooks/useAdminSettings.ts', () => ({
   useAdminSettings: () => ({ data: undefined }),
@@ -71,8 +89,10 @@ const media = (
   updated: string,
   mediaTypes = MEDIA_TYPES.IMAGE,
   tags?: string[],
+  rights = 'admin',
 ) =>
   ({
+    rights,
     id,
     title,
     description: '',
@@ -283,6 +303,103 @@ describe('media library bulk actions', { timeout: 30_000 }, () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('mediaBulk.restoreFailed:1'),
     );
+  });
+
+  it('removes a tag with its chip, for editors only, with Undo', async () => {
+    const u = userEvent.setup({ delay: null });
+    api.setMediaTags.mockResolvedValue(undefined);
+    renderPage([
+      media(1, 'a.jpg', '2024-01-02', MEDIA_TYPES.IMAGE, ['Codex', 'old']),
+      media(2, 'b.jpg', '2024-01-03', MEDIA_TYPES.IMAGE, ['Codex'], 'reader'),
+    ]);
+
+    // A reader sees the tag without a remove button.
+    expect(
+      screen.queryByTitle('mediaBulk.removeTagFrom:Codex:b.jpg'),
+    ).toBeNull();
+    await u.click(screen.getByTitle('mediaBulk.removeTagFrom:Codex:a.jpg'));
+
+    await waitFor(() =>
+      expect(latest.medias.find((m) => m.id === 1)?.tags).toEqual(['old']),
+    );
+    expect(api.setMediaTags).toHaveBeenCalledWith(1, ['old']);
+    const undoToast = renderUndoToast();
+    expect(undoToast.getByTestId('undo-toast')).toHaveTextContent(
+      'mediaBulk.tagRemoved:Codex:1',
+    );
+    await u.click(undoToast.getByRole('button', { name: 'reviewUndo.undo' }));
+    await waitFor(() =>
+      expect(latest.medias.find((m) => m.id === 1)?.tags).toEqual([
+        'Codex',
+        'old',
+      ]),
+    );
+    expect(api.setMediaTags).toHaveBeenLastCalledWith(1, ['Codex', 'old']);
+  });
+
+  it('removes a tag chosen among the selection from the media that have it', async () => {
+    const u = userEvent.setup({ delay: null });
+    api.setMediaTags.mockResolvedValue(undefined);
+    renderPage([
+      media(1, 'a.jpg', '2024-01-02', MEDIA_TYPES.IMAGE, ['Codex', 'old']),
+      media(2, 'b.jpg', '2024-01-03', MEDIA_TYPES.IMAGE, ['codex']),
+      media(3, 'c.jpg', '2024-01-01', MEDIA_TYPES.IMAGE),
+    ]);
+
+    await check(u, 'c.jpg');
+    // Nothing to remove from a media without tags.
+    expect(
+      screen.getByRole('button', { name: 'mediaBulk.removeTag' }),
+    ).toBeDisabled();
+    await check(u, 'a.jpg');
+    await check(u, 'b.jpg');
+    await u.click(screen.getByRole('button', { name: 'mediaBulk.removeTag' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('mediaBulk.removeTagTitle:3');
+    await u.click(within(dialog).getByRole('combobox'));
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    // Each tag once, whatever its case (as spelled by the first media listed).
+    expect(options).toEqual(['codex', 'old']);
+    await u.click(screen.getByRole('option', { name: 'codex' }));
+    await u.click(
+      within(dialog).getByRole('button', {
+        name: 'mediaBulk.removeTagConfirm',
+      }),
+    );
+
+    await waitFor(() => expect(api.setMediaTags).toHaveBeenCalledTimes(2));
+    expect(api.setMediaTags).toHaveBeenCalledWith(1, ['old']);
+    expect(api.setMediaTags).toHaveBeenCalledWith(2, []);
+    await waitFor(() =>
+      expect(latest.medias.find((m) => m.id === 2)?.tags).toEqual([]),
+    );
+    expect(renderUndoToast().getByTestId('undo-toast')).toHaveTextContent(
+      'mediaBulk.tagRemoved:codex:2',
+    );
+  });
+
+  it('reports a refused rights change and puts the selector back', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    sharingApi.updateAccessToMedia.mockRejectedValue(
+      Object.assign(new Error('Media rights change failed (403)'), {
+        status: 403,
+      }),
+    );
+    sharingApi.removeAccessToMedia.mockRejectedValue(
+      Object.assign(new Error('Media access removal failed (500)'), {
+        status: 500,
+      }),
+    );
+    renderPage(library());
+
+    const card = cardProps[1];
+    await expect(
+      card.handleChangeRights({ id: 7, title: 'Team' }, 'editor', 1, {}),
+    ).resolves.toBe(false);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    await card.handleRemoveAccessToMedia(1, 7);
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    expect(fetchMediaForUser).toHaveBeenCalled();
   });
 
   it('opens the wizard with the selected images, in the list order', async () => {

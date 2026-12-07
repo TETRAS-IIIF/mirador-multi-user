@@ -19,6 +19,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import LocalOfferIcon from '@mui/icons-material/LocalOffer';
+import LabelOffIcon from '@mui/icons-material/LabelOff';
 import ShareIcon from '@mui/icons-material/Share';
 import SelectAllIcon from '@mui/icons-material/SelectAll';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
@@ -39,6 +40,9 @@ interface MediaBulkToolbarProps {
   onSelectPage: () => void;
   onClear: () => void;
   onTag: () => void;
+  /** Whether the selection has any tag to remove. */
+  canRemoveTag: boolean;
+  onRemoveTag: () => void;
   onShare: () => void;
   onDelete: () => void;
   onCreateManifest: () => void;
@@ -57,6 +61,8 @@ export const MediaBulkToolbar = ({
   onSelectPage,
   onClear,
   onTag,
+  canRemoveTag,
+  onRemoveTag,
   onShare,
   onDelete,
   onCreateManifest,
@@ -106,6 +112,19 @@ export const MediaBulkToolbar = ({
           >
             {t('mediaBulk.addTag')}
           </Button>
+          <Tooltip title={canRemoveTag ? '' : t('mediaBulk.noTagToRemove')}>
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<LabelOffIcon />}
+                disabled={busy || !canRemoveTag}
+                onClick={onRemoveTag}
+              >
+                {t('mediaBulk.removeTag')}
+              </Button>
+            </span>
+          </Tooltip>
           <Button
             size="small"
             variant="outlined"
@@ -201,6 +220,67 @@ export const MediaBulkTagDialog = ({
           </Button>
         </DialogActions>
       </form>
+    </Dialog>
+  );
+};
+
+interface MediaBulkRemoveTagDialogProps {
+  open: boolean;
+  count: number;
+  /** The tags of the selected media, to choose from. */
+  tags: string[];
+  onClose: () => void;
+  onConfirm: (tag: string) => void;
+}
+
+/** Removes one of the selection's tags from the media that have it. */
+export const MediaBulkRemoveTagDialog = ({
+  open,
+  count,
+  tags,
+  onClose,
+  onConfirm,
+}: MediaBulkRemoveTagDialogProps) => {
+  const { t } = useTranslation();
+  const [tag, setTag] = useState('');
+  useEffect(() => {
+    if (open) setTag(tags.length === 1 ? tags[0] : '');
+  }, [open, tags]);
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{t('mediaBulk.removeTagTitle', { count })}</DialogTitle>
+      <DialogContent>
+        <DialogContentText sx={{ mb: 2 }}>
+          {t('mediaBulk.removeTagHelp')}
+        </DialogContentText>
+        <FormControl fullWidth>
+          <InputLabel id="media-bulk-remove-tag">
+            {t('mediaBulk.tagLabel')}
+          </InputLabel>
+          <Select
+            labelId="media-bulk-remove-tag"
+            label={t('mediaBulk.tagLabel')}
+            value={tag}
+            onChange={(event) => setTag(event.target.value)}
+          >
+            {tags.map((option) => (
+              <MenuItem key={option} value={option}>
+                {option}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('mediaBulk.cancel')}</Button>
+        <Button
+          variant="contained"
+          disabled={!tag}
+          onClick={() => tag && onConfirm(tag)}
+        >
+          {t('mediaBulk.removeTagConfirm')}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 };

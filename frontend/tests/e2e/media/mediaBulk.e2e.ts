@@ -126,3 +126,56 @@ test('deletes selected media at once and brings them back with Undo', async ({
   ]);
   backend.expectNone();
 });
+
+test('removes a tag from a media with its chip, and Undo puts it back', async ({
+  context,
+  page,
+}) => {
+  const backend = await mockLogin(context, page, { withTermsValidated: true });
+  await mockAppRoutes(context);
+  await mockSettings(context);
+  await context.route(`${BACKEND_URL}/link-media-group/medias`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          ...media(1, 'p01.png', '2024-01-02T00:00:00Z'),
+          tags: ['Codex', 'vol1'],
+        },
+      ]),
+    }),
+  );
+  await context.route(`${IMAGES}/**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
+  );
+  const sent: unknown[] = [];
+  await context.route(`${BACKEND_URL}/link-media-group/media`, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 1 }),
+    });
+  });
+
+  await page.goto('/app/media', { waitUntil: 'networkidle' });
+  const tags = page.getByLabel('Tags');
+  await expect(tags).toContainText('Codex');
+  await page
+    .getByRole('img', { name: 'Remove the tag "Codex" from p01.png' })
+    .click();
+
+  await expect(tags).not.toContainText('Codex');
+  await expect(tags).toContainText('vol1');
+  const toast = page.getByTestId('undo-toast');
+  await expect(toast).toContainText('Tag "Codex" removed from 1 media');
+  await toast.getByRole('button', { name: 'Undo' }).click();
+
+  await expect(tags).toContainText('Codex');
+  expect(sent).toEqual([
+    { id: 1, tags: ['vol1'] },
+    { id: 1, tags: ['Codex', 'vol1'] },
+  ]);
+  backend.expectNone();
+});

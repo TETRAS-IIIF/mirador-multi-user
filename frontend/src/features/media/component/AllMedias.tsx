@@ -24,6 +24,8 @@ import { User } from '../../auth/types/types.ts';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import { Media } from '../types/types.ts';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
+import { errorStatus } from '../../../utils/errorMessage.ts';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
 import { MediaEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.ts';
@@ -64,12 +66,14 @@ import {
 import { OBJECT_TYPES } from '../../../utils/mmu_types.ts';
 import { MetadataTable } from '../../metadata/components/MetadataTable.tsx';
 import TableChartIcon from '@mui/icons-material/TableChart';
+import CancelIcon from '@mui/icons-material/Cancel';
 import { reuploadMedia } from '../api/reuploadMedia.ts';
 import { updateMedia } from '../api/updateMedia.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { MediaDropZone } from './MediaDropZone.tsx';
 import { mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
 import {
+  MediaBulkRemoveTagDialog,
   MediaBulkShareDialog,
   MediaBulkTagDialog,
   MediaBulkToolbar,
@@ -80,12 +84,19 @@ import {
   setMediaTags,
   shareMediaWithGroup,
 } from '../api/bulkMedia.ts';
-import { BulkResult, runWithLimit, withTag } from '../utils/bulkMedia.ts';
+import {
+  BulkResult,
+  hasTag,
+  runWithLimit,
+  withoutTag,
+  withTag,
+} from '../utils/bulkMedia.ts';
+import { showUndoToast } from '../../annotations/reviewUndo.tsx';
 import { canBeOnCanvas } from '../../manifest/utils/mediaToCanvas.ts';
 import { requestManifestCreation } from '../../library/libraryBridge.ts';
 import { showMediaDeleteUndo } from '../utils/mediaTrash.tsx';
 
-type BulkDialog = 'tag' | 'share' | null;
+type BulkDialog = 'tag' | 'removeTag' | 'share' | null;
 
 interface IAllMediasProps {
   user: User;
@@ -213,11 +224,24 @@ export const AllMedias = ({
   const handleGrantAccess = async (mediaId: number) => {
     if (userToAdd == null) {
       toast.error(t('toastSelectItem'));
+      return;
     }
     const linkUserGroupToAdd = userGroupsSearch.find(
-      (linkUserGroup) => linkUserGroup.user_group.id === userToAdd!.id,
+      (linkUserGroup) => linkUserGroup.user_group.id === userToAdd.id,
     );
-    await addMediaToGroup(mediaId, linkUserGroupToAdd!.user_group.id);
+    try {
+      await addMediaToGroup(mediaId, linkUserGroupToAdd!.user_group.id);
+    } catch (error) {
+      console.error(error);
+      // The user or group stays selected in the search field.
+      toastError(t, {
+        what: t('accessAddFailed', {
+          name: linkUserGroupToAdd?.user_group.title,
+        }),
+        error,
+        inputKept: true,
+      });
+    }
   };
 
   const getOptionLabel = (option: UserGroup): string => {
@@ -257,7 +281,16 @@ export const AllMedias = ({
     mediaId: number,
     userGroupId: number,
   ) => {
-    await removeAccessToMedia(mediaId, userGroupId);
+    try {
+      await removeAccessToMedia(mediaId, userGroupId);
+    } catch (error) {
+      console.error(error);
+      toastError(t, {
+        what: t('accessRemoveFailed'),
+        error,
+        retry: () => handleRemoveAccessToMedia(mediaId, userGroupId),
+      });
+    }
     fetchMediaForUser();
   };
   const handleChangeRights = async (
@@ -265,14 +298,19 @@ export const AllMedias = ({
     eventValue: string,
     mediaId: number,
   ) => {
-    const newRights = await updateAccessToMedia(
-      mediaId,
-      group.id,
-      eventValue as ITEM_RIGHTS,
-    );
-
-    if (newRights.error) {
-      toast.error(t('not_allowed_to_modify_rights'));
+    try {
+      await updateAccessToMedia(mediaId, group.id, eventValue as ITEM_RIGHTS);
+    } catch (error) {
+      console.error(error);
+      toastError(t, {
+        // 403 here: the other member has higher rights than the user.
+        what:
+          errorStatus(error) === 403
+            ? t('not_allowed_to_modify_rights')
+            : t('rightsChangeFailed', { name: group.title }),
+        error,
+      });
+      return false;
     }
   };
 
@@ -417,12 +455,21 @@ export const AllMedias = ({
     action: (media: Media) => Promise<unknown>,
     /** Toast when all worked; null when the caller reports it itself. */
     successKey: string | null,
+    {
+      items = selectedMedias,
+      retry,
+    }: {
+      /** The media to act on: the selection by default. */
+      items?: Media[];
+      /** Runs the whole action again; only for actions safe to repeat. */
+      retry?: () => unknown;
+    } = {},
   ): Promise<BulkResult<Media>[]> => {
     setBulkDialog(null);
     setBulkBusy(true);
     setFailures({});
     try {
-      const results = await runWithLimit(selectedMedias, action);
+      const results = await runWithLimit(items, action);
       const failed = results.filter((result) => !result.ok);
       const done = results.length - failed.length;
       setFailures(
@@ -436,13 +483,15 @@ export const AllMedias = ({
       if (failed.length === 0) {
         if (successKey) toast.success(t(successKey, { count: done }));
       } else {
-        toast.error(
-          t('mediaBulk.partialFailure', {
+        const first = failed[0];
+        toastError(t, {
+          what: t('mediaBulk.partialFailure', {
             done,
             count: failed.length,
           }),
-          { duration: 8000 },
-        );
+          error: !first.ok ? first.error : undefined,
+          retry,
+        });
       }
       return results;
     } finally {
@@ -457,6 +506,8 @@ export const AllMedias = ({
     const results = await runBulk(
       (media) => setMediaTags(media.id, tagsOf.get(media.id)!),
       'mediaBulk.tagDone',
+      // Adding a tag twice keeps it once: safe to repeat.
+      { retry: () => handleBulkTag(tag) },
     );
     const tagged = new Set(
       results.filter((result) => result.ok).map((result) => result.item.id),
@@ -472,8 +523,104 @@ export const AllMedias = ({
     await runBulk(
       (media) => shareMediaWithGroup(media.id, group.id, rights),
       'mediaBulk.shareDone',
+      // Sharing again with the same rights changes nothing: safe to repeat.
+      { retry: () => handleBulkShare(group, rights) },
     );
   };
+
+  /** Puts back the tags media had before a removal, if nobody changed them. */
+  const putTagsBack = async (before: Map<number, string[]>) => {
+    const ids = [...before.keys()];
+    const results = await runWithLimit(ids, (id) =>
+      setMediaTags(id, before.get(id)!),
+    );
+    const back = new Set(
+      results.filter((result) => result.ok).map((result) => result.item),
+    );
+    const failed = results.length - back.size;
+    setMedias((prev) =>
+      prev.map((media) =>
+        back.has(media.id) ? { ...media, tags: before.get(media.id) } : media,
+      ),
+    );
+    if (back.size) {
+      toast.success(t('reviewUndo.undone', { count: back.size }));
+    }
+    if (failed) toast.error(t('reviewUndo.undoFailed', { count: failed }));
+  };
+
+  /** Removes a tag from media; Undo puts their previous tags back. */
+  const removeTag = async (
+    targets: Media[],
+    tag: string,
+    { bulk }: { bulk: boolean },
+  ) => {
+    const before = new Map(
+      targets.map((media) => [media.id, media.tags ?? []]),
+    );
+    const after = new Map(
+      targets.map((media) => [media.id, withoutTag(media.tags, tag)]),
+    );
+    const action = (media: Media) =>
+      setMediaTags(media.id, after.get(media.id)!);
+    let removedFrom: number[];
+    if (bulk) {
+      const results = await runBulk(action, null, {
+        items: targets,
+        retry: () => handleBulkRemoveTag(tag),
+      });
+      removedFrom = results.filter((r) => r.ok).map((r) => r.item.id);
+    } else {
+      const [media] = targets;
+      try {
+        await action(media);
+        removedFrom = [media.id];
+      } catch (error) {
+        console.error(error);
+        toastError(t, {
+          what: t('tagRemoveFailed', { tag }),
+          error,
+          retry: () => removeTag(targets, tag, { bulk }),
+        });
+        return;
+      }
+    }
+    if (removedFrom.length === 0) return;
+    const removed = new Set(removedFrom);
+    setMedias((prev) =>
+      prev.map((media) =>
+        removed.has(media.id) ? { ...media, tags: after.get(media.id) } : media,
+      ),
+    );
+    showUndoToast(
+      t('mediaBulk.tagRemoved', { tag, count: removed.size }),
+      () =>
+        putTagsBack(new Map(removedFrom.map((id) => [id, before.get(id)!]))),
+      t,
+    );
+  };
+
+  const handleBulkRemoveTag = (tag: string) =>
+    removeTag(
+      selectedMedias.filter((media) => hasTag(media.tags, tag)),
+      tag,
+      { bulk: true },
+    );
+
+  /** Tags of the selected media, each once, for "Remove tag". */
+  const selectionTags = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const media of selectedMedias) {
+      for (const tag of media.tags ?? []) {
+        if (!seen.has(tag.toLowerCase())) seen.set(tag.toLowerCase(), tag);
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }, [selectedMedias]);
+
+  /** Editors and admins of a media may change its tags. */
+  const canEditTags = (media: Media) =>
+    media.rights === ITEM_RIGHTS.ADMIN || media.rights === ITEM_RIGHTS.EDITOR;
 
   /** Deletes the selection (to the trash): no confirmation, Undo in a toast. */
   const handleBulkDelete = async () => {
@@ -621,6 +768,8 @@ export const AllMedias = ({
                 onSelectPage={selectPage}
                 onClear={clearSelection}
                 onTag={() => setBulkDialog('tag')}
+                onRemoveTag={() => setBulkDialog('removeTag')}
+                canRemoveTag={selectionTags.length > 0}
                 onShare={() => setBulkDialog('share')}
                 onDelete={() => void handleBulkDelete()}
                 onCreateManifest={handleCreateManifest}
@@ -632,6 +781,13 @@ export const AllMedias = ({
             count={selectedIds.size}
             onClose={() => setBulkDialog(null)}
             onConfirm={(tag) => void handleBulkTag(tag)}
+          />
+          <MediaBulkRemoveTagDialog
+            open={bulkDialog === 'removeTag'}
+            count={selectedIds.size}
+            tags={selectionTags}
+            onClose={() => setBulkDialog(null)}
+            onConfirm={(tag) => void handleBulkRemoveTag(tag)}
           />
           <MediaBulkShareDialog
             open={bulkDialog === 'share'}
@@ -726,7 +882,27 @@ export const AllMedias = ({
                               aria-label={t('mediaBulk.tags')}
                             >
                               {media.tags!.map((tag) => (
-                                <Chip key={tag} size="small" label={tag} />
+                                <Chip
+                                  key={tag}
+                                  size="small"
+                                  label={tag}
+                                  onDelete={
+                                    canEditTags(media)
+                                      ? () =>
+                                          void removeTag([media], tag, {
+                                            bulk: false,
+                                          })
+                                      : undefined
+                                  }
+                                  deleteIcon={
+                                    <CancelIcon
+                                      titleAccess={t(
+                                        'mediaBulk.removeTagFrom',
+                                        { tag, title: media.title },
+                                      )}
+                                    />
+                                  }
+                                />
                               ))}
                             </Box>
                           )}
