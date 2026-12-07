@@ -197,6 +197,9 @@ describe('one review queue', () => {
     const page = await renderPage();
     const onPage = screen.getByTestId('review-queue');
     expect(within(onPage).getAllByTestId('review-ai-label')).toHaveLength(3);
+    expect(
+      within(onPage).getAllByTestId('review-ai-label')[0],
+    ).toHaveTextContent(/^Suggested by AI \(.+\) · not yet checked$/);
     expect(buttonNames(items()[0])).toEqual([
       'Accept',
       'Edit',
@@ -213,6 +216,9 @@ describe('one review queue', () => {
     expect(within(inAssistant).getAllByTestId('review-ai-label')).toHaveLength(
       3,
     );
+    expect(
+      within(inAssistant).getAllByTestId('review-ai-label')[0],
+    ).toHaveTextContent(/^Suggested by AI \(.+\) · not yet checked$/);
     expect(buttonNames(items()[0])).toEqual([
       'Accept',
       'Edit',

@@ -16,6 +16,7 @@ import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
 import { useTranslation } from 'react-i18next';
 import { draftTags, draftText } from '../../assistant/draftContent';
 import { uncertainty } from '../../assistant/uncertainty';
+import { provenanceLabel } from '../provenance';
 import { DraftEditForm } from '../../assistant/components/DraftEditForm';
 import type { ItemStatus, ReviewItem } from '../hooks/useReviewQueue';
 import { type PreviewResolver, ReviewItemCrop } from './ReviewItemCrop';
@@ -138,7 +139,11 @@ export function ReviewQueueItem({
               color="info"
               variant="outlined"
               icon={<AutoAwesomeIcon />}
-              label={t('reviewQueue.aiLabel')}
+              label={
+                (item.provenance &&
+                  provenanceLabel(item.provenance, item.content, t)) ||
+                t('reviewQueue.aiLabel')
+              }
               data-testid="review-ai-label"
             />
           )}

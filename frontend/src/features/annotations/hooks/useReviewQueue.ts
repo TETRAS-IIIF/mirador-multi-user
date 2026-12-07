@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RejectionReason } from '../../mirador/api/annotationApi';
 import type { Project } from '../../projects/types/types';
+import type { ProvenanceSource } from '../provenance';
 import { reviewWithUndo } from '../reviewUndo';
 
 /** One annotation to review, wherever the queue is shown. */
@@ -15,6 +16,8 @@ export interface ReviewItem {
   canvasId: string;
   /** Written by the assistant: labelled "Suggested by AI, not yet checked". */
   fromAssistant: boolean;
+  /** Row fields for "Suggested by AI (<model>) · not yet checked". */
+  provenance?: ProvenanceSource;
   /** Second line under the text: canvas, batch, project… */
   context?: string;
   /** The project, to find the canvas picture for the crop. */

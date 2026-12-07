@@ -182,6 +182,7 @@ export function DraftReviewDialog({
             content: d.content,
             canvasId,
             fromAssistant: d.origin === 'ai',
+            provenance: d,
             context: `${canvasLabel(viewer, canvasId)} · ${labelOf(d.batchId, true)}`,
           };
         }),

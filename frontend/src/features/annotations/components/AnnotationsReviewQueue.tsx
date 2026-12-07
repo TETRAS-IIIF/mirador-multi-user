@@ -74,6 +74,7 @@ export function AnnotationsReviewQueue({
             version: a['mmu:version'],
             canvasId,
             fromAssistant: a.mmu?.origin === 'ai',
+            provenance: a.mmu,
             context: [a.projectName, names?.manifest, names?.canvas]
               .filter(Boolean)
               .join(' · '),
