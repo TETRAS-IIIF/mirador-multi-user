@@ -50,6 +50,12 @@ import { uploadDir } from '../../utils/upload-urls';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { assertCanShare } from '../../utils/sharing-rights';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
+import { ValidateManifestDto } from './dto/ValidateManifestDto';
+import { validateManifest } from '../../utils/iiif-validation/manifest-validator';
+import {
+  checkManifestBeforeSave,
+  checkManifestFileBeforeSave,
+} from '../../utils/iiif-validation/manifest-validation-mode';
 
 @ApiBearerAuth()
 @Controller('link-manifest-group')
@@ -101,11 +107,22 @@ export class LinkManifestGroupController {
       fileFilter: fileFilterManifest,
     }),
   )
-  uploadManifest(
+  async uploadManifest(
     @Body() createGroupManifestDto: CreateGroupManifestDto,
     @Req() req,
     @UploadedFile() file,
   ) {
+    // IIIF check (MANIFEST_VALIDATION): in reject mode an invalid file is
+    // removed and refused.
+    let validation: ReturnType<typeof checkManifestFileBeforeSave>;
+    try {
+      validation = checkManifestFileBeforeSave(() =>
+        fs.readFileSync(file.path, 'utf-8'),
+      );
+    } catch (error) {
+      fs.rmSync(path.dirname(file.path), { recursive: true, force: true });
+      throw error;
+    }
     const manifestToCreate = {
       rights: ManifestGroupRights.ADMIN,
       origin: manifestOrigin.UPLOAD,
@@ -117,7 +134,9 @@ export class LinkManifestGroupController {
       title: file.originalname,
       idCreator: req.user.sub,
     };
-    return this.linkManifestGroupService.createManifest(manifestToCreate);
+    const created =
+      await this.linkManifestGroupService.createManifest(manifestToCreate);
+    return validation ? { ...created, validation } : created;
   }
 
   @ApiOperation({ summary: 'Create a manifest with a link a manifest' })
@@ -178,6 +197,11 @@ export class LinkManifestGroupController {
     ) {
       throw new BadRequestException('Invalid manifest location.');
     }
+    // IIIF check of the built manifest (MANIFEST_VALIDATION), before any
+    // file is written.
+    const validation = checkManifestBeforeSave(
+      createManifestDto.processedManifest,
+    );
     fs.mkdirSync(uploadPath, { recursive: true });
 
     try {
@@ -195,9 +219,9 @@ export class LinkManifestGroupController {
         thumbnailUrl: createManifestDto.manifestThumbnail,
       };
 
-      return await this.linkManifestGroupService.createManifest(
-        manifestToCreate,
-      );
+      const created =
+        await this.linkManifestGroupService.createManifest(manifestToCreate);
+      return validation ? { ...created, validation } : created;
     } catch (error) {
       console.error(`Error occurred while creating manifest: ${error.message}`);
       if (error instanceof HttpException) {
@@ -207,6 +231,18 @@ export class LinkManifestGroupController {
         `An error occurred: ${error.message}`,
       );
     }
+  }
+
+  @ApiOperation({
+    summary: 'Check a IIIF manifest without saving it',
+    description:
+      'Returns { valid, version, issues }: each issue has a severity (error or warning), a stable code, a JSON Pointer path and an English message. Nothing is stored.',
+  })
+  @UseGuards(AuthGuard)
+  @Post('/manifest/validate')
+  @HttpCode(200)
+  validateManifest(@Body() validateManifestDto: ValidateManifestDto) {
+    return validateManifest(validateManifestDto.json);
   }
 
   /**

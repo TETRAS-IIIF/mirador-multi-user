@@ -33,6 +33,7 @@ import { inUploadFolder } from '../../utils/upload-folder';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { safeFetch } from '../../utils/safe-fetch/safe-fetch';
+import { checkManifestBeforeSave } from '../../utils/iiif-validation/manifest-validation-mode';
 
 @Injectable()
 export class LinkManifestGroupService {
@@ -217,7 +218,8 @@ export class LinkManifestGroupService {
   /**
    * Replaces the JSON file of a manifest stored in MMU (uploaded or
    * created). The file's location comes from the database and must stay
-   * inside the upload folder; linked manifests cannot be changed.
+   * inside the upload folder; linked manifests cannot be changed. The JSON
+   * is checked as IIIF first (see checkManifestBeforeSave).
    */
   async updateManifestJson(manifestId: number, json: unknown) {
     if (!json || typeof json !== 'object' || Array.isArray(json)) {
@@ -237,9 +239,15 @@ export class LinkManifestGroupService {
     if (!target.startsWith(root + path.sep)) {
       throw new BadRequestException('Invalid manifest location.');
     }
+    // IIIF check (MANIFEST_VALIDATION): a 400 in reject mode, otherwise the
+    // problems are returned with the usual answer.
+    const validation = checkManifestBeforeSave(json);
     try {
       this.writeJsonFile(target, json);
-      return { message: 'JSON file replaced successfully' };
+      return {
+        message: 'JSON file replaced successfully',
+        ...(validation ? { validation } : {}),
+      };
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
