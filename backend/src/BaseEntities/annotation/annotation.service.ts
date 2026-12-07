@@ -80,6 +80,10 @@ export function markHumanEdit(row: Annotation) {
   row.editedByHuman = true;
 }
 
+/** Batch name as stored: trimmed, null when empty or absent. */
+export const batchTitle = (title: string | null | undefined) =>
+  title?.trim() || null;
+
 const emptyPage = (annotationPageId: string) => ({
   id: annotationPageId,
   type: 'AnnotationPage',
@@ -886,6 +890,7 @@ export class AnnotationService implements OnApplicationBootstrap {
       projectId: Number(dto.projectId),
       createdById: caller.id,
       kind: dto.kind,
+      title: batchTitle(dto.title),
       scope: dto.scope ?? null,
       model: dto.model,
       instructions: dto.instructions ?? null,
@@ -989,6 +994,7 @@ export class AnnotationService implements OnApplicationBootstrap {
       }
       batch.status = dto.status;
     }
+    if (dto.title !== undefined) batch.title = batchTitle(dto.title);
     if (dto.inputTokens !== undefined)
       batch.inputTokens = Number(dto.inputTokens);
     if (dto.outputTokens !== undefined) {
@@ -1230,6 +1236,7 @@ export class AnnotationService implements OnApplicationBootstrap {
         id: b.id,
         projectId: b.projectId,
         kind: b.kind,
+        title: b.title ?? null,
         model: b.model,
         status: b.status,
         createdAt: b.createdAt,

@@ -1029,6 +1029,112 @@ describeDb('annotation rows (e2e, real DB)', () => {
     ).toEqual([]);
   });
 
+  it('names a batch at creation and renames it', async () => {
+    const created = await as(
+      EDITOR,
+      http().post('/annotation-batch').send({
+        projectId: PROJECT,
+        kind: 'chat',
+        model: 'claude-opus-5-5',
+        title: '  Letters of 1789  ',
+      }),
+      true,
+    ).expect(201);
+    const id = created.body.id;
+    expect(created.body.title).toBe('Letters of 1789');
+
+    // Without a title: null, as for batches created before the column.
+    const untitled = await as(
+      EDITOR,
+      http().post('/annotation-batch').send({
+        projectId: PROJECT,
+        kind: 'describe',
+        model: 'claude-opus-5-5',
+      }),
+      true,
+    ).expect(201);
+    expect(untitled.body.title).toBeNull();
+
+    // The assistant renames it (its runs follow the chat title).
+    const renamed = await as(
+      EDITOR,
+      http().patch(`/annotation-batch/${id}`).send({ title: 'Census' }),
+      true,
+    ).expect(200);
+    expect(renamed.body.title).toBe('Census');
+    expect(renamed.body.status).toBe('running');
+
+    // People without write rights on the project cannot rename it.
+    for (const user of [READER, OUTSIDER]) {
+      await as(
+        user,
+        http().patch(`/annotation-batch/${id}`).send({ title: 'Mine' }),
+      ).expect(403);
+    }
+
+    // Too long or not a string: refused.
+    await as(
+      EDITOR,
+      http()
+        .patch(`/annotation-batch/${id}`)
+        .send({ title: 'x'.repeat(201) }),
+    ).expect(400);
+    await as(
+      EDITOR,
+      http().patch(`/annotation-batch/${id}`).send({ title: 42 }),
+    ).expect(400);
+    await as(
+      EDITOR,
+      http()
+        .post('/annotation-batch')
+        .send({
+          projectId: PROJECT,
+          kind: 'chat',
+          model: 'claude-opus-5-5',
+          title: 'x'.repeat(201),
+        }),
+    ).expect(400);
+
+    // Every listing returns the name.
+    const one = await as(EDITOR, http().get(`/annotation-batch/${id}`)).expect(
+      200,
+    );
+    expect(one.body.title).toBe('Census');
+    const list = await as(
+      EDITOR,
+      http().get(`/annotation-batch?projectId=${PROJECT}`),
+    ).expect(200);
+    expect(list.body.map((b) => [b.id, b.title])).toEqual([
+      [untitled.body.id, null],
+      [id, 'Census'],
+    ]);
+    const mine = await as(EDITOR, http().get('/annotation-batch/mine')).expect(
+      200,
+    );
+    expect(mine.body.find((b) => b.id === id).title).toBe('Census');
+
+    // A PATCH without title keeps it; an empty or blank one clears it.
+    await as(
+      EDITOR,
+      http().patch(`/annotation-batch/${id}`).send({ outputTokens: 5 }),
+    ).expect(200);
+    expect((await service.getBatch(id)).title).toBe('Census');
+    const cleared = await as(
+      EDITOR,
+      http().patch(`/annotation-batch/${id}`).send({ title: '   ' }),
+    ).expect(200);
+    expect(cleared.body.title).toBeNull();
+    await as(
+      EDITOR,
+      http().patch(`/annotation-batch/${id}`).send({ title: 'Census' }),
+    ).expect(200);
+    await as(
+      EDITOR,
+      http().patch(`/annotation-batch/${id}`).send({ title: '' }),
+    ).expect(200);
+    expect((await service.getBatch(id)).title).toBeNull();
+  });
+
   describe('rejecting drafts', () => {
     const rejections = () =>
       db.getRepository(AnnotationRejection).find({ order: { id: 'ASC' } });
