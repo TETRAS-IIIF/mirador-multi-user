@@ -33,7 +33,8 @@ interface IMMUCardProps<T, X> {
     eventValue: string,
     itemId: number,
     owner: any,
-  ) => Promise<void>;
+    // false: the change was refused, the selector goes back to the old value.
+  ) => Promise<void | boolean>;
   listOfItem?: ListItem[];
   deleteItem?: (itemId: number) => void;
   duplicateItem?: (itemId: number) => void;
@@ -165,7 +166,7 @@ const MMUCard = <
   const handleChangeSelectedItem =
     (itemSelected: ListItem) => async (event: SelectChangeEvent<string>) => {
       if (handleSelectorChange) {
-        await handleSelectorChange(
+        return handleSelectorChange(
           itemSelected,
           event.target.value,
           item.id,

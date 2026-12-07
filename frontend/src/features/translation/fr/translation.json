@@ -1409,6 +1409,14 @@
   "accountCreateFailed": "Le compte n'a pas pu être créé.",
   "registrationDisabled": "L'inscription est fermée sur ce site. Demandez à un administrateur de créer votre compte.",
   "signInFailed": "Vous n'avez pas pu être connecté.",
+  "impersonateFailed": "Impossible d'agir en tant que cet utilisateur.",
+  "impersonateLinkFailed": "Impossible d'agir en tant que cet utilisateur : le lien a peut-être expiré ou déjà servi. Recommencez depuis le panneau d'administration.",
+  "tagAddFailed": "Le tag « {{tag}} » n'a pas pu être ajouté.",
+  "tagRemoveFailed": "Le tag « {{tag}} » n'a pas pu être retiré.",
+  "accessAddFailed": "L'accès n'a pas pu être donné à « {{name}} ».",
+  "rightsChangeFailed": "Les droits de « {{name}} » n'ont pas pu être modifiés. Ils sont revenus à leur valeur précédente.",
+  "accessRemoveFailed": "L'accès n'a pas pu être retiré.",
+  "groupLeaveFailed": "Vous n'avez pas pu quitter le groupe.",
   "editTabsLabel": "Sections de cet élément",
   "classic_authentication": "Connexion avec e-mail et mot de passe"
 }

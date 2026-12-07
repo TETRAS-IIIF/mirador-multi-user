@@ -1410,5 +1410,13 @@
   "accountCreateFailed": "The account could not be created.",
   "registrationDisabled": "Sign-up is closed on this site. Ask an administrator to create your account.",
   "signInFailed": "You could not be signed in.",
+  "impersonateFailed": "You could not act as this user.",
+  "impersonateLinkFailed": "Acting as this user failed: the link may have expired or been used already. Start again from the admin panel.",
+  "tagAddFailed": "The tag \"{{tag}}\" could not be added.",
+  "tagRemoveFailed": "The tag \"{{tag}}\" could not be removed.",
+  "accessAddFailed": "Access could not be given to \"{{name}}\".",
+  "rightsChangeFailed": "The rights of \"{{name}}\" could not be changed. They are back to what they were.",
+  "accessRemoveFailed": "The access could not be removed.",
+  "groupLeaveFailed": "You could not leave the group.",
   "editTabsLabel": "Sections of this item"
 }

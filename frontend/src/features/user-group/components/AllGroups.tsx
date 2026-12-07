@@ -22,6 +22,7 @@ import { ListItem } from '../../../components/types.ts';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import toast from 'react-hot-toast';
 import { toastError } from '../../../utils/toastError.tsx';
+import { errorStatus } from '../../../utils/errorMessage.ts';
 import { useTranslation } from 'react-i18next';
 import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
@@ -121,13 +122,24 @@ export const AllGroups = ({
     const userToUpdate = userPersonalGroupList.find(
       (user) => user.user.id === group.id,
     );
-    const newRights = await ChangeAccessToGroup(groupId, {
-      groupId: group.id,
-      rights: eventValue as ITEM_RIGHTS,
-      userId: userToUpdate!.user.id,
-    });
-    if (newRights.error) {
-      toast.error(t('not_allowed_to_modify_rights'));
+    try {
+      await ChangeAccessToGroup(groupId, {
+        groupId: group.id,
+        rights: eventValue as ITEM_RIGHTS,
+        userId: userToUpdate!.user.id,
+      });
+    } catch (error) {
+      console.error(error);
+      // No Retry: the selector goes back to the old rights, pick them again.
+      toastError(t, {
+        // 403 here: the other member has higher rights than the user.
+        what:
+          errorStatus(error) === 403
+            ? t('not_allowed_to_modify_rights')
+            : t('rightsChangeFailed', { name: group.title }),
+        error,
+      });
+      return false;
     }
   };
 
@@ -152,9 +164,20 @@ export const AllGroups = ({
   const grantingAccessToGroup = async (user_group_id: number) => {
     if (userToAdd == null) {
       toast.error(t('selectItemToast'));
+      return;
     }
     const user_group = groups.find((groups) => groups.id === user_group_id);
-    await grantAccessToGroup(userToAdd!.user, user_group!);
+    try {
+      await grantAccessToGroup(userToAdd.user, user_group!);
+    } catch (error) {
+      console.error(error);
+      // The user stays selected in the search field: Add sends it again.
+      toastError(t, {
+        what: t('accessAddFailed', { name: userToAdd.user.name }),
+        error,
+        inputKept: true,
+      });
+    }
   };
   const listOfUserPersonalGroup = useMemo(() => {
     return userPersonalGroupList.map((userPersonalGroup) => ({
@@ -166,12 +189,27 @@ export const AllGroups = ({
   }, [userPersonalGroupList]);
 
   const handleRemoveUser = async (groupId: number, userToRemoveId: number) => {
-    await removeAccessToGroup(groupId, userToRemoveId);
+    try {
+      await removeAccessToGroup(groupId, userToRemoveId);
+    } catch (error) {
+      console.error(error);
+      toastError(t, { what: t('accessRemoveFailed'), error });
+    }
     fetchGroups();
   };
 
   const handleLeaveGroup = async (groupId: number) => {
-    await leavingGroup(groupId);
+    try {
+      await leavingGroup(groupId);
+    } catch (error) {
+      console.error(error);
+      toastError(t, {
+        what: t('groupLeaveFailed'),
+        error,
+        retry: () => handleLeaveGroup(groupId),
+      });
+      return;
+    }
     return fetchGroups();
   };
 

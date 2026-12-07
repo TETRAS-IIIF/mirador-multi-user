@@ -17,6 +17,8 @@ import { getTagsForObject } from '../api/getTagsForObject.ts';
 import { removeTag } from '../api/RemoveTag.ts';
 import { TagChip } from './TagChip.tsx';
 import { OBJECT_TYPES } from '../../../utils/mmu_types.ts';
+import { useTranslation } from 'react-i18next';
+import { toastError } from '../../../utils/toastError.tsx';
 
 interface ITaggingFormProps {
   object: { id: number };
@@ -27,6 +29,7 @@ export const TaggingForm = ({ object, objectTypes }: ITaggingFormProps) => {
   const [selectedTag, setSelectedTag] = useState<Tag>();
   const [userInput, setUserInput] = useState('');
   const [tags, setTags] = useState<Tagging[]>([]);
+  const { t } = useTranslation();
   const HandleLookingForTags = async (partialString: string) => {
     return await lookingForTags(partialString);
   };
@@ -46,11 +49,19 @@ export const TaggingForm = ({ object, objectTypes }: ITaggingFormProps) => {
   };
 
   const handleAddTag = async () => {
-    if (selectedTag) {
-      await tagging(selectedTag.title, object.id);
-    }
-    if (!selectedTag) {
-      await tagging(userInput, object.id);
+    const tagTitle = selectedTag ? selectedTag.title : userInput;
+    try {
+      await tagging(tagTitle, object.id);
+    } catch (error) {
+      console.error(error);
+      // The search field keeps the tag: the user can send it again.
+      toastError(t, {
+        what: t('tagAddFailed', { tag: tagTitle }),
+        error,
+        inputKept: true,
+        retry: handleAddTag,
+      });
+      return;
     }
     HandleGetTags();
   };
@@ -60,7 +71,17 @@ export const TaggingForm = ({ object, objectTypes }: ITaggingFormProps) => {
   };
 
   const handleRemoveTag = async (tagTitle: string) => {
-    await removeTag(tagTitle, objectTypes, object.id);
+    try {
+      await removeTag(tagTitle, objectTypes, object.id);
+    } catch (error) {
+      console.error(error);
+      toastError(t, {
+        what: t('tagRemoveFailed', { tag: tagTitle }),
+        error,
+        retry: () => handleRemoveTag(tagTitle),
+      });
+      return;
+    }
     HandleGetTags();
   };
 

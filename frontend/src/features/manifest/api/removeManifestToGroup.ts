@@ -1,4 +1,5 @@
 import storage from "../../../utils/storage.ts";
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
 export const removeManifestToGroup = async (manifestId: number, groupId:number) => {
   const token = storage.getToken();
@@ -12,5 +13,5 @@ export const removeManifestToGroup = async (manifestId: number, groupId:number) 
       },
     },
   );
-  return response.json();
+  throwIfNotOk(response, 'Manifest access removal');
 };

@@ -3,6 +3,7 @@ import { Button, Grid } from '@mui/material';
 import { initiateImpersonation } from '../api/initiateImpersonation.ts';
 import { validateUser } from '../api/validateUser.ts';
 import React from 'react';
+import { toastError } from '../../../utils/toastError.tsx';
 
 interface RowData {
   value: React.ReactNode;
@@ -23,7 +24,16 @@ export function AdminExpandableContent({
   const { t } = useTranslation();
 
   async function impersonateUser() {
-    await initiateImpersonation(id);
+    try {
+      await initiateImpersonation(id);
+    } catch (error) {
+      console.error('Failed to initiate impersonation', error);
+      toastError(t, {
+        what: t('impersonateFailed'),
+        error,
+        retry: impersonateUser,
+      });
+    }
   }
 
   async function handleValidateUser() {

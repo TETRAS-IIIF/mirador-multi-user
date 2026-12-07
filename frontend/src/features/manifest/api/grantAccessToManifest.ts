@@ -1,5 +1,6 @@
 import storage from "../../../utils/storage.ts";
 import { grantAccessToManifestDto } from "../types/types.ts";
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
 export const grantAccessToManifest = async (
   grantAccessToManifestDto: grantAccessToManifestDto,
@@ -17,9 +18,7 @@ export const grantAccessToManifest = async (
         body: JSON.stringify(grantAccessToManifestDto),
       },
     );
-    if (!response.ok) {
-      throw new Error(`Error: ${response.statusText}`);
-    }
+    throwIfNotOk(response, 'Manifest sharing');
 
     const data = await response.json();
     return data;

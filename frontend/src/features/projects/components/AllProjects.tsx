@@ -26,6 +26,8 @@ import { updateAccessToProject } from '../api/Project/UpdateAccessToProject.ts';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { ITEM_RIGHTS, OBJECT_TYPES, USER_GROUP_TYPES, } from '../../../utils/mmu_types.ts';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
+import { errorStatus } from '../../../utils/errorMessage.ts';
 import { duplicateProject } from '../api/Project/duplicateProject.ts';
 import { useTranslation } from 'react-i18next';
 import { dublinCoreMetadata } from '../../../utils/dublinCoreMetadata.ts';
@@ -187,24 +189,42 @@ export const AllProjects = ({
   const handleAddUser = async (projectId: number) => {
     if (userToAdd == null) {
       toast.error(t('errorAddUser'));
+      return;
     }
     const linkUserGroupToAdd = userGroupsSearch.find(
-      (linkUserGroup) => linkUserGroup.user_group.id === userToAdd!.id,
+      (linkUserGroup) => linkUserGroup.user_group.id === userToAdd.id,
     );
-    await addProjectToGroup({
-      projectId: projectId,
-      groupId: linkUserGroupToAdd!.user_group.id,
-    });
+    try {
+      await addProjectToGroup({
+        projectId: projectId,
+        groupId: linkUserGroupToAdd!.user_group.id,
+      });
+    } catch (error) {
+      console.error(error);
+      // The user or group stays selected in the search field.
+      toastError(t, {
+        what: t('accessAddFailed', {
+          name: linkUserGroupToAdd?.user_group.title,
+        }),
+        error,
+        inputKept: true,
+      });
+    }
   };
 
   const handleRemoveUser = async (
     projectId: number,
     userToRemoveId: number,
   ) => {
-    await removeProjectToGroup({
-      groupId: userToRemoveId,
-      projectId: projectId,
-    });
+    try {
+      await removeProjectToGroup({
+        groupId: userToRemoveId,
+        projectId: projectId,
+      });
+    } catch (error) {
+      console.error(error);
+      toastError(t, { what: t('accessRemoveFailed'), error });
+    }
   };
 
   const getOptionLabel = (option: UserGroup): string => {
@@ -216,13 +236,23 @@ export const AllProjects = ({
     eventValue: string,
     projectId: number,
   ) => {
-    const newRights = await updateAccessToProject(
-      projectId,
-      group.id,
-      eventValue as ITEM_RIGHTS,
-    );
-    if (newRights.error) {
-      toast.error(t('not_allowed_to_modify_rights'));
+    try {
+      await updateAccessToProject(
+        projectId,
+        group.id,
+        eventValue as ITEM_RIGHTS,
+      );
+    } catch (error) {
+      console.error(error);
+      toastError(t, {
+        // 403 here: the other member has higher rights than the user.
+        what:
+          errorStatus(error) === 403
+            ? t('not_allowed_to_modify_rights')
+            : t('rightsChangeFailed', { name: group.title }),
+        error,
+      });
+      return false;
     }
   };
 
