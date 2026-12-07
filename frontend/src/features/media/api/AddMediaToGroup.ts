@@ -1,4 +1,5 @@
 import storage from "../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../utils/errorMessage.ts";
 
 export const addMediaToGroup = async (mediaId: number, userGroupId: number) => {
   const token = storage.getToken();
@@ -13,5 +14,6 @@ export const addMediaToGroup = async (mediaId: number, userGroupId: number) => {
       body: JSON.stringify({ mediasId: [mediaId], userGroupId: userGroupId }),
     },
   );
+  throwIfNotOk(response, "Media sharing");
   return response.json();
 };

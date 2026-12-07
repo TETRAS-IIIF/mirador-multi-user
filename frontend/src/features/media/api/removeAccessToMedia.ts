@@ -1,4 +1,5 @@
 import storage from "../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../utils/errorMessage.ts";
 
 export const removeAccessToMedia = async (mediaId: number, groupId: number) => {
   const token = storage.getToken();
@@ -11,5 +12,5 @@ export const removeAccessToMedia = async (mediaId: number, groupId: number) => {
       },
     },
   );
-  return response.json();
+  throwIfNotOk(response, "Media access removal");
 };
