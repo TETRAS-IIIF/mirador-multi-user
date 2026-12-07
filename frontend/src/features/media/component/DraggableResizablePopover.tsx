@@ -45,31 +45,47 @@ interface DraggableResizablePopoverProps {
 }
 
 export const DraggableResizablePopover = ({
-                                            open,
-                                            onClose,
-                                            anchorEl,
-                                            title,
-                                            leftShiftPx = 500,
-                                            minSize = { width: 320, height: 200 },
-                                            initialSize = { width: 520, height: 360 },
-                                            allowCrossOriginCloseMessage = true,
-                                            closeMessageType = 'close-annotation-popover',
-                                            children,
-                                          }: PropsWithChildren<DraggableResizablePopoverProps>) => {
+  open,
+  onClose,
+  anchorEl,
+  title,
+  leftShiftPx = 500,
+  minSize = { width: 320, height: 200 },
+  initialSize = { width: 520, height: 360 },
+  allowCrossOriginCloseMessage = true,
+  closeMessageType = 'close-annotation-popover',
+  children,
+}: PropsWithChildren<DraggableResizablePopoverProps>) => {
   // state
   const [size, setSize] = useState<Size>(initialSize);
   const [position, setPosition] = useState<Position>({ top: 120, left: 520 });
 
   // drag/resize refs
-  const dragRef = useRef<{ startX: number; startY: number; origTop: number; origLeft: number } | null>(null);
-  const resizeRef = useRef<{ startX: number; startY: number; origW: number; origH: number } | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    origTop: number;
+    origLeft: number;
+  } | null>(null);
+  const resizeRef = useRef<{
+    startX: number;
+    startY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
 
   // compute initial position when opening
   useEffect(() => {
     if (!open || !anchorEl) return;
     const rect = anchorEl.getBoundingClientRect();
-    const initialLeft = Math.max(16, rect.left + rect.width / 2 - size.width / 2 - leftShiftPx);
-    const initialTop = Math.max(16, rect.top + rect.height / 2 - size.height / 2);
+    const initialLeft = Math.max(
+      16,
+      rect.left + rect.width / 2 - size.width / 2 - leftShiftPx,
+    );
+    const initialTop = Math.max(
+      16,
+      rect.top + rect.height / 2 - size.height / 2,
+    );
     setPosition({ top: initialTop, left: initialLeft });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, anchorEl]);
@@ -83,17 +99,21 @@ export const DraggableResizablePopover = ({
     allowedOrigins: allowCrossOriginCloseMessage ? undefined : [],
   });
 
+  // The document it is shown in: a side-bar panel may be in its own window.
+  const docRef = useRef<Document>(document);
+
   // drag handlers
   const onTitleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
+    docRef.current = e.currentTarget.ownerDocument;
     dragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
       origTop: position.top,
       origLeft: position.left,
     };
-    document.addEventListener('mousemove', onDragMove);
-    document.addEventListener('mouseup', onDragEnd, { once: true });
+    docRef.current.addEventListener('mousemove', onDragMove);
+    docRef.current.addEventListener('mouseup', onDragEnd, { once: true });
   };
 
   const onDragMove = (e: MouseEvent) => {
@@ -108,21 +128,22 @@ export const DraggableResizablePopover = ({
 
   const onDragEnd = () => {
     dragRef.current = null;
-    document.removeEventListener('mousemove', onDragMove);
+    docRef.current.removeEventListener('mousemove', onDragMove);
   };
 
   // resize handlers
   const onResizeMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    docRef.current = e.currentTarget.ownerDocument;
     resizeRef.current = {
       startX: e.clientX,
       startY: e.clientY,
       origW: size.width,
       origH: size.height,
     };
-    document.addEventListener('mousemove', onResizeMove);
-    document.addEventListener('mouseup', onResizeEnd, { once: true });
+    docRef.current.addEventListener('mousemove', onResizeMove);
+    docRef.current.addEventListener('mouseup', onResizeEnd, { once: true });
   };
 
   const onResizeMove = (e: MouseEvent) => {
@@ -137,16 +158,16 @@ export const DraggableResizablePopover = ({
 
   const onResizeEnd = () => {
     resizeRef.current = null;
-    document.removeEventListener('mousemove', onResizeMove);
+    docRef.current.removeEventListener('mousemove', onResizeMove);
   };
 
   // cleanup
   useEffect(() => {
     return () => {
-      document.removeEventListener('mousemove', onDragMove);
-      document.removeEventListener('mousemove', onResizeMove);
+      docRef.current.removeEventListener('mousemove', onDragMove);
+      docRef.current.removeEventListener('mousemove', onResizeMove);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, []);
 
   return (
@@ -154,19 +175,22 @@ export const DraggableResizablePopover = ({
       open={open}
       onClose={onClose}
       anchorReference="anchorPosition"
-      anchorPosition={{ top: Math.round(position.top), left: Math.round(position.left) }}
+      anchorPosition={{
+        top: Math.round(position.top),
+        left: Math.round(position.left),
+      }}
       sx={{ zIndex: 1300 }}
       slotProps={{
         paper: {
-        sx: {
-          width: `${size.width}px`,
-          height: `${size.height}px`,
-          overflow: 'hidden',
-          position: 'relative',
-          borderRadius: 2,
-          boxShadow: 6,
+          sx: {
+            width: `${size.width}px`,
+            height: `${size.height}px`,
+            overflow: 'hidden',
+            position: 'relative',
+            borderRadius: 2,
+            boxShadow: 6,
+          },
         },
-      },
       }}
     >
       <TitleBar onMouseDown={onTitleMouseDown}>

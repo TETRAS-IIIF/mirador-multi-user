@@ -3,11 +3,24 @@ import {
   KeyboardEvent,
   PointerEvent,
   ReactNode,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { createPortal } from 'react-dom';
+import toast, { Toaster } from 'react-hot-toast';
+import {
+  Box,
+  CssBaseline,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
@@ -28,6 +41,7 @@ import {
   type PanelId,
   setBarWidth,
   setSplit,
+  showPanel,
   slotOf,
   type SlotIndex,
   toggleFold,
@@ -39,6 +53,8 @@ import {
   updateSideBar,
   useSideBarLayout,
 } from './sideBarStore.ts';
+import { openPanelWindow, type PanelWindow } from './panelWindow.ts';
+import { PanelEnvironment } from './PanelEnvironment.tsx';
 
 export const STRIP_WIDTH = 52;
 const DIVIDER = 6;
@@ -60,6 +76,8 @@ export interface SideBarPanel {
   stripExtra?: ReactNode;
   /** Mounted the first time the panel is shown, then kept (hidden or not). */
   content: ReactNode;
+  /** Can be moved to a browser window of its own. */
+  popOut?: boolean;
 }
 
 interface RightSideBarProps {
@@ -72,7 +90,10 @@ interface RightSideBarProps {
  * or side by side, with a draggable divider. Each panel folds to its
  * header; dragging a header to the other slot moves the panel there.
  * Panels are never remounted once shown: a hidden or moved panel keeps its
- * state (the assistant's conversation goes on).
+ * state (the assistant's conversation goes on). A panel that allows it can
+ * also move to a browser window of its own, and comes back to the bar when
+ * that window is closed: its content is rendered in a portal whose element
+ * moves between the bar and the window.
  */
 export function RightSideBar({ panels }: RightSideBarProps) {
   const { t } = useTranslation();
@@ -82,6 +103,99 @@ export function RightSideBar({ panels }: RightSideBarProps) {
   const [mounted, setMounted] = useState<PanelId[]>([]);
   const [dragging, setDragging] = useState<PanelId | null>(null);
   const slotsRef = useRef<HTMLDivElement | null>(null);
+  /** Panels moved to a window of their own. */
+  const [windows, setWindows] = useState<Record<PanelId, PanelWindow>>({});
+  const windowsRef = useRef(windows);
+  windowsRef.current = windows;
+  /** Per panel: the element its content is rendered in, and its place in the bar. */
+  const contents = useRef(new Map<PanelId, HTMLDivElement>());
+  const outlets = useRef(new Map<PanelId, HTMLElement>());
+  const contentOf = (id: PanelId) => {
+    let element = contents.current.get(id);
+    if (!element) {
+      element = document.createElement('div');
+      element.style.cssText =
+        'display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;height:100%;';
+      contents.current.set(id, element);
+    }
+    return element;
+  };
+
+  /** The panel's window is gone (closed by the user or by the bar). */
+  const dock = useCallback((id: PanelId, show = true) => {
+    const panelWindow = windowsRef.current[id];
+    if (!panelWindow) return;
+    const rest = { ...windowsRef.current };
+    delete rest[id];
+    windowsRef.current = rest;
+    setWindows(rest);
+    panelWindow.close();
+    if (show) updateSideBar((current) => showPanel(current, id));
+  }, []);
+
+  const popOut = (panel: SideBarPanel) => {
+    const panelWindow = openPanelWindow(panel.id, panel.title, {
+      width: Math.max(MIN_WIDTH, layout.width),
+      height: Math.max(400, Math.min(900, window.outerHeight - 120)),
+    });
+    if (!panelWindow) {
+      toast.error(t('sideBar.popOutBlocked'));
+      return;
+    }
+    panelWindow.win.addEventListener('pagehide', () => dock(panel.id));
+    windowsRef.current = { ...windowsRef.current, [panel.id]: panelWindow };
+    setWindows(windowsRef.current);
+    updateSideBar((current) => hidePanel(current, panel.id));
+  };
+
+  // Each panel's content goes to its window, or to its place in the bar.
+  useLayoutEffect(() => {
+    contents.current.forEach((element, id) => {
+      const target = windows[id]?.root ?? outlets.current.get(id);
+      if (target && element.parentNode !== target) target.appendChild(element);
+    });
+  });
+
+  // A panel asked to show while it has its window: its window comes forward.
+  useEffect(() => {
+    for (const id of layout.slots) {
+      if (id === null || !windows[id]) continue;
+      updateSideBar((current) => hidePanel(current, id));
+      windows[id].win.focus();
+    }
+  }, [layout, windows]);
+
+  // Window titles follow the panels' (counts change).
+  useEffect(() => {
+    for (const panel of panels) {
+      const panelWindow = windows[panel.id];
+      if (panelWindow && !panelWindow.win.closed)
+        panelWindow.win.document.title = panel.title;
+    }
+  }, [panels, windows]);
+
+  // Closed without "pagehide" (some browsers): checked once a second.
+  // The app's page goes away, or the bar does: the windows close.
+  const hasWindows = Object.keys(windows).length > 0;
+  useEffect(() => {
+    if (!hasWindows) return;
+    const timer = window.setInterval(() => {
+      for (const [id, panelWindow] of Object.entries(windowsRef.current))
+        if (panelWindow.win.closed) dock(id);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasWindows, dock]);
+  useEffect(() => {
+    const closeAll = () =>
+      Object.values(windowsRef.current).forEach((panelWindow) =>
+        panelWindow.close(),
+      );
+    window.addEventListener('pagehide', closeAll);
+    return () => {
+      window.removeEventListener('pagehide', closeAll);
+      closeAll();
+    };
+  }, []);
 
   useEffect(() => {
     initSideBar(ids ? ids.split(',') : []);
@@ -378,6 +492,21 @@ export function RightSideBar({ panels }: RightSideBarProps) {
                       </IconButton>
                     </Tooltip>
                   )}
+                  {panel.popOut && (
+                    <Tooltip
+                      title={t('sideBar.popOut', { title: panel.title })}
+                    >
+                      <IconButton
+                        size="small"
+                        aria-label={t('sideBar.popOut', {
+                          title: panel.title,
+                        })}
+                        onClick={() => popOut(panel)}
+                      >
+                        <OpenInNewIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   <Tooltip title={panel.hideLabel}>
                     <IconButton
                       size="small"
@@ -391,6 +520,10 @@ export function RightSideBar({ panels }: RightSideBarProps) {
                   </Tooltip>
                 </Stack>
                 <Box
+                  ref={(node: HTMLElement | null) => {
+                    if (node) outlets.current.set(panel.id, node);
+                    else outlets.current.delete(panel.id);
+                  }}
                   sx={{
                     display: folded ? 'none' : 'flex',
                     flexDirection: 'column',
@@ -399,9 +532,7 @@ export function RightSideBar({ panels }: RightSideBarProps) {
                     minWidth: 0,
                     overflow: 'hidden',
                   }}
-                >
-                  {panel.content}
-                </Box>
+                />
               </Box>
             );
           })}
@@ -462,8 +593,13 @@ export function RightSideBar({ panels }: RightSideBarProps) {
         }}
       >
         {panels.map((panel) => {
-          const shown = isShown(layout, panel.id);
-          const label = shown ? panel.hideLabel : panel.showLabel;
+          const inWindow = Boolean(windows[panel.id]);
+          const shown = inWindow || isShown(layout, panel.id);
+          const label = inWindow
+            ? t('sideBar.focusWindow', { title: panel.title })
+            : shown
+              ? panel.hideLabel
+              : panel.showLabel;
           return (
             <Stack key={panel.id} spacing={1} sx={{ alignItems: 'center' }}>
               <Tooltip
@@ -475,7 +611,11 @@ export function RightSideBar({ panels }: RightSideBarProps) {
                   aria-label={label}
                   aria-pressed={shown}
                   onClick={() =>
-                    updateSideBar((current) => togglePanel(current, panel.id))
+                    inWindow
+                      ? windows[panel.id].win.focus()
+                      : updateSideBar((current) =>
+                          togglePanel(current, panel.id),
+                        )
                   }
                   sx={{
                     borderRadius: 1,
@@ -510,6 +650,71 @@ export function RightSideBar({ panels }: RightSideBarProps) {
           </Tooltip>
         )}
       </Stack>
+      {panels
+        .filter((panel) => mounted.includes(panel.id))
+        .map((panel) => {
+          const panelWindow = windows[panel.id] ?? null;
+          return createPortal(
+            <PanelEnvironment panelWindow={panelWindow}>
+              {panelWindow && (
+                <PanelWindowHeader
+                  title={panel.title}
+                  onDock={() => dock(panel.id)}
+                />
+              )}
+              {panel.content}
+            </PanelEnvironment>,
+            contentOf(panel.id),
+            panel.id,
+          );
+        })}
     </Box>
+  );
+}
+
+/**
+ * On top of a panel in its own window: the app's base styles and toasts
+ * there, its title, and the way back to the bar.
+ */
+function PanelWindowHeader({
+  title,
+  onDock,
+}: {
+  title: string;
+  onDock: () => void;
+}) {
+  const { t } = useTranslation();
+  const label = t('sideBar.dock', { title });
+  return (
+    <>
+      <CssBaseline />
+      <Toaster />
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: 'center',
+          flexShrink: 0,
+          gap: 0.5,
+          px: 1,
+          minHeight: 32,
+          bgcolor: 'action.hover',
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}
+      >
+        <Typography
+          variant="overline"
+          noWrap
+          sx={{ flex: 1, minWidth: 0, lineHeight: 1.5, fontWeight: 600 }}
+        >
+          {title}
+        </Typography>
+        <Tooltip title={label}>
+          <IconButton size="small" aria-label={label} onClick={onDock}>
+            <CloseFullscreenIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Stack>
+    </>
   );
 }

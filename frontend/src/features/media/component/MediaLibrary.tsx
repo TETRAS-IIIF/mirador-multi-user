@@ -51,6 +51,7 @@ import {
   webUrl,
 } from '../../assistant/mentionCandidates.ts';
 import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
+import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
 
 type MediaFilter =
   'all' | MEDIA_TYPES.IMAGE | MEDIA_TYPES.VIDEO | MEDIA_TYPES.OTHER;
@@ -111,6 +112,8 @@ export const MediaLibrary = ({
   canMention,
 }: MediaLibraryProps) => {
   const { t } = useTranslation();
+  // Moved to a window of its own: the clipboard needs the focused window.
+  const panelWindow = usePanelWindow();
   const [{ sort, view }, updatePrefs] = useLibraryPrefs(MEDIA_PANEL);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<MediaFilter>('all');
@@ -160,7 +163,7 @@ export const MediaLibrary = ({
 
   const copy = async (text: string, success: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await panelWindow.navigator.clipboard.writeText(text);
       toast.success(success);
     } catch {
       toast.error(t('pathNotCopiedToClipboard'));
@@ -174,7 +177,7 @@ export const MediaLibrary = ({
       setPreview({ media, anchor: event.currentTarget });
       return;
     }
-    window.open(mediaLink(media), '_blank', 'noopener,noreferrer');
+    panelWindow.open(mediaLink(media), '_blank', 'noopener,noreferrer');
   };
 
   const actionsOf = (media: Media): LibraryAction[] => [

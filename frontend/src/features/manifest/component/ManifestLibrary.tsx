@@ -54,6 +54,7 @@ import {
 import { requestManifestCreation } from '../../library/libraryBridge.ts';
 import { libraryCandidates } from '../../assistant/mentionCandidates.ts';
 import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
+import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
 
 interface ManifestLibraryProps {
   manifests: Manifest[];
@@ -80,6 +81,8 @@ export const ManifestLibrary = ({
   canMention,
 }: ManifestLibraryProps) => {
   const { t } = useTranslation();
+  // Moved to a window of its own: the clipboard needs the focused window.
+  const panelWindow = usePanelWindow();
   const [{ sort, view }, updatePrefs] = useLibraryPrefs(MANIFESTS_PANEL);
   const [search, setSearch] = useState('');
   const [shown, setShown] = useState(LIBRARY_CHUNK);
@@ -114,7 +117,7 @@ export const ManifestLibrary = ({
 
   const copyLink = async (manifest: Manifest) => {
     try {
-      await navigator.clipboard.writeText(manifestLink(manifest));
+      await panelWindow.navigator.clipboard.writeText(manifestLink(manifest));
       toast.success(t('pathCopiedToClipboard'));
     } catch {
       toast.error(t('pathNotCopiedToClipboard'));
@@ -180,7 +183,11 @@ export const ManifestLibrary = ({
       label: t('library.openManifest'),
       icon: <OpenInNewIcon fontSize="small" />,
       onClick: () =>
-        window.open(manifestLink(manifest), '_blank', 'noopener,noreferrer'),
+        panelWindow.open(
+          manifestLink(manifest),
+          '_blank',
+          'noopener,noreferrer',
+        ),
     },
     ...(canMention
       ? [
