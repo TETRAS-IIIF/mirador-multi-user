@@ -241,6 +241,21 @@ export class LinkManifestGroupController {
   }
 
   @ApiOperation({
+    summary: 'Build a manifest as the creation would, without saving it',
+    description:
+      'Same body as POST /manifest/creation. Returns { manifest, validation }: the IIIF JSON the creation would write (its ids point to a folder that is never created) and its IIIF check. Nothing is stored.',
+  })
+  @ApiBody({ type: manifestCreationDto })
+  @UseGuards(AuthGuard)
+  @Post('/manifest/creation/preview')
+  @HttpCode(200)
+  @UseInterceptors(MediaInterceptor)
+  previewManifestCreation(@Body() createManifestDto: manifestCreationDto) {
+    const manifest = createManifestDto.processedManifest;
+    return { manifest, validation: validateManifest(manifest) };
+  }
+
+  @ApiOperation({
     summary: 'Check a IIIF manifest without saving it',
     description:
       'Returns { valid, version, issues }: each issue has a severity (error or warning), a stable code, a JSON Pointer path and an English message. Nothing is stored.',

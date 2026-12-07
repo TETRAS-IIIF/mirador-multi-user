@@ -12,6 +12,15 @@ jest.mock('../src/utils/constants', () => {
   };
 });
 
+// Media type checks fetch the URL: no network in tests, every URL is an
+// image.
+jest.mock('../src/utils/Custom_pipes/utils', () => ({
+  ...jest.requireActual('../src/utils/Custom_pipes/utils'),
+  isVideo: jest.fn(async () => false),
+  isPeerTubeVideo: jest.fn(async () => false),
+  isImage: jest.fn(async () => true),
+}));
+
 import * as fs from 'fs';
 import * as path from 'path';
 import { Test } from '@nestjs/testing';
@@ -321,6 +330,75 @@ describe('manifest validation (e2e)', () => {
 
       await upload(valid).expect(201);
       expect(uploadFolders()).toHaveLength(1);
+    });
+  });
+
+  describe('POST /link-manifest-group/manifest/creation/preview', () => {
+    const body = {
+      manifestMedias: [
+        {
+          label: 'p. 1',
+          media: [
+            { value: 'https://example.org/p1.jpg', width: 100, height: 80 },
+          ],
+        },
+      ],
+      title: 'Draft',
+      manifestThumbnail: '',
+    };
+    const preview = (payload: object, token?: string) => {
+      const req = http().post('/link-manifest-group/manifest/creation/preview');
+      if (token) req.set('Authorization', `Bearer ${token}`);
+      return req.send(payload);
+    };
+    const folders = () => fs.readdirSync(UPLOAD_FOLDER);
+
+    beforeAll(() => {
+      process.env.CADDY_URL = 'https://files.example.org';
+    });
+    afterAll(() => {
+      delete process.env.CADDY_URL;
+    });
+
+    it('needs a login', async () => {
+      await preview(body).expect(401);
+      await preview(body, 'not-a-token').expect(401);
+    });
+
+    it('returns the manifest the creation would write, checked, and stores nothing', async () => {
+      process.env.MANIFEST_VALIDATION = 'reject';
+      const before = folders();
+      // Any logged-in user may create a manifest, so may preview one.
+      const res = await preview(body, otherToken).expect(200);
+      expect(res.body.manifest).toMatchObject({
+        type: 'Manifest',
+        label: { en: ['Draft'] },
+        items: [
+          {
+            type: 'Canvas',
+            label: { en: ['p. 1'] },
+            width: 100,
+            height: 80,
+          },
+        ],
+      });
+      expect(res.body.manifest.id).toMatch(
+        /^https:\/\/files\.example\.org\/[0-9a-f]+\/Draft\.json\/$/,
+      );
+      expect(res.body.validation).toEqual({
+        valid: true,
+        version: 3,
+        issues: [],
+      });
+      expect(folders()).toEqual(before);
+      expect(manifestService.create).not.toHaveBeenCalled();
+      expect(linkRepository.upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuses what the creation refuses', async () => {
+      await preview({ ...body, title: '' }, ownerToken).expect(400);
+      await preview({ ...body, manifestMedias: 'x' }, ownerToken).expect(400);
+      expect(manifestService.create).not.toHaveBeenCalled();
     });
   });
 });
