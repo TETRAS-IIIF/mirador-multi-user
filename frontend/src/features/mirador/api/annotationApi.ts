@@ -177,6 +177,10 @@ export const reviewActions = (
     }),
   });
 
+/** One annotation of a project (readers too). */
+export const getAnnotation = (projectId: number, annotationId: string) =>
+  call<AnnotationRow>(one(projectId, annotationId));
+
 export const countAnnotations = (filter: AnnotationFilter) =>
   call<{ count: number }>(`${base()}/count?${query(filter)}`);
 

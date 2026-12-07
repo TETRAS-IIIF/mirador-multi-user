@@ -17,10 +17,8 @@ import IState from '../../mirador/interface/IState';
 import { reviewWithUndo } from '../reviewUndo';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
-import {
-  EMPTY_FILTERS,
-  useAnnotationSearch,
-} from '../hooks/useAnnotationSearch';
+import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
+import type { AnnotationsTab } from '../annotationSearchUrl';
 import { registerAnnotationFilters } from '../../assistant/uiBridge.ts';
 import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
@@ -67,7 +65,6 @@ export function AnnotationsContent({
   const { t } = useTranslation();
 
   const search = useAnnotationSearch(userProjects);
-  const { setFilters, setSort } = search;
   const { annotations, loading, refresh } = search;
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -104,39 +101,31 @@ export function AnnotationsContent({
     [userProjects],
   );
 
-  const reviewing = search.filters.status === 'draft';
-  const [runsOpen, setRunsOpen] = useState(false);
+  // The tab is in the address (`?tab=review`): back/forward and links.
+  const reviewing = search.tab === 'review';
+  const runsOpen = search.tab === 'runs';
+  const { showTab } = search;
 
   // The assistant sets the filters (they replace the current ones), and the
   // list is shown again if the runs were open.
   useEffect(
     () =>
       registerAnnotationFilters((filters) => {
-        setRunsOpen(false);
-        setFilters({
-          ...EMPTY_FILTERS,
-          projectIds: (filters.project_ids ?? []).map(String),
-          status: filters.status ?? '',
-          origin: filters.origin ?? '',
-          uncertain: filters.uncertain ?? false,
-          tags: filters.tags ?? [],
-          batchIds: (filters.batch_ids ?? []).map(String),
-          q: filters.text ?? '',
+        const review = filters.status === 'draft';
+        showTab(review ? 'review' : 'all', {
+          filters: {
+            projectIds: (filters.project_ids ?? []).map(String),
+            status: filters.status ?? '',
+            origin: filters.origin ?? '',
+            uncertain: filters.uncertain ?? false,
+            tags: filters.tags ?? [],
+            batchIds: (filters.batch_ids ?? []).map(String),
+            q: filters.text ?? '',
+          },
         });
-        // The review list as in the "To review" tab: "Check carefully"
-        // first, oldest first within each level.
-        if (filters.status === 'draft') setSort('confidence', 'asc');
       }),
-    [setFilters, setSort],
+    [showTab],
   );
-  const showReview = (review: boolean) => {
-    setRunsOpen(false);
-    search.setFilters({ status: review ? 'draft' : '' });
-    // "Check carefully" first (low, medium, not rated, then confident);
-    // within each level, in the order the assistant wrote them.
-    if (review) search.setSort('confidence', 'asc');
-    else search.setSort('date', 'desc');
-  };
 
   // A new page of results starts with nothing selected.
   useEffect(() => setSelected(new Set()), [annotations]);
@@ -353,12 +342,8 @@ export function AnnotationsContent({
         }}
       >
         <Tabs
-          value={runsOpen ? 'runs' : reviewing ? 'review' : 'all'}
-          onChange={(_, value) =>
-            value === 'runs'
-              ? setRunsOpen(true)
-              : showReview(value === 'review')
-          }
+          value={search.tab}
+          onChange={(_, value: AnnotationsTab) => showTab(value)}
           sx={{ mb: 1 }}
         >
           <Tab value="all" label={t('annotations.review.allTab')} />
@@ -403,15 +388,16 @@ export function AnnotationsContent({
         <AssistantRunsView
           userProjects={userProjects}
           onChanged={refresh}
-          onReview={(run) => {
-            setRunsOpen(false);
-            search.setFilters({
-              status: 'draft',
-              batchIds: [String(run.id)],
-              projectIds: [],
-            });
-            search.setSort('date', 'asc');
-          }}
+          onReview={(run) =>
+            showTab('review', {
+              filters: {
+                ...search.filters,
+                batchIds: [String(run.id)],
+                projectIds: [],
+              },
+              sort: { column: 'date', direction: 'asc' },
+            })
+          }
         />
       )}
       {!runsOpen && reviewing && (

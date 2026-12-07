@@ -58,6 +58,13 @@ import { useProjectFromUrl } from '../../features/projects/hooks/useProjectFromU
 import { TopBarSearch } from '../../features/commandPalette/TopBarSearch.tsx';
 import { ShortcutHelp } from '../../features/commandPalette/ShortcutHelp.tsx';
 import { ShortcutHint } from '../../features/commandPalette/ShortcutHint.tsx';
+import { parseAnnotationSearch } from '../../features/annotations/annotationSearchUrl.ts';
+import {
+  parseProjectReview,
+  type ProjectReview,
+  withProjectReview,
+} from '../../features/assistant/reviewRoute.ts';
+import { useAnnotationFromUrl } from '../../features/annotations/hooks/useAnnotationFromUrl.ts';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -87,8 +94,12 @@ export const SideDrawer = ({
   const route = currentAppRoute(location.pathname);
   const selectedContent = route.content;
   const routeProjectId = route.projectId;
-  const routeCanvasId =
-    new URLSearchParams(location.search).get('canvas') ?? undefined;
+  const searchParams = useMemo(
+    () => new URLSearchParams(location.search),
+    [location.search],
+  );
+  const routeCanvasId = searchParams.get('canvas') ?? undefined;
+  const routeAnnotationId = searchParams.get('annotation') ?? undefined;
 
   // A URL that shows no view (or the admin page for a non-admin) goes home.
   const isValidRoute =
@@ -116,6 +127,28 @@ export const SideDrawer = ({
   const goTo = useCallback(
     (path: string) => {
       if (pathnameRef.current !== path) navigate(path);
+    },
+    [navigate],
+  );
+
+  // The open project's review queue (`?review=1&batch=…`).
+  const routeReview = useMemo(
+    () =>
+      routeProjectId !== undefined ? parseProjectReview(searchParams) : null,
+    [routeProjectId, searchParams],
+  );
+  const searchRef = useRef(location.search);
+  searchRef.current = location.search;
+  const setRouteReview = useCallback(
+    (review: ProjectReview | null) => {
+      const next = withProjectReview(
+        new URLSearchParams(searchRef.current),
+        review,
+      ).toString();
+      navigate({
+        pathname: pathnameRef.current,
+        search: next ? `?${next}` : '',
+      });
     },
     [navigate],
   );
@@ -379,6 +412,14 @@ export const SideDrawer = ({
 
   useAutosave(() => saveProject(), canSave);
 
+  // `?annotation=<id>`: once the project is open, show that annotation.
+  useAnnotationFromUrl({
+    annotationId: routeAnnotationId,
+    routeProjectId,
+    openProjectId: selectedProjectId,
+    viewer,
+  });
+
   // The URL left the open workspace (menu click, back/forward, another
   // project): save it, release its lock, then close it. Only a change of the
   // URL counts: just after a project opens, its URL may not be there yet.
@@ -553,6 +594,7 @@ export const SideDrawer = ({
             manifests={manifests}
             medias={medias}
             projectOpen={Boolean(selectedProjectId)}
+            projectId={selectedProjectId}
             goTo={goTo}
           />
         </Box>
@@ -563,6 +605,10 @@ export const SideDrawer = ({
             Boolean(projectSelected)
           }
           annotationsPage={selectedContent === MENU_ELEMENT.ANNOTATION}
+          reviewQueue={
+            selectedContent === MENU_ELEMENT.ANNOTATION &&
+            parseAnnotationSearch(searchParams).tab === 'review'
+          }
         />
         <Box
           sx={{
@@ -613,6 +659,12 @@ export const SideDrawer = ({
         projectTitle={projectSelected?.title}
         page={pageOfMenu(selectedContent)}
         viewer={viewer}
+        projectReview={
+          projectSelected && projectSelected.id === routeProjectId
+            ? routeReview
+            : null
+        }
+        onProjectReviewChange={setRouteReview}
       />
       {confirmReopenModal}
       <ShortcutHelp />

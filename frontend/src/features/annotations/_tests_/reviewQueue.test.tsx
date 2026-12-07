@@ -155,6 +155,7 @@ const renderPage = async () => {
         userProjects={[{ id: 7, title: 'P7', rights: 'editor' } as Project]}
         setSelectedProjectId={() => undefined}
         handleSetMiradorState={() => undefined}
+        showProjects={() => undefined}
       />
     </MemoryRouter>,
   );

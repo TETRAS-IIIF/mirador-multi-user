@@ -9,6 +9,7 @@ import { useTrackedJob } from '../useTrackedJob.ts';
 import { runPageAction } from '../uiBridge.ts';
 import { registerDockOpener } from '../manifestFormBridge.ts';
 import type { AssistantPage } from '../api.ts';
+import type { ProjectReview } from '../reviewRoute.ts';
 import { countAnnotations } from '../../mirador/api/annotationApi.ts';
 import type { SideBarPanel } from '../../../components/elements/RightSideBar/RightSideBar.tsx';
 import {
@@ -34,6 +35,10 @@ interface AssistantDockProps {
   userId?: number;
   medias?: { id: number; title: string; mediaTypes?: string }[];
   manifests?: { id: number; title: string; thumbnailUrl?: string }[];
+  /** The project's review queue the address opens; null: closed. */
+  review?: ProjectReview | null;
+  /** Opens (filters) or closes (null) the review queue, in the address. */
+  onReviewChange?: (review: ProjectReview | null) => void;
 }
 
 const EMPTY_STATUS: AssistantStatus = { draftCount: 0, jobs: [] };
@@ -55,6 +60,8 @@ export function useAssistantSidePanel({
   userId,
   medias,
   manifests,
+  review: routeReview,
+  onReviewChange,
 }: AssistantDockProps): SideBarPanel {
   const { t } = useTranslation();
   const layout = useSideBarLayout();
@@ -113,8 +120,16 @@ export function useAssistantSidePanel({
   const show = useCallback(() => showSidePanel(ASSISTANT_PANEL), []);
   const review = useCallback(() => {
     showSidePanel(ASSISTANT_PANEL);
-    setReviewRequest((n) => n + 1);
-  }, []);
+    if (onReviewChange) onReviewChange({});
+    else setReviewRequest((n) => n + 1);
+  }, [onReviewChange]);
+
+  // A review queue address (a link, back/forward, a job's "Review them"):
+  // the panel is shown, so its queue can open.
+  const reviewOpen = projectId !== undefined && Boolean(routeReview);
+  useEffect(() => {
+    if (reviewOpen) showSidePanel(ASSISTANT_PANEL);
+  }, [reviewOpen]);
 
   return {
     id: ASSISTANT_PANEL,
@@ -157,6 +172,8 @@ export function useAssistantSidePanel({
         onClose={() => hideSidePanel(ASSISTANT_PANEL)}
         onStatusChange={setStatus}
         reviewRequest={reviewRequest}
+        review={routeReview}
+        onReviewChange={onReviewChange}
         userId={userId}
         medias={medias}
         manifests={manifests}

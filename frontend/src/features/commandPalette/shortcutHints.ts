@@ -49,34 +49,3 @@ export const useHint = (userId: number, hint: HintId | null) => {
   const visible = Boolean(hint) && hintsEnabled() && !dismissed.includes(hint!);
   return { visible, dismiss };
 };
-
-/**
- * Whether the Annotations page shows its "To review" tab. Read from the tab
- * itself (`data-testid="review-tab"`, `aria-selected`), so the review queue
- * needs no change for its tip.
- */
-export const useReviewTabSelected = (watch: boolean) => {
-  const [selected, setSelected] = useState(false);
-  useEffect(() => {
-    if (!watch) {
-      setSelected(false);
-      return undefined;
-    }
-    const read = () =>
-      setSelected(
-        document
-          .querySelector('[data-testid="review-tab"]')
-          ?.getAttribute('aria-selected') === 'true',
-      );
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['aria-selected'],
-    });
-    return () => observer.disconnect();
-  }, [watch]);
-  return selected;
-};

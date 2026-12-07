@@ -22,6 +22,7 @@ import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
 import { Project } from '../../projects/types/types.ts';
 import { AnnotationSortKey } from '../../mirador/api/annotationApi.ts';
 import { AnnotationSort } from '../hooks/useAnnotationSearch.ts';
+import { PAGE_SIZES } from '../annotationSearchUrl.ts';
 
 interface ColumnDef {
   id: string;
@@ -63,8 +64,6 @@ const COLUMNS: ColumnDef[] = [
 
 /** Checkbox + columns + actions. */
 const COLUMN_COUNT = COLUMNS.length + 2;
-
-const PAGE_SIZES = [25, 50, 100, 200];
 
 interface AnnotationTableProps {
   annotations: Annotation[];

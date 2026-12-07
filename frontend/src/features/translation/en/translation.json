@@ -1053,6 +1053,7 @@
   },
   "projectNotAvailable": "This project does not exist or you no longer have access to it.",
   "manifestNotAvailable": "This manifest does not exist or you no longer have access to it.",
+  "annotationNotAvailable": "This annotation does not exist or you no longer have access to it.",
   "commandPalette": {
     "open": "Search everything",
     "title": "Search everything",

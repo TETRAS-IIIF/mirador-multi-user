@@ -51,6 +51,7 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
     job,
     onOpenJobProject,
     reviewRequest = 0,
+    review,
   }: {
     projectId?: number;
     page: string;
@@ -59,6 +60,7 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
     job?: { title: string } | null;
     onOpenJobProject?: () => void;
     reviewRequest?: number;
+    review?: object | null;
   }) => {
     useEffect(() => {
       mounts();
@@ -94,6 +96,9 @@ vi.mock('./components/AssistantPanel.tsx', () => ({
         <button onClick={onClose}>Collapse the assistant</button>
         {job && <span data-testid="general-job">{job.title}</span>}
         <button onClick={onOpenJobProject}>open job project</button>
+        {review && (
+          <span data-testid="route-review">{JSON.stringify(review)}</span>
+        )}
         {reviews > 0 && (
           <span data-testid="review-dialog">reviews opened: {reviews}</span>
         )}
@@ -279,6 +284,42 @@ describe('AssistantDock', () => {
       'reviews opened: 1',
     );
     expect(mounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('a review queue address shows the panel with its filters', () => {
+    render(
+      <AssistantDock
+        projectId={5}
+        projectTitle="Project 5"
+        page="projects"
+        viewer={null}
+        language="en"
+        review={{ batch: '12', uncertainOnly: true }}
+        onReviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
+    expect(screen.getByTestId('route-review')).toHaveTextContent(
+      '{"batch":"12","uncertainOnly":true}',
+    );
+  });
+
+  it("with the address, the strip's review button opens the queue there", async () => {
+    const onReviewChange = vi.fn();
+    render(
+      <AssistantDock
+        projectId={5}
+        projectTitle="Project 5"
+        page="projects"
+        viewer={null}
+        language="en"
+        review={null}
+        onReviewChange={onReviewChange}
+      />,
+    );
+    fireEvent.click(await screen.findByLabelText('assistant.reviewDrafts'));
+    expect(onReviewChange).toHaveBeenCalledWith({});
+    expect(screen.getByTestId('assistant-panel')).toBeVisible();
   });
 
   it("the strip's review button opens the review dialog when the panel is already shown", async () => {

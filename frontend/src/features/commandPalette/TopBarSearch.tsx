@@ -20,6 +20,8 @@ interface TopBarSearchProps {
   medias: Media[];
   /** A project's workspace is open. */
   projectOpen: boolean;
+  /** Its id. */
+  projectId?: number;
   /** Shows an app URL. */
   goTo: (path: string) => void;
 }
@@ -34,6 +36,7 @@ export function TopBarSearch({
   manifests,
   medias,
   projectOpen,
+  projectId,
   goTo,
 }: TopBarSearchProps) {
   const { t } = useTranslation();
@@ -56,10 +59,11 @@ export function TopBarSearch({
         isAdmin: Boolean(user._isAdmin),
         assistantEnabled: isAssistantEnabled(),
         projectOpen,
+        projectId,
         helpAvailable,
         goTo,
       }),
-    [goTo, helpAvailable, projectOpen, user._isAdmin],
+    [goTo, helpAvailable, projectOpen, projectId, user._isAdmin],
   );
 
   const placeholder = t('commandPalette.placeholder');

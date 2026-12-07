@@ -204,6 +204,33 @@ describe('one conversation across pages and projects', () => {
     expect(await screen.findByTestId('review-queue')).toBeVisible();
   });
 
+  it('with the address, the review queue follows it', async () => {
+    const onReviewChange = vi.fn();
+    const panel = (review: { batch?: string } | null) => (
+      <AssistantPanel
+        projectId={7}
+        projectTitle="Codex"
+        viewer={fakeViewer()}
+        language="en"
+        onClose={vi.fn()}
+        review={review}
+        onReviewChange={onReviewChange}
+      />
+    );
+    const { rerender } = render(panel(null));
+    expect(screen.queryByTestId('review-queue')).toBeNull();
+    // Its button writes the address; the address opens the queue.
+    fireEvent.click(screen.getByRole('button', { name: 'reviewQueue.open' }));
+    expect(onReviewChange).toHaveBeenCalledWith({});
+    expect(screen.queryByTestId('review-queue')).toBeNull();
+    rerender(panel({ batch: '12' }));
+    expect(await screen.findByTestId('review-queue')).toBeVisible();
+    rerender(panel(null));
+    await waitFor(() =>
+      expect(screen.queryByTestId('review-queue')).toBeNull(),
+    );
+  });
+
   it('opens the review queue when mounted with a pending review request', async () => {
     render(
       <AssistantPanel

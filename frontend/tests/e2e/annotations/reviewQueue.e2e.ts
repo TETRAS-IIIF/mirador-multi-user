@@ -146,3 +146,64 @@ test('review six drafts: three with the buttons, three with the keys', async ({
     ]);
   backend.expectNone();
 });
+
+test('a shared review queue URL opens the same filtered queue', async ({
+  page,
+  context,
+}) => {
+  const backend = await mockLogin(context, page, { withTermsValidated: true });
+  await mockAppRoutes(context);
+  await mockSettings(context);
+  const json = (body: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  await context.route(
+    `${BACKEND_URL}/link-group-project/user/projects/${mockUser.id}`,
+    (route) => route.fulfill(json([{ ...mockProjects[0], rights: 'editor' }])),
+  );
+  await context.route(`${BACKEND_URL}/annotation/search/facets`, (route) =>
+    route.fulfill(
+      json({
+        creators: [],
+        tags: [],
+        canvases: [],
+        models: [],
+        batches: [],
+        drafts: 3,
+        uncertainDrafts: 1,
+      }),
+    ),
+  );
+  // Batch 12's uncertain drafts: d2 only; anything else: d1 and d3.
+  const searches: URLSearchParams[] = [];
+  await context.route(`${BACKEND_URL}/annotation/search?*`, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    searches.push(params);
+    const filtered =
+      params.get('status') === 'draft' &&
+      params.getAll('batchId').join() === '12' &&
+      params.get('uncertain') === 'true';
+    const items = filtered ? [draft(2)] : [draft(1), draft(3)];
+    return route.fulfill(
+      json({ items, total: items.length, page: 0, pageSize: 50 }),
+    );
+  });
+
+  await page.goto('/app/annotations?tab=review&batch=12&uncertain=1');
+
+  await expect(page.getByTestId('review-tab')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const items = page.getByTestId('review-queue').getByTestId('review-item');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText('Draft number 2');
+  expect(searches.at(-1)?.get('sort')).toBe('confidence');
+  // The address is left as shared.
+  await expect(page).toHaveURL(
+    /\/app\/annotations\?tab=review&batch=12&uncertain=1$/,
+  );
+  backend.expectNone();
+});

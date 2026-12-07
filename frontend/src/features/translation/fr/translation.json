@@ -1041,6 +1041,7 @@
   },
   "projectNotAvailable": "Ce projet n’existe pas ou vous n’y avez plus accès.",
   "manifestNotAvailable": "Ce manifeste n’existe pas ou vous n’y avez plus accès.",
+  "annotationNotAvailable": "Cette annotation n’existe pas ou vous n’y avez plus accès.",
   "commandPalette": {
     "open": "Tout rechercher",
     "title": "Tout rechercher",
