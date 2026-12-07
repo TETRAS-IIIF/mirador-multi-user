@@ -154,17 +154,35 @@ export function addManifestToProject(
  * region) around it. Mirador lays canvases out in canvas pixels, so canvas
  * coordinates are viewport coordinates for the canvas shown first.
  */
-function zoomTo(osd: any, region: Region, margin = 0.25) {
+function zoomTo(
+  osd: any,
+  region: Region,
+  margin = 0.25,
+  coveredUntilX?: number,
+) {
   const viewport = osd.viewport;
   // OpenSeadragon's Rect (Mirador doesn't export it, and its instances report
   // Object as their constructor): made from the prototype of a Rect it created.
   const bounds = viewport.getBounds();
   const mx = region.w * margin;
   const my = region.h * margin;
+  let x = region.x - mx;
+  let width = region.w + 2 * mx;
+  // A panel covers the left of the viewer: the region goes to the right of it.
+  const box = osd.element?.getBoundingClientRect?.();
+  if (coveredUntilX !== undefined && box?.width > 0) {
+    const covered = Math.min(
+      0.7,
+      Math.max(0, (coveredUntilX - box.left) / box.width),
+    );
+    const wider = width / (1 - covered);
+    x -= wider - width;
+    width = wider;
+  }
   const rect = Object.assign(Object.create(Object.getPrototypeOf(bounds)), {
-    x: region.x - mx,
+    x,
     y: region.y - my,
-    width: region.w + 2 * mx,
+    width,
     height: region.h + 2 * my,
     degrees: 0,
   });
@@ -233,6 +251,12 @@ export function targetRegion(
 export function showAnnotation(
   viewer: Viewer | undefined,
   annotation: { id: string; canvasId: string; target: unknown },
+  {
+    coveredUntilX,
+  }: {
+    /** Screen x up to which a panel covers the viewer (the review queue). */
+    coveredUntilX?: number;
+  } = {},
 ) {
   const window = activeWindow(viewer);
   if (!viewer || !window) return;
@@ -240,7 +264,8 @@ export function showAnnotation(
   const canvasId = located?.canvasId ?? annotation.canvasId;
   const osd = OSDReferences?.get(window.id)?.current as any;
   const zoom = () => {
-    if (located?.region && osd?.viewport) zoomTo(osd, located.region);
+    if (located?.region && osd?.viewport)
+      zoomTo(osd, located.region, 0.25, coveredUntilX);
     viewer.store.dispatch(selectAnnotation(window.id, annotation.id));
   };
   if (window.canvasId !== canvasId) {

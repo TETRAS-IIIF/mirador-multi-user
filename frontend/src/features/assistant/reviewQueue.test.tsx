@@ -7,7 +7,8 @@ import {
   within,
 } from '@testing-library/react';
 
-vi.mock('../mirador/api/annotationApi.ts', () => ({
+vi.mock('../mirador/api/annotationApi.ts', async () => ({
+  ...(await vi.importActual<object>('../mirador/api/annotationApi.ts')),
   listAnnotations: vi.fn(),
   listBatches: vi.fn(async () => []),
   MAX_REVIEW_ACTION_IDS: 500,
@@ -45,6 +46,26 @@ import { canvasLabel, canvasOfPage } from './reviewQueue.ts';
 import { DraftReviewDialog } from './components/DraftReviewDialog.tsx';
 
 const C1 = 'https://example.org/canvas/1';
+
+/** An in-memory localStorage: some test environments (CI) have none. */
+const useMemoryStorage = () => {
+  let items: Record<string, string> = {};
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => (key in items ? items[key] : null),
+      setItem: (key: string, value: string) => {
+        items[key] = String(value);
+      },
+      removeItem: (key: string) => {
+        delete items[key];
+      },
+      clear: () => {
+        items = {};
+      },
+    },
+  });
+};
 const C2 = 'https://example.org/canvas/2';
 
 const draft = (
@@ -109,6 +130,14 @@ const renderDialog = (
 
 const items = () => screen.queryAllByTestId('review-item');
 
+/** Confirms the reject dialog (no reason). */
+const confirmReject = () =>
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'annotations.review.rejectCount',
+    }),
+  );
+
 /** Picks a value in an MUI select (TextField select). */
 const choose = (label: string, option: string) => {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
@@ -127,6 +156,7 @@ describe('review queue helpers', () => {
 describe('DraftReviewDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useMemoryStorage();
     vi.mocked(annotationApi.listAnnotations).mockResolvedValue([
       draft('a', C1, 1, 'Date 1342', ['date']),
       draft('b', C1, 2, 'A king', ['person']),
@@ -208,6 +238,8 @@ describe('DraftReviewDialog', () => {
     );
     expect(onChanged).toHaveBeenCalled();
     fireEvent.click(within(items()[0]).getByText('assistant.reject'));
+    // What was wrong (optional), then reject.
+    confirmReject();
     await waitFor(() => expect(items()).toHaveLength(1));
     expect(annotationApi.reviewActions).toHaveBeenLastCalledWith(
       7,
@@ -221,6 +253,7 @@ describe('DraftReviewDialog', () => {
     renderDialog();
     await waitFor(() => expect(items()).toHaveLength(3));
     fireEvent.click(within(items()[0]).getByText('assistant.reject'));
+    confirmReject();
     await waitFor(() => expect(items()).toHaveLength(2));
     // The toast: a message and an Undo button, shown for 10 seconds.
     expect(toast).toHaveBeenCalledWith(expect.any(Function), {
@@ -265,22 +298,28 @@ describe('DraftReviewDialog', () => {
     );
   });
 
-  it('works from the keyboard: J / K, A, R, S', async () => {
+  it('works from the keyboard: J / K, A, R, O, Esc', async () => {
     const { onClose } = renderDialog();
     await waitFor(() => expect(items()).toHaveLength(3));
     const list = screen.getByTestId('review-list');
     fireEvent.keyDown(list, { key: 'j' });
     expect(items()[1]).toHaveAttribute('aria-current', 'true');
     fireEvent.keyDown(list, { key: 'a' });
-    await waitFor(() => expect(items()).toHaveLength(2));
-    expect(annotationApi.reviewActions).toHaveBeenCalledWith(
-      7,
-      'accept',
-      ['b'],
-      expect.anything(),
+    // At once: the next draft has the focus.
+    expect(items()).toHaveLength(2);
+    expect(items()[1]).toHaveAttribute('aria-current', 'true');
+    expect(items()[1]).toHaveTextContent('Tenochtitlan');
+    await waitFor(() =>
+      expect(annotationApi.reviewActions).toHaveBeenCalledWith(
+        7,
+        'accept',
+        ['b'],
+        expect.anything(),
+      ),
     );
     fireEvent.keyDown(list, { key: 'k' });
     fireEvent.keyDown(list, { key: 'r' });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
     await waitFor(() => expect(items()).toHaveLength(1));
     expect(annotationApi.reviewActions).toHaveBeenLastCalledWith(
       7,
@@ -288,16 +327,25 @@ describe('DraftReviewDialog', () => {
       ['a'],
       expect.anything(),
     );
-    fireEvent.keyDown(screen.getByTestId('review-list'), { key: 's' });
-    expect(onClose).toHaveBeenCalled();
-    // Shows the draft itself: its canvas, with drafts, then zoom and select.
+    vi.mocked(bridge.showAnnotation).mockClear();
     await waitFor(() =>
-      expect(bridge.showAnnotation).toHaveBeenCalledWith(viewer, {
-        id: 'c',
-        canvasId: C2,
-        target: `${C2}#xywh=1,2,3,4`,
-      }),
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+    fireEvent.keyDown(screen.getByTestId('review-list'), { key: 'o' });
+    // Shows the draft itself: its canvas, with drafts, then zoom and select;
+    // the queue stays open.
+    await waitFor(() =>
+      expect(bridge.showAnnotation).toHaveBeenCalledWith(
+        viewer,
+        {
+          id: 'c',
+          canvasId: C2,
+          target: `${C2}#xywh=1,2,3,4`,
+        },
+        expect.anything(),
+      ),
+    );
+    expect(onClose).not.toHaveBeenCalled();
     expect(bridge.refreshCanvas).toHaveBeenCalledWith(
       viewer,
       7,
@@ -305,6 +353,8 @@ describe('DraftReviewDialog', () => {
       expect.any(Function),
     );
     expect(draftsState.setShowDrafts).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId('review-list'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('Show displays the drafts first when the project hides them', async () => {
@@ -318,6 +368,7 @@ describe('DraftReviewDialog', () => {
       expect(bridge.showAnnotation).toHaveBeenCalledWith(
         viewer,
         expect.objectContaining({ id: 'a', canvasId: C1 }),
+        expect.anything(),
       ),
     );
     // The refreshed canvas includes drafts.
@@ -384,7 +435,7 @@ describe('DraftReviewDialog', () => {
     ).toBe(true);
     // One server request for the selection.
     fireEvent.click(screen.getByText('reviewQueue.rejectSelected'));
-    fireEvent.click(screen.getByText('reviewQueue.confirm'));
+    confirmReject();
     await waitFor(() =>
       expect(annotationApi.reviewActions).toHaveBeenCalledWith(
         7,
@@ -420,7 +471,7 @@ describe('DraftReviewDialog', () => {
     await waitFor(() => expect(items()).toHaveLength(3));
     choose('reviewQueue.tag', 'date');
     fireEvent.click(screen.getByText('reviewQueue.rejectAll'));
-    fireEvent.click(screen.getByText('reviewQueue.confirm'));
+    confirmReject();
     await waitFor(() =>
       expect(annotationApi.reviewActions).toHaveBeenCalledWith(
         7,

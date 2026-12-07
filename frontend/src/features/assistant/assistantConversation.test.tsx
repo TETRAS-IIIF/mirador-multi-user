@@ -187,7 +187,7 @@ describe('one conversation across pages and projects', () => {
     );
   });
 
-  it('opens the review dialog on each review request from the strip', async () => {
+  it('opens the review queue on each review request from the strip', async () => {
     const panel = (reviewRequest: number) => (
       <AssistantPanel
         projectId={7}
@@ -199,12 +199,12 @@ describe('one conversation across pages and projects', () => {
       />
     );
     const { rerender } = render(panel(0));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('review-queue')).toBeNull();
     rerender(panel(1));
-    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(await screen.findByTestId('review-queue')).toBeVisible();
   });
 
-  it('opens the review dialog when mounted with a pending review request', async () => {
+  it('opens the review queue when mounted with a pending review request', async () => {
     render(
       <AssistantPanel
         projectId={7}
@@ -215,7 +215,7 @@ describe('one conversation across pages and projects', () => {
         reviewRequest={1}
       />,
     );
-    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(await screen.findByTestId('review-queue')).toBeVisible();
   });
 
   it('"New chat" starts a new conversation; the next message continues it', async () => {

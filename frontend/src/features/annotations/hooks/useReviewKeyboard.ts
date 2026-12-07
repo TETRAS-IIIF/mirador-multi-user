@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 
 export interface ReviewKeyHandlers {
   next: () => void;
@@ -59,28 +59,33 @@ export const reviewAction = (
 };
 
 /**
- * Review shortcuts while an annotation is shown in the side panel.
+ * Review shortcuts, the same in every review list (annotations page, review
+ * queue): J / K or arrows, A, R, E, D, O, X, Esc.
  * Ignored while typing (search box, editor) or when a dialog is open.
+ * `scope`: an element of the list, so the keys are read in the window it
+ * is shown in (a side-bar panel can be in a window of its own).
  */
 export const useReviewKeyboard = (
   active: boolean,
   handlers: ReviewKeyHandlers,
+  scope?: RefObject<HTMLElement | null>,
 ) => {
   const ref = useRef(handlers);
   ref.current = handlers;
 
   useEffect(() => {
     if (!active) return undefined;
+    const doc = scope?.current?.ownerDocument ?? document;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isTyping(event.target)) return;
       // A dialog, menu or select list is open: its keys come first.
-      if (document.querySelector('.MuiModal-root')) return;
+      if (doc.querySelector('.MuiModal-root')) return;
       const action = reviewAction(event);
       if (!action) return;
       event.preventDefault();
       ref.current[action]();
     };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [active]);
+    doc.addEventListener('keydown', onKeyDown);
+    return () => doc.removeEventListener('keydown', onKeyDown);
+  }, [active, scope]);
 };
