@@ -8,18 +8,21 @@ describe('updatePreferredLanguage', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    storage.setToken('user-token');
+    // localStorage differs between Node versions: spy on the store instead.
+    vi.spyOn(storage, 'getToken').mockReturnValue('user-token');
+    vi.spyOn(storage, 'clearToken').mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    storage.clearToken();
+    vi.mocked(storage.getToken).mockRestore();
+    vi.mocked(storage.clearToken).mockRestore();
   });
 
   it('keeps the session when the server cannot be reached', async () => {
     const offline = new TypeError('Failed to fetch');
     fetchMock.mockRejectedValue(offline);
     await expect(updatePreferredLanguage(1, 'fr')).rejects.toBe(offline);
-    expect(storage.getToken()).toBe('user-token');
+    expect(storage.clearToken).not.toHaveBeenCalled();
   });
 
   it('throws the status when refused, session kept', async () => {
@@ -27,6 +30,6 @@ describe('updatePreferredLanguage', () => {
     await expect(updatePreferredLanguage(1, 'fr')).rejects.toMatchObject({
       status: 500,
     });
-    expect(storage.getToken()).toBe('user-token');
+    expect(storage.clearToken).not.toHaveBeenCalled();
   });
 });
