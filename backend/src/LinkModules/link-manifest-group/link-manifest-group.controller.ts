@@ -49,6 +49,7 @@ import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
 import { uploadDir } from '../../utils/upload-urls';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { assertCanShare } from '../../utils/sharing-rights';
+import { inUploadFolder } from '../../utils/upload-folder';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
 import { ValidateManifestDto } from './dto/ValidateManifestDto';
 import { validateManifest } from '../../utils/iiif-validation/manifest-validator';
@@ -113,14 +114,15 @@ export class LinkManifestGroupController {
     @UploadedFile() file,
   ) {
     // IIIF check (MANIFEST_VALIDATION): in reject mode an invalid file is
-    // removed and refused.
+    // removed, with the new folder made for it, and refused.
+    const hash: string = (req as any).generatedHash;
     let validation: ReturnType<typeof checkManifestFileBeforeSave>;
     try {
       validation = checkManifestFileBeforeSave(() =>
-        fs.readFileSync(file.path, 'utf-8'),
+        fs.readFileSync(inUploadFolder(hash, file.filename), 'utf-8'),
       );
     } catch (error) {
-      fs.rmSync(path.dirname(file.path), { recursive: true, force: true });
+      fs.rmSync(inUploadFolder(hash), { recursive: true, force: true });
       throw error;
     }
     const manifestToCreate = {
