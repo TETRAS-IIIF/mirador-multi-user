@@ -12,6 +12,14 @@
       "changedMeanwhile": "Quelqu'un d'autre a enregistré cette annotation entre-temps : rechargée, vérifiez et modifiez à nouveau",
       "changedMeanwhileKeepEdits": "Quelqu'un d'autre a enregistré cette annotation entre-temps. Copiez vos modifications, fermez cette fenêtre et modifiez à nouveau l'annotation."
     },
+    "conflict": {
+      "message": "Quelqu'un d'autre a modifié cette annotation pendant que vous la modifiiez. Vos modifications sont toujours là. Que voulez-vous faire ?",
+      "seeTheirs": "Voir sa version",
+      "hideTheirs": "Masquer sa version",
+      "theirs": "Sa version, telle qu'enregistrée maintenant :",
+      "keepMine": "Garder la mienne et enregistrer",
+      "discardMine": "Abandonner la mienne"
+    },
     "filterByCanvasId": "Par Canvas ID",
     "filterByCreator": "Par créateur",
     "filterByProject": "Par projet",

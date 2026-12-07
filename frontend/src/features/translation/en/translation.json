@@ -21,6 +21,14 @@
       "changedMeanwhile": "Someone else saved this annotation meanwhile: reloaded, check and edit again",
       "changedMeanwhileKeepEdits": "Someone else saved this annotation meanwhile. Copy your changes, close this dialog and edit the annotation again."
     },
+    "conflict": {
+      "message": "Someone else changed this annotation while you were editing it. Your changes are still here. What do you want to do?",
+      "seeTheirs": "See their version",
+      "hideTheirs": "Hide their version",
+      "theirs": "Their version, as saved now:",
+      "keepMine": "Keep mine and save",
+      "discardMine": "Discard mine"
+    },
     "filterByCanvasId": "By Canvas ID",
     "filterByCreator": "By creator",
     "filterByProject": "By project",

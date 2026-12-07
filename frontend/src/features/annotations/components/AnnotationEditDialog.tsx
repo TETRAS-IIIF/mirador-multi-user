@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { toContent } from '../annotationUtils.ts';
@@ -6,6 +6,7 @@ import { Annotation } from '../types.ts';
 import { AnnotationEditModal } from './AnnotationEditModal.tsx';
 import {
   AnnotationApiError,
+  getAnnotation,
   updateAnnotation,
 } from '../../mirador/api/annotationApi.ts';
 
@@ -19,6 +20,17 @@ interface AnnotationEditDialogProps {
   canAccept?: boolean;
 }
 
+/** The annotation as saved by someone else, loaded after a conflict. */
+interface Latest {
+  /** Which annotation (`projectId/id`) it belongs to. */
+  key: string;
+  content: Record<string, unknown>;
+  /** Its `mmu:version`: the next save overwrites this version. */
+  version?: string;
+  /** The user has not chosen yet what to do about it. */
+  pending: boolean;
+}
+
 /** JSON editor for one annotation of the table; saves it alone. */
 export const AnnotationEditDialog = ({
   annotation,
@@ -28,15 +40,35 @@ export const AnnotationEditDialog = ({
 }: AnnotationEditDialogProps) => {
   const { t } = useTranslation();
   // Stable across re-renders (a reload after a conflict re-renders this
-  // dialog): a new object would reset the editor and lose the edits.
+  // dialog): a new object would reset the editor and lose the edits. Keyed
+  // on the content, as some callers build a new annotation object on every
+  // render (the review queue).
+  const contentJson = annotation ? JSON.stringify(toContent(annotation)) : null;
   const editedContent = useMemo(
-    () => (annotation ? toContent(annotation) : null),
-    [annotation],
+    () =>
+      contentJson ? (JSON.parse(contentJson) as Record<string, any>) : null,
+    [contentJson],
   );
 
-  /** Resolves once saved; rejects with the message to show in the editor. */
-  const handleSave = async (edited: Record<string, any>, accept = false) => {
-    if (!annotation) return;
+  const key = annotation ? `${annotation.projectId}/${annotation.id}` : null;
+  const [latest, setLatest] = useState<Latest | null>(null);
+  // Forget it once the dialog closes, so reopening starts afresh.
+  if (annotation === null && latest !== null) setLatest(null);
+  const current = latest?.key === key ? latest : null;
+  const conflict = useMemo(
+    () => (current?.pending ? toContent(current.content) : null),
+    [current],
+  );
+
+  /**
+   * Resolves once saved, or with `false` after a conflict (the other version
+   * is then offered in the editor); rejects with the message to show.
+   */
+  const handleSave = async (
+    edited: Record<string, any>,
+    accept = false,
+  ): Promise<boolean | void> => {
+    if (!annotation || !key) return;
     if (!annotation.id) {
       throw new Error(t('annotations.errors.noAnnotationPageId'));
     }
@@ -54,7 +86,10 @@ export const AnnotationEditDialog = ({
         String(annotation.id),
         {
           content,
-          expectedVersion: annotation['mmu:version'],
+          // After a conflict, the version loaded then: saving overwrites it.
+          expectedVersion: current
+            ? current.version
+            : annotation['mmu:version'],
           ...(accept ? { status: 'published' as const } : {}),
         },
       );
@@ -68,16 +103,31 @@ export const AnnotationEditDialog = ({
       onChanged?.();
     } catch (e) {
       console.error(e);
-      const conflict = e instanceof AnnotationApiError && e.status === 409;
-      if (conflict) onChanged?.();
-      throw new Error(
-        t(
-          conflict
-            ? 'annotations.errors.changedMeanwhileKeepEdits'
-            : 'annotations.errors.saveFailed',
-        ),
-        { cause: e },
-      );
+      if (!(e instanceof AnnotationApiError && e.status === 409)) {
+        throw new Error(t('annotations.errors.saveFailed'), { cause: e });
+      }
+      onChanged?.();
+      // Load their version, so the user can choose without reopening.
+      let row;
+      try {
+        row = await getAnnotation(
+          Number(annotation.projectId),
+          String(annotation.id),
+        );
+      } catch (loadError) {
+        console.error(loadError);
+        throw new Error(t('annotations.errors.changedMeanwhileKeepEdits'), {
+          cause: loadError,
+        });
+      }
+      const version = row.content['mmu:version'];
+      setLatest({
+        key,
+        content: row.content,
+        version: typeof version === 'string' ? version : undefined,
+        pending: true,
+      });
+      return false;
     }
   };
 
@@ -87,6 +137,10 @@ export const AnnotationEditDialog = ({
       annotation={editedContent}
       annotationId={annotation?.id ?? null}
       onClose={onClose}
+      conflict={conflict}
+      onConflictResolved={() =>
+        setLatest((l) => (l ? { ...l, pending: false } : l))
+      }
       onSave={(edited) => handleSave(edited)}
       onSaveAndAccept={
         canAccept && annotation?.mmu?.status === 'draft'
