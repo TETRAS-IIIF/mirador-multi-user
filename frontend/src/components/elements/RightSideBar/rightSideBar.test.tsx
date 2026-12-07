@@ -42,16 +42,16 @@ const panel = (id: string): SideBarPanel => ({
   content: <Content id={id} />,
 });
 const bar = () => (
-  <RightSideBar panels={[panel('assistant'), panel('library')]} />
+  <RightSideBar panels={[panel('assistant'), panel('media')]} />
 );
 const stored = () => JSON.parse(window.localStorage.getItem(LAYOUT_KEY)!);
 const frame = (id: string) => screen.getByTestId(`side-panel-${id}`);
 
-/** Both panels shown: assistant on top, library below. */
+/** Both panels shown: assistant on top, media below. */
 function openBoth() {
   render(bar());
   fireEvent.click(screen.getByRole('button', { name: 'Show assistant' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Show library' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show media' }));
 }
 
 describe('RightSideBar', () => {
@@ -69,23 +69,23 @@ describe('RightSideBar', () => {
     render(bar());
     expect(screen.getByTestId('side-bar-strip')).toBeInTheDocument();
     expect(screen.queryByTestId('content-assistant')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show library' }));
-    expect(screen.getByTestId('content-library')).toBeVisible();
-    expect(frame('library')).toHaveAttribute('data-slot', '0');
+    fireEvent.click(screen.getByRole('button', { name: 'Show media' }));
+    expect(screen.getByTestId('content-media')).toBeVisible();
+    expect(frame('media')).toHaveAttribute('data-slot', '0');
     expect(screen.queryByTestId('content-assistant')).toBeNull();
   });
 
   it('stacks two panels with a divider, and remembers the layout', () => {
     openBoth();
     expect(frame('assistant')).toHaveAttribute('data-slot', '0');
-    expect(frame('library')).toHaveAttribute('data-slot', '1');
+    expect(frame('media')).toHaveAttribute('data-slot', '1');
     expect(screen.getByTestId('side-bar-divider')).toHaveAttribute(
       'aria-orientation',
       'horizontal',
     );
     expect(stored()).toMatchObject({
       open: true,
-      slots: ['assistant', 'library'],
+      slots: ['assistant', 'media'],
     });
   });
 
@@ -94,34 +94,53 @@ describe('RightSideBar', () => {
       LAYOUT_KEY,
       JSON.stringify({
         open: true,
-        slots: ['library', 'assistant'],
+        slots: ['media', 'assistant'],
         folded: ['assistant'],
         sideBySide: true,
       }),
     );
     render(bar());
-    expect(frame('library')).toHaveAttribute('data-slot', '0');
+    expect(frame('media')).toHaveAttribute('data-slot', '0');
     expect(frame('assistant')).toHaveAttribute('data-folded', 'true');
     expect(screen.getByTestId('side-bar-slots')).toHaveStyle({
       flexDirection: 'row',
     });
   });
 
+  it('opens the media panel where the former Library was', () => {
+    window.localStorage.setItem(
+      LAYOUT_KEY,
+      JSON.stringify({
+        open: true,
+        slots: ['assistant', 'library'],
+        folded: ['library'],
+      }),
+    );
+    render(
+      <RightSideBar
+        panels={[panel('assistant'), panel('media'), panel('manifests')]}
+      />,
+    );
+    expect(frame('media')).toHaveAttribute('data-slot', '1');
+    expect(frame('media')).toHaveAttribute('data-folded', 'true');
+    expect(screen.queryByTestId('side-panel-manifests')).toBeNull();
+  });
+
   it('folds a panel to its header and unfolds it', () => {
     openBoth();
-    const header = screen.getByTestId('side-panel-header-library');
+    const header = screen.getByTestId('side-panel-header-media');
     fireEvent.click(
       within(header).getByRole('button', { name: 'sideBar.fold' }),
     );
-    expect(screen.getByTestId('content-library')).not.toBeVisible();
+    expect(screen.getByTestId('content-media')).not.toBeVisible();
     expect(header).toBeVisible();
     // No divider while one panel is folded.
     expect(screen.queryByTestId('side-bar-divider')).toBeNull();
-    expect(stored().folded).toEqual(['library']);
+    expect(stored().folded).toEqual(['media']);
     fireEvent.click(
       within(header).getByRole('button', { name: 'sideBar.unfold' }),
     );
-    expect(screen.getByTestId('content-library')).toBeVisible();
+    expect(screen.getByTestId('content-media')).toBeVisible();
   });
 
   it('moves a panel to the other slot with its header button, without remounting it', () => {
@@ -133,16 +152,16 @@ describe('RightSideBar', () => {
       ),
     );
     expect(frame('assistant')).toHaveAttribute('data-slot', '1');
-    expect(frame('library')).toHaveAttribute('data-slot', '0');
+    expect(frame('media')).toHaveAttribute('data-slot', '0');
     expect(mounts.assistant).toBe(1);
   });
 
   it('swaps panels by dragging a header onto the other panel', () => {
     openBoth();
-    fireEvent.dragStart(screen.getByTestId('side-panel-header-library'));
+    fireEvent.dragStart(screen.getByTestId('side-panel-header-media'));
     fireEvent.dragOver(frame('assistant'));
     fireEvent.drop(frame('assistant'));
-    expect(frame('library')).toHaveAttribute('data-slot', '0');
+    expect(frame('media')).toHaveAttribute('data-slot', '0');
     expect(frame('assistant')).toHaveAttribute('data-slot', '1');
   });
 
@@ -203,11 +222,11 @@ describe('RightSideBar', () => {
         { name: 'Hide assistant' },
       ),
     );
-    expect(frame('library')).toHaveAttribute('data-slot', '0');
+    expect(frame('media')).toHaveAttribute('data-slot', '0');
     expect(screen.getByTestId('content-assistant')).not.toBeVisible();
     fireEvent.click(
       within(screen.getByTestId('side-bar-strip')).getByRole('button', {
-        name: 'Hide library',
+        name: 'Hide media',
       }),
     );
     expect(screen.getByTestId('side-bar-slots')).not.toBeVisible();

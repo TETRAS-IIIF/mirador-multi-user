@@ -1,4 +1,5 @@
-import CollectionsOutlinedIcon from '@mui/icons-material/CollectionsOutlined';
+import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
+import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import { useTranslation } from 'react-i18next';
 import { RightSideBar, type SideBarPanel } from './RightSideBar.tsx';
 import {
@@ -7,9 +8,11 @@ import {
 } from '../../../features/assistant/api.ts';
 import { useAssistantSidePanel } from '../../../features/assistant/components/AssistantDock.tsx';
 import {
-  LIBRARY_PANEL,
-  LibraryPanel,
-} from '../../../features/library/LibraryPanel.tsx';
+  MANIFESTS_PANEL,
+  MEDIA_PANEL,
+} from '../../../features/library/libraryUtils.ts';
+import { MediaLibrary } from '../../../features/media/component/MediaLibrary.tsx';
+import { ManifestLibrary } from '../../../features/manifest/component/ManifestLibrary.tsx';
 import { Media } from '../../../features/media/types/types.ts';
 import { Manifest } from '../../../features/manifest/types/types.ts';
 import { User } from '../../../features/auth/types/types.ts';
@@ -33,39 +36,54 @@ interface AppSideBarProps {
 
 /**
  * The app's right side bar and its panels: the assistant (when the
- * frontend is built with it) and the Library. A new panel is one more
- * entry in the list.
+ * frontend is built with it), the user's media and their manifests. A new
+ * panel is one more entry in the list.
  */
 export function AppSideBar(props: AppSideBarProps) {
   const { t } = useTranslation();
   const assistant = isAssistantEnabled();
-  const library: SideBarPanel = {
-    id: LIBRARY_PANEL,
-    title: t('library.title'),
-    icon: <CollectionsOutlinedIcon />,
-    showLabel: t('library.open'),
-    hideLabel: t('library.close'),
-    content: props.userPersonalGroup ? (
-      <LibraryPanel
+  const group = props.userPersonalGroup;
+  const media: SideBarPanel = {
+    id: MEDIA_PANEL,
+    title: `${t('library.media')} (${props.medias.length})`,
+    icon: <PermMediaOutlinedIcon />,
+    showLabel: t('library.openMedia'),
+    hideLabel: t('library.closeMedia'),
+    content: group ? (
+      <MediaLibrary
         medias={props.medias}
+        user={props.user}
+        userPersonalGroup={group}
+        fetchMediaForUser={props.fetchMediaForUser}
+        canMention={assistant}
+      />
+    ) : null,
+  };
+  const manifests: SideBarPanel = {
+    id: MANIFESTS_PANEL,
+    title: `${t('library.manifests')} (${props.manifests.length})`,
+    icon: <ArticleOutlinedIcon />,
+    showLabel: t('library.openManifests'),
+    hideLabel: t('library.closeManifests'),
+    content: group ? (
+      <ManifestLibrary
         manifests={props.manifests}
         user={props.user}
-        userPersonalGroup={props.userPersonalGroup}
-        fetchMediaForUser={props.fetchMediaForUser}
+        userPersonalGroup={group}
         fetchManifestForUser={props.fetchManifestForUser}
         canMention={assistant}
       />
     ) : null,
   };
   return assistant ? (
-    <SideBarWithAssistant {...props} library={library} />
+    <SideBarWithAssistant {...props} panels={[media, manifests]} />
   ) : (
-    <RightSideBar panels={[library]} />
+    <RightSideBar panels={[media, manifests]} />
   );
 }
 
 function SideBarWithAssistant({
-  library,
+  panels,
   user,
   medias,
   manifests,
@@ -73,7 +91,7 @@ function SideBarWithAssistant({
   projectTitle,
   page,
   viewer,
-}: AppSideBarProps & { library: SideBarPanel }) {
+}: AppSideBarProps & { panels: SideBarPanel[] }) {
   const assistant = useAssistantSidePanel({
     projectId,
     projectTitle,
@@ -84,5 +102,5 @@ function SideBarWithAssistant({
     medias,
     manifests,
   });
-  return <RightSideBar panels={[assistant, library]} />;
+  return <RightSideBar panels={[assistant, ...panels]} />;
 }

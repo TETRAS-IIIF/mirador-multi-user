@@ -1,40 +1,72 @@
+import { useCallback, useState } from 'react';
+
 export type LibraryView = 'grid' | 'list';
 export type LibrarySort = 'recent' | 'name';
-export type LibraryTab = 'media' | 'manifests';
+/** The two library panels of the side bar; also their panel ids. */
+export type LibraryKind = 'media' | 'manifests';
+
+export const MEDIA_PANEL: LibraryKind = 'media';
+export const MANIFESTS_PANEL: LibraryKind = 'manifests';
 
 export interface LibraryPrefs {
-  tab: LibraryTab;
   sort: LibrarySort;
   view: LibraryView;
 }
 
-const PREFS_KEY = 'mmu.library.prefs';
-export const DEFAULT_PREFS: LibraryPrefs = {
-  tab: 'media',
-  sort: 'recent',
-  view: 'grid',
+const prefsKey = (kind: LibraryKind) => `mmu.library.prefs.${kind}`;
+/** Before the split: one record for the Library's two tabs. */
+const OLD_PREFS_KEY = 'mmu.library.prefs';
+export const DEFAULT_PREFS: LibraryPrefs = { sort: 'recent', view: 'grid' };
+
+const parsePrefs = (raw: unknown): LibraryPrefs => {
+  const value = (raw && typeof raw === 'object' ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+  return {
+    sort: value.sort === 'name' ? 'name' : 'recent',
+    view: value.view === 'list' ? 'list' : 'grid',
+  };
 };
 
-/** The tab, sort and view the user last chose (same for both tabs). */
-export function readLibraryPrefs(): LibraryPrefs {
+/**
+ * The sort and view the user last chose in this panel; the first time,
+ * the ones chosen in the former single Library.
+ */
+export function readLibraryPrefs(kind: LibraryKind): LibraryPrefs {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? '{}');
-    return {
-      tab: raw?.tab === 'manifests' ? 'manifests' : 'media',
-      sort: raw?.sort === 'name' ? 'name' : 'recent',
-      view: raw?.view === 'list' ? 'list' : 'grid',
-    };
+    const stored =
+      window.localStorage.getItem(prefsKey(kind)) ??
+      window.localStorage.getItem(OLD_PREFS_KEY);
+    return parsePrefs(JSON.parse(stored ?? '{}'));
   } catch {
     return DEFAULT_PREFS;
   }
 }
 
-export function storeLibraryPrefs(prefs: LibraryPrefs) {
+export function storeLibraryPrefs(kind: LibraryKind, prefs: LibraryPrefs) {
   try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(prefsKey(kind), JSON.stringify(prefs));
   } catch {
     // Blocked storage: the choice is not remembered.
   }
+}
+
+/** A panel's sort and view, remembered in the browser. */
+export function useLibraryPrefs(kind: LibraryKind) {
+  const [prefs, setPrefs] = useState<LibraryPrefs>(() =>
+    readLibraryPrefs(kind),
+  );
+  const update = useCallback(
+    (change: Partial<LibraryPrefs>) =>
+      setPrefs((prev) => {
+        const next = { ...prev, ...change };
+        storeLibraryPrefs(kind, next);
+        return next;
+      }),
+    [kind],
+  );
+  return [prefs, update] as const;
 }
 
 const timeOf = (value: unknown): number => {

@@ -73,11 +73,11 @@ for (const width of [1280, 1024]) {
     context,
   }) => {
     await page.setViewportSize({ width, height: 800 });
-    // Both panels (the assistant only when the frontend is built with it).
+    // Media and Manifests stacked: both slots in use.
     await page.addInitScript(() =>
       localStorage.setItem(
         'mmu.sideBar.layout',
-        JSON.stringify({ open: true, slots: ['assistant', 'library'] }),
+        JSON.stringify({ open: true, slots: ['media', 'manifests'] }),
       ),
     );
     await mockLogin(context, page, { withTermsValidated: true });
@@ -99,7 +99,7 @@ for (const width of [1280, 1024]) {
 
     await page.goto('/app/my-projects', { waitUntil: 'networkidle' });
     await expect(page.getByText('Mon Premier Projet')).toBeVisible();
-    await expect(page.getByTestId('library-panel')).toBeVisible();
+    await expect(page.getByTestId('media-library')).toBeVisible();
 
     const pages: [string, string][] = [
       ['Projects', 'Mon Premier Projet'],
@@ -108,7 +108,10 @@ for (const width of [1280, 1024]) {
       ['Groups', long],
     ];
     for (const [menu, text] of pages) {
-      await page.getByRole('button', { name: menu, exact: true }).first().click();
+      await page
+        .getByRole('button', { name: menu, exact: true })
+        .first()
+        .click();
       await expect(page.getByText(text).first()).toBeVisible();
       await expect
         .poll(() => horizontalScrollers(page), { message: menu })
