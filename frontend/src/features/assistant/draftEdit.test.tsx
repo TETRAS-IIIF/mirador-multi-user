@@ -122,6 +122,93 @@ describe('draft text and tags', () => {
       tags: ['date'],
     });
   });
+
+  const uncertain = {
+    type: 'TextualBody',
+    purpose: 'assessing',
+    value: 'Uncertain: the last digit of the date',
+  };
+
+  it('keeps the uncertainty note in place when editing', () => {
+    const content = {
+      id: 'a1',
+      type: 'Annotation',
+      body: [
+        {
+          type: 'TextualBody',
+          purpose: 'describing',
+          format: 'text/html',
+          value: '<p>old</p>',
+        },
+        { type: 'TextualBody', purpose: 'tagging', value: 'date' },
+        { type: 'TextualBody', purpose: 'tagging', value: 'IA Gen.' },
+        uncertain,
+      ],
+    };
+    expect(withEditedContent(content, 'new', ['IA Gen.', 'person'])).toEqual({
+      ...content,
+      body: [
+        {
+          type: 'TextualBody',
+          purpose: 'describing',
+          format: 'text/html',
+          value: '<p>new</p>',
+        },
+        { type: 'TextualBody', purpose: 'tagging', value: 'IA Gen.' },
+        { type: 'TextualBody', purpose: 'tagging', value: 'person' },
+        uncertain,
+      ],
+    });
+  });
+
+  it('edits the describing body even when the uncertainty note comes first', () => {
+    const content = {
+      id: 'a1',
+      type: 'Annotation',
+      body: [
+        uncertain,
+        { type: 'TextualBody', format: 'text/html', value: '<p>old</p>' },
+        { type: 'TextualBody', purpose: 'tagging', value: 'date' },
+      ],
+    };
+    expect(editableParts(content)).toEqual({
+      html: '<p>old</p>',
+      text: 'old',
+      tags: ['date'],
+    });
+    expect(withEditedContent(content, 'new', ['date'])).toEqual({
+      ...content,
+      body: [
+        uncertain,
+        {
+          type: 'TextualBody',
+          format: 'text/html',
+          purpose: 'describing',
+          value: '<p>new</p>',
+        },
+        { type: 'TextualBody', purpose: 'tagging', value: 'date' },
+      ],
+    });
+  });
+
+  it('accepts a single body object', () => {
+    const content = {
+      id: 'a1',
+      body: { type: 'TextualBody', purpose: 'commenting', value: 'old' },
+    };
+    expect(withEditedContent(content, 'new', ['x'])).toEqual({
+      id: 'a1',
+      body: [
+        {
+          type: 'TextualBody',
+          format: 'text/html',
+          purpose: 'commenting',
+          value: '<p>new</p>',
+        },
+        { type: 'TextualBody', purpose: 'tagging', value: 'x' },
+      ],
+    });
+  });
 });
 
 describe('inline edit in the draft card', () => {

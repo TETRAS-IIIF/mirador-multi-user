@@ -11,6 +11,17 @@ const bodiesOf = (content: Record<string, unknown>): Body[] => {
   return body ? [body] : [];
 };
 
+/**
+ * The body holding the annotation's text: purpose 'describing' or
+ * 'commenting', or no purpose. Not a tag, nor the 'assessing' note
+ * ("Uncertain: ...") the assistant may add.
+ */
+const isDescribing = (b: Body | undefined) =>
+  !!b &&
+  (b.purpose === undefined ||
+    b.purpose === 'describing' ||
+    b.purpose === 'commenting');
+
 const escapeHtml = (value: string) =>
   value
     .replace(/&/g, '&amp;')
@@ -47,7 +58,7 @@ export const hasRichFormatting = (html: string) =>
 /** The describing body's HTML and the tags of an annotation. */
 export function editableParts(content: Record<string, unknown>) {
   const bodies = bodiesOf(content);
-  const describing = bodies.find((b) => b?.purpose !== 'tagging');
+  const describing = bodies.find(isDescribing);
   const html = String(describing?.value ?? '');
   return {
     html,
@@ -59,8 +70,9 @@ export function editableParts(content: Record<string, unknown>) {
 }
 
 /**
- * The annotation with new text and tags. Everything else (target, generator,
- * other bodies' fields, id...) is kept.
+ * The annotation with new text and tags. Only the describing body's value and
+ * the tagging bodies change; everything else (target, generator, other
+ * bodies such as the 'assessing' note, their order, id...) is kept.
  */
 export function withEditedContent(
   content: Record<string, unknown>,
@@ -68,23 +80,47 @@ export function withEditedContent(
   tags: string[],
 ): Record<string, unknown> {
   const bodies = bodiesOf(content);
-  const describing = bodies.find((b) => b?.purpose !== 'tagging');
+  const describingIndex = bodies.findIndex(isDescribing);
+  const describing = bodies[describingIndex];
   const cleanTags = [...new Set(tags.map((t) => t.trim()).filter(Boolean))];
-  return {
-    ...content,
-    body: [
-      {
-        type: 'TextualBody',
-        format: 'text/html',
-        ...describing,
-        purpose: describing?.purpose ?? 'describing',
-        value: textToHtml(text),
-      },
-      ...cleanTags.map((value) => ({
-        type: 'TextualBody',
-        purpose: 'tagging',
-        value,
-      })),
-    ],
+  const newDescribing: Body = {
+    type: 'TextualBody',
+    format: 'text/html',
+    ...describing,
+    purpose: describing?.purpose ?? 'describing',
+    value: textToHtml(text),
   };
+  const tagBodies: Body[] = cleanTags.map((value) => ({
+    type: 'TextualBody',
+    purpose: 'tagging',
+    value,
+  }));
+  // New tags go where the first tag was, or right after the text.
+  const hasTags = bodies.some((b) => b?.purpose === 'tagging');
+  const body: Body[] = [];
+  let tagsPlaced = false;
+  if (describingIndex === -1) {
+    body.push(newDescribing);
+    if (!hasTags) {
+      body.push(...tagBodies);
+      tagsPlaced = true;
+    }
+  }
+  bodies.forEach((b, i) => {
+    if (i === describingIndex) {
+      body.push(newDescribing);
+      if (!hasTags) {
+        body.push(...tagBodies);
+        tagsPlaced = true;
+      }
+    } else if (b?.purpose === 'tagging') {
+      if (!tagsPlaced) {
+        body.push(...tagBodies);
+        tagsPlaced = true;
+      }
+    } else {
+      body.push(b);
+    }
+  });
+  return { ...content, body };
 }
