@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { LinkMetadataFormatGroupService } from '../../LinkModules/link-metadata-format-group/link-metadata-format-group.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
+import { ManifestMetadataWriter } from './manifest-metadata-writer.service';
 
 /** Terms of a metadata format (its `metadata` lists the fields). */
 export function formatTerms(format: { metadata?: unknown }): Set<string> {
@@ -64,6 +65,7 @@ export class MetadataService {
     @InjectRepository(Metadata)
     private readonly metadataRepository: Repository<Metadata>,
     private readonly linkMetadataFormatGroup: LinkMetadataFormatGroupService,
+    private readonly manifestMetadata: ManifestMetadataWriter,
   ) {}
 
   async create(
@@ -86,15 +88,37 @@ export class MetadataService {
         options.strictTerms ? formatTerms(format) : null,
       );
 
+      const isManifest = createMetadataDto.objectTypes === ObjectTypes.MANIFEST;
+      // Values saved before, to remove from the manifest a term emptied.
+      const previous = isManifest
+        ? await this.metadataRepository.findOne({
+            where: {
+              objectType: createMetadataDto.objectTypes,
+              objectId: createMetadataDto.objectId,
+              metadataFormat: { id: format.id },
+            },
+          })
+        : null;
+
       const metadata = this.metadataRepository.create({
         objectType: createMetadataDto.objectTypes,
         objectId: createMetadataDto.objectId,
         metadataFormat: format,
         metadata: createMetadataDto.metadata,
       });
-      return await this.metadataRepository.upsert(metadata, {
+      const saved = await this.metadataRepository.upsert(metadata, {
         conflictPaths: ['objectType', 'objectId', 'metadataFormat'],
       });
+      if (isManifest) {
+        // Hosted manifests show it in their IIIF `metadata`.
+        await this.manifestMetadata.write(
+          createMetadataDto.objectId,
+          format.metadata,
+          createMetadataDto.metadata,
+          previous?.metadata,
+        );
+      }
+      return saved;
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error(error.message, error.stack);

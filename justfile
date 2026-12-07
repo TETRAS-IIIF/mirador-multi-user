@@ -158,6 +158,11 @@ update_prod:
 manifests-image-services *args:
     {{ compose }} exec -T {{ backend_service }} npm run --silent manifests:add-image-services -- {{ args }}
 
+# Write the metadata saved in MMU into existing hosted manifests. Dry run unless --apply; --rollback --apply undoes it
+[group('deploy')]
+manifests-write-metadata *args:
+    {{ compose }} exec -T {{ backend_service }} npm run --silent manifests:write-metadata -- {{ args }}
+
 # Back up the database and the upload folder with rotation (see docs/BACKUP.md)
 [group('deploy')]
 backup:

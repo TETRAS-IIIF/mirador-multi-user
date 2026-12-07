@@ -15,6 +15,7 @@
     "src/BaseEntities/database/database.service.spec.ts",
     "src/BaseEntities/database/database.service.ts",
     "src/BaseEntities/metadata-format/metadata-format.controller.ts",
+    "src/BaseEntities/metadata/manifest-metadata.ts",
     "src/BaseEntities/setting/utils.setting.ts",
     "src/LinkModules/link-manifest-group/dto/UpdateManifestJsonDto.ts",
     "src/LinkModules/link-manifest-group/dto/ValidateManifestDto.ts",

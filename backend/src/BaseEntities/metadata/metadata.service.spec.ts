@@ -11,11 +11,13 @@ import {
 import { ObjectTypes } from '../../enum/ObjectTypes';
 import { Metadata } from './entities/metadata.entity';
 import { LinkMetadataFormatGroupService } from '../../LinkModules/link-metadata-format-group/link-metadata-format-group.service';
+import { ManifestMetadataWriter } from './manifest-metadata-writer.service';
 
 describe('MetadataService', () => {
   let service: MetadataService;
   let repo: Partial<jest.Mocked<Repository<Metadata>>>;
   let formats: Partial<jest.Mocked<LinkMetadataFormatGroupService>>;
+  let writer: { write: jest.Mock };
 
   beforeEach(async () => {
     const repoMock: Partial<jest.Mocked<Repository<Metadata>>> = {
@@ -32,6 +34,8 @@ describe('MetadataService', () => {
       getMetadataFormatForUser: jest.fn(),
     };
 
+    writer = { write: jest.fn(async () => ({ status: 'written' })) };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MetadataService,
@@ -43,6 +47,7 @@ describe('MetadataService', () => {
           provide: LinkMetadataFormatGroupService,
           useValue: linkMetadataFormatGroupMock,
         },
+        { provide: ManifestMetadataWriter, useValue: writer },
       ],
     }).compile();
 
@@ -52,6 +57,7 @@ describe('MetadataService', () => {
   });
 
   const dublinCore = {
+    id: 1,
     title: 'Dublin Core',
     metadata: [{ term: 'title' }, { term: 'extent' }, { term: 'spatial' }],
   };
@@ -92,6 +98,37 @@ describe('MetadataService', () => {
     repo.create.mockImplementation((value) => value as any);
     await service.create(dto({ title: 'x', legacy: 'y' }));
     expect(repo.upsert).toHaveBeenCalled();
+  });
+
+  it("writes a manifest's metadata into its file, with the values saved before", async () => {
+    formats.findMetadataFormatWithTitle.mockResolvedValue(dublinCore as any);
+    repo.create.mockImplementation((value) => value as any);
+    repo.findOne.mockResolvedValue({ metadata: { title: 'Old' } } as any);
+    await service.create(dto({ title: 'Codex Xolotl' }));
+    expect(repo.findOne).toHaveBeenCalledWith({
+      where: {
+        objectType: ObjectTypes.MANIFEST,
+        objectId: 7,
+        metadataFormat: { id: 1 },
+      },
+    });
+    expect(writer.write).toHaveBeenCalledWith(
+      7,
+      dublinCore.metadata,
+      { title: 'Codex Xolotl' },
+      { title: 'Old' },
+    );
+  });
+
+  it('leaves files alone for media and projects', async () => {
+    formats.findMetadataFormatWithTitle.mockResolvedValue(dublinCore as any);
+    repo.create.mockImplementation((value) => value as any);
+    await service.create({
+      ...dto({ title: 'x' }),
+      objectTypes: ObjectTypes.MEDIA,
+    });
+    expect(repo.upsert).toHaveBeenCalled();
+    expect(writer.write).not.toHaveBeenCalled();
   });
 
   it('should be defined', () => {
