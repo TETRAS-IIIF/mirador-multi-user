@@ -9,7 +9,8 @@
     "date": "Date",
     "errors": {
       "saveFailed": "Échec de l'enregistrement de l'annotation",
-      "changedMeanwhile": "Quelqu'un d'autre a enregistré cette annotation entre-temps : rechargée, vérifiez et modifiez à nouveau"
+      "changedMeanwhile": "Quelqu'un d'autre a enregistré cette annotation entre-temps : rechargée, vérifiez et modifiez à nouveau",
+      "changedMeanwhileKeepEdits": "Quelqu'un d'autre a enregistré cette annotation entre-temps. Copiez vos modifications, fermez cette fenêtre et modifiez à nouveau l'annotation."
     },
     "filterByCanvasId": "Par Canvas ID",
     "filterByCreator": "Par créateur",

@@ -18,7 +18,8 @@
       "noPermission": "You don't have permission to delete annotations in project \"{{projectName}}\"",
       "projectNotFound": "Project not found for this annotation",
       "saveFailed": "Failed to save annotation",
-      "changedMeanwhile": "Someone else saved this annotation meanwhile: reloaded, check and edit again"
+      "changedMeanwhile": "Someone else saved this annotation meanwhile: reloaded, check and edit again",
+      "changedMeanwhileKeepEdits": "Someone else saved this annotation meanwhile. Copy your changes, close this dialog and edit the annotation again."
     },
     "filterByCanvasId": "By Canvas ID",
     "filterByCreator": "By creator",
