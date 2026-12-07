@@ -855,6 +855,9 @@
     "acceptConfidentConfirm_one": "Accepter {{count}} brouillon",
     "acceptConfidentConfirm_other": "Accepter {{count}} brouillons"
   },
+  "assistantHighlight": {
+    "here": "L’assistant vous montre ceci"
+  },
   "assistantJob": {
     "open": "Tâche de fond : annoter tout un manifeste",
     "title": "Tâche de fond",

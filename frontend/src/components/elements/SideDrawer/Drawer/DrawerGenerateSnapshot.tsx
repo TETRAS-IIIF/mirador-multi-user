@@ -27,6 +27,7 @@ export function DrawerGenerateSnapshot({
             open={open}
             selected={false}
             action={() => handleGenerateSnapshot(projectSelected.id)}
+            assistantTarget="project.snapshot"
           />
         </ListItem>
       </Tooltip>

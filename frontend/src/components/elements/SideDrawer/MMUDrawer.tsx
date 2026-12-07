@@ -152,6 +152,7 @@ export function MMUDrawer({
               icon={<SettingsIcon />}
               text={t('settings')}
               action={() => handleChangeContent(MENU_ELEMENT.SETTING)}
+              assistantTarget="nav.settings"
             />
           </ListItem>
         </Tooltip>
@@ -168,6 +169,7 @@ export function MMUDrawer({
               icon={<KeyboardIcon />}
               text={t('shortcutHelp.title')}
               action={openShortcutHelp}
+              assistantTarget="shortcuts.open"
             />
           </ListItem>
         </Tooltip>

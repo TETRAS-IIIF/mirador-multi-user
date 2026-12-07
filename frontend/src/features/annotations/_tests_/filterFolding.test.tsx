@@ -209,6 +209,35 @@ describe('collapsible annotation filters', () => {
     );
   });
 
+  it('lets the assistant open the "Check carefully" drafts', async () => {
+    const calls = stubFetch();
+    renderPage();
+    await screen.findByText('No annotation found.');
+    await assistantSets({ status: 'draft', confidence: 'check' });
+    expect(chips()).toEqual([
+      'Status: Draft',
+      'AI confidence: Check carefully',
+    ]);
+    await waitFor(() => {
+      const last = calls.filter((c) => c.includes('/annotation/search?')).pop();
+      expect(last).toContain('confidence=low');
+      expect(last).toContain('confidence=medium');
+      expect(last).not.toContain('confidence=high');
+    });
+    // The level itself works too; anything else clears the filter.
+    await assistantSets({ status: 'draft', confidence: 'high' });
+    expect(chips()).toEqual([
+      'Status: Draft',
+      'AI confidence: Looks confident',
+    ]);
+    await assistantSets({ status: 'draft', confidence: 'maybe' });
+    expect(chips()).toEqual(['Status: Draft']);
+    // The review queue is shown, with the tab the assistant can point at.
+    expect(
+      document.querySelector('[data-assistant-target="review.open"]'),
+    ).toBeTruthy();
+  });
+
   it('clears one filter when its chip is removed', async () => {
     const calls = stubFetch();
     renderPage();

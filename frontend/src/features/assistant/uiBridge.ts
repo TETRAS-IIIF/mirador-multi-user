@@ -28,6 +28,30 @@ export type AnnotationPageFilters = {
   text?: string;
   /** Assistant batches (runs): the drafts one job or answer wrote. */
   batch_ids?: number[];
+  /**
+   * The AI confidence filter: `check` ("Check carefully": low or medium),
+   * `confident` (high) or `unrated`. The levels themselves are accepted too.
+   */
+  confidence?: 'check' | 'confident' | 'unrated' | 'low' | 'medium' | 'high';
+};
+
+/** The Annotations page's confidence choice for the assistant's value. */
+export const confidenceChoiceOf = (
+  value: unknown,
+): 'check' | 'confident' | 'unrated' | '' => {
+  switch (value) {
+    case 'check':
+    case 'low':
+    case 'medium':
+      return 'check';
+    case 'confident':
+    case 'high':
+      return 'confident';
+    case 'unrated':
+      return 'unrated';
+    default:
+      return '';
+  }
 };
 
 export interface Navigator {

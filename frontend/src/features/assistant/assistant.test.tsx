@@ -99,6 +99,7 @@ import {
   selectRegion,
 } from './viewerBridge.ts';
 import { AssistantPanel } from './components/AssistantPanel.tsx';
+import { dismissHighlight } from './highlight.ts';
 
 const CANVAS = 'https://example.org/canvas/1';
 
@@ -616,6 +617,74 @@ describe('AssistantPanel', () => {
     await waitFor(() => expect(api.getModels).toHaveBeenCalled());
     expect(screen.getByLabelText('assistant.placeholder')).toBeInTheDocument();
     expect(screen.queryByTestId('assistant-model')).toBeNull();
+  });
+
+  it('points at its own buttons when the assistant says so; unknown targets are ignored', async () => {
+    // happy-dom has no layout: every element gets a size.
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({
+        left: 10,
+        top: 20,
+        right: 40,
+        bottom: 60,
+        width: 30,
+        height: 40,
+      } as DOMRect);
+    // Not in jsdom.
+    const scroll = vi.fn();
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r1', conversationId: 1, model: 'm' });
+      onEvent({ type: 'highlight', target: 'nav.nowhere', message: 'No' });
+      onEvent({
+        type: 'highlight',
+        target: 'assistant.jobs',
+        message: 'Start a background job here.',
+      });
+      onEvent({ type: 'text', delta: 'There.' });
+      onEvent({ type: 'done', stopReason: 'end_turn' });
+    });
+    try {
+      render(
+        <AssistantPanel
+          projectId={7}
+          viewer={fakeViewer()}
+          language="en"
+          onClose={() => undefined}
+        />,
+      );
+      for (const target of [
+        'assistant.new',
+        'assistant.region',
+        'assistant.jobs',
+        'review.open',
+      ]) {
+        expect(
+          document.querySelector(`[data-assistant-target="${target}"]`),
+          target,
+        ).not.toBeNull();
+      }
+      fireEvent.change(screen.getByLabelText('assistant.placeholder'), {
+        target: { value: 'where are background jobs?' },
+      });
+      fireEvent.click(screen.getByLabelText('assistant.send'));
+      await screen.findByText('There.');
+      expect(
+        screen.getByTestId('assistant-highlight-message').textContent,
+      ).toBe('Start a background job here.');
+      expect(screen.getAllByTestId('assistant-highlight')).toHaveLength(1);
+      expect(
+        scroll.mock.contexts
+          .map((e) => (e as HTMLElement).getAttribute('data-assistant-target'))
+          .filter(Boolean),
+      ).toEqual(['assistant.jobs']);
+    } finally {
+      dismissHighlight();
+      rect.mockRestore();
+      Element.prototype.scrollIntoView = scrollIntoView;
+    }
   });
 });
 
