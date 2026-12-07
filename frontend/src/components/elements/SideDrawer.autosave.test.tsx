@@ -6,6 +6,7 @@ import { SideDrawer } from './SideDrawer.tsx';
 import { updateProject } from '../../features/projects/api/Project/updateProject.ts';
 import { getUserAllProjects } from '../../features/projects/api/Project/getUserAllProjects.ts';
 import toast from 'react-hot-toast';
+import { handleLock } from '../../features/projects/api/Project/handleLock.ts';
 import type { User } from '../../features/auth/types/types.ts';
 
 vi.mock('react-i18next', () => ({
@@ -203,6 +204,36 @@ describe('SideDrawer autosave', () => {
 
     await autosave();
     expect(screen.getByTestId('status')).toHaveTextContent('saved');
+    expect(leave()).toBe(false);
+  });
+
+  it('neither saves nor prompts for a reader, and says the project is read only', async () => {
+    vi.mocked(getUserAllProjects).mockResolvedValue([
+      { ...project, rights: 'reader' },
+    ]);
+    vi.mocked(handleLock).mockClear();
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    renderDrawer();
+    await screen.findByTestId('title');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('readOnly');
+
+    await act(async () => {
+      store.set({ viewers: { w1: { zoom: 2 } } });
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await autosave();
+
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(handleLock).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByTestId('status')).toHaveTextContent('readOnly');
     expect(leave()).toBe(false);
   });
 });

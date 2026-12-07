@@ -144,13 +144,17 @@ export const SideDrawer = ({
   const { t, i18n } = useTranslation();
 
   const isWorkspaceOpen = Boolean(selectedProjectId && viewer?.store);
-  const saveStatus = useProjectSaveStatus(
-    isWorkspaceOpen ? viewer.store : undefined,
-  );
+  // Readers can't save the workspace (the backend refuses it): no autosave,
+  // no unsaved-changes prompt, a "Read only" status instead.
+  const isReadOnly =
+    userProjects.find((project) => project.id === selectedProjectId)?.rights ===
+    ITEM_RIGHTS.READER;
+  const canSave = isWorkspaceOpen && !isReadOnly;
+  const saveStatus = useProjectSaveStatus(canSave ? viewer.store : undefined);
   const { beginSave, endSave } = saveStatus;
   const saveFailedRef = useRef(false);
   // The browser asks before leaving while changes are not saved.
-  useUnsavedChangesGuard(isWorkspaceOpen && saveStatus.status !== 'saved');
+  useUnsavedChangesGuard(canSave && saveStatus.status !== 'saved');
 
   useEffect(() => {
     fetchUserPersonalGroup();
@@ -358,6 +362,7 @@ export const SideDrawer = ({
   };
 
   const saveProject = async (redirect?: boolean) => {
+    if (isReadOnly) return;
     try {
       await handleLock({
         projectId: selectedProjectId!,
@@ -369,7 +374,7 @@ export const SideDrawer = ({
     await saveMiradorState();
   };
 
-  useAutosave(() => saveProject(), isWorkspaceOpen);
+  useAutosave(() => saveProject(), canSave);
 
   // The URL left the open workspace (menu click, back/forward, another
   // project): save it, release its lock, then close it. Only a change of the
@@ -498,7 +503,7 @@ export const SideDrawer = ({
         handleChangeContent={handleChangeContent}
         projectSelected={projectSelected}
         saveProject={saveProject}
-        saveStatus={saveStatus.status}
+        saveStatus={isReadOnly ? 'readOnly' : saveStatus.status}
         lastSavedAt={saveStatus.lastSavedAt}
         setShowSignOutModal={setShowSignOutModal}
         user={user}

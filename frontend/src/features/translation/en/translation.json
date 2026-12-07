@@ -545,6 +545,7 @@
   "saveProject": "Save project",
   "saveStatusDirty": "Unsaved changes",
   "saveStatusError": "Not saved",
+  "saveStatusReadOnly": "Read only",
   "saveStatusRetry": "Retry",
   "saveStatusSaved": "All changes saved",
   "saveStatusSaving": "Saving…",

@@ -4,13 +4,13 @@ import WorkIcon from '@mui/icons-material/Work';
 import SaveIcon from '@mui/icons-material/Save';
 import { useTranslation } from 'react-i18next';
 import { SaveStatusIndicator } from './SaveStatusIndicator.tsx';
-import { SaveStatus } from '../../../../features/projects/hooks/useProjectSaveStatus.ts';
+import { SaveStatusDisplay } from '../../../../features/projects/hooks/useProjectSaveStatus.ts';
 
 interface DrawerElementSaveProjectProps {
   open: boolean;
   projectSelected: any;
   saveProject: () => void;
-  saveStatus: SaveStatus;
+  saveStatus: SaveStatusDisplay;
   lastSavedAt: number | null;
 }
 
@@ -37,17 +37,19 @@ export function DrawerElementSaveProject({
         </ListItem>
       </Tooltip>
       <Divider />
-      <Tooltip title={t('save')} placement="left">
-        <ListItem sx={{ padding: 0 }}>
-          <ItemButton
-            open={open}
-            selected={false}
-            icon={<SaveIcon />}
-            text={t('saveProject')}
-            action={saveProject}
-          />
-        </ListItem>
-      </Tooltip>
+      {saveStatus !== 'readOnly' && (
+        <Tooltip title={t('save')} placement="left">
+          <ListItem sx={{ padding: 0 }}>
+            <ItemButton
+              open={open}
+              selected={false}
+              icon={<SaveIcon />}
+              text={t('saveProject')}
+              action={saveProject}
+            />
+          </ListItem>
+        </Tooltip>
+      )}
       <SaveStatusIndicator
         status={saveStatus}
         lastSavedAt={lastSavedAt}

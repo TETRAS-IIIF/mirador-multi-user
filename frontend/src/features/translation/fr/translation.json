@@ -532,6 +532,7 @@
   "saveProject": "Enregistrer le projet",
   "saveStatusDirty": "Modifications non enregistrées",
   "saveStatusError": "Non enregistré",
+  "saveStatusReadOnly": "Lecture seule",
   "saveStatusRetry": "Réessayer",
   "saveStatusSaved": "Toutes les modifications sont enregistrées",
   "saveStatusSaving": "Enregistrement…",
