@@ -22,8 +22,13 @@ vi.mock('./viewerBridge.ts', () => ({
   viewerContext: () => ({}),
 }));
 vi.mock('./draftsState.ts', () => ({ setShowDrafts: vi.fn() }));
+vi.mock('../annotations/reviewUndo.tsx', async () => ({
+  ...(await vi.importActual<object>('../annotations/reviewUndo.tsx')),
+  showUndoToast: vi.fn(),
+}));
 
 import * as annotationApi from '../mirador/api/annotationApi.ts';
+import { showUndoToast } from '../annotations/reviewUndo.tsx';
 import { renderWithProviders } from '../../test/test-utils.tsx';
 import { summarizeDrafts } from './batchPublish.ts';
 import { BatchOutcome } from './components/BatchOutcome.tsx';
@@ -38,7 +43,12 @@ import {
 
 const C1 = 'https://example.org/canvas/1';
 
-const row = (id: string, batchId: number, uncertain = false) => ({
+const row = (
+  id: string,
+  batchId: number,
+  uncertain = false,
+  confidence?: string,
+) => ({
   id,
   rowId: 1,
   projectId: 7,
@@ -50,6 +60,7 @@ const row = (id: string, batchId: number, uncertain = false) => ({
   editedByHuman: false,
   content: {
     target: `${C1}#xywh=1,2,3,4`,
+    ...(confidence ? { confidence } : {}),
     body: [
       { purpose: 'describing', value: `<p>Text ${id}</p>` },
       ...(uncertain
@@ -61,6 +72,10 @@ const row = (id: string, batchId: number, uncertain = false) => ({
 
 const list = vi.mocked(annotationApi.listAnnotations);
 const accept = vi.mocked(annotationApi.acceptAnnotation);
+const review = vi.mocked(annotationApi.reviewActions);
+/** The ids of each review-actions request with `action`. */
+const reviewed = (action: string) =>
+  review.mock.calls.filter((c) => c[1] === action).map((c) => c[2]);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -71,6 +86,18 @@ describe('batch summary', () => {
     const s = summarizeDrafts([row('a', 3), row('b', 3, true), row('c', 3)]);
     expect(s.sure.map((d) => d.id)).toEqual(['a', 'c']);
     expect(s.uncertain.map((d) => d.id)).toEqual(['b']);
+  });
+
+  it('a rated draft is sure only when rated high', () => {
+    const s = summarizeDrafts([
+      row('high', 3, false, 'high'),
+      row('medium', 3, false, 'medium'),
+      row('low', 3, false, 'low'),
+      row('unrated', 3),
+      row('flagged', 3, true, 'high'),
+    ]);
+    expect(s.sure.map((d) => d.id)).toEqual(['high', 'unrated']);
+    expect(s.uncertain.map((d) => d.id)).toEqual(['medium', 'low', 'flagged']);
   });
 
   it('a job remembers the batch of its drafts', () => {
@@ -113,14 +140,15 @@ describe('end-of-job card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish the 2 sure' }));
     // Nothing is published before the confirmation.
     const dialog = await screen.findByTestId('publish-confirm');
-    expect(accept).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
     expect(within(dialog).getByText('Publish these 2 drafts?')).toBeTruthy();
 
     list.mockResolvedValue([row('b', 3, true)]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish 2' }));
     expect(await screen.findByText('2 published')).toBeTruthy();
-    // The uncertain draft is left alone.
-    expect(accept.mock.calls.map((c) => c[1]).sort()).toEqual(['a', 'c']);
+    // One request for both; the uncertain draft is left alone.
+    expect(reviewed('accept')).toEqual([['a', 'c']]);
+    expect(accept).not.toHaveBeenCalled();
     expect(onPublished).toHaveBeenCalled();
     expect(
       await screen.findByText('1 draft: 0 sure, 1 uncertain'),
@@ -143,12 +171,17 @@ describe('end-of-job card', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('publish-confirm')).toBeNull(),
     );
-    expect(accept).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
   });
 
   it('reports failures and offers to review the uncertain ones', async () => {
     list.mockResolvedValue([row('a', 3), row('c', 3), row('b', 3, true)]);
-    accept.mockRejectedValueOnce(new Error('409'));
+    review.mockResolvedValueOnce({
+      results: [
+        { id: 'a', ok: true },
+        { id: 'c', ok: false, status: 409, message: 'changed' },
+      ],
+    });
     const onReview = vi.fn();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     renderWithProviders(
@@ -168,6 +201,89 @@ describe('end-of-job card', () => {
     expect((await screen.findByTestId('publish-result')).textContent).toBe(
       '1 published · 1 failed',
     );
+  });
+});
+
+describe('publishing the sure drafts', () => {
+  it('publishes only the drafts rated high (and unrated ones), in one request', async () => {
+    list.mockResolvedValue([
+      row('a', 3, false, 'high'),
+      row('b', 3, false, 'medium'),
+      row('c', 3, false, 'low'),
+      row('d', 3),
+      row('e', 3, false, 'high'),
+    ]);
+    renderWithProviders(
+      <BatchOutcome projectId={7} batchId={3} onReview={vi.fn()} />,
+    );
+    expect(
+      await screen.findByText('5 drafts: 3 sure, 2 uncertain'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish the 3 sure' }));
+    fireEvent.click(
+      within(await screen.findByTestId('publish-confirm')).getByRole('button', {
+        name: 'Publish 3',
+      }),
+    );
+    await screen.findByText('3 published');
+    expect(review).toHaveBeenCalledTimes(1);
+    expect(reviewed('accept')).toEqual([['a', 'd', 'e']]);
+  });
+
+  it('Undo puts the published drafts back to draft', async () => {
+    list.mockResolvedValue([row('a', 3, false, 'high'), row('c', 3)]);
+    const answer = async (_p: number, action: string, ids: string[]) => ({
+      results: ids.map((id) => ({
+        id,
+        ok: true as const,
+        ...(action === 'accept'
+          ? {
+              annotation: {
+                ...row(id, 3),
+                status: 'published',
+                content: { 'mmu:version': `v-${id}` },
+              } as unknown as annotationApi.AnnotationRow,
+            }
+          : {}),
+      })),
+    });
+    // The publish, then the undo.
+    review.mockImplementationOnce(answer).mockImplementationOnce(answer);
+    const onPublished = vi.fn();
+    renderWithProviders(
+      <BatchOutcome
+        projectId={7}
+        batchId={3}
+        onReview={vi.fn()}
+        onPublished={onPublished}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Publish the 2 sure' }),
+    );
+    list.mockResolvedValue([]);
+    fireEvent.click(
+      within(await screen.findByTestId('publish-confirm')).getByRole('button', {
+        name: 'Publish 2',
+      }),
+    );
+    await screen.findByText('2 published');
+    const toast = vi.mocked(showUndoToast);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0][0]).toBe('2 published');
+
+    list.mockResolvedValue([row('a', 3, false, 'high'), row('c', 3)]);
+    onPublished.mockClear();
+    await toast.mock.calls[0][1]();
+    expect(review).toHaveBeenLastCalledWith(7, 'unaccept', ['a', 'c'], {
+      expectedVersions: { a: 'v-a', c: 'v-c' },
+    });
+    expect(onPublished).toHaveBeenCalled();
+    // The card shows the drafts waiting again, without the stale result.
+    expect(
+      await screen.findByText('2 drafts: 2 sure, 0 uncertain'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('publish-result')).toBeNull();
   });
 });
 
@@ -196,14 +312,15 @@ describe('publish plan card', () => {
     ).toBeTruthy();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Publish 2' }));
-    expect(accept).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
         name: 'Publish 2',
       }),
     );
     expect(await screen.findByText('2 published')).toBeTruthy();
-    expect(accept.mock.calls.map((c) => c[1]).sort()).toEqual(['a', 'c']);
+    expect(reviewed('accept')).toEqual([['a', 'c']]);
+    expect(showUndoToast).toHaveBeenCalledTimes(1);
   });
 
   it('replayed after the drafts were published, it publishes nothing', async () => {
@@ -215,7 +332,7 @@ describe('publish plan card', () => {
     );
     expect(await screen.findByTestId('plan-nothing-left')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
-    expect(accept).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
   });
 
   it('only publishes the drafts still waiting', async () => {
@@ -230,7 +347,7 @@ describe('publish plan card', () => {
       }),
     );
     await screen.findByText('1 published');
-    expect(accept.mock.calls).toEqual([[7, 'c']]);
+    expect(reviewed('accept')).toEqual([['c']]);
   });
 });
 

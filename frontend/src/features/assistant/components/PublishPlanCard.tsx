@@ -104,9 +104,8 @@ export function PublishPlanCard({
       const now = await load();
       if (!now) return;
       const ids = plan.publish.map((d) => d.id).filter((id) => now.has(id));
-      setResult(await publishDrafts(plan.projectId, ids));
-      onPublished?.();
-      if (projectId === plan.projectId && viewer) {
+      const refreshViewer = () => {
+        if (projectId !== plan.projectId || !viewer) return;
         const canvases = new Set(
           ids.map((id) => canvasOfPage(now.get(id)!.annotationPageId)),
         );
@@ -115,7 +114,20 @@ export function PublishPlanCard({
             console.error,
           ),
         );
-      }
+      };
+      setResult(
+        await publishDrafts(plan.projectId, ids, {
+          t,
+          onUndone: async () => {
+            setResult(null);
+            onPublished?.();
+            refreshViewer();
+            await load();
+          },
+        }),
+      );
+      onPublished?.();
+      refreshViewer();
       await load();
     } finally {
       setBusy(false);

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { AssistantEvent } from './api.ts';
 
 const labelOf = (label: unknown): string => {
@@ -64,6 +65,21 @@ export const newJob = (
 
 /** A cost as shown to the user: dollars with cents (`0.31`). */
 export const formatUsd = (usd: number) => usd.toFixed(2);
+
+/**
+ * "Cost: $0.31" (with the estimate when the job dialog gave one); null
+ * while there is nothing to show.
+ */
+export function jobCostText(job: JobState, t: TFunction): string | null {
+  const cost = job.costUsd ?? 0;
+  if (job.estimateUsd != null) {
+    return t('assistantJob.costWithEstimate', {
+      cost: formatUsd(cost),
+      estimate: formatUsd(job.estimateUsd),
+    });
+  }
+  return cost > 0 ? t('assistantJob.cost', { cost: formatUsd(cost) }) : null;
+}
 
 /** The job after one of its events. */
 export function applyJobEvent(job: JobState, event: AssistantEvent): JobState {
