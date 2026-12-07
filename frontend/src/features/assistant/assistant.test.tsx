@@ -35,6 +35,11 @@ vi.mock('mirador', () => ({
     windowId,
     canvasId,
   }),
+  addResource: (manifestId: string) => ({ type: 'ADD_RESOURCE', manifestId }),
+  addWindow: (options: Record<string, unknown>) => ({
+    type: 'ADD_WINDOW',
+    ...options,
+  }),
   OSDReferences: { get: () => undefined },
 }));
 
@@ -82,6 +87,7 @@ import * as annotationApi from '../mirador/api/annotationApi.ts';
 import * as mirador from 'mirador';
 import {
   activeWindow,
+  addManifestToProject,
   runViewerAction,
   viewerContext,
   regionFromPoints,
@@ -91,13 +97,14 @@ import { AssistantPanel } from './components/AssistantPanel.tsx';
 
 const CANVAS = 'https://example.org/canvas/1';
 
-function fakeViewer() {
+function fakeViewer(catalog: { manifestId: string }[] = []) {
   const dispatched: Record<string, unknown>[] = [];
   return {
     dispatched,
     store: {
       dispatch: (a: unknown) => dispatched.push(a as Record<string, unknown>),
       getState: () => ({
+        catalog,
         windows: {
           w1: {
             manifestId: 'https://example.org/m.json',
@@ -188,8 +195,132 @@ describe('viewerBridge', () => {
   });
 });
 
+describe('addManifestToProject', () => {
+  const NEW = 'https://files.example.org/x7/codex.json';
+  const args = (extra: Record<string, unknown> = {}) => ({
+    manifest_id: NEW,
+    title: 'Codex',
+    project_id: 7,
+    open: false,
+    ...extra,
+  });
+
+  it('adds the manifest to the catalog, and opens it in a new window', () => {
+    const viewer = fakeViewer();
+    expect(addManifestToProject(viewer, 7, args({ open: true }))).toEqual({
+      ok: true,
+      opened: true,
+    });
+    expect(viewer.dispatched).toEqual([
+      { type: 'ADD_RESOURCE', manifestId: NEW },
+      { type: 'ADD_WINDOW', manifestId: NEW },
+    ]);
+  });
+
+  it('only adds it without open', () => {
+    const viewer = fakeViewer();
+    expect(addManifestToProject(viewer, 7, args())).toEqual({
+      ok: true,
+      opened: false,
+    });
+    expect(viewer.dispatched).toEqual([
+      { type: 'ADD_RESOURCE', manifestId: NEW },
+    ]);
+  });
+
+  it('does not add it twice', () => {
+    const viewer = fakeViewer([{ manifestId: NEW }]);
+    expect(addManifestToProject(viewer, 7, args())).toEqual({
+      ok: true,
+      opened: false,
+      alreadyPresent: true,
+    });
+    expect(viewer.dispatched).toEqual([]);
+  });
+
+  it('reports why it cannot add it', () => {
+    const viewer = fakeViewer();
+    expect(addManifestToProject(viewer, undefined, args())).toEqual({
+      ok: false,
+      error: 'No project is open.',
+    });
+    expect(addManifestToProject(viewer, 8, args())).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('another project'),
+    });
+    expect(addManifestToProject(undefined, 7, args())).toEqual({
+      ok: false,
+      error: 'The viewer is not ready.',
+    });
+    expect(
+      addManifestToProject(viewer, 7, args({ manifest_id: 'javascript:1' })),
+    ).toMatchObject({ ok: false });
+    expect(viewer.dispatched).toEqual([]);
+    const broken = {
+      store: {
+        getState: () => ({ catalog: [] }),
+        dispatch: () => {
+          throw new Error('boom');
+        },
+      },
+    };
+    expect(addManifestToProject(broken, 7, args())).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('boom'),
+    });
+  });
+});
+
 describe('AssistantPanel', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('adds a manifest on add_manifest and answers the backend', async () => {
+    const viewer = fakeViewer();
+    const NEW = 'https://files.example.org/x7/codex.json';
+    vi.mocked(api.streamChat).mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'run', runId: 'r9', conversationId: 1, model: 'm' });
+      onEvent({
+        type: 'viewer',
+        callId: 'v9',
+        action: 'add_manifest',
+        args: { manifest_id: NEW, title: 'Codex', project_id: 7, open: true },
+      });
+      onEvent({
+        type: 'viewer',
+        callId: 'v10',
+        action: 'add_manifest',
+        args: { manifest_id: NEW, title: 'Codex', project_id: 3, open: true },
+      });
+      onEvent({ type: 'text', delta: 'Added.' });
+      onEvent({ type: 'done', stopReason: 'end_turn' });
+    });
+    render(
+      <AssistantPanel
+        projectId={7}
+        viewer={viewer}
+        language="fr"
+        onClose={() => undefined}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('assistant.placeholder'), {
+      target: { value: 'add the codex' },
+    });
+    fireEvent.click(screen.getByLabelText('assistant.send'));
+    await screen.findByText('Added.');
+    expect(viewer.dispatched).toEqual([
+      { type: 'ADD_RESOURCE', manifestId: NEW },
+      { type: 'ADD_WINDOW', manifestId: NEW },
+    ]);
+    expect(api.answerViewer).toHaveBeenCalledWith('r9', 'v9', {
+      ok: true,
+      opened: true,
+    });
+    // Asked for another project than the open one: refused, reported back.
+    expect(api.answerViewer).toHaveBeenCalledWith('r9', 'v10', {
+      ok: false,
+      error: expect.stringContaining('another project'),
+    });
+  });
 
   it('sends the viewer context, streams the answer and shows a draft card', async () => {
     const viewer = fakeViewer();

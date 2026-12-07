@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Mirador's Redux state and OSD viewer are untyped. */
 import {
   addCompanionWindow,
+  addResource,
+  addWindow,
   hoverAnnotation,
   OSDReferences,
   receiveAnnotation,
@@ -98,6 +100,52 @@ export function runViewerAction(
       return 'Highlighted.';
     default:
       return `Unknown viewer action ${action}.`;
+  }
+}
+
+/** What the browser answers to `add_manifest` (mmu-agents-backend). */
+export type AddManifestResult =
+  | { ok: true; opened: boolean; alreadyPresent?: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Adds a manifest the user approved to the open project: to Mirador's
+ * catalog, the way Mirador's "Add resources" does, and, with `open`, in a new
+ * window. The project's autosave then writes the workspace to MMU.
+ */
+export function addManifestToProject(
+  viewer: Viewer | undefined,
+  openProjectId: number | undefined,
+  args: Record<string, any>,
+): AddManifestResult {
+  if (openProjectId === undefined)
+    return { ok: false, error: 'No project is open.' };
+  if (args.project_id !== openProjectId)
+    return {
+      ok: false,
+      error: 'The user has left the project: another project is open.',
+    };
+  const state = viewer?.store?.getState();
+  if (!viewer || !state)
+    return { ok: false, error: 'The viewer is not ready.' };
+  const manifestId = args.manifest_id;
+  if (typeof manifestId !== 'string' || !/^https?:\/\//i.test(manifestId))
+    return { ok: false, error: 'The manifest has no valid URL.' };
+  try {
+    const catalog: { manifestId?: string }[] = Array.isArray(state.catalog)
+      ? state.catalog
+      : [];
+    const alreadyPresent = catalog.some((e) => e?.manifestId === manifestId);
+    if (!alreadyPresent) viewer.store.dispatch(addResource(manifestId));
+    const open = args.open === true;
+    if (open) viewer.store.dispatch(addWindow({ manifestId }));
+    return {
+      ok: true,
+      opened: open,
+      ...(alreadyPresent ? { alreadyPresent } : {}),
+    };
+  } catch (error) {
+    return { ok: false, error: `The viewer refused it: ${error}` };
   }
 }
 

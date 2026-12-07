@@ -76,6 +76,7 @@ export type AssistantEvent =
         | 'open_canvas'
         | 'zoom_to'
         | 'highlight'
+        | 'add_manifest'
         | 'navigate'
         | 'set_page_filters'
         | 'show_control';
