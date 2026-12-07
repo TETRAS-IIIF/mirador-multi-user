@@ -4,7 +4,7 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { Observable } from 'rxjs';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
