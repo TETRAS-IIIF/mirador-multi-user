@@ -1,5 +1,8 @@
 import {
+  Alert,
   Box,
+  Checkbox,
+  Chip,
   Grid,
   IconButton,
   Tab,
@@ -44,6 +47,7 @@ import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeMediaFromList } from '../api/removeManifestFromList.ts';
 import { MediaFooter } from '../../../../customAssets/MediaFooter.tsx';
 import {
+  sortItem,
   TITLE,
   UPDATED_AT,
   useCurrentPageData,
@@ -62,6 +66,23 @@ import { updateMedia } from '../api/updateMedia.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { MediaDropZone } from './MediaDropZone.tsx';
 import { mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
+import {
+  MediaBulkDeleteDialog,
+  MediaBulkShareDialog,
+  MediaBulkTagDialog,
+  MediaBulkToolbar,
+} from './MediaBulkActions.tsx';
+import {
+  deleteMediaForGood,
+  MediaActionError,
+  setMediaTags,
+  shareMediaWithGroup,
+} from '../api/bulkMedia.ts';
+import { BulkResult, runWithLimit, withTag } from '../utils/bulkMedia.ts';
+import { canBeOnCanvas } from '../../manifest/utils/mediaToCanvas.ts';
+import { requestManifestCreation } from '../../library/libraryBridge.ts';
+
+type BulkDialog = 'tag' | 'share' | 'delete' | null;
 
 interface IAllMediasProps {
   user: User;
@@ -329,6 +350,152 @@ export const AllMedias = ({
     }
   };
 
+  // Bulk actions: the selection survives paging, tabs and search.
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [failures, setFailures] = useState<Record<number, string>>({});
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDialog, setBulkDialog] = useState<BulkDialog>(null);
+
+  // Media gone from the list (deleted, removed) leave the selection.
+  useEffect(() => {
+    const ids = new Set(medias.map((media) => media.id));
+    setSelectedIds((prev) =>
+      [...prev].every((id) => ids.has(id))
+        ? prev
+        : new Set([...prev].filter((id) => ids.has(id))),
+    );
+  }, [medias]);
+
+  /** Selected media, in the order of the list (current sort). */
+  const selectedMedias = useMemo(
+    () =>
+      (sortItem(sortField, medias, sortOrder) as Media[]).filter((media) =>
+        selectedIds.has(media.id),
+      ),
+    [medias, selectedIds, sortField, sortOrder],
+  );
+  const pageAllSelected =
+    currentPageData.length > 0 &&
+    currentPageData.every((media: Media) => selectedIds.has(media.id));
+
+  const toggleSelected = (mediaId: number) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(mediaId)) next.delete(mediaId);
+      else next.add(mediaId);
+      return next;
+    });
+  const selectPage = () =>
+    setSelectedIds(
+      (prev) =>
+        new Set([...prev, ...currentPageData.map((media: Media) => media.id)]),
+    );
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setFailures({});
+  };
+
+  const failureLabel = (error: unknown) => {
+    const status = error instanceof MediaActionError ? error.status : 0;
+    if (status === 401 || status === 403) return t('mediaBulk.errorForbidden');
+    if (status === 404) return t('mediaBulk.errorNotFound');
+    return t('mediaBulk.errorServer');
+  };
+
+  /**
+   * Runs an action on every selected media (a few at a time), then reports:
+   * a summary toast, and the reason next to each media that failed.
+   */
+  const runBulk = async (
+    action: (media: Media) => Promise<unknown>,
+    successKey: string,
+  ): Promise<BulkResult<Media>[]> => {
+    setBulkDialog(null);
+    setBulkBusy(true);
+    setFailures({});
+    try {
+      const results = await runWithLimit(selectedMedias, action);
+      const failed = results.filter((result) => !result.ok);
+      const done = results.length - failed.length;
+      setFailures(
+        Object.fromEntries(
+          failed.map((result) => [
+            result.item.id,
+            failureLabel(!result.ok ? result.error : undefined),
+          ]),
+        ),
+      );
+      if (failed.length === 0) {
+        toast.success(t(successKey, { count: done }));
+      } else {
+        toast.error(
+          t('mediaBulk.partialFailure', {
+            done,
+            count: failed.length,
+          }),
+          { duration: 8000 },
+        );
+      }
+      return results;
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkTag = async (tag: string) => {
+    const tagsOf = new Map(
+      selectedMedias.map((media) => [media.id, withTag(media.tags, tag)]),
+    );
+    const results = await runBulk(
+      (media) => setMediaTags(media.id, tagsOf.get(media.id)!),
+      'mediaBulk.tagDone',
+    );
+    const tagged = new Set(
+      results.filter((result) => result.ok).map((result) => result.item.id),
+    );
+    setMedias((prev) =>
+      prev.map((media) =>
+        tagged.has(media.id)
+          ? { ...media, tags: tagsOf.get(media.id) }
+          : media,
+      ),
+    );
+  };
+
+  const handleBulkShare = async (group: UserGroup, rights: ITEM_RIGHTS) => {
+    await runBulk(
+      (media) => shareMediaWithGroup(media.id, group.id, rights),
+      'mediaBulk.shareDone',
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    const results = await runBulk(
+      (media) => deleteMediaForGood(media.id),
+      'mediaBulk.deleteDone',
+    );
+    const deleted = new Set(
+      results.filter((result) => result.ok).map((result) => result.item.id),
+    );
+    if (deleted.size === 0) return;
+    setMedias((prev) => prev.filter((media) => !deleted.has(media.id)));
+    setSelectedIds(
+      (prev) => new Set([...prev].filter((id) => !deleted.has(id))),
+    );
+  };
+
+  const handleCreateManifest = () => {
+    const canvasMedias = selectedMedias.filter(canBeOnCanvas);
+    if (canvasMedias.length < selectedMedias.length) {
+      toast(
+        t('mediaBulk.someNotCanvas', {
+          count: selectedMedias.length - canvasMedias.length,
+        }),
+      );
+    }
+    requestManifestCreation(canvasMedias);
+  };
+
   const handleMediaFilter = (filter: string | null) => {
     setMediaFilter(filter);
     setCurrentPage(1);
@@ -412,6 +579,41 @@ export const AllMedias = ({
             </Typography>
           </Grid>
         )}
+        {medias.length > 0 && (
+          <Grid>
+            <MediaBulkToolbar
+              selectedCount={selectedIds.size}
+              pageCount={currentPageData.length}
+              pageAllSelected={pageAllSelected}
+              canvasCount={selectedMedias.filter(canBeOnCanvas).length}
+              busy={bulkBusy}
+              onSelectPage={selectPage}
+              onClear={clearSelection}
+              onTag={() => setBulkDialog('tag')}
+              onShare={() => setBulkDialog('share')}
+              onDelete={() => setBulkDialog('delete')}
+              onCreateManifest={handleCreateManifest}
+            />
+          </Grid>
+        )}
+        <MediaBulkTagDialog
+          open={bulkDialog === 'tag'}
+          count={selectedIds.size}
+          onClose={() => setBulkDialog(null)}
+          onConfirm={(tag) => void handleBulkTag(tag)}
+        />
+        <MediaBulkShareDialog
+          open={bulkDialog === 'share'}
+          count={selectedIds.size}
+          onClose={() => setBulkDialog(null)}
+          onConfirm={(group, rights) => void handleBulkShare(group, rights)}
+        />
+        <MediaBulkDeleteDialog
+          open={bulkDialog === 'delete'}
+          medias={selectedMedias}
+          onClose={() => setBulkDialog(null)}
+          onConfirm={() => void handleBulkDelete()}
+        />
         <Grid
           container
           spacing={1}
@@ -428,35 +630,71 @@ export const AllMedias = ({
               (currentPageData.length > 0 ? (
                 currentPageData.map((media: Media) => (
                   <Grid key={media.id}>
-                    <MediaCard
-                      media={{
-                        ...media,
-                        thumbnailUrl: media.thumbnailUrl
-                          ? media.thumbnailUrl
-                          : media.hash && media.mediaTypes === MEDIA_TYPES.IMAGE
-                            ? mediaThumbnailUrl(media)
-                            : undefined,
-                      }}
-                      thumbnailRefreshKey={thumbRefreshKey}
-                      ownerId={media.idCreator}
-                      getAccessToMedia={getAccessToMedia}
-                      getOptionLabel={getOptionLabel}
-                      getGroupByOption={getGroupByOption}
-                      HandleOpenModal={HandleOpenModal}
-                      HandleDeleteMedia={HandleDeleteMedia}
-                      handleGrantAccess={handleGrantAccess}
-                      HandleCopyToClipBoard={HandleCopyToClipBoard}
-                      handleReplaceItem={handleReplaceItem}
-                      HandleUpdateMedia={HandleUpdateMedia}
-                      handleChangeRights={handleChangeRights}
-                      handleLookingForUserGroups={handleLookingForUserGroups}
-                      handleRemoveAccessToMedia={handleRemoveAccessToMedia}
-                      openModalMediaId={openModalMediaId}
-                      listOfGroup={listOfGroup}
-                      setGroupList={setGroupList}
-                      setUserToAdd={setUserToAdd}
-                      handleRemoveMediaFromList={handleRemoveMediaFromList}
-                    />
+                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                      <Checkbox
+                        checked={selectedIds.has(media.id)}
+                        onChange={() => toggleSelected(media.id)}
+                        disabled={bulkBusy}
+                        slotProps={{
+                          input: {
+                            'aria-label': t('mediaBulk.selectMedia', {
+                              title: media.title,
+                            }),
+                          },
+                        }}
+                      />
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <MediaCard
+                          media={{
+                            ...media,
+                            thumbnailUrl: media.thumbnailUrl
+                              ? media.thumbnailUrl
+                              : media.hash && media.mediaTypes === MEDIA_TYPES.IMAGE
+                                ? mediaThumbnailUrl(media)
+                                : undefined,
+                          }}
+                          thumbnailRefreshKey={thumbRefreshKey}
+                          ownerId={media.idCreator}
+                          getAccessToMedia={getAccessToMedia}
+                          getOptionLabel={getOptionLabel}
+                          getGroupByOption={getGroupByOption}
+                          HandleOpenModal={HandleOpenModal}
+                          HandleDeleteMedia={HandleDeleteMedia}
+                          handleGrantAccess={handleGrantAccess}
+                          HandleCopyToClipBoard={HandleCopyToClipBoard}
+                          handleReplaceItem={handleReplaceItem}
+                          HandleUpdateMedia={HandleUpdateMedia}
+                          handleChangeRights={handleChangeRights}
+                          handleLookingForUserGroups={handleLookingForUserGroups}
+                          handleRemoveAccessToMedia={handleRemoveAccessToMedia}
+                          openModalMediaId={openModalMediaId}
+                          listOfGroup={listOfGroup}
+                          setGroupList={setGroupList}
+                          setUserToAdd={setUserToAdd}
+                          handleRemoveMediaFromList={handleRemoveMediaFromList}
+                        />
+                        {(media.tags?.length ?? 0) > 0 && (
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: 0.5,
+                              mt: 0.5,
+                            }}
+                            aria-label={t('mediaBulk.tags')}
+                          >
+                            {media.tags!.map((tag) => (
+                              <Chip key={tag} size="small" label={tag} />
+                            ))}
+                          </Box>
+                        )}
+                        {failures[media.id] && (
+                          <Alert severity="error" sx={{ mt: 0.5 }}>
+                            {failures[media.id]}
+                          </Alert>
+                        )}
+                      </Box>
+                    </Box>
                   </Grid>
                 ))
               ) : (

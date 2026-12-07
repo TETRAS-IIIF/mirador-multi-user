@@ -1,0 +1,349 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import dayjs from 'dayjs';
+import { AllMedias } from '../component/AllMedias.tsx';
+import { Media } from '../types/types.ts';
+import { User } from '../../auth/types/types.ts';
+import { UserGroup } from '../../user-group/types/types.ts';
+import { MEDIA_TYPES } from '../../../utils/mmu_types.ts';
+import { MediaActionError } from '../api/bulkMedia.ts';
+import { runWithLimit } from '../utils/bulkMedia.ts';
+import {
+  collectDroppedFiles,
+  folderNameOf,
+} from '../utils/collectDroppedFiles.ts';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) =>
+      options && 'count' in options
+        ? `${key}:${options.count}`
+        : options && 'title' in options
+          ? `${key}:${options.title}`
+          : key,
+    i18n: { language: 'en' },
+  }),
+}));
+
+const api = vi.hoisted(() => ({
+  setMediaTags: vi.fn(),
+  shareMediaWithGroup: vi.fn(),
+  deleteMediaForGood: vi.fn(),
+}));
+vi.mock('../api/bulkMedia.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/bulkMedia.ts')>()),
+  ...api,
+}));
+
+const requestManifestCreation = vi.hoisted(() => vi.fn());
+vi.mock('../../library/libraryBridge.ts', () => ({ requestManifestCreation }));
+
+const lookingForUserGroups = vi.hoisted(() => vi.fn());
+vi.mock('../../user-group/api/lookingForUserGroups.ts', () => ({
+  lookingForUserGroups,
+}));
+
+// The card itself (MMUCard) is not under test here.
+vi.mock('../component/MediaCard.tsx', () => ({
+  MediaCard: ({ media }: { media: Media }) => <div>{media.title}</div>,
+}));
+vi.mock('../../../utils/customHooks/useAdminSettings.ts', () => ({
+  useAdminSettings: () => ({ data: undefined }),
+}));
+vi.mock('react-hot-toast', () => {
+  const toast = Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    loading: vi.fn(),
+  });
+  return { default: toast };
+});
+
+const media = (
+  id: number,
+  title: string,
+  updated: string,
+  mediaTypes = MEDIA_TYPES.IMAGE,
+  tags?: string[],
+) =>
+  ({
+    id,
+    title,
+    description: '',
+    hash: '',
+    url: `https://example.test/${title}`,
+    mediaTypes,
+    idCreator: 1,
+    updated_at: dayjs(updated),
+    tags,
+  }) as unknown as Media;
+
+const user = { id: 1 } as User;
+const personalGroup = { id: 1, title: 'me' } as UserGroup;
+
+/** The page's media list, as the app holds it. */
+const latest = { medias: [] as Media[] };
+const Page = ({ initial }: { initial: Media[] }) => {
+  const [medias, setMedias] = useState(initial);
+  useEffect(() => {
+    latest.medias = medias;
+  }, [medias]);
+  return (
+    <AllMedias
+      user={user}
+      userPersonalGroup={personalGroup}
+      medias={medias}
+      setMedias={setMedias}
+      fetchMediaForUser={vi.fn()}
+    />
+  );
+};
+
+const renderPage = (initial: Media[]) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Page initial={initial} />
+    </QueryClientProvider>,
+  );
+
+// Newest first (the default sort): b, a, c.
+const library = () => [
+  media(1, 'a.jpg', '2024-01-02', MEDIA_TYPES.IMAGE, ['old']),
+  media(2, 'b.jpg', '2024-01-03'),
+  media(3, 'c.pdf', '2024-01-01', MEDIA_TYPES.OTHER),
+];
+
+const check = (u: ReturnType<typeof userEvent.setup>, title: string) =>
+  u.click(
+    screen.getByRole('checkbox', { name: `mediaBulk.selectMedia:${title}` }),
+  );
+
+describe('media library bulk actions', { timeout: 30_000 }, () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('selects with checkboxes, the whole page, and clears', async () => {
+    const u = userEvent.setup({ delay: null });
+    const many = Array.from({ length: 12 }, (_, i) =>
+      media(i + 1, `m${i + 1}.jpg`, `2024-01-${10 + i}`),
+    );
+    renderPage(many);
+    expect(screen.queryByText(/mediaBulk.selected/)).toBeNull();
+
+    await check(u, 'm12.jpg');
+    expect(screen.getByText('mediaBulk.selected:1')).toBeInTheDocument();
+
+    // 10 per page.
+    await u.click(screen.getByRole('button', { name: 'mediaBulk.selectPage' }));
+    expect(screen.getByText('mediaBulk.selected:10')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'mediaBulk.selectPage' }),
+    ).toBeDisabled();
+
+    await u.click(screen.getByRole('button', { name: 'mediaBulk.clear' }));
+    expect(screen.queryByText(/mediaBulk.selected/)).toBeNull();
+    expect(
+      screen
+        .getAllByRole('checkbox')
+        .every((box) => !(box as HTMLInputElement).checked),
+    ).toBe(true);
+  });
+
+  it('adds a tag, keeps the others, and reports a failure next to its media', async () => {
+    const u = userEvent.setup({ delay: null });
+    api.setMediaTags.mockImplementation(async (id: number) => {
+      if (id === 2) throw new MediaActionError(403);
+    });
+    renderPage(library());
+
+    await check(u, 'a.jpg');
+    await check(u, 'b.jpg');
+    await u.click(screen.getByRole('button', { name: 'mediaBulk.addTag' }));
+    const dialog = screen.getByRole('dialog');
+    await u.type(
+      within(dialog).getByRole('textbox', { name: 'mediaBulk.tagLabel' }),
+      ' Codex ',
+    );
+    await u.click(
+      within(dialog).getByRole('button', { name: 'mediaBulk.addTagConfirm:2' }),
+    );
+
+    await waitFor(() => expect(api.setMediaTags).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setMediaTags).toHaveBeenCalledWith(1, ['old', 'Codex']);
+    expect(api.setMediaTags).toHaveBeenCalledWith(2, ['Codex']);
+    // The tagged media shows its tags; the other one says why it failed.
+    expect(await screen.findByText('Codex')).toBeInTheDocument();
+    expect(screen.getByText('old')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'mediaBulk.errorForbidden',
+    );
+    expect(latest.medias.find((m) => m.id === 1)?.tags).toEqual(['old', 'Codex']);
+    expect(latest.medias.find((m) => m.id === 2)?.tags).toBeUndefined();
+    // Both stay selected for the next action.
+    expect(screen.getByText('mediaBulk.selected:2')).toBeInTheDocument();
+  });
+
+  it('shares the selection with a group, Reader by default', async () => {
+    const u = userEvent.setup({ delay: null });
+    lookingForUserGroups.mockResolvedValue([
+      { user_group: { id: 7, title: 'Team' } },
+    ]);
+    api.shareMediaWithGroup.mockResolvedValue(undefined);
+    renderPage(library());
+
+    await check(u, 'a.jpg');
+    await check(u, 'b.jpg');
+    await u.click(screen.getByRole('button', { name: 'mediaBulk.share' }));
+    const dialog = screen.getByRole('dialog');
+    await u.type(
+      within(dialog).getByRole('combobox', { name: 'searchUsersOrGroups' }),
+      'Tea',
+    );
+    await u.click(await screen.findByRole('option', { name: 'Team' }));
+    await u.click(
+      within(dialog).getByRole('button', { name: 'mediaBulk.shareConfirm:2' }),
+    );
+
+    await waitFor(() =>
+      expect(api.shareMediaWithGroup).toHaveBeenCalledTimes(2),
+    );
+    expect(api.shareMediaWithGroup).toHaveBeenCalledWith(1, 7, 'reader');
+    expect(api.shareMediaWithGroup).toHaveBeenCalledWith(2, 7, 'reader');
+  });
+
+  it('deletes after a confirmation that gives the count, keeps the failed ones', async () => {
+    const u = userEvent.setup({ delay: null });
+    api.deleteMediaForGood.mockImplementation(async (id: number) => {
+      if (id === 3) throw new MediaActionError(500);
+    });
+    renderPage(library());
+
+    await check(u, 'a.jpg');
+    await check(u, 'c.pdf');
+    await u.click(screen.getByRole('button', { name: 'mediaBulk.delete' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('mediaBulk.deleteTitle:2');
+    expect(api.deleteMediaForGood).not.toHaveBeenCalled();
+    await u.click(
+      within(dialog).getByRole('button', { name: 'mediaBulk.deleteConfirm:2' }),
+    );
+
+    await waitFor(() => expect(latest.medias.map((m) => m.id)).toEqual([2, 3]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText('a.jpg')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'mediaBulk.errorServer',
+    );
+    expect(screen.getByText('mediaBulk.selected:1')).toBeInTheDocument();
+  });
+
+  it('opens the wizard with the selected images, in the list order', async () => {
+    const u = userEvent.setup({ delay: null });
+    renderPage(library());
+
+    // Clicked a then b; the list shows b first.
+    await check(u, 'a.jpg');
+    await check(u, 'b.jpg');
+    await check(u, 'c.pdf');
+    await u.click(
+      screen.getByRole('button', { name: 'mediaBulk.createManifest' }),
+    );
+
+    expect(requestManifestCreation).toHaveBeenCalledTimes(1);
+    const sent = requestManifestCreation.mock.calls[0][0] as Media[];
+    // The PDF cannot be a canvas: left out.
+    expect(sent.map((m) => m.id)).toEqual([2, 1]);
+  });
+});
+
+describe('runWithLimit', () => {
+  it('runs a few at a time and gives each item its result', async () => {
+    let running = 0;
+    let most = 0;
+    const results = await runWithLimit(
+      [1, 2, 3, 4, 5, 6],
+      async (n) => {
+        running++;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running--;
+        if (n % 3 === 0) throw new Error('no');
+      },
+      2,
+    );
+    expect(most).toBe(2);
+    expect(results.map((r) => [r.item, r.ok])).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+      [4, true],
+      [5, true],
+      [6, false],
+    ]);
+  });
+});
+
+describe('folderNameOf', () => {
+  it('reads the folder picked with the folder input', () => {
+    const file = new File(['x'], 'p01.jpg');
+    Object.defineProperty(file, 'webkitRelativePath', {
+      value: 'Codex/vol1/p01.jpg',
+    });
+    expect(folderNameOf(file)).toBe('Codex');
+    expect(folderNameOf(new File(['x'], 'single.jpg'))).toBeNull();
+  });
+
+  it('remembers the folder a dropped file came from', async () => {
+    const inner = new File(['x'], 'p02.jpg');
+    const loose = new File(['x'], 'loose.jpg');
+    const fileEntry = (file: File) => ({
+      isFile: true,
+      isDirectory: false,
+      name: file.name,
+      file: (ok: (f: File) => void) => ok(file),
+    });
+    const sub = {
+      isFile: false,
+      isDirectory: true,
+      name: 'vol1',
+      createReader: () => {
+        let done = false;
+        return {
+          readEntries: (ok: (e: unknown[]) => void) => {
+            ok(done ? [] : [fileEntry(inner)]);
+            done = true;
+          },
+        };
+      },
+    };
+    const top = {
+      isFile: false,
+      isDirectory: true,
+      name: 'Codex',
+      createReader: () => {
+        let done = false;
+        return {
+          readEntries: (ok: (e: unknown[]) => void) => {
+            ok(done ? [] : [sub]);
+            done = true;
+          },
+        };
+      },
+    };
+    const files = await collectDroppedFiles({
+      items: [top, fileEntry(loose)].map((entry) => ({
+        kind: 'file',
+        webkitGetAsEntry: () => entry,
+      })),
+      files: [],
+    } as unknown as DataTransfer);
+    expect(files).toEqual([inner, loose]);
+    expect(folderNameOf(inner)).toBe('Codex');
+    expect(folderNameOf(loose)).toBeNull();
+  });
+});

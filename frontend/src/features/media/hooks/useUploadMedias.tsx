@@ -11,6 +11,7 @@ import {
   UploadRejection,
   uploadFilesSequentially,
 } from '../utils/uploadMedias.ts';
+import { folderNameOf } from '../utils/collectDroppedFiles.ts';
 
 interface UseUploadMediasParams {
   userId: number;
@@ -32,6 +33,7 @@ const createdMedia = (answer: unknown): Media | null => {
 /**
  * Uploads several files as media, one after the other, with one progress
  * toast and one summary. Shared by the Media page and the project side panel.
+ * A file from an uploaded folder gets the folder's name as a tag.
  */
 export const useUploadMedias = ({
   userId,
@@ -95,12 +97,15 @@ export const useUploadMedias = ({
           results,
         } = await uploadFilesSequentially(
           accepted,
-          (file) =>
-            createMedia({
+          (file) => {
+            const folder = folderNameOf(file);
+            return createMedia({
               idCreator: userId,
               user_group: userPersonalGroup,
               file,
-            }),
+              ...(folder ? { tags: [folder] } : {}),
+            });
+          },
           (done, total) =>
             toast.loading(
               t('uploadProgress', {
