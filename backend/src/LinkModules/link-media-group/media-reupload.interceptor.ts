@@ -11,7 +11,7 @@ import {
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as multer from 'multer';
+import multer from 'multer';
 import { Observable, catchError, throwError } from 'rxjs';
 import { LinkMediaGroupService } from './link-media-group.service';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
