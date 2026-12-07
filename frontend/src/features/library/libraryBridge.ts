@@ -1,7 +1,7 @@
 import { runPageAction } from '../assistant/uiBridge.ts';
 
 /**
- * The Library's "Create a manifest": the creation form lives on the
+ * The Manifests panel's "Create a manifest": the creation form lives on the
  * Manifests page. Asked from another page, the app goes there and the page
  * opens the form once it is shown.
  */

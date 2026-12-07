@@ -2,7 +2,7 @@ import type { MentionCandidate } from './mentions.ts';
 import { showSidePanel } from '../../components/elements/RightSideBar/sideBarStore.ts';
 
 /**
- * "Mention to the assistant" from outside the chat (the Library's tiles):
+ * "Mention to the assistant" from outside the chat (the Media and Manifests panels' tiles):
  * shows the assistant and adds the element as an @ mention in its message
  * field. Asked before the field exists (the assistant was never opened), it
  * is added once the field is there.

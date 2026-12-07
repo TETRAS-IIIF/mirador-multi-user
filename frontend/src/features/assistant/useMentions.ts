@@ -132,7 +132,7 @@ export function useMentions({
   };
 
   /**
-   * Adds a mention from outside the picker (the Library's "mention to the
+   * Adds a mention from outside the picker (the Media and Manifests panels' "mention to the
    * assistant"): `@label ` at the end of the input. Already there: unchanged.
    */
   const add = (candidate: MentionCandidate, input: string) => {

@@ -56,7 +56,7 @@ export function AssistantComposer({
   // Also while an answer runs: the note sent to it can mention elements.
   const picking = Boolean(mentions?.open);
 
-  // "Mention to the assistant" from the Library: added at the end.
+  // "Mention to the assistant" from a media or manifest tile: added at the end.
   const latest = useRef({ input, onInputChange, mentions });
   latest.current = { input, onInputChange, mentions };
   useEffect(

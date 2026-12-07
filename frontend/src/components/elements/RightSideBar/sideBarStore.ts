@@ -12,12 +12,27 @@ import {
 
 /**
  * The right side bar's layout, shared by the bar and by whoever opens one
- * of its panels (Ctrl + /, "Create with the assistant", the Library's
- * "mention to the assistant"). Remembered in the browser.
+ * of its panels (Ctrl + /, "Create with the assistant", the media and
+ * manifest tiles' "mention to the assistant"). Remembered in the browser.
  */
 export const LAYOUT_KEY = 'mmu.sideBar.layout';
 /** Before the side bar: whether the assistant dock was open. */
 const OLD_DOCK_KEY = 'mmu.assistant.dockOpen';
+/** Panels that were renamed: the single Library became Media + Manifests. */
+const RENAMED_PANELS: Record<string, PanelId> = { library: 'media' };
+
+/** A stored layout with its old panel ids replaced by the current ones. */
+export function renameOldPanels(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const raw = value as Record<string, unknown>;
+  const rename = (id: unknown) =>
+    typeof id === 'string' && id in RENAMED_PANELS ? RENAMED_PANELS[id] : id;
+  return {
+    ...raw,
+    ...(Array.isArray(raw.slots) ? { slots: raw.slots.map(rename) } : {}),
+    ...(Array.isArray(raw.folded) ? { folded: raw.folded.map(rename) } : {}),
+  };
+}
 
 let layout: SideBarLayout = DEFAULT_LAYOUT;
 let available: readonly PanelId[] = [];
@@ -28,7 +43,7 @@ const notify = () => listeners.forEach((listener) => listener());
 function readStored(): unknown {
   try {
     const stored = window.localStorage.getItem(LAYOUT_KEY);
-    if (stored) return JSON.parse(stored);
+    if (stored) return renameOldPanels(JSON.parse(stored));
     // The assistant dock was open: the bar opens on the assistant.
     if (window.localStorage.getItem(OLD_DOCK_KEY) === 'true')
       return { open: true, slots: ['assistant', null] };

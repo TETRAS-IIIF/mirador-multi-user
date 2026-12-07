@@ -25,7 +25,8 @@ vi.mock('./libraryBridge.ts', () => ({
   requestManifestCreation: () => requestManifestCreation(),
 }));
 
-import { LibraryPanel } from './LibraryPanel.tsx';
+import { MediaLibrary } from '../media/component/MediaLibrary.tsx';
+import { ManifestLibrary } from '../manifest/component/ManifestLibrary.tsx';
 
 const media = (
   id: number,
@@ -61,16 +62,25 @@ const MANIFESTS = [
 const writeText = vi.fn(async () => undefined);
 const fetchMedia = vi.fn();
 
-const renderLibrary = (medias: Media[] = MEDIAS, canMention = true) =>
+const renderMedia = (medias: Media[] = MEDIAS, canMention = true) =>
   renderWithProviders(
-    <LibraryPanel
+    <MediaLibrary
       medias={medias}
-      manifests={MANIFESTS}
       user={{ id: 1 } as unknown as User}
       userPersonalGroup={{ id: 1 } as unknown as UserGroup}
       fetchMediaForUser={fetchMedia}
-      fetchManifestForUser={() => undefined}
       canMention={canMention}
+    />,
+  );
+
+const renderManifests = () =>
+  renderWithProviders(
+    <ManifestLibrary
+      manifests={MANIFESTS}
+      user={{ id: 1 } as unknown as User}
+      userPersonalGroup={{ id: 1 } as unknown as UserGroup}
+      fetchManifestForUser={() => undefined}
+      canMention
     />,
   );
 
@@ -96,7 +106,7 @@ const memoryStorage = (() => {
   };
 })();
 
-describe('Library panel', () => {
+describe('Media and Manifests panels', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Object.defineProperty(window, 'localStorage', {
@@ -111,7 +121,7 @@ describe('Library panel', () => {
   });
 
   it('filters media by type with counted chips, and by search', () => {
-    renderLibrary();
+    renderMedia();
     expect(fetchMedia).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'All 4' })).toBeInTheDocument();
     expect(
@@ -130,7 +140,7 @@ describe('Library panel', () => {
   });
 
   it('sorts recent first or by name, and remembers the list view', () => {
-    renderLibrary();
+    renderMedia();
     expect(titles()).toEqual([
       'alpha plate',
       'Interview',
@@ -149,15 +159,48 @@ describe('Library panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'List view' }));
     expect(screen.getAllByText(/Image · /)).toHaveLength(2);
     expect(
-      JSON.parse(window.localStorage.getItem('mmu.library.prefs')!),
-    ).toEqual({ tab: 'media', sort: 'name', view: 'list' });
+      JSON.parse(window.localStorage.getItem('mmu.library.prefs.media')!),
+    ).toEqual({ sort: 'name', view: 'list' });
+    expect(window.localStorage.getItem('mmu.library.prefs.manifests')).toBe(
+      null,
+    );
+  });
+
+  it('keeps the sort and view of each panel apart', () => {
+    window.localStorage.setItem(
+      'mmu.library.prefs.media',
+      JSON.stringify({ sort: 'name', view: 'list' }),
+    );
+    renderManifests();
+    expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveTextContent(
+      'Recent first',
+    );
+    expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('starts from the former Library choice', () => {
+    window.localStorage.setItem(
+      'mmu.library.prefs',
+      JSON.stringify({ tab: 'manifests', sort: 'name', view: 'list' }),
+    );
+    renderManifests();
+    expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveTextContent(
+      'Name',
+    );
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('shows more items at the end of the list', () => {
     const many = Array.from({ length: 35 }, (_, i) =>
       media(100 + i, `Plate ${i}`, 'image', '2026-01-01'),
     );
-    renderLibrary(many);
+    renderMedia(many);
     expect(screen.getAllByTestId('library-item')).toHaveLength(30);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getAllByTestId('library-item')).toHaveLength(35);
@@ -165,7 +208,7 @@ describe('Library panel', () => {
   });
 
   it('copies a media link, for the annotation editor too, and drags it', async () => {
-    renderLibrary();
+    renderMedia();
     const tile = screen.getAllByTestId('library-item')[0];
     fireEvent.click(within(tile).getByRole('button', { name: 'Copy link' }));
     await waitFor(() =>
@@ -187,7 +230,7 @@ describe('Library panel', () => {
   });
 
   it('mentions a media or a manifest to the assistant', () => {
-    renderLibrary();
+    renderMedia();
     const tile = screen.getAllByTestId('library-item')[0];
     fireEvent.click(
       within(tile).getByRole('button', { name: 'Mention to the assistant' }),
@@ -196,9 +239,10 @@ describe('Library panel', () => {
       expect.objectContaining({ kind: 'media', id: '2', label: 'alpha plate' }),
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /Manifests/ }));
+    renderManifests();
+    const manifestTile = within(screen.getByTestId('manifest-library'));
     fireEvent.click(
-      screen.getByRole('button', { name: 'Mention to the assistant' }),
+      manifestTile.getByRole('button', { name: 'Mention to the assistant' }),
     );
     expect(mentionToAssistant).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -210,15 +254,14 @@ describe('Library panel', () => {
   });
 
   it('has no mention action without the assistant', () => {
-    renderLibrary(MEDIAS, false);
+    renderMedia(MEDIAS, false);
     expect(
       screen.queryByRole('button', { name: 'Mention to the assistant' }),
     ).toBeNull();
   });
 
   it('adds manifests from its + Add menu', () => {
-    renderLibrary();
-    fireEvent.click(screen.getByRole('tab', { name: /Manifests/ }));
+    renderManifests();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(
       screen.getByRole('menuitem', { name: 'Import a manifest file' }),

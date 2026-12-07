@@ -46,24 +46,20 @@ import {
 } from '../../library/LibraryParts.tsx';
 import {
   formatLibraryDate,
-  type LibrarySort,
-  type LibraryView,
+  MANIFESTS_PANEL,
   matchesSearch,
   sortLibraryItems,
+  useLibraryPrefs,
 } from '../../library/libraryUtils.ts';
 import { requestManifestCreation } from '../../library/libraryBridge.ts';
 import { libraryCandidates } from '../../assistant/mentionCandidates.ts';
 import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
 
-interface LibraryManifestTabProps {
+interface ManifestLibraryProps {
   manifests: Manifest[];
   user: User;
   userPersonalGroup: UserGroup;
   fetchManifestForUser: () => void;
-  sort: LibrarySort;
-  onSortChange: (sort: LibrarySort) => void;
-  view: LibraryView;
-  onViewChange: (view: LibraryView) => void;
   /** The assistant is there: manifests can be mentioned to it. */
   canMention: boolean;
 }
@@ -72,19 +68,19 @@ interface LibraryManifestTabProps {
 const manifestLink = (manifest: Manifest) =>
   manifest.hash ? hostedFileUrl(manifest) : manifest.path;
 
-/** The Library's Manifests tab: the user's manifests, to add, find and use. */
-export const LibraryManifestTab = ({
+/**
+ * The Manifests panel of the side bar: the user's manifests, to add, find
+ * and use, on every page.
+ */
+export const ManifestLibrary = ({
   manifests,
   user,
   userPersonalGroup,
   fetchManifestForUser,
-  sort,
-  onSortChange,
-  view,
-  onViewChange,
   canMention,
-}: LibraryManifestTabProps) => {
+}: ManifestLibraryProps) => {
   const { t } = useTranslation();
+  const [{ sort, view }, updatePrefs] = useLibraryPrefs(MANIFESTS_PANEL);
   const [search, setSearch] = useState('');
   const [shown, setShown] = useState(LIBRARY_CHUNK);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -97,7 +93,7 @@ export const LibraryManifestTab = ({
 
   useEffect(() => {
     fetchManifestForUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the tab is first shown
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the panel is first shown
   }, []);
 
   useEffect(() => setShown(LIBRARY_CHUNK), [search, sort]);
@@ -243,7 +239,10 @@ export const LibraryManifestTab = ({
     );
 
   return (
-    <Stack sx={{ height: '100%', minHeight: 0 }}>
+    <Stack
+      data-testid="manifest-library"
+      sx={{ height: '100%', minHeight: 0, bgcolor: 'background.paper' }}
+    >
       <Stack spacing={1} sx={{ px: 1.5, pt: 1.25, pb: 1 }}>
         <LibrarySearch
           placeholder={t('library.searchManifests')}
@@ -252,9 +251,9 @@ export const LibraryManifestTab = ({
         />
         <LibraryToolbar
           sort={sort}
-          onSortChange={onSortChange}
+          onSortChange={(next) => updatePrefs({ sort: next })}
           view={view}
-          onViewChange={onViewChange}
+          onViewChange={(next) => updatePrefs({ view: next })}
           addOptions={[
             {
               key: 'create',
