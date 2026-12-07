@@ -7,6 +7,8 @@ interface IItemButton {
   icon: ReactNode;
   text: string;
   selected: boolean;
+  /** `data-assistant-target`: the assistant can point at it. */
+  assistantTarget?: string;
 }
 
 export const ItemButton = ({
@@ -15,10 +17,12 @@ export const ItemButton = ({
   icon,
   text,
   selected,
+  assistantTarget,
 }: IItemButton) => {
   return (
     <ListItemButton
       onClick={action}
+      data-assistant-target={assistantTarget}
       selected={selected}
       sx={{
         minHeight: 48,

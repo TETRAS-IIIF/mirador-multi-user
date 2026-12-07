@@ -75,6 +75,7 @@ export function TopBarSearch({
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         data-testid="top-bar-search"
+        data-assistant-target="search.open"
         sx={{
           width: '100%',
           maxWidth: 560,

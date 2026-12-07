@@ -866,6 +866,9 @@
     "acceptConfidentConfirm_one": "Accept {{count}} draft",
     "acceptConfidentConfirm_other": "Accept {{count}} drafts"
   },
+  "assistantHighlight": {
+    "here": "The assistant points here"
+  },
   "assistantJob": {
     "open": "Background job: annotate a whole manifest",
     "title": "Background job",

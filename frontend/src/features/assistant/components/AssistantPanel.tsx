@@ -342,6 +342,7 @@ export function AssistantPanel({
           <span>
             <IconButton
               aria-label={t('assistant.newChat')}
+              data-assistant-target="assistant.new"
               disabled={running}
               onClick={chat.newChat}
             >
@@ -377,6 +378,7 @@ export function AssistantPanel({
                 <span>
                   <IconButton
                     aria-label={regionLabel}
+                    data-assistant-target="assistant.region"
                     aria-pressed={region.selectingRegion}
                     color={
                       region.selectingRegion || region.regionSelection
@@ -406,6 +408,7 @@ export function AssistantPanel({
               <Tooltip title={t('assistantJob.open')}>
                 <IconButton
                   aria-label={t('assistantJob.open')}
+                  data-assistant-target="assistant.jobs"
                   onClick={() => setJobDialogOpen(true)}
                 >
                   <PlaylistPlayIcon />
@@ -414,6 +417,7 @@ export function AssistantPanel({
               <Tooltip title={t('reviewQueue.open')}>
                 <IconButton
                   aria-label={t('reviewQueue.open')}
+                  data-assistant-target="review.open"
                   onClick={() => setReview({})}
                 >
                   <Badge badgeContent={draftCount} color="warning" max={999}>

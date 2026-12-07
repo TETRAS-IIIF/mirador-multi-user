@@ -19,7 +19,10 @@ import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
 import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
 import type { AnnotationsTab } from '../annotationSearchUrl';
-import { registerAnnotationFilters } from '../../assistant/uiBridge.ts';
+import {
+  confidenceChoiceOf,
+  registerAnnotationFilters,
+} from '../../assistant/uiBridge.ts';
 import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
 import { useReviewKeyboard } from '../hooks/useReviewKeyboard';
@@ -120,6 +123,7 @@ export function AnnotationsContent({
             uncertain: filters.uncertain ?? false,
             tags: filters.tags ?? [],
             batchIds: (filters.batch_ids ?? []).map(String),
+            confidence: confidenceChoiceOf(filters.confidence),
             q: filters.text ?? '',
           },
         });
@@ -351,6 +355,7 @@ export function AnnotationsContent({
             value="review"
             data-testid="review-tab"
             data-assistant-control="review-tab"
+            data-assistant-target="review.open"
             label={
               <Badge
                 color="warning"

@@ -124,6 +124,8 @@ export type AssistantEvent =
       publish: { id: string; label: string }[];
       keep: { id: string; label: string; reason: string }[];
     }
+  /** Points at a control (`data-assistant-target`); no answer expected. */
+  | { type: 'highlight'; target: string; message?: string }
   | { type: 'suggestions'; actions: string[] }
   | {
       type: 'progress';

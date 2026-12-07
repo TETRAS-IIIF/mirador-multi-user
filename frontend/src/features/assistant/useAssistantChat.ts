@@ -34,6 +34,7 @@ import {
   viewerContext,
 } from './viewerBridge.ts';
 import { isPageAction, runPageAction } from './uiBridge.ts';
+import { highlightControl } from './highlight.ts';
 
 interface UseAssistantChatOptions {
   /**
@@ -213,6 +214,10 @@ export function useAssistantChat({
           { kind: 'saved', changes: event.changes },
         ]);
         onManifestSavedRef.current?.(event.mmuManifestId);
+        break;
+      case 'highlight':
+        // Shown only if the control is on screen; unknown ids are ignored.
+        highlightControl(event.target, event.message);
         break;
       case 'suggestions':
         setSuggestions(event.actions);

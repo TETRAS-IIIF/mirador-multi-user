@@ -46,6 +46,7 @@ export function DrawerElementSaveProject({
               icon={<SaveIcon />}
               text={t('saveProject')}
               action={saveProject}
+              assistantTarget="project.save"
             />
           </ListItem>
         </Tooltip>
