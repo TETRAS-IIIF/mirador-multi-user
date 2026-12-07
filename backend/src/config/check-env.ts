@@ -5,6 +5,10 @@
  */
 
 import { DEFAULT_JWT_EXPIRES_IN, jwtExpiresIn } from '../auth/utils';
+import {
+  DEFAULT_MANIFEST_VALIDATION_MODE,
+  parseManifestValidationMode,
+} from '../utils/iiif-validation/manifest-validation-mode';
 
 /** Without these nothing works: the backend refuses to start. */
 export const REQUIRED_ENV = [
@@ -51,6 +55,11 @@ export function checkEnv(env: Env): { errors: string[]; warnings: string[] } {
   ) {
     warnings.push(
       `JWT_EXPIRES_IN is not valid (e.g. 3600, 8h, 7d): login tokens last ${DEFAULT_JWT_EXPIRES_IN}`,
+    );
+  }
+  if (parseManifestValidationMode(env.MANIFEST_VALIDATION) === null) {
+    warnings.push(
+      `MANIFEST_VALIDATION is not valid (off, warn or reject): ${DEFAULT_MANIFEST_VALIDATION_MODE} is used`,
     );
   }
   if (!isSet(env, 'SMTP_DOMAIN')) {
