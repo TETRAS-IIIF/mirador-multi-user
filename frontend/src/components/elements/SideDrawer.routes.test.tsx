@@ -128,8 +128,9 @@ vi.mock('./SideDrawer/Content', () => ({
 
 const user = { id: 7, name: 'Ann' } as User;
 const projects = [
-  { id: 1, title: 'One', rights: 'ADMIN' },
-  { id: 2, title: 'Two', rights: 'ADMIN' },
+  { id: 1, title: 'One', rights: 'admin' },
+  { id: 2, title: 'Two', rights: 'admin' },
+  { id: 3, title: 'Three', rights: 'reader' },
 ];
 
 /** Holds the open project as `MainContent` does, and shows the URL. */
@@ -288,5 +289,17 @@ describe('a URL for every main view', () => {
     await click('browser back');
     await waitFor(() => expect(page()).toHaveTextContent('workspace 2'));
     expect(isProjectLocked).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't save a reader's workspace when the URL leaves it", async () => {
+    renderAt('/app/projects/3');
+    await waitFor(() => expect(page()).toHaveTextContent('workspace 3'));
+    vi.mocked(handleLock).mockClear();
+    expect(updateProject).not.toHaveBeenCalled();
+
+    await click(`menu ${MENU_ELEMENT.GROUPS}`);
+    await waitFor(() => expect(page()).toHaveTextContent(MENU_ELEMENT.GROUPS));
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(handleLock).not.toHaveBeenCalled();
   });
 });
