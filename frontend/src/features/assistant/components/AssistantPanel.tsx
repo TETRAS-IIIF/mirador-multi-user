@@ -72,6 +72,8 @@ interface AssistantPanelProps {
   onClose: () => void;
   /** Drafts and jobs, for the collapsed dock's badges. */
   onStatusChange?: (status: AssistantStatus) => void;
+  /** Opens the review dialog each time it changes (strip button); 0: never. */
+  reviewRequest?: number;
   /** The signed-in user: their projects and metadata formats can be mentioned. */
   userId?: number;
   /** The user's media, already loaded by the page: they can be mentioned. */
@@ -100,6 +102,7 @@ export function AssistantPanel({
   language,
   onClose,
   onStatusChange,
+  reviewRequest = 0,
   userId,
   medias,
   manifests,
@@ -174,6 +177,10 @@ export function AssistantPanel({
   useEffect(() => {
     onStatusChange?.({ draftCount, jobs });
   }, [onStatusChange, draftCount, jobs]);
+
+  useEffect(() => {
+    if (reviewRequest > 0) setReview({});
+  }, [reviewRequest]);
 
   useEffect(() => {
     // Scroll the message list only (scrollIntoView would also scroll the page).

@@ -61,6 +61,11 @@ export function useAssistantSidePanel({
   const open = isShown(layout, ASSISTANT_PANEL);
   const [status, setStatus] = useState<AssistantStatus>(EMPTY_STATUS);
   const [panelMounted, setPanelMounted] = useState(open);
+  /**
+   * Bumped by the strip's review button: the panel opens its review dialog
+   * on each new value, also when it mounts with one already set.
+   */
+  const [reviewRequest, setReviewRequest] = useState(0);
 
   useEffect(() => {
     if (open) setPanelMounted(true);
@@ -106,6 +111,10 @@ export function useAssistantSidePanel({
     if (open) markSeen();
   }, [open, markSeen]);
   const show = useCallback(() => showSidePanel(ASSISTANT_PANEL), []);
+  const review = useCallback(() => {
+    showSidePanel(ASSISTANT_PANEL);
+    setReviewRequest((n) => n + 1);
+  }, []);
 
   return {
     id: ASSISTANT_PANEL,
@@ -125,7 +134,7 @@ export function useAssistantSidePanel({
               aria-label={t('assistant.reviewDrafts', {
                 count: status.draftCount,
               })}
-              onClick={show}
+              onClick={review}
             >
               <Badge badgeContent={status.draftCount} color="warning" max={999}>
                 <RateReviewIcon />
@@ -147,6 +156,7 @@ export function useAssistantSidePanel({
         language={language}
         onClose={() => hideSidePanel(ASSISTANT_PANEL)}
         onStatusChange={setStatus}
+        reviewRequest={reviewRequest}
         userId={userId}
         medias={medias}
         manifests={manifests}
