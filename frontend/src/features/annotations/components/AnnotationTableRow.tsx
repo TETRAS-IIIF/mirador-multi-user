@@ -11,7 +11,7 @@ import {
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HighlightText } from './HighlightText';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
@@ -32,6 +32,10 @@ interface AnnotationTableRowProps {
   anno: Annotation;
   canEdit: boolean;
   id: string;
+  /** Position in the page, for a virtualized table. */
+  index?: number;
+  /** Measures the row's height (virtualized table). */
+  measureRef?: (row: HTMLTableRowElement | null) => void;
   project?: Project;
   isSelected: boolean;
   searchQuery: string;
@@ -59,6 +63,8 @@ export const AnnotationTableRow = ({
   anno,
   canEdit,
   id,
+  index,
+  measureRef,
   project,
   isSelected,
   searchQuery,
@@ -72,7 +78,14 @@ export const AnnotationTableRow = ({
   focused = false,
   onFocusRow,
 }: AnnotationTableRowProps) => {
-  const rowRef = useRef<HTMLTableRowElement>(null);
+  const rowRef = useRef<HTMLTableRowElement | null>(null);
+  const setRowRef = useCallback(
+    (row: HTMLTableRowElement | null) => {
+      rowRef.current = row;
+      measureRef?.(row);
+    },
+    [measureRef],
+  );
   useEffect(() => {
     // Keyboard navigation: keep the row in view.
     if (focused) rowRef.current?.scrollIntoView?.({ block: 'nearest' });
@@ -93,7 +106,8 @@ export const AnnotationTableRow = ({
 
   return (
     <TableRow
-      ref={rowRef}
+      ref={setRowRef}
+      data-index={index}
       selected={isSelected}
       onClick={() => (onFocusRow ? onFocusRow(id) : onToggleSelect(id))}
       aria-current={focused ? 'true' : undefined}
