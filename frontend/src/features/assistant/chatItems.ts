@@ -65,7 +65,7 @@ export function withStep(items: Item[], step: StepItem): Item[] {
 export function withDraftState(
   items: Item[],
   annotationId: string,
-  state: 'accepted' | 'rejected',
+  state: DraftState,
 ): Item[] {
   return items.map((i) =>
     i.kind === 'draft' && i.draft.annotationId === annotationId

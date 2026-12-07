@@ -7,6 +7,7 @@ import {
   createAnnotation,
   deleteAnnotation,
   deleteAnnotations,
+  reviewActions,
   updateAnnotation,
 } from '../api/annotationApi.ts';
 import toast from 'react-hot-toast';
@@ -134,6 +135,16 @@ export default class MMUAdapter {
     return this.changed();
   }
 
+  /**
+   * Brings back annotations deleted or rejected on this project (undo).
+   * Deleted annotations stay restorable until the server purges them.
+   */
+  async restore(annoIds) {
+    const ids = Array.isArray(annoIds) ? annoIds : [annoIds];
+    await reviewActions(this.projectId, 'restore', ids);
+    return this.changed();
+  }
+
   /** Publishes every draft of this canvas. */
   async acceptAll() {
     await acceptAnnotations({
@@ -143,7 +154,7 @@ export default class MMUAdapter {
     return this.changed();
   }
 
-  /** Deletes every draft of this canvas. */
+  /** Deletes every draft of this canvas (they can be restored). */
   async rejectAll() {
     await deleteAnnotations({
       annotationPageId: this.annotationPageId,

@@ -18,16 +18,12 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {
-  acceptAnnotation,
-  acceptAnnotations,
   type AnnotationBatch,
-  type AnnotationFilter,
   type AnnotationRow,
-  deleteAnnotation,
-  deleteAnnotations,
   listAnnotations,
   listBatches,
 } from '../../mirador/api/annotationApi.ts';
+import { reviewWithUndo } from '../../annotations/reviewUndo.tsx';
 import { draftTags, draftText } from '../draftContent.ts';
 import { refreshCanvas, showAnnotation } from '../viewerBridge.ts';
 import { setShowDrafts } from '../draftsState.ts';
@@ -195,51 +191,57 @@ export function DraftReviewDialog({
     onChanged?.();
   };
 
-  const decide = async (draft: AnnotationRow, accept: boolean) => {
+  /**
+   * Accepts or rejects drafts in one request; a toast offers to undo for 10
+   * seconds. After the action and after an undo, the canvases and the list
+   * are reloaded.
+   */
+  const act = async (targets: AnnotationRow[], accept: boolean) => {
+    if (targets.length === 0) return;
     setBusy(true);
+    const pageIds = targets.map((d) => d.annotationPageId);
+    let firstCall = true;
     try {
-      if (accept) await acceptAnnotation(projectId, draft.id);
-      else await deleteAnnotation(projectId, draft.id);
-      setDrafts((prev) => (prev ?? []).filter((d) => d.id !== draft.id));
-      await afterChange([draft.annotationPageId]);
+      const outcome = await reviewWithUndo(
+        accept ? 'accept' : 'reject',
+        targets.map((d) => ({ projectId, id: d.id })),
+        {
+          t,
+          onChanged: async (result) => {
+            if (firstCall) {
+              // The action itself: drop what was decided from the list.
+              firstCall = false;
+              const done = new Set(result.done.map((r) => r.id));
+              setDrafts((prev) => (prev ?? []).filter((d) => !done.has(d.id)));
+              await afterChange(pageIds);
+            } else {
+              // An undo: the drafts come back.
+              await afterChange(pageIds);
+              await load();
+            }
+          },
+        },
+      );
+      setError(outcome.failed.length > 0);
+      if (outcome.failed.length) await load();
     } catch (e) {
       console.error(e);
       setError(true);
+      await load();
     } finally {
       setBusy(false);
     }
   };
 
+  const decide = (draft: AnnotationRow, accept: boolean) =>
+    act([draft], accept);
+
   /** Accepts or rejects the selection, or the whole filtered list. */
   const decideAll = async (accept: boolean, exceptUncertain = false) => {
     setConfirming(null);
-    setBusy(true);
     const targets = exceptUncertain ? sureTargets : bulkTargets;
-    try {
-      if (tag === ALL && !uncertainOnly && targets.length === visible.length) {
-        // One request: same filter on the server.
-        const filter: AnnotationFilter = { projectId, status: 'draft' };
-        if (canvas !== ALL)
-          filter.annotationPageId = `${canvas}/annotationPage`;
-        if (batch !== ALL) filter.batchId = Number(batch);
-        if (accept) await acceptAnnotations(filter);
-        else await deleteAnnotations(filter);
-      } else {
-        for (const draft of targets) {
-          if (accept) await acceptAnnotation(projectId, draft.id);
-          else await deleteAnnotation(projectId, draft.id);
-        }
-      }
-      setSelected(new Set());
-      await afterChange(targets.map((d) => d.annotationPageId));
-      await load();
-    } catch (e) {
-      console.error(e);
-      setError(true);
-      await load();
-    } finally {
-      setBusy(false);
-    }
+    setSelected(new Set());
+    await act(targets, accept);
   };
 
   /**

@@ -89,7 +89,7 @@
       "rejectCount": "Rejeter ({{count}})",
       "rejectConfirmTitle_one": "Rejeter {{count}} brouillon ?",
       "rejectConfirmTitle_other": "Rejeter {{count}} brouillons ?",
-      "rejectConfirmText": "Les brouillons rejetés sont supprimés. Impossible d'annuler.",
+      "rejectConfirmText": "Les brouillons rejetés sont retirés. Vous pourrez annuler pendant quelques secondes.",
       "allTab": "Toutes les annotations",
       "reviewTab": "À relire",
       "saveAndAccept": "Enregistrer et accepter",
@@ -194,7 +194,7 @@
       "title_other": "Supprimer {{count}} annotations ?",
       "projects_one": "Elles sont dans {{count}} projet.",
       "projects_other": "Elles sont dans {{count}} projets.",
-      "warning": "Cette action est irréversible.",
+      "warning": "Vous pourrez annuler pendant quelques secondes.",
       "readOnly_one": "{{count}} annotation sélectionnée est dans un projet que vous pouvez seulement consulter : elle sera conservée.",
       "readOnly_other": "{{count}} annotations sélectionnées sont dans des projets que vous pouvez seulement consulter : elles seront conservées.",
       "cancel": "Annuler",
@@ -976,5 +976,24 @@
     "rename": "Renommer",
     "renameLabel": "Nom",
     "renameFailed": "Impossible de renommer. Réessayez."
+  },
+  "reviewUndo": {
+    "undo": "Annuler",
+    "undone_one": "{{count}} modification annulée",
+    "undone_other": "{{count}} modifications annulées",
+    "undoFailed_one": "{{count}} modification n'a pas pu être annulée (modifiée entre-temps ou disparue)",
+    "undoFailed_other": "{{count}} modifications n'ont pas pu être annulées (modifiées entre-temps ou disparues)",
+    "deleted_one": "{{count}} annotation supprimée",
+    "deleted_other": "{{count}} annotations supprimées",
+    "deleteFailed_one": "{{count}} annotation n'a pas pu être supprimée",
+    "deleteFailed_other": "{{count}} annotations n'ont pas pu être supprimées",
+    "restored_one": "{{count}} annotation restaurée",
+    "restored_other": "{{count}} annotations restaurées",
+    "restoreFailed_one": "{{count}} annotation n'a pas pu être restaurée",
+    "restoreFailed_other": "{{count}} annotations n'ont pas pu être restaurées",
+    "unaccepted_one": "{{count}} annotation repassée en brouillon",
+    "unaccepted_other": "{{count}} annotations repassées en brouillon",
+    "unacceptFailed_one": "{{count}} annotation n'a pas pu repasser en brouillon",
+    "unacceptFailed_other": "{{count}} annotations n'ont pas pu repasser en brouillon"
   }
 }

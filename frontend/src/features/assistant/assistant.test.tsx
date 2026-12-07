@@ -56,6 +56,11 @@ vi.mock('../mirador/api/annotationApi.ts', async () => {
     ...actual,
     acceptAnnotation: vi.fn(async () => ({})),
     deleteAnnotation: vi.fn(async () => ({})),
+    reviewActions: vi.fn(
+      async (_projectId: number, _action: string, ids: string[]) => ({
+        results: ids.map((id) => ({ id, ok: true })),
+      }),
+    ),
   };
 });
 vi.mock('./api.ts', async () => {
@@ -409,7 +414,12 @@ describe('AssistantPanel', () => {
 
     fireEvent.click(screen.getByText('assistant.accept'));
     await screen.findByText('assistant.accepted');
-    expect(annotationApi.acceptAnnotation).toHaveBeenCalledWith(7, 'd1');
+    expect(annotationApi.reviewActions).toHaveBeenCalledWith(
+      7,
+      'accept',
+      ['d1'],
+      expect.anything(),
+    );
   });
 
   it('shows errors and lets the user answer confirmations', async () => {

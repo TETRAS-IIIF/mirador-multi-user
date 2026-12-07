@@ -8,6 +8,12 @@ vi.mock('../mirador/api/annotationApi.ts', () => ({
   deleteAnnotation: vi.fn(async () => ({ deleted: 1 })),
   acceptAnnotations: vi.fn(async () => ({})),
   deleteAnnotations: vi.fn(async () => ({})),
+  MAX_REVIEW_ACTION_IDS: 500,
+  reviewActions: vi.fn(
+    async (_projectId: number, _action: string, ids: string[]) => ({
+      results: ids.map((id) => ({ id, ok: true })),
+    }),
+  ),
 }));
 vi.mock('./viewerBridge.ts', () => ({
   refreshCanvas: vi.fn(async () => undefined),
@@ -265,9 +271,15 @@ describe('review dialog', () => {
     expect(accept).not.toHaveBeenCalled();
     expect(screen.getByText('Accept these 2 drafts?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(accept).toHaveBeenCalledTimes(2));
-    expect(accept.mock.calls.map((c) => c[1]).sort()).toEqual(['a', 'c']);
-    // Not the one-request bulk accept: it would publish the uncertain one.
+    // One request with exactly the sure drafts, not the uncertain one.
+    await waitFor(() =>
+      expect(annotationApi.reviewActions).toHaveBeenCalledWith(
+        7,
+        'accept',
+        ['a', 'c'],
+        expect.anything(),
+      ),
+    );
     expect(annotationApi.acceptAnnotations).not.toHaveBeenCalled();
   });
 });

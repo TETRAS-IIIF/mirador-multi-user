@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import toast, { Toaster } from 'react-hot-toast';
 import { renderWithProviders } from '../../../test/test-utils';
 import { AnnotationSearchRow } from '../../mirador/api/annotationApi';
 import { AnnotationsContent } from '../components/AnnotationsContent';
@@ -52,7 +53,23 @@ const row = (
 const draft = (id: string) =>
   row(id, { status: 'draft', origin: 'ai', model: 'claude-opus-5-5' });
 
-type Call = { url: string; method: string };
+type Call = { url: string; method: string; body?: string };
+
+/** The undo toast with this message (earlier tests leave theirs). */
+const undoToast = (message: string) =>
+  waitFor(() => {
+    const found = screen
+      .getAllByTestId('undo-toast')
+      .find((e) => e.textContent?.includes(message));
+    expect(found).toBeTruthy();
+    return found!;
+  });
+
+/** Review actions sent to the bulk route, in order. */
+const sent = (calls: Call[]) =>
+  calls
+    .filter((c) => c.url.endsWith('/annotation/review-actions'))
+    .map((c) => JSON.parse(String(c.body)));
 
 const stubBackend = (items: AnnotationSearchRow[]) => {
   const calls: Call[] = [];
@@ -61,7 +78,13 @@ const stubBackend = (items: AnnotationSearchRow[]) => {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      calls.push({ url, method });
+      calls.push({ url, method, body: init?.body as string | undefined });
+      if (method === 'POST' && url.endsWith('/annotation/review-actions')) {
+        const { ids } = JSON.parse(String(init?.body));
+        return Response.json({
+          results: ids.map((id: string) => ({ id, ok: true })),
+        });
+      }
       if (url.includes('/search/facets')) {
         return Response.json({
           creators: [],
@@ -94,6 +117,8 @@ const stubBackend = (items: AnnotationSearchRow[]) => {
 const renderPage = (rights = 'editor') =>
   renderWithProviders(
     <MemoryRouter>
+      {/* The undo toasts. */}
+      <Toaster />
       <AnnotationsContent
         userProjects={[{ id: 7, title: 'P7', rights } as unknown as Project]}
         setSelectedProjectId={() => undefined}
@@ -106,7 +131,10 @@ const searches = (calls: Call[]) =>
   calls.filter((c) => c.url.includes('/annotation/search?'));
 
 describe('reviewing drafts on the annotations page', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    toast.remove();
+  });
 
   it('accepts and rejects a draft from its row, then reloads', async () => {
     const calls = stubBackend([draft('d1'), row('p1')]);
@@ -117,11 +145,9 @@ describe('reviewing drafts on the annotations page', () => {
     expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     await waitFor(() =>
-      expect(
-        calls.some(
-          (c) => c.method === 'POST' && c.url.endsWith('/7/d1/accept'),
-        ),
-      ).toBe(true),
+      expect(sent(calls)).toEqual([
+        { projectId: 7, action: 'accept', ids: ['d1'] },
+      ]),
     );
     await waitFor(() => expect(searches(calls).length).toBeGreaterThan(1));
 
@@ -131,12 +157,31 @@ describe('reviewing drafts on the annotations page', () => {
     fireEvent.keyDown(dialog, { key: '2' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reject (1)' }));
     await waitFor(() =>
-      expect(
-        calls.some(
-          (c) =>
-            c.method === 'DELETE' && c.url.endsWith('/7/d1?reason=wrong_text'),
-        ),
-      ).toBe(true),
+      expect(sent(calls).at(-1)).toEqual({
+        projectId: 7,
+        action: 'reject',
+        ids: ['d1'],
+        reason: 'wrong_text',
+      }),
+    );
+  }, 20000);
+
+  it('offers Undo after a reject, which restores the draft', async () => {
+    const calls = stubBackend([draft('d1')]);
+    renderPage();
+    await screen.findByText('text of d1');
+    fireEvent.click(screen.getByRole('button', { name: 'Reject (delete)' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject (1)' }));
+    const shown = await undoToast('1 draft rejected');
+    // The toast is not in the accessibility tree until shown: by text.
+    fireEvent.click(within(shown).getByText('Undo'));
+    await waitFor(() =>
+      expect(sent(calls).at(-1)).toEqual({
+        projectId: 7,
+        action: 'restore',
+        ids: ['d1'],
+      }),
     );
   }, 20000);
 
@@ -155,10 +200,11 @@ describe('reviewing drafts on the annotations page', () => {
 
     fireEvent.click(screen.getByLabelText('Select this page'));
     fireEvent.click(screen.getByRole('button', { name: 'Accept (2)' }));
+    // One request for both.
     await waitFor(() =>
-      expect(
-        calls.filter((c) => c.method === 'POST' && c.url.endsWith('/accept')),
-      ).toHaveLength(2),
+      expect(sent(calls)).toEqual([
+        { projectId: 7, action: 'accept', ids: ['d1', 'd2'] },
+      ]),
     );
 
     await waitFor(() =>
@@ -168,13 +214,17 @@ describe('reviewing drafts on the annotations page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reject (2)' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Reject 2 drafts?')).toBeTruthy();
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect(sent(calls)).toHaveLength(1);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reject (2)' }));
     await waitFor(() =>
-      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2),
+      expect(sent(calls).at(-1)).toEqual({
+        projectId: 7,
+        action: 'reject',
+        ids: ['d1', 'd2'],
+      }),
     );
     // Two bulk rounds of MUI renders: slower than the default 5 s on CI.
-  }, 20000);
+  }, 30000);
 
   it('"To review" lists drafts, oldest first', async () => {
     const calls = stubBackend([draft('d1')]);

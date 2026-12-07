@@ -1,11 +1,8 @@
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import { addCompanionWindow } from 'mirador';
 import { useTranslation } from 'react-i18next';
-import {
-  acceptAnnotation,
-  deleteAnnotation,
-  updateAnnotation,
-} from '../mirador/api/annotationApi.ts';
+import { updateAnnotation } from '../mirador/api/annotationApi.ts';
+import { reviewWithUndo } from '../annotations/reviewUndo.tsx';
 import {
   type DraftEvent,
   type Item,
@@ -63,18 +60,30 @@ export function useDraftActions({
   const decideDraft = async (draft: DraftEvent, accept: boolean) => {
     const project = projectOf(draft);
     if (project === undefined) return;
+    let firstCall = true;
     try {
-      if (accept) await acceptAnnotation(project, draft.annotationId);
-      else await deleteAnnotation(project, draft.annotationId);
-      setItems((prev) =>
-        withDraftState(
-          prev,
-          draft.annotationId,
-          accept ? 'accepted' : 'rejected',
-        ),
+      const outcome = await reviewWithUndo(
+        accept ? 'accept' : 'reject',
+        [{ projectId: project, id: draft.annotationId }],
+        {
+          t,
+          onChanged: async (result) => {
+            if (result.done.length === 0) return;
+            // The action, then an undo: the card shows the draft as waiting
+            // again.
+            const state = firstCall
+              ? accept
+                ? 'accepted'
+                : 'rejected'
+              : 'pending';
+            firstCall = false;
+            setItems((prev) => withDraftState(prev, draft.annotationId, state));
+            await refresh(draft);
+            onDecided();
+          },
+        },
       );
-      await refresh(draft);
-      onDecided();
+      if (outcome.failed.length) actionFailed(outcome.failed[0].message);
     } catch (error) {
       actionFailed(error);
     }
