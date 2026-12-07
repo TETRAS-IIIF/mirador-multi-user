@@ -35,6 +35,26 @@ vi.mock('../../assistant/draftsState.ts', () => ({ setShowDrafts: vi.fn() }));
 
 const CANVAS = 'https://example.org/canvas/1';
 
+/** An in-memory localStorage: some test environments (CI) have none. */
+const useMemoryStorage = () => {
+  let items: Record<string, string> = {};
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => (key in items ? items[key] : null),
+      setItem: (key: string, value: string) => {
+        items[key] = String(value);
+      },
+      removeItem: (key: string) => {
+        delete items[key];
+      },
+      clear: () => {
+        items = {};
+      },
+    },
+  });
+};
+
 const draft = (id: string, text: string): AnnotationSearchRow => ({
   id,
   rowId: 1,
@@ -169,7 +189,7 @@ const buttonNames = (item: HTMLElement) =>
     .map((b) => b.textContent);
 
 describe('one review queue', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => useMemoryStorage());
   afterEach(() => vi.unstubAllGlobals());
 
   it('is the same on the annotations page and in the assistant', async () => {
@@ -209,7 +229,7 @@ describe('one review queue', () => {
       'data-layout',
       'list',
     );
-    expect(localStorage.getItem('mmu.reviewQueue.layout')).toBe('list');
+    expect(window.localStorage.getItem('mmu.reviewQueue.layout')).toBe('list');
   });
 
   it('moves to the next draft at once, before the server answers', async () => {

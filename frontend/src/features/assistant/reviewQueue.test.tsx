@@ -46,6 +46,26 @@ import { canvasLabel, canvasOfPage } from './reviewQueue.ts';
 import { DraftReviewDialog } from './components/DraftReviewDialog.tsx';
 
 const C1 = 'https://example.org/canvas/1';
+
+/** An in-memory localStorage: some test environments (CI) have none. */
+const useMemoryStorage = () => {
+  let items: Record<string, string> = {};
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => (key in items ? items[key] : null),
+      setItem: (key: string, value: string) => {
+        items[key] = String(value);
+      },
+      removeItem: (key: string) => {
+        delete items[key];
+      },
+      clear: () => {
+        items = {};
+      },
+    },
+  });
+};
 const C2 = 'https://example.org/canvas/2';
 
 const draft = (
@@ -136,7 +156,7 @@ describe('review queue helpers', () => {
 describe('DraftReviewDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.clear();
+    useMemoryStorage();
     vi.mocked(annotationApi.listAnnotations).mockResolvedValue([
       draft('a', C1, 1, 'Date 1342', ['date']),
       draft('b', C1, 2, 'A king', ['person']),
