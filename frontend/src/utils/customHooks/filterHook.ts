@@ -50,6 +50,8 @@ export const useCurrentPageData = ({
     return {
       currentPageData: filteredAndSortedItems.slice(start, end),
       totalPages,
+      /** Every item of every page, in order. */
+      allPagesData: filteredAndSortedItems,
     };
   }, [
     items,

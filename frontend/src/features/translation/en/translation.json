@@ -1303,6 +1303,8 @@
     "unsavedCell": "Not saved yet",
     "unsavedRows_one": "{{count}} row not saved yet",
     "unsavedRows_other": "{{count}} rows not saved yet",
+    "rowsPerPage": "Rows per page",
+    "displayedRows": "{{from}}–{{to}} of {{count}}",
     "help": "Click a cell or use the arrow keys to move. Enter or typing edits a cell, Tab goes to the next cell, Escape cancels. Paste a column copied from a spreadsheet to fill the cells below.",
     "hostedHint": "Manifests stored in MMU: the metadata is also written into the IIIF manifest. Linked manifests: stored in MMU only.",
     "linked": "Linked",

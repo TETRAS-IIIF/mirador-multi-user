@@ -86,9 +86,7 @@ test('edits metadata in the table and saves each row', async ({
   ).toBeVisible();
 
   // Codex A, Language: double click, type, Enter.
-  await table
-    .getByRole('gridcell', { name: 'Codex A, Language' })
-    .dblclick();
+  await table.getByRole('gridcell', { name: 'Codex A, Language' }).dblclick();
   await page.keyboard.type('nah');
   await page.keyboard.press('Enter');
   // Enter went down to Codex B, Language; ArrowLeft to its Subject.
@@ -124,4 +122,83 @@ test('edits metadata in the table and saves each row', async ({
   ]);
 
   backend.expectNone();
+});
+
+test('pages through every manifest and asks before leaving unsaved rows', async ({
+  context,
+  page,
+}) => {
+  await mockLogin(context, page, { withTermsValidated: true });
+  await mockAppRoutes(context);
+  await mockSettings(context);
+  const json = (body: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  // More manifests than a page of cards (10).
+  const manifests = Array.from({ length: 30 }, (_, i) =>
+    manifestRow(100 + i, `Codex ${String(i + 1).padStart(2, '0')}`, 'create'),
+  );
+  await context.route(`${BACKEND_URL}/link-manifest-group/manifests`, (route) =>
+    route.fulfill(json(manifests)),
+  );
+  await context.route(
+    `${BACKEND_URL}/link-metadata-format-group/${mockUser.id}`,
+    (route) =>
+      route.fulfill(
+        json([
+          {
+            id: 1,
+            title: 'Dublin Core',
+            creatorId: mockUser.id,
+            metadata: [{ term: 'subject', label: 'Subject' }],
+          },
+        ]),
+      ),
+  );
+  await context.route(`${BACKEND_URL}/metadata/manifest/*`, (route) =>
+    route.fulfill(json([])),
+  );
+
+  await page.goto('/app/projects', { waitUntil: 'networkidle' });
+  await page
+    .getByRole('button', { name: 'Manifests', exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/app\/manifests$/);
+  await page.getByRole('button', { name: 'Table view' }).click();
+  const table = page.getByRole('grid', { name: 'Metadata table' });
+
+  // 25 rows a page, then the last 5 on the next one.
+  await expect(page.getByText('1–25 of 30')).toBeVisible();
+  const subject = (title: string) =>
+    table.getByRole('gridcell', { name: `${title}, Subject` });
+  await subject('Codex 12').dblclick();
+  await page.keyboard.type('Maps');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /next page/i }).click();
+  await expect(subject('Codex 30')).toBeVisible();
+  await page.getByRole('button', { name: /previous page/i }).click();
+  await expect(subject('Codex 12')).toHaveText('Maps');
+  await expect(page.getByText('1 row not saved yet')).toBeVisible();
+
+  // The side menu asks first: keep editing stays on the table.
+  await page
+    .getByRole('button', { name: 'Projects', exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Discard unsaved changes?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/app\/manifests$/);
+  await expect(subject('Codex 12')).toHaveText('Maps');
+
+  // Browser back asks too; discard leaves.
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/manifests$/);
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(page).toHaveURL(/\/app\/projects$/);
 });

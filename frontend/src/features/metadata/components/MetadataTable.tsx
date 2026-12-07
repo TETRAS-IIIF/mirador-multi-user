@@ -25,6 +25,7 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   Tooltip,
   Typography,
@@ -60,7 +61,7 @@ export interface MetadataTableItem {
 }
 
 interface MetadataTableProps<T extends MetadataTableItem> {
-  /** Rows: the items listed on the page. */
+  /** Rows: every item the list shows (filtered and sorted), paged here. */
   items: T[];
   objectType: OBJECT_TYPES;
   /** The user: their metadata formats are the columns. */
@@ -75,6 +76,7 @@ type Cell = { row: number; col: number };
 type Editing = Cell & { draft: string };
 
 const MAX_LENGTH = 255;
+const PAGE_SIZES = [10, 25, 50, 100];
 
 /**
  * Metadata of several items in a table: rows are items, columns the terms
@@ -100,6 +102,17 @@ export const MetadataTable = <T extends MetadataTableItem>({
   const cellRefs = useRef(new Map<string, HTMLElement>());
   const focusActive = useRef(false);
   const requested = useRef(new Set<number>());
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(PAGE_SIZES[1]);
+  // A filter can shorten the list under the current page.
+  const lastPage = Math.max(0, Math.ceil(items.length / rowsPerPage) - 1);
+  const currentPage = Math.min(page, lastPage);
+  // The rows shown; edits are kept by item id, whatever the page.
+  const pageItems = useMemo(
+    () =>
+      items.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage),
+    [items, currentPage, rowsPerPage],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -114,9 +127,9 @@ export const MetadataTable = <T extends MetadataTableItem>({
     };
   }, [userId]);
 
-  // Saved metadata of each row, loaded once per item.
+  // Saved metadata of each row, loaded once per item, when its page shows.
   useEffect(() => {
-    for (const item of items) {
+    for (const item of pageItems) {
       if (requested.current.has(item.id)) continue;
       requested.current.add(item.id);
       fetchMetadataForObject(item.id, objectType)
@@ -131,7 +144,7 @@ export const MetadataTable = <T extends MetadataTableItem>({
         )
         .catch(() => setSaved((prev) => ({ ...prev, [item.id]: 'error' })));
     }
-  }, [items, objectType]);
+  }, [pageItems, objectType]);
 
   const format = formats?.find((f) => f.title === formatTitle);
   const columns = useMemo(
@@ -161,7 +174,7 @@ export const MetadataTable = <T extends MetadataTableItem>({
   };
 
   const isEditable = (row: number) => {
-    const item = items[row];
+    const item = pageItems[row];
     if (!item) return false;
     const loaded = saved[item.id];
     return (
@@ -199,7 +212,12 @@ export const MetadataTable = <T extends MetadataTableItem>({
   );
 
   const move = (row: number, col: number) => {
-    if (row < 0 || row >= items.length || col < 0 || col >= columns.length) {
+    if (
+      row < 0 ||
+      row >= pageItems.length ||
+      col < 0 ||
+      col >= columns.length
+    ) {
       return false;
     }
     focusActive.current = true;
@@ -216,7 +234,7 @@ export const MetadataTable = <T extends MetadataTableItem>({
 
   const startEditing = (row: number, col: number, draft?: string) => {
     if (!isEditable(row) || !columns[col]) return;
-    const value = draft ?? cellValue(items[row].id, columns[col].term);
+    const value = draft ?? cellValue(pageItems[row].id, columns[col].term);
     const next = { row, col, draft: value.slice(0, MAX_LENGTH) };
     editingRef.current = next;
     setActive({ row, col });
@@ -228,7 +246,7 @@ export const MetadataTable = <T extends MetadataTableItem>({
     if (!current) return;
     editingRef.current = null;
     setEditing(null);
-    const item = items[current.row];
+    const item = pageItems[current.row];
     const field = columns[current.col];
     if (item && field) {
       setCells([{ id: item.id, term: field.term, value: current.draft }]);
@@ -243,7 +261,7 @@ export const MetadataTable = <T extends MetadataTableItem>({
 
   const nextCell = ({ row, col }: Cell, back: boolean): Cell | null => {
     const index = row * columns.length + col + (back ? -1 : 1);
-    if (index < 0 || index >= items.length * columns.length) return null;
+    if (index < 0 || index >= pageItems.length * columns.length) return null;
     return {
       row: Math.floor(index / columns.length),
       col: index % columns.length,
@@ -286,7 +304,9 @@ export const MetadataTable = <T extends MetadataTableItem>({
       case 'Delete':
       case 'Backspace':
         if (isEditable(row)) {
-          setCells([{ id: items[row].id, term: columns[col].term, value: '' }]);
+          setCells([
+            { id: pageItems[row].id, term: columns[col].term, value: '' },
+          ]);
         }
         break;
       default:
@@ -329,12 +349,12 @@ export const MetadataTable = <T extends MetadataTableItem>({
     const changes: { id: number; term: string; value: string }[] = [];
     parsePastedCells(text).forEach((cells, i) => {
       const row = active.row + i;
-      if (row >= items.length || !isEditable(row)) return;
+      if (row >= pageItems.length || !isEditable(row)) return;
       cells.forEach((value, j) => {
         const field = columns[active.col + j];
         if (field) {
           changes.push({
-            id: items[row].id,
+            id: pageItems[row].id,
             term: field.term,
             value: value.slice(0, MAX_LENGTH),
           });
@@ -411,6 +431,14 @@ export const MetadataTable = <T extends MetadataTableItem>({
       setActive({ row: 0, col: 0 });
       setFormatTitle(title);
     });
+
+  // Another page: the cell being edited is kept, the first cell is active.
+  const changePage = (next: number, size = rowsPerPage) => {
+    commit();
+    setActive({ row: 0, col: 0 });
+    setRowsPerPage(size);
+    setPage(next);
+  };
 
   const showsManifests = objectType === OBJECT_TYPES.MANIFEST;
 
@@ -495,7 +523,7 @@ export const MetadataTable = <T extends MetadataTableItem>({
               </TableRow>
             </TableHead>
             <TableBody>
-              {items.map((item, row) => {
+              {pageItems.map((item, row) => {
                 const loaded = saved[item.id];
                 const rowStatus = status[item.id];
                 const dirty = Boolean(edits[item.id]);
@@ -672,6 +700,23 @@ export const MetadataTable = <T extends MetadataTableItem>({
             </TableBody>
           </Table>
         </TableContainer>
+      )}
+      {format && items.length > 0 && (
+        <TablePagination
+          component="div"
+          count={items.length}
+          page={currentPage}
+          rowsPerPage={rowsPerPage}
+          rowsPerPageOptions={PAGE_SIZES}
+          onPageChange={(_, next) => changePage(next)}
+          onRowsPerPageChange={(event) =>
+            changePage(0, Number(event.target.value))
+          }
+          labelRowsPerPage={t('metadataTable.rowsPerPage')}
+          labelDisplayedRows={({ from, to, count }) =>
+            t('metadataTable.displayedRows', { from, to, count })
+          }
+        />
       )}
       {confirmDialog}
     </Paper>
