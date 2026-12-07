@@ -14,12 +14,21 @@ vi.mock('mirador', () => ({
 vi.mock('../api/gettingAnnotationPage.ts', () => ({
   gettingAnnotationPage: vi.fn(),
 }));
+vi.mock('../api/annotationApi.ts', () => ({
+  getPageVersions: vi.fn(),
+}));
+vi.mock('../../assistant/draftsState.ts', () => ({
+  getShowDrafts: vi.fn(() => false),
+}));
 
 import { gettingAnnotationPage } from '../api/gettingAnnotationPage.ts';
+import { getPageVersions } from '../api/annotationApi.ts';
+import { getShowDrafts } from '../../assistant/draftsState.ts';
 import {
   isEditing,
   LIVE_REFRESH_MS,
   liveRefreshPlugin,
+  newKnownVersions,
   pageFingerprint,
   refreshChanged,
 } from './liveRefreshPlugin.tsx';
@@ -31,9 +40,20 @@ const page = (...ids: string[]) => ({
 });
 const served = (json: object) =>
   vi.mocked(gettingAnnotationPage).mockResolvedValue([{ content: json }]);
+/** Version tokens the fake server answers, by page id. */
+let tokens: Record<string, string> = {};
 
 describe('live refresh', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokens = {};
+    vi.mocked(getShowDrafts).mockReturnValue(false);
+    vi.mocked(getPageVersions).mockImplementation(async (_p, ids) =>
+      Object.fromEntries(
+        ids.filter((id) => id in tokens).map((id) => [id, tokens[id]]),
+      ),
+    );
+  });
 
   it('tells pages apart by their annotations', () => {
     expect(pageFingerprint(page('a'))).toBe(pageFingerprint(page('a')));
@@ -71,6 +91,90 @@ describe('live refresh', () => {
     );
   });
 
+  it('re-reads a page only when its version token moved', async () => {
+    const dispatch = vi.fn();
+    const known = newKnownVersions();
+    tokens = { 'c1/annotationPage': 'v1' };
+    served(page('a'));
+    // First sight: read once, nothing new to show.
+    await refreshChanged(dispatch, 7, ['c1'], { c1: page('a') }, known);
+    expect(gettingAnnotationPage).toHaveBeenCalledTimes(1);
+    await refreshChanged(dispatch, 7, ['c1'], { c1: page('a') }, known);
+    expect(gettingAnnotationPage).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalled();
+
+    tokens = { 'c1/annotationPage': 'v2' };
+    served(page('a', 'b'));
+    await refreshChanged(dispatch, 7, ['c1'], { c1: page('a') }, known);
+    expect(gettingAnnotationPage).toHaveBeenCalledTimes(2);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+
+    // Every annotation deleted: the token goes away, the page is re-read.
+    tokens = {};
+    served(page());
+    await refreshChanged(dispatch, 7, ['c1'], { c1: page('a', 'b') }, known);
+    expect(gettingAnnotationPage).toHaveBeenCalledTimes(3);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ json: page() }),
+    );
+  });
+
+  it('asks for drafts as the switch says, and starts over when it flips', async () => {
+    const dispatch = vi.fn();
+    const known = newKnownVersions();
+    tokens = { 'c1/annotationPage': 'v1' };
+    served(page('a'));
+    await refreshChanged(dispatch, 7, ['c1'], { c1: page('a') }, known);
+    expect(getPageVersions).toHaveBeenLastCalledWith(
+      7,
+      ['c1/annotationPage'],
+      false,
+    );
+    vi.mocked(getShowDrafts).mockReturnValue(true);
+    await refreshChanged(dispatch, 7, ['c1'], { c1: page('a') }, known);
+    expect(getPageVersions).toHaveBeenLastCalledWith(
+      7,
+      ['c1/annotationPage'],
+      true,
+    );
+    expect(gettingAnnotationPage).toHaveBeenCalledTimes(2);
+    expect(gettingAnnotationPage).toHaveBeenLastCalledWith(
+      'c1/annotationPage',
+      7,
+      true,
+    );
+  });
+
+  it('asks for at most 50 pages per call', async () => {
+    const ids = Array.from({ length: 120 }, (_, i) => `c${i}`);
+    served(page());
+    await refreshChanged(vi.fn(), 7, ids, {});
+    expect(
+      vi.mocked(getPageVersions).mock.calls.map(([, pages]) => pages.length),
+    ).toEqual([50, 50, 20]);
+  });
+
+  /**
+   * Before: every tick re-read every visible page in full (2 canvases, 20
+   * ticks: 40 page reads). Now: one small version request per tick, and a
+   * page read only on first sight or when someone saved.
+   */
+  it('cuts the requests of an idle viewer to one small call per tick', async () => {
+    const dispatch = vi.fn();
+    const known = newKnownVersions();
+    const canvases = ['c1', 'c2'];
+    tokens = { 'c1/annotationPage': 'v1', 'c2/annotationPage': 'v1' };
+    served(page('a'));
+    const stored = { c1: page('a'), c2: page('a') };
+    for (let tick = 0; tick < 20; tick += 1) {
+      if (tick === 10) tokens['c2/annotationPage'] = 'v2'; // someone saved
+      await refreshChanged(dispatch, 7, canvases, stored, known);
+    }
+    expect(getPageVersions).toHaveBeenCalledTimes(20);
+    // 2 first reads + 1 after the save, instead of 40.
+    expect(gettingAnnotationPage).toHaveBeenCalledTimes(3);
+  });
+
   describe('the plugin', () => {
     const LiveRefresh = liveRefreshPlugin.component;
     const props = {
@@ -100,6 +204,10 @@ describe('live refresh', () => {
         expect.any(Boolean),
       );
       expect(dispatch).toHaveBeenCalledTimes(1);
+      // Nothing new on the server: only the version check.
+      await tick();
+      expect(getPageVersions).toHaveBeenCalledTimes(2);
+      expect(gettingAnnotationPage).toHaveBeenCalledTimes(1);
     });
 
     it('pauses while an annotation is edited', async () => {

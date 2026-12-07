@@ -48,6 +48,9 @@ export const callerFrom = (request: any): Caller => ({
   assistant: isAssistantRequest(request),
 });
 
+/** Pages one `page-versions` call may ask for (the visible canvases). */
+export const MAX_VERSION_PAGES = 50;
+
 /** Builds a filter from query params; 400 on unknown values. */
 export function parseFilter(query: Record<string, any>): AnnotationFilterDto {
   const projectId = Number(query.projectId);
@@ -173,6 +176,37 @@ export class AnnotationController {
       return this.annotationService.countByPage(filter);
     }
     return this.annotationService.count(filter);
+  }
+
+  @ApiOperation({
+    summary:
+      'A version token per annotation page (repeat annotationPageId, at most 50): it changes whenever the page served by /annotation-page changes. drafts=true counts drafts too (editors only, ignored for readers)',
+  })
+  @Get('page-versions')
+  async pageVersions(@Query() query: Record<string, any>, @Req() request) {
+    const projectId = Number(query.projectId);
+    if (!Number.isInteger(projectId)) {
+      throw new BadRequestException('projectId is required');
+    }
+    const raw: unknown = query.annotationPageId;
+    const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    if (values.some((v) => typeof v !== 'string' || v.length === 0)) {
+      throw new BadRequestException('annotationPageId must be a string');
+    }
+    const pageIds = [...new Set(values as string[])];
+    if (pageIds.length > MAX_VERSION_PAGES) {
+      throw new BadRequestException(
+        `At most ${MAX_VERSION_PAGES} annotationPageId`,
+      );
+    }
+    const right = await assertProjectRight(
+      this.links,
+      request.user.sub,
+      projectId,
+      READ_RIGHTS,
+    );
+    const drafts = query.drafts === 'true' && WRITE_RIGHTS.includes(right);
+    return this.annotationService.pageVersions(projectId, pageIds, drafts);
   }
 
   @ApiOperation({ summary: 'Create one annotation' })

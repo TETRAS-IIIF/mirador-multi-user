@@ -1076,6 +1076,54 @@ export class AnnotationService
     );
   }
 
+  /**
+   * A short token per page that changes whenever what `getPage` serves for
+   * it may have changed: a create, an edit (`version`), a move, a delete or
+   * restore (`deletedAt`, deleted rows included), an accept or unaccept
+   * (`status`). The viewer polls it and reloads a page only when its token
+   * moved. Pages without any row are left out.
+   */
+  async pageVersions(
+    projectId: number,
+    annotationPageIds: string[],
+    includeDrafts: boolean,
+  ): Promise<Record<string, string>> {
+    if (annotationPageIds.length === 0) return {};
+    await this.ensureProjectMigrated(projectId);
+    const query = this.annotations
+      .createQueryBuilder('a')
+      .withDeleted()
+      .select('a.annotationPageId', 'annotationPageId')
+      .addSelect('COUNT(*)', 'total')
+      .addSelect('SUM(a.deletedAt IS NULL)', 'live')
+      .addSelect('MAX(a.id)', 'maxId')
+      .addSelect('SUM(a.version)', 'versions')
+      .addSelect('MAX(a.updatedAt)', 'updatedAt')
+      .addSelect('MAX(a.deletedAt)', 'deletedAt')
+      .where('a.projectId = :projectId', { projectId })
+      .andWhere('a.annotationPageId IN (:...annotationPageIds)', {
+        annotationPageIds,
+      });
+    if (!includeDrafts) {
+      query.andWhere('a.status = :status', {
+        status: AnnotationStatus.PUBLISHED,
+      });
+    }
+    const rows: Record<string, unknown>[] = await query
+      .groupBy('a.annotationPageId')
+      .getRawMany();
+    const stamp = (value: unknown) =>
+      value instanceof Date ? value.toISOString() : String(value ?? '');
+    return Object.fromEntries(
+      rows.map((r) => [
+        String(r.annotationPageId),
+        [r.total, r.live, r.maxId, r.versions, r.updatedAt, r.deletedAt]
+          .map(stamp)
+          .join('.'),
+      ]),
+    );
+  }
+
   /** Runs `fn` on the matching rows, page by page, each under its lock. */
   private async forEachPage(
     rows: Annotation[],

@@ -3,15 +3,17 @@ import { useEffect, useRef } from 'react';
 import { getConfig, getVisibleCanvasIds, receiveAnnotation } from 'mirador';
 import { getShowDrafts } from '../../assistant/draftsState.ts';
 import MMUAdapter from '../adapter/MMUAdapter';
+import { getPageVersions } from '../api/annotationApi.ts';
 
 /**
  * Keeps the viewer up to date with what others save on the same canvases.
  *
  * MMU has no push channel, so this polls: every `LIVE_REFRESH_MS`, while the
- * tab is visible, it re-reads the annotation page of each visible canvas and
- * updates Mirador only when the page changed. It pauses while an annotation
- * is being edited in the window, so the editor is never disturbed (a save
- * over someone else's change is refused by the server instead).
+ * tab is visible, it asks for a small version token of each visible canvas's
+ * page, and re-reads only the pages whose token moved; Mirador is updated
+ * only when such a page differs from what it shows. It pauses while an
+ * annotation is being edited in the window, so the editor is never disturbed
+ * (a save over someone else's change is refused by the server instead).
  */
 
 export const LIVE_REFRESH_MS = 15000;
@@ -40,19 +42,65 @@ function storedPages(state: any, canvasIds: string[]) {
   );
 }
 
-/** Re-reads each canvas and dispatches the ones that changed. */
+/** Page tokens last seen, for one drafts setting (see `refreshChanged`). */
+export type KnownVersions = { drafts: boolean; tokens: Map<string, string> };
+
+export const newKnownVersions = (): KnownVersions => ({
+  drafts: false,
+  tokens: new Map(),
+});
+
+/** The server refuses more pages per call. */
+const VERSION_BATCH = 50;
+
+async function pageVersions(
+  projectId: number,
+  pageIds: string[],
+  drafts: boolean,
+) {
+  const batches: string[][] = [];
+  for (let i = 0; i < pageIds.length; i += VERSION_BATCH) {
+    batches.push(pageIds.slice(i, i + VERSION_BATCH));
+  }
+  const results = await Promise.all(
+    batches.map((ids) => getPageVersions(projectId, ids, drafts)),
+  );
+  return Object.assign({}, ...results) as Record<string, string>;
+}
+
+/**
+ * Asks for the version tokens of the canvases' pages (one small request),
+ * re-reads only the pages whose token differs from the one last seen in
+ * `known`, and dispatches those that differ from what Mirador holds.
+ * A canvas seen for the first time is re-read once.
+ */
 export async function refreshChanged(
   dispatch: Dispatch,
   projectId: number,
   canvasIds: string[],
   stored: Record<string, any>,
+  known: KnownVersions = newKnownVersions(),
 ) {
+  const drafts = getShowDrafts(projectId);
+  if (known.drafts !== drafts) {
+    known.drafts = drafts;
+    known.tokens.clear();
+  }
+  const versions = await pageVersions(
+    projectId,
+    canvasIds.map(pageIdOf),
+    drafts,
+  );
   await Promise.all(
     canvasIds.map(async (canvasId) => {
+      // No annotation at all: no token.
+      const token = versions[pageIdOf(canvasId)] ?? '';
+      if (known.tokens.get(canvasId) === token) return;
       const adapter = new MMUAdapter(projectId, pageIdOf(canvasId), '', {
-        showDrafts: () => getShowDrafts(projectId),
+        showDrafts: () => drafts,
       });
       const page = await adapter.all();
+      known.tokens.set(canvasId, token);
       if (pageFingerprint(page) !== pageFingerprint(stored[canvasId])) {
         dispatch(receiveAnnotation(canvasId, adapter.annotationPageId, page));
       }
@@ -83,12 +131,13 @@ function LiveRefresh({
   useEffect(() => {
     if (!projectId) return;
     let busy = false;
+    const known = newKnownVersions();
     const timer = setInterval(() => {
       const { canvasIds: ids, editing: paused, pages: stored } = latest.current;
       if (busy || paused || ids.length === 0) return;
       if (document.visibilityState === 'hidden') return;
       busy = true;
-      refreshChanged(dispatch, projectId, ids, stored)
+      refreshChanged(dispatch, projectId, ids, stored, known)
         .catch(() => undefined) // Offline or logged out: try again later.
         .finally(() => {
           busy = false;
