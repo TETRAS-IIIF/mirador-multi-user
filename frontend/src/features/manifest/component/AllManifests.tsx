@@ -1,11 +1,4 @@
-import {
-  Box,
-  Button,
-  Grid,
-  IconButton,
-  styled,
-  Tooltip,
-} from '@mui/material';
+import { Box, Button, Grid, IconButton, styled, Tooltip } from '@mui/material';
 import {
   ChangeEvent,
   ReactNode,
@@ -401,7 +394,7 @@ export const AllManifests = ({
 
   useEffect(() => {
     fetchManifestForUser();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, []);
 
   const HandleCopyToClipBoard = async (path: string) => {
@@ -521,8 +514,7 @@ export const AllManifests = ({
       await updateManifest(manifestDto);
     } else {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { rights, personalOwnerGroupId, ...manifestDto } =
-        manifestToUpdate;
+      const { rights, personalOwnerGroupId, ...manifestDto } = manifestToUpdate;
       await updateManifest(manifestDto);
     }
     fetchManifestForUser();
@@ -650,7 +642,10 @@ export const AllManifests = ({
                 </Grid>
                 {manifests.length > 0 && !tableView && (
                   <Grid>
-                    <Tooltip describeChild title={t('metadataTable.openTooltip')}>
+                    <Tooltip
+                      describeChild
+                      title={t('metadataTable.openTooltip')}
+                    >
                       <Button
                         startIcon={<TableChartIcon />}
                         onClick={() => setTableView(true)}
@@ -717,113 +712,117 @@ export const AllManifests = ({
           )}
           {/* Kept while the filter shows nothing: its unsaved edits stay. */}
           {!createManifestIsOpen && manifests.length > 0 && tableView && (
-              <Grid sx={{ marginBottom: '70px' }}>
-                <MetadataTable
-                  items={listedManifests}
-                  objectType={OBJECT_TYPES.MANIFEST}
-                  userId={user.id}
-                  onClose={() => setTableView(false)}
-                />
-              </Grid>
-            )}
+            <Grid sx={{ marginBottom: '70px' }}>
+              <MetadataTable
+                items={listedManifests}
+                objectType={OBJECT_TYPES.MANIFEST}
+                userId={user.id}
+                onClose={() => setTableView(false)}
+              />
+            </Grid>
+          )}
           {!createManifestIsOpen &&
             manifests.length > 0 &&
             (currentPageData.length > 0 ? (
               !tableView && (
-              <Grid
-                container
-                spacing={1}
-                wrap="nowrap"
-                sx={{ flexDirection: 'column', marginBottom: '70px' }}
-              >
-                {currentPageData.map((manifest: Manifest) => (
-                  <Grid key={manifest.id}>
-                    <MMUCard
-                      ownerId={manifest.idCreator}
-                      objectTypes={OBJECT_TYPES.MANIFEST}
-                      AddAccessListItemFunction={handleGrantAccess}
-                      DefaultButton={
-                        <Grid
-                          container
-                          spacing={1} sx={{ flexDirection: 'row' }}
-                          wrap="nowrap"
-                        >
-                          <Grid>
-                            <ModalButton
-                              tooltipButton={t('tooltipButtonCopy')}
-                              onClickFunction={
-                                manifest.hash
-                                  ? () =>
-                                      HandleCopyToClipBoard(
-                                        hostedFileUrl(manifest),
-                                      )
-                                  : () => HandleCopyToClipBoard(manifest.path)
-                              }
-                              disabled={false}
-                              icon={<ContentCopyIcon />}
-                            />
+                <Grid
+                  container
+                  spacing={1}
+                  wrap="nowrap"
+                  sx={{ flexDirection: 'column', marginBottom: '70px' }}
+                >
+                  {currentPageData.map((manifest: Manifest) => (
+                    <Grid key={manifest.id}>
+                      <MMUCard
+                        ownerId={manifest.idCreator}
+                        objectTypes={OBJECT_TYPES.MANIFEST}
+                        AddAccessListItemFunction={handleGrantAccess}
+                        DefaultButton={
+                          <Grid
+                            container
+                            spacing={1}
+                            sx={{ flexDirection: 'row' }}
+                            wrap="nowrap"
+                          >
+                            <Grid>
+                              <ModalButton
+                                tooltipButton={t('tooltipButtonCopy')}
+                                onClickFunction={
+                                  manifest.hash
+                                    ? () =>
+                                        HandleCopyToClipBoard(
+                                          hostedFileUrl(manifest),
+                                        )
+                                    : () => HandleCopyToClipBoard(manifest.path)
+                                }
+                                disabled={false}
+                                icon={<ContentCopyIcon />}
+                              />
+                            </Grid>
+                            <Grid>
+                              <ModalButton
+                                tooltipButton={t('OpenInMirador')}
+                                onClickFunction={() =>
+                                  window.open(viewerUrlOf(manifest), '_blank')
+                                }
+                                disabled={false}
+                                icon={<OpenInNewIcon />}
+                              />
+                            </Grid>
                           </Grid>
-                          <Grid>
-                            <ModalButton
-                              tooltipButton={t('OpenInMirador')}
-                              onClickFunction={() =>
-                                window.open(viewerUrlOf(manifest), '_blank')
-                              }
-                              disabled={false}
-                              icon={<OpenInNewIcon />}
-                            />
-                          </Grid>
-                        </Grid>
-                      }
-                      EditorButton={
-                        <ModalButton
-                          tooltipButton={t('tooltipButtonEdit')}
-                          onClickFunction={() => HandleOpenModal(manifest.id)}
-                          icon={<ModeEditIcon />}
-                          disabled={false}
-                        />
-                      }
-                      HandleOpenModal={() => HandleOpenModal(manifest.id)}
-                      besideAssistant={assistantEditId === manifest.id}
-                      editFormKey={
-                        assistantEditId === manifest.id
-                          ? editFormVersion
-                          : undefined
-                      }
-                      assistantSuggestions={
-                        assistantEditId === manifest.id
-                          ? editSuggestions
-                          : undefined
-                      }
-                      deleteItem={handleDeleteManifest}
-                      description={manifest.description}
-                      getAccessToItem={getAllManifestGroups}
-                      getGroupByOption={getGroupByOption}
-                      getOptionLabel={getOptionLabel}
-                      handleSelectorChange={handleChangeRights}
-                      handleRemoveFromList={() =>
-                        handleRemoveManifestFromList(
-                          manifest.id,
-                          manifest.share ? manifest.share : undefined,
-                        )
-                      }
-                      id={manifest.id}
-                      item={manifest}
-                      itemLabel={manifest.title}
-                      listOfItem={listOfGroup}
-                      metadata={manifest.metadata}
-                      openModal={openModalManifestId === manifest.id}
-                      rights={manifest.rights!}
-                      searchBarLabel={t('searchUsersOrGroups')}
-                      searchModalEditItem={handleLookingForUserGroups}
-                      setItemList={setGroupList}
-                      setItemToAdd={setUserToAdd}
-                      updateItem={handleUpdateManifest}
-                      removeAccessListItemFunction={handleRemoveAccess}
-                    />
-                  </Grid>
-                ))}
-              </Grid>
+                        }
+                        EditorButton={
+                          <ModalButton
+                            tooltipButton={t('tooltipButtonEdit')}
+                            onClickFunction={() => HandleOpenModal(manifest.id)}
+                            icon={<ModeEditIcon />}
+                            disabled={false}
+                          />
+                        }
+                        HandleOpenModal={() => HandleOpenModal(manifest.id)}
+                        // Every edit modal gets the assistant: it opens in the
+                        // page column from the start. Moved there once open, it
+                        // would sit inside the page MUI has just aria-hidden.
+                        besideAssistant={assistantEnabled}
+                        editFormKey={
+                          assistantEditId === manifest.id
+                            ? editFormVersion
+                            : undefined
+                        }
+                        assistantSuggestions={
+                          assistantEditId === manifest.id
+                            ? editSuggestions
+                            : undefined
+                        }
+                        deleteItem={handleDeleteManifest}
+                        description={manifest.description}
+                        getAccessToItem={getAllManifestGroups}
+                        getGroupByOption={getGroupByOption}
+                        getOptionLabel={getOptionLabel}
+                        handleSelectorChange={handleChangeRights}
+                        handleRemoveFromList={() =>
+                          handleRemoveManifestFromList(
+                            manifest.id,
+                            manifest.share ? manifest.share : undefined,
+                          )
+                        }
+                        id={manifest.id}
+                        item={manifest}
+                        itemLabel={manifest.title}
+                        listOfItem={listOfGroup}
+                        metadata={manifest.metadata}
+                        openModal={openModalManifestId === manifest.id}
+                        rights={manifest.rights!}
+                        searchBarLabel={t('searchUsersOrGroups')}
+                        searchModalEditItem={handleLookingForUserGroups}
+                        setItemList={setGroupList}
+                        setItemToAdd={setUserToAdd}
+                        updateItem={handleUpdateManifest}
+                        removeAccessListItemFunction={handleRemoveAccess}
+                      />
+                    </Grid>
+                  ))}
+                </Grid>
               )
             ) : (
               <Grid

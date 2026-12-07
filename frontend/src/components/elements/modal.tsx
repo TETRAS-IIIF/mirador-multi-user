@@ -15,6 +15,9 @@ interface IOpenModalProps {
   /**
    * Where the modal opens (default: the whole window). The page column keeps
    * the assistant dock usable beside it.
+   * Decide it before the modal opens and keep it while open: MUI aria-hides
+   * everything else in the container when it opens, and a modal moved
+   * afterwards would land inside a hidden node, out of screen readers' reach.
    */
   container?: () => HTMLElement | null;
   /**
