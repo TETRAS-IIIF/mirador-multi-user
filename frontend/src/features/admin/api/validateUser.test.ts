@@ -9,23 +9,26 @@ describe('validateUser', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    storage.setToken('admin-token');
+    // localStorage differs between Node versions: spy on the store instead.
+    vi.spyOn(storage, 'getToken').mockReturnValue('admin-token');
+    vi.spyOn(storage, 'clearToken').mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    storage.clearToken();
+    vi.mocked(storage.getToken).mockRestore();
+    vi.mocked(storage.clearToken).mockRestore();
   });
 
   it("keeps the admin's session after a validation", async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 201 }));
     await validateUser(4);
-    expect(storage.getToken()).toBe('admin-token');
+    expect(storage.clearToken).not.toHaveBeenCalled();
   });
 
   it('throws the status when refused, session kept', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 403 }));
     await expect(validateUser(4)).rejects.toMatchObject({ status: 403 });
     await expect(validateUser(4)).rejects.toBeInstanceOf(HttpError);
-    expect(storage.getToken()).toBe('admin-token');
+    expect(storage.clearToken).not.toHaveBeenCalled();
   });
 });
