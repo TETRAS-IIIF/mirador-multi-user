@@ -138,6 +138,7 @@ export class AnnotationBatchController {
     return this.annotationService.revertBatch(Number(id), {
       force: isTrue(query.force),
       dryRun: isTrue(query.dryRun),
+      caller: callerFrom(request),
     });
   }
 

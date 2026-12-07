@@ -17,9 +17,9 @@ export enum RejectionReason {
 }
 
 /**
- * One row per assistant draft a person rejected (the draft itself is
- * deleted): what was wrong, for quality figures per model and run. The
- * rejected content is not kept.
+ * One row per assistant draft a person rejected: what was wrong, for quality
+ * figures per model and run. The draft itself is soft-deleted (kept until
+ * purged, see `ANNOTATION_TRASH_DAYS`); restoring it deletes this row.
  */
 @Entity()
 @Index('IDX_annotation_rejection_project', ['projectId'])

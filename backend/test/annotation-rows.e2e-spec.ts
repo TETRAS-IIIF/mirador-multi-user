@@ -1238,4 +1238,278 @@ describeDb('annotation rows (e2e, real DB)', () => {
       ).toEqual([]);
     });
   });
+
+  describe('undo and soft delete', () => {
+    const publish = (id: string, page = PAGE) =>
+      as(
+        EDITOR,
+        http()
+          .post('/annotation')
+          .send({
+            projectId: PROJECT,
+            annotationPageId: page,
+            content: anno(id),
+          }),
+      ).expect(201);
+    const review = (
+      user: number,
+      body: Record<string, any>,
+      assistant = false,
+    ) =>
+      as(
+        user,
+        http()
+          .post('/annotation/review-actions')
+          .send({ projectId: PROJECT, ...body }),
+        assistant,
+      );
+    const pageIds = async (user = EDITOR, drafts = false) =>
+      ((await getPage(user, PAGE, drafts))?.items ?? []).map((i: any) => i.id);
+    const rejections = () =>
+      db.getRepository(AnnotationRejection).find({ order: { id: 'ASC' } });
+
+    it('reject → restore brings the draft back and drops the rejection', async () => {
+      await createDraft('s1');
+      await as(
+        EDITOR,
+        http().delete(`/annotation/${PROJECT}/s1?reason=wrong_text`),
+      ).expect(200);
+      expect(await pageIds(EDITOR, true)).toEqual([]);
+      await as(EDITOR, http().get(`/annotation/${PROJECT}/s1`)).expect(404);
+      // The row is kept, marked deleted.
+      const [kept] = await db.query(
+        'SELECT deletedAt, deletedById FROM annotation WHERE annotationId = ?',
+        ['s1'],
+      );
+      expect(kept.deletedAt).not.toBeNull();
+      expect(kept.deletedById).toBe(EDITOR);
+      expect((await rejections()).map((r) => r.annotationId)).toEqual(['s1']);
+
+      const res = await as(
+        EDITOR,
+        http().post(`/annotation/${PROJECT}/s1/restore`),
+      ).expect(200);
+      expect(res.body).toMatchObject({ id: 's1', status: 'draft' });
+      expect(await pageIds(EDITOR, true)).toEqual(['s1']);
+      expect(await rejections()).toEqual([]);
+      // Restoring a live annotation changes nothing.
+      await as(EDITOR, http().post(`/annotation/${PROJECT}/s1/restore`)).expect(
+        200,
+      );
+      await as(
+        EDITOR,
+        http().post(`/annotation/${PROJECT}/nothing/restore`),
+      ).expect(404);
+    });
+
+    it('accept → unaccept sets the draft back, with the version check', async () => {
+      await createDraft('s2');
+      const accepted = (
+        await as(
+          EDITOR,
+          http().post(`/annotation/${PROJECT}/s2/accept`),
+        ).expect(201)
+      ).body;
+      expect(await pageIds(READER)).toEqual(['s2']);
+      const version = accepted.content['mmu:version'];
+      await as(
+        EDITOR,
+        http()
+          .post(`/annotation/${PROJECT}/s2/unaccept`)
+          .send({ expectedVersion: `${version}0` }),
+      ).expect(409);
+      // Only a person undoes an accept.
+      await as(
+        EDITOR,
+        http().post(`/annotation/${PROJECT}/s2/unaccept`),
+        true,
+      ).expect(403);
+      const res = await as(
+        EDITOR,
+        http()
+          .post(`/annotation/${PROJECT}/s2/unaccept`)
+          .send({ expectedVersion: version }),
+      ).expect(200);
+      expect(res.body).toMatchObject({ status: 'draft', acceptedById: null });
+      expect(await pageIds(READER)).toEqual([]);
+      expect(await pageIds(EDITOR, true)).toEqual(['s2']);
+      // An annotation created as published was never a draft.
+      await publish('h1');
+      await as(
+        EDITOR,
+        http().post(`/annotation/${PROJECT}/h1/unaccept`),
+      ).expect(400);
+    });
+
+    it('leaves deleted annotations out of pages, lists, counts and search', async () => {
+      await publish('h1');
+      await publish('h2');
+      await as(EDITOR, http().delete(`/annotation/${PROJECT}/h1`)).expect(200);
+      expect(await pageIds(READER)).toEqual(['h2']);
+      const [cache] = await db.query(
+        'SELECT content FROM annotation_page WHERE annotationPageId = ?',
+        [PAGE],
+      );
+      const cached =
+        typeof cache.content === 'string'
+          ? JSON.parse(cache.content)
+          : cache.content;
+      expect(cached.items.map((i: any) => i.id)).toEqual(['h2']);
+      const list = (
+        await as(EDITOR, http().get(`/annotation?projectId=${PROJECT}`)).expect(
+          200,
+        )
+      ).body;
+      expect(list.map((a: any) => a.id)).toEqual(['h2']);
+      expect(
+        (
+          await as(
+            EDITOR,
+            http().get(`/annotation/count?projectId=${PROJECT}`),
+          ).expect(200)
+        ).body,
+      ).toEqual({ count: 1 });
+      const found = (
+        await as(EDITOR, http().get('/annotation/search')).expect(200)
+      ).body;
+      expect(found.items.map((i: any) => i.id)).toEqual(['h2']);
+      expect(found.total).toBe(1);
+      // The same id can be used again (Mirador's own undo re-creates it).
+      await publish('h1');
+      expect((await pageIds(READER)).sort()).toEqual(['h1', 'h2']);
+    });
+
+    it('applies one action to many ids, with one result each', async () => {
+      await createDraft('b1');
+      await createDraft('b2');
+      await publish('h1');
+      const accepted = (
+        await review(EDITOR, {
+          action: 'accept',
+          ids: ['b1', 'b2', 'nope'],
+        }).expect(200)
+      ).body.results;
+      expect(accepted.map((r: any) => [r.id, r.ok, r.status])).toEqual([
+        ['b1', true, undefined],
+        ['b2', true, undefined],
+        ['nope', false, 404],
+      ]);
+      expect((await pageIds(READER)).sort()).toEqual(['b1', 'b2', 'h1']);
+
+      const undone = (
+        await review(EDITOR, {
+          action: 'unaccept',
+          ids: ['b1', 'b2'],
+          expectedVersions: {
+            b1: accepted[0].annotation.content['mmu:version'],
+            b2: 'stale',
+          },
+        }).expect(200)
+      ).body.results;
+      expect(undone.map((r: any) => [r.id, r.ok, r.status])).toEqual([
+        ['b1', true, undefined],
+        ['b2', false, 409],
+      ]);
+
+      // Reject refuses published annotations; delete takes them.
+      const rejected = (
+        await review(EDITOR, {
+          action: 'reject',
+          ids: ['b1', 'h1'],
+          reason: 'not_useful',
+        }).expect(200)
+      ).body.results;
+      expect(rejected.map((r: any) => [r.id, r.ok, r.status])).toEqual([
+        ['b1', true, undefined],
+        ['h1', false, 400],
+      ]);
+      expect(
+        (await rejections()).map((r) => [r.annotationId, r.reason]),
+      ).toEqual([['b1', 'not_useful']]);
+      await review(EDITOR, { action: 'delete', ids: ['h1', 'b2'] }).expect(200);
+      expect(await pageIds(EDITOR, true)).toEqual([]);
+
+      const restored = (
+        await review(EDITOR, {
+          action: 'restore',
+          ids: ['b1', 'h1', 'b2'],
+        }).expect(200)
+      ).body.results;
+      expect(restored.every((r: any) => r.ok)).toBe(true);
+      expect((await pageIds(EDITOR, true)).sort()).toEqual(['b1', 'b2', 'h1']);
+      expect(await rejections()).toEqual([]);
+
+      // Validation: unknown action, empty list.
+      await review(EDITOR, { action: 'burn', ids: ['b1'] }).expect(400);
+      await review(EDITOR, { action: 'accept', ids: [] }).expect(400);
+      // The assistant can't accept, nor delete published annotations.
+      const assistant = (
+        await review(
+          EDITOR,
+          { action: 'delete', ids: ['h1', 'b1'] },
+          true,
+        ).expect(200)
+      ).body.results;
+      expect(assistant.map((r: any) => [r.id, r.ok, r.status])).toEqual([
+        ['h1', false, 403],
+        ['b1', true, undefined],
+      ]);
+      expect(
+        (
+          await review(EDITOR, { action: 'accept', ids: ['b2'] }, true).expect(
+            200,
+          )
+        ).body.results[0],
+      ).toMatchObject({ ok: false, status: 403 });
+    });
+
+    it('needs a token and write rights on the project', async () => {
+      await createDraft('s3');
+      await as(EDITOR, http().delete(`/annotation/${PROJECT}/s3`)).expect(200);
+      const routes = [
+        () => http().post(`/annotation/${PROJECT}/s3/restore`),
+        () => http().post(`/annotation/${PROJECT}/s3/unaccept`),
+        () =>
+          http()
+            .post('/annotation/review-actions')
+            .send({ projectId: PROJECT, action: 'restore', ids: ['s3'] }),
+      ];
+      for (const route of routes) {
+        await route().expect(401);
+        await as(READER, route()).expect(403);
+        await as(OUTSIDER, route()).expect(403);
+      }
+      await as(
+        EDITOR,
+        http()
+          .post('/annotation/review-actions')
+          .send({ projectId: FOREIGN_PROJECT, action: 'restore', ids: ['s3'] }),
+      ).expect(403);
+      await as(EDITOR, routes[2]()).expect(200);
+      await as(EDITOR, routes[0]()).expect(200);
+    });
+
+    it('purges only annotations deleted longer ago than the delay', async () => {
+      await publish('old');
+      await publish('recent');
+      await publish('live');
+      await as(EDITOR, http().delete(`/annotation/${PROJECT}/old`)).expect(200);
+      await as(EDITOR, http().delete(`/annotation/${PROJECT}/recent`)).expect(
+        200,
+      );
+      await db.query(
+        'UPDATE annotation SET deletedAt = NOW() - INTERVAL 40 DAY WHERE annotationId = ?',
+        ['old'],
+      );
+      expect(await service.purgeTrash(30)).toBe(1);
+      const left = await db.query(
+        'SELECT annotationId FROM annotation ORDER BY annotationId',
+      );
+      expect(left.map((r: any) => r.annotationId)).toEqual(['live', 'recent']);
+      await as(
+        EDITOR,
+        http().post(`/annotation/${PROJECT}/old/restore`),
+      ).expect(404);
+    });
+  });
 });

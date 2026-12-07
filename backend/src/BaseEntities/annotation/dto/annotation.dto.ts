@@ -1,4 +1,7 @@
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -11,6 +14,8 @@ import {
   AnnotationOrigin,
   AnnotationStatus,
 } from '../entities/annotation.entity';
+import { RejectionReason } from '../entities/annotation-rejection.entity';
+import { REVIEW_ACTIONS, ReviewAction } from '../review-actions';
 
 export class CreateAnnotationDto {
   @IsInt()
@@ -70,4 +75,46 @@ export interface AnnotationFilterDto {
   status?: AnnotationStatus;
   origin?: AnnotationOrigin;
   batchId?: number;
+}
+
+/** Body of `POST /annotation/:projectId/:annotationId/unaccept`. */
+export class UnacceptAnnotationDto {
+  /** The `mmu:version` returned by the accept; 409 if it moved since. */
+  @IsOptional()
+  @IsString()
+  expectedVersion?: string;
+}
+
+/** Most annotations one review-actions request may touch. */
+export const MAX_REVIEW_ACTION_IDS = 500;
+
+/** Body of `POST /annotation/review-actions`. */
+export class ReviewActionsDto {
+  @IsInt()
+  projectId: number;
+
+  @IsIn(REVIEW_ACTIONS)
+  action: ReviewAction;
+
+  /** W3C ids of the annotations, all in `projectId`. */
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_REVIEW_ACTION_IDS)
+  @IsString({ each: true })
+  ids: string[];
+
+  /** reject / delete of assistant drafts: what was wrong. */
+  @IsOptional()
+  @IsIn(Object.values(RejectionReason))
+  reason?: RejectionReason;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  comment?: string;
+
+  /** unaccept: `mmu:version` per id, as returned by the accept. */
+  @IsOptional()
+  @IsObject()
+  expectedVersions?: Record<string, string>;
 }

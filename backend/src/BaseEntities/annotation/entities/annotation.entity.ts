@@ -3,6 +3,7 @@ import {
   BeforeUpdate,
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   JoinColumn,
@@ -29,12 +30,17 @@ export enum AnnotationOrigin {
  * One row per W3C annotation. `annotation_page.content` is rebuilt from these
  * rows (published only) after each change, so the page JSON stays available
  * to snapshots, exports and older code.
+ *
+ * Deleting or rejecting an annotation sets `deletedAt` (soft delete): the row
+ * is left out of every read (TypeORM adds `deletedAt IS NULL`), can be
+ * restored, and is purged after `ANNOTATION_TRASH_DAYS` days.
  */
 @Entity()
 @Unique(['projectId', 'annotationId'])
 @Index(['projectId', 'annotationPageId'])
 @Index(['projectId', 'status'])
 @Index('IDX_annotation_project_annotated_at', ['projectId', 'annotatedAt'])
+@Index('IDX_annotation_deleted_at', ['deletedAt'])
 export class Annotation {
   @PrimaryGeneratedColumn()
   id: number;
@@ -108,6 +114,14 @@ export class Annotation {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  /** Set when deleted or rejected; null while the annotation is live. */
+  @DeleteDateColumn({ type: 'datetime', precision: 6, nullable: true })
+  deletedAt: Date | null;
+
+  /** Who deleted or rejected it; null while live. */
+  @Column({ type: 'int', nullable: true })
+  deletedById: number | null;
 
   // ─── Derived from `content`, for search on the annotations page ──────────
 
