@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { of } from 'rxjs';
 import {
   buildCanvas,
