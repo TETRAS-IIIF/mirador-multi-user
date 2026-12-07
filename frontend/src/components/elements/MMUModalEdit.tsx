@@ -47,6 +47,7 @@ import { labelMetadata } from '../../features/metadata/types/types.ts';
 import { uploadMetadataFormat } from '../../features/metadata/api/uploadMetadataFormat.ts';
 import { MetadataSuggestions } from '../../features/metadata/components/MetadataSuggestions.tsx';
 import toast from 'react-hot-toast';
+import { toastError } from '../../utils/toastError.tsx';
 import { fetchManifest } from '../../features/manifest/api/fetchManifest.ts';
 import { updateManifestJson } from '../../features/manifest/api/updateManifestJson.ts';
 import { Selector } from '../Selector.tsx';
@@ -469,6 +470,12 @@ export const MMUModalEdit = <
       if (manifest) canvasEditor.load(manifest);
     } catch (error) {
       console.error(error);
+      toastError(t, {
+        what: t('manifestLoadFailed'),
+        error,
+        id: 'manifest-load-failed',
+        retry: handleFetchManifest,
+      });
     }
   };
 
@@ -557,8 +564,14 @@ export const MMUModalEdit = <
                 updatedMetadata,
                 user.data!.id,
               );
-              if (upload.statusCode === 409) {
+              if (upload?.statusCode === 409) {
                 toast.error(t('errorMetadataAlreadyExist'));
+              } else if (!upload || upload.statusCode >= 400) {
+                // Undefined: the request itself failed (offline).
+                toastError(t, {
+                  what: t('metadataImportFailed'),
+                  error: upload ?? new TypeError('Failed to fetch'),
+                });
               }
               await fetchMetadataFormat();
             } else {
@@ -566,6 +579,7 @@ export const MMUModalEdit = <
             }
           } catch (error) {
             console.error('Failed to parse JSON metadata', error);
+            toast.error(t('metadataImportInvalid'), { duration: 10_000 });
           }
         }
       };

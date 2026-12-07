@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useValidTerms } from '../api/validTerms.ts';
 
 export const ValidateTerms = () => {
@@ -23,7 +24,11 @@ export const ValidateTerms = () => {
       window.location.reload();
     } catch (err) {
       console.error(err);
-      toast.error(t('termsValidationFailed'));
+      toastError(t, {
+        what: t('termsValidationFailed'),
+        error: err,
+        retry: handleValidate,
+      });
     }
   };
   return (

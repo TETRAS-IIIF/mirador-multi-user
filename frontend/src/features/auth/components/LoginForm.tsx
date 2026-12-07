@@ -11,6 +11,8 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { BackendError, ErrorCode } from "../../../utils/error.code.ts";
 import { SubscriptionRequired } from "./SubscriptionRequired.tsx";
+import { isNetworkError } from "../../../utils/errorMessage.ts";
+import { toastError } from "../../../utils/toastError.tsx";
 
 export const LoginForm = () => {
   const navigate = useNavigate();
@@ -40,6 +42,10 @@ export const LoginForm = () => {
         return;
       }
       console.error("Login error:", error);
+      // Refusals are told by login(); here only "the server can't be reached".
+      if (isNetworkError(error)) {
+        toastError(t, { what: t("signInFailed"), error });
+      }
     }
   };
 

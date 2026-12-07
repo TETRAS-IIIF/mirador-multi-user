@@ -3,6 +3,7 @@ import storage from '../../utils/storage.ts';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { ModalButton } from '../../components/elements/ModalButton.tsx';
 import toast from 'react-hot-toast';
+import { toastError } from '../../utils/toastError.tsx';
 import { User } from '../auth/types/types.ts';
 import { ProfileUpdateForm } from './ProfileUpdateFom.tsx';
 import { deleteAccount } from '../auth/api/deleteAccount.ts';
@@ -35,10 +36,20 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
   };
 
   const handleDeleteAccount = async () => {
-    const responseDelete = await deleteAccount(user.id);
+    let error: unknown = null;
+    const responseDelete = await deleteAccount(user.id).catch((e) => {
+      error = e;
+      return false;
+    });
     if (responseDelete) {
       window.location.reload();
+      return;
     }
+    toastError(t, {
+      what: t('deleteAccountFailed'),
+      error,
+      retry: handleDeleteAccount,
+    });
   };
 
   const handleLogoutEverywhere = async () => {
@@ -46,7 +57,11 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
       await logoutEverywhere();
     } catch (error) {
       console.error(error);
-      toast.error(t('logoutEverywhereError'));
+      toastError(t, {
+        what: t('logoutEverywhereError'),
+        error,
+        retry: handleLogoutEverywhere,
+      });
     }
   };
 

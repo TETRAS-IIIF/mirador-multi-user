@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../../test/test-utils';
@@ -75,10 +75,47 @@ describe('DrawerLinkManifest', () => {
 
     await user.click(submitButton);
 
-    expect(toggleModalManifestCreation).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(toggleModalManifestCreation).toHaveBeenCalledTimes(1),
+    );
 
     expect(linkingManifest).toHaveBeenCalledTimes(1);
     expect(linkingManifest).toHaveBeenCalledWith(url);
+  });
+
+  it('stays open with the address when linking fails, so the user can retry', async () => {
+    const user = userEvent.setup();
+    const toggleModalManifestCreation = vi.fn();
+    const linkingManifest = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('unreadable'))
+      .mockResolvedValueOnce(undefined);
+
+    renderWithProviders(
+      <DrawerLinkManifest
+        modalCreateManifestIsOpen={true}
+        toggleModalManifestCreation={toggleModalManifestCreation}
+        linkingManifest={linkingManifest}
+        isPending={false}
+      />,
+    );
+
+    const input = await screen.findByPlaceholderText('validURLToManifest');
+    const url = 'http://example.com/iiif/manifest.json';
+    await user.type(input, url);
+    const submitButton = screen.getByRole('button', { name: 'linkManifest' });
+    await user.click(submitButton);
+
+    await waitFor(() => expect(linkingManifest).toHaveBeenCalledTimes(1));
+    expect(toggleModalManifestCreation).not.toHaveBeenCalled();
+    expect(input).toHaveValue(url);
+
+    // Sending again works and closes the drawer.
+    await user.click(submitButton);
+    await waitFor(() =>
+      expect(toggleModalManifestCreation).toHaveBeenCalledTimes(1),
+    );
+    expect(linkingManifest).toHaveBeenLastCalledWith(url);
   });
 
   it('calls toggleModalManifestCreation when close icon button is clicked', async () => {

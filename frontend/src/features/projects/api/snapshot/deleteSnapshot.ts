@@ -1,32 +1,25 @@
 import storage from "../../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../../utils/errorMessage.ts";
 
 interface IdtoDeleteSnapshotProps {
   snapshotId: number;
   projectId: number;
 }
 
+/** Deletes a snapshot; throws an HttpError when the server refuses. */
 export const deleteSnapshot = async (
   dtoDeleteSnapshot: IdtoDeleteSnapshotProps,
 ) => {
   const token = storage.getToken();
-
-  try {
-    const response = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/link-group-project/snapshot/delete/${dtoDeleteSnapshot.snapshotId}/${dtoDeleteSnapshot.projectId}`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/link-group-project/snapshot/delete/${dtoDeleteSnapshot.snapshotId}/${dtoDeleteSnapshot.projectId}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-    );
-
-    if (!response.ok) {
-      throw new Error(`Failed to delete snapshot: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("Error in snapshot removal:", error);
-  }
+    },
+  );
+  // The server answers with an empty body.
+  throwIfNotOk(response, "Snapshot removal");
 };

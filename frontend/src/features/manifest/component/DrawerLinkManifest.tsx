@@ -27,14 +27,16 @@ export const DrawerLinkManifest = ({
   );
 
   const handleLinkingManifest = useCallback(
-    (event?: FormEvent) => {
+    async (event?: FormEvent) => {
       if (event) event.preventDefault();
-      toggleModalManifestCreation();
       try {
-        linkingManifest(manifestLink);
-      } finally {
-        setManifestLink('');
+        await linkingManifest(manifestLink);
+      } catch {
+        // The caller told the user; the address stays in the field.
+        return;
       }
+      toggleModalManifestCreation();
+      setManifestLink('');
     },
     [linkingManifest, manifestLink, toggleModalManifestCreation],
   );

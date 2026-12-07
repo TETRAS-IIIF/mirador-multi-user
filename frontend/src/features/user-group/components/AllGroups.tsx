@@ -21,6 +21,7 @@ import { GetAllGroupUsers } from '../api/getAllGroupUsers.ts';
 import { ListItem } from '../../../components/types.ts';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useTranslation } from 'react-i18next';
 import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
@@ -89,6 +90,11 @@ export const AllGroups = ({
       HandleOpenModal(groupCreated.id);
     } catch (error) {
       console.error(error);
+      toastError(t, {
+        what: t('groupCreateFailed', { title }),
+        error,
+        retry: () => handleCreateGroup(title),
+      });
     }
   };
 

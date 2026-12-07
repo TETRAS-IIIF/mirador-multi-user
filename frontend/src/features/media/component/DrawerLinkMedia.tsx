@@ -42,10 +42,12 @@ export const DrawerLinkMedia = ({
       if (event) event.preventDefault();
       try {
         await CreateMediaWithLink(mediaLink);
-      } finally {
-        toggleModalMediaCreation();
-        setMediaLink('');
+      } catch {
+        // The caller told the user; the link stays in the field to retry.
+        return;
       }
+      toggleModalMediaCreation();
+      setMediaLink('');
     },
     [CreateMediaWithLink, mediaLink, toggleModalMediaCreation],
   );

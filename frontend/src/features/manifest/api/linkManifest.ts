@@ -1,5 +1,6 @@
 import storage from '../../../utils/storage.ts';
 import { UploadAndLinkManifestDto } from '../types/types.ts';
+import { HttpError } from '../../../utils/errorMessage.ts';
 
 export const linkManifest = async (
   createManifestDto: UploadAndLinkManifestDto,
@@ -18,7 +19,7 @@ export const linkManifest = async (
     },
   );
   if (!response.ok) {
-    throw new Error(`Error: ${response.statusText}`);
+    throw new HttpError(response.status, `Error: ${response.statusText}`);
   }
 
   return await response.json();

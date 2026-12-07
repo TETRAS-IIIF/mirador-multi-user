@@ -6,6 +6,8 @@ import { generateSnapshot } from '../../features/projects/api/snapshot/generateP
 import { deleteSnapshot } from '../../features/projects/api/snapshot/deleteSnapshot.ts';
 import { updateSnapshot } from '../../features/projects/api/snapshot/updateSnapshot.ts';
 import toast from 'react-hot-toast';
+import { errorStatus } from '../../utils/errorMessage.ts';
+import { toastError } from '../../utils/toastError.tsx';
 
 interface ISnapshotFactoryProps<T> {
   item: T;
@@ -26,12 +28,22 @@ export const SnapshotFactory = <
   const { t } = useTranslation();
 
   const handleCreateSnapshot = async () => {
-    const snapshot = await generateSnapshot({
-      title: t('new_snapshot'),
-      projectId: item.id,
-    });
-    if (snapshot === undefined) {
-      toast.error(t('Error_generate_snapshot'));
+    try {
+      await generateSnapshot({
+        title: t('new_snapshot'),
+        projectId: item.id,
+      });
+    } catch (error) {
+      if (errorStatus(error) === 400) {
+        // The project has no saved workspace yet.
+        toast.error(t('Error_generate_snapshot'));
+      } else {
+        toastError(t, {
+          what: t('snapshotCreateFailed'),
+          error,
+          retry: handleCreateSnapshot,
+        });
+      }
     }
     fetchItems();
   };
@@ -40,7 +52,15 @@ export const SnapshotFactory = <
     snapshotId: number,
     projectId: number,
   ) => {
-    await deleteSnapshot({ snapshotId: snapshotId, projectId: projectId });
+    try {
+      await deleteSnapshot({ snapshotId: snapshotId, projectId: projectId });
+    } catch (error) {
+      toastError(t, {
+        what: t('snapshotDeleteFailed'),
+        error,
+        retry: () => handleDeleteSnapshot(snapshotId, projectId),
+      });
+    }
     fetchItems();
   };
 
@@ -49,11 +69,22 @@ export const SnapshotFactory = <
     projectId: number,
     snapshotId: number,
   ) => {
-    await updateSnapshot({
-      title: title,
-      snapshotId: snapshotId,
-      projectId: projectId,
-    });
+    try {
+      await updateSnapshot({
+        title: title,
+        snapshotId: snapshotId,
+        projectId: projectId,
+      });
+      toast.success(t('snapshotUpdated'));
+    } catch (error) {
+      toastError(t, {
+        what: t('snapshotRenameFailed'),
+        error,
+        inputKept: true,
+        retry: () => UpdateSnapshot(title, projectId, snapshotId),
+      });
+      return;
+    }
     fetchItems();
   };
   return (

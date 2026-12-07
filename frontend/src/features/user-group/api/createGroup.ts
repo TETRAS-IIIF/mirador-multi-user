@@ -1,5 +1,6 @@
 import storage from "../../../utils/storage.ts";
 import { CreateGroupDto } from "../types/types.ts";
+import { throwIfNotOk } from "../../../utils/errorMessage.ts";
 
 export const createGroup = async (userGroup: CreateGroupDto) => {
   const token = storage.getToken();
@@ -15,5 +16,6 @@ export const createGroup = async (userGroup: CreateGroupDto) => {
       body: JSON.stringify({ ...userGroup }),
     },
   );
+  throwIfNotOk(response, "Group creation");
   return await response.json();
 };

@@ -1,4 +1,5 @@
 import storage from "../../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../../utils/errorMessage.ts";
 
 interface IdtoProjectSnapshotProps {
   title: string;
@@ -6,32 +7,24 @@ interface IdtoProjectSnapshotProps {
   projectId: number;
 }
 
+/** Creates a snapshot; throws an HttpError (400: no workspace saved yet). */
 export const generateSnapshot = async (
   dtoProjectSnapshot: IdtoProjectSnapshotProps,
 ) => {
   const token = storage.getToken();
-
-  try {
-    const response = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/link-group-project/snapshot/`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...dtoProjectSnapshot,
-        }),
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/link-group-project/snapshot/`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
       },
-    );
-
-    if (!response.ok) {
-      throw new Error(`Failed to generate snapshot: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("Error in snapshot generation:", error);
-  }
+      body: JSON.stringify({
+        ...dtoProjectSnapshot,
+      }),
+    },
+  );
+  throwIfNotOk(response, "Snapshot generation");
+  return await response.json();
 };

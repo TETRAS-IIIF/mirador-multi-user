@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { Box, IconButton, TextField, Tooltip } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
-import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useTranslation } from 'react-i18next';
 
 interface InlineRenameProps {
@@ -44,7 +44,13 @@ export function InlineRename({
       setDraft(null);
     } catch (error) {
       console.error(error);
-      toast.error(t('batch.renameFailed'));
+      // The new name stays in the field: Retry saves it again.
+      toastError(t, {
+        what: t('batch.renameFailed'),
+        error,
+        inputKept: true,
+        retry: save,
+      });
     } finally {
       savingRef.current = false;
       setSaving(false);

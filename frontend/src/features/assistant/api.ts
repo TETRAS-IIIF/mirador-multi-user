@@ -1,4 +1,5 @@
 import storage from '../../utils/storage.ts';
+import { HttpError } from '../../utils/errorMessage.ts';
 import { createSseParser } from './sse.ts';
 import type { Mention } from './mentions.ts';
 
@@ -155,7 +156,7 @@ const post = async (path: string, body: unknown) => {
     headers: headers(),
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(`${path} failed (${response.status})`);
+  if (!response.ok) throw new HttpError(response.status, `${path} failed (${response.status})`);
   return response.json();
 };
 
@@ -165,7 +166,10 @@ async function readEvents(
   onEvent: (event: AssistantEvent) => void,
 ) {
   if (!response.ok || !response.body) {
-    throw new Error(`The assistant answered ${response.status}`);
+    throw new HttpError(
+      response.status,
+      `The assistant answered ${response.status}`,
+    );
   }
   const parse = createSseParser((data) => onEvent(data as AssistantEvent));
   const reader = response.body.getReader();
@@ -259,7 +263,14 @@ export type JobEstimate = {
 };
 
 /** Error with the assistant's message (e.g. "Manifest … is not in this project"). */
-export class AssistantRequestError extends Error {}
+export class AssistantRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+  ) {
+    super(message);
+  }
+}
 
 const sendJson = async <T>(
   method: 'POST' | 'PATCH',
@@ -276,7 +287,7 @@ const sendJson = async <T>(
     const message = Array.isArray(detail?.message)
       ? detail.message.join(', ')
       : (detail?.message ?? `${path} failed (${response.status})`);
-    throw new AssistantRequestError(message);
+    throw new AssistantRequestError(message, response.status);
   }
   return response.json();
 };
@@ -350,7 +361,7 @@ const send = async <T>(
     headers: headers(body !== undefined),
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok) throw new Error(`${path} failed (${response.status})`);
+  if (!response.ok) throw new HttpError(response.status, `${path} failed (${response.status})`);
   return response.json();
 };
 
