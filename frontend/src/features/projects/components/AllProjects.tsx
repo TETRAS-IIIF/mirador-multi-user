@@ -1,4 +1,4 @@
-import { Box, Grid, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, Tooltip } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Project, ProjectGroup, ProjectGroupUpdateDto, } from '../types/types.ts';
 import IState from '../../mirador/interface/IState.ts';
@@ -6,6 +6,7 @@ import { User } from '../../auth/types/types.ts';
 import { deleteProject } from '../api/Project/deleteProject.ts';
 import { updateProject } from '../api/Project/updateProject.ts';
 import { createProject } from '../api/Project/createProject.ts';
+import { ProjectsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { FloatingActionButton } from '../../../components/elements/FloatingActionButton.tsx';
 import { DrawerCreateProject } from './DrawerCreateProject.tsx';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
@@ -286,6 +287,13 @@ export const AllProjects = ({
     setCurrentPage(1);
   };
 
+  // The search bar keeps its own text: a new key empties it.
+  const [searchKey, setSearchKey] = useState(0);
+  const clearProjectFilter = () => {
+    handleProjectFilter(null);
+    setSearchKey((key) => key + 1);
+  };
+
   return (
     <>
       <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -314,6 +322,7 @@ export const AllProjects = ({
               >
                 <Grid>
                   <SearchBar
+                    key={searchKey}
                     label={t('filterProjects')}
                     setFilter={handleProjectFilter}
                   />
@@ -344,9 +353,7 @@ export const AllProjects = ({
           <Grid container spacing={1}>
             {!userProjects.length && (
               <Grid container sx={{ justifyContent: 'center' }} size={12}>
-                <Typography variant="h6" component="h2">
-                  {t('messageNoProject')}
-                </Typography>
+                <ProjectsEmptyState onCreate={toggleModalProjectCreation} />
               </Grid>
             )}
             {!selectedProjectId && userProjects && (
@@ -429,9 +436,10 @@ export const AllProjects = ({
                     ))
                   ) : (
                     <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                      <Typography variant="h6" component="h2">
-                        {t('noProjectMatchFilter')}
-                      </Typography>
+                      <ProjectsEmptyState
+                        filtered
+                        onClearFilters={clearProjectFilter}
+                      />
                     </Grid>
                   ))}
                 <Grid>

@@ -5,7 +5,6 @@ import {
   IconButton,
   styled,
   Tooltip,
-  Typography,
 } from '@mui/material';
 import {
   ChangeEvent,
@@ -29,6 +28,7 @@ import toast from 'react-hot-toast';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
 import { ManifestCreationWizard } from './ManifestCreationWizard.tsx';
+import { ManifestsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { Media } from '../../media/types/types.ts';
 import SpeedDialTooltipOpen from '../../../components/elements/SpeedDial.tsx';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -599,6 +599,13 @@ export const AllManifests = ({
     setCurrentPage(1);
   };
 
+  // The search bar keeps its own text: a new key empties it.
+  const [searchKey, setSearchKey] = useState(0);
+  const clearManifestFilter = () => {
+    handleManifestFilter(null);
+    setSearchKey((key) => key + 1);
+  };
+
   return (
     <>
       <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -629,6 +636,7 @@ export const AllManifests = ({
               >
                 <Grid>
                   <SearchBar
+                    key={searchKey}
                     label={t('filterManifest')}
                     setFilter={handleManifestFilter}
                   />
@@ -694,9 +702,10 @@ export const AllManifests = ({
           </Grid>
           {!manifests.length && !createManifestIsOpen && (
             <Grid container sx={{ justifyContent: 'center' }}>
-              <Typography variant="h6" component="h2">
-                {t('no_manifest_yet')}
-              </Typography>
+              <ManifestsEmptyState
+                onCreate={HandleCreateManifestIsOpen}
+                onLink={() => setModalLinkManifestIsOpen(true)}
+              />
             </Grid>
           )}
           {/* Kept while the filter shows nothing: its unsaved edits stay. */}
@@ -810,10 +819,14 @@ export const AllManifests = ({
               </Grid>
               )
             ) : (
-              <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                <Typography variant="h6" component="h2">
-                  {t('noMatchingManifestFilter')}
-                </Typography>
+              <Grid
+                container
+                sx={{ justifyContent: 'center', alignItems: 'center' }}
+              >
+                <ManifestsEmptyState
+                  filtered
+                  onClearFilters={clearManifestFilter}
+                />
               </Grid>
             ))}
           {createManifestIsOpen && (

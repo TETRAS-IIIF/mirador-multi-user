@@ -36,7 +36,6 @@ import placeholder from '../../../assets/Placeholder.svg';
 import {
   LIBRARY_CHUNK,
   LibraryAction,
-  LibraryEmpty,
   LibraryGrid,
   LibraryRow,
   LibraryScroller,
@@ -52,6 +51,7 @@ import {
   useLibraryPrefs,
 } from '../../library/libraryUtils.ts';
 import { requestManifestCreation } from '../../library/libraryBridge.ts';
+import { ManifestsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { libraryCandidates } from '../../assistant/mentionCandidates.ts';
 import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
 import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
@@ -212,9 +212,21 @@ export const ManifestLibrary = ({
 
   let content;
   if (manifests.length === 0)
-    content = <LibraryEmpty text={t('library.noManifest')} />;
+    content = (
+      <ManifestsEmptyState
+        dense
+        onCreate={() => requestManifestCreation()}
+        onLink={() => setLinkOpen(true)}
+      />
+    );
   else if (visible.length === 0)
-    content = <LibraryEmpty text={t('noMatchingManifestFilter')} />;
+    content = (
+      <ManifestsEmptyState
+        dense
+        filtered
+        onClearFilters={() => setSearch('')}
+      />
+    );
   else if (view === 'grid')
     content = (
       <LibraryGrid>

@@ -12,7 +12,7 @@ import {
   TableRow,
   TableSortLabel,
 } from '@mui/material';
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
 import { getAnnotationCanvasId, getAnnotationId } from '../annotationUtils.ts';
@@ -108,6 +108,8 @@ interface AnnotationTableProps {
   onAccept?: (anno: Annotation) => void;
   onReject?: (anno: Annotation) => void;
   actionsDisabled?: boolean;
+  /** Shown when there is no annotation (default: a short sentence). */
+  emptyState?: ReactNode;
 }
 
 const canEditAnnotation = (
@@ -147,6 +149,7 @@ export const AnnotationTable = ({
   onAccept,
   onReject,
   actionsDisabled,
+  emptyState,
 }: AnnotationTableProps) => {
   const { t } = useTranslation();
 
@@ -289,7 +292,7 @@ export const AnnotationTable = ({
             ) : (
               <TableRow>
                 <TableCell colSpan={COLUMN_COUNT} align="center">
-                  {t('annotations.noAnnotations')}
+                  {emptyState ?? t('annotations.noAnnotations')}
                 </TableCell>
               </TableRow>
             )}

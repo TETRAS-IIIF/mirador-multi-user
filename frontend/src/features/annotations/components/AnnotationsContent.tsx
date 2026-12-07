@@ -17,7 +17,14 @@ import IState from '../../mirador/interface/IState';
 import { reviewWithUndo } from '../reviewUndo';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
-import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
+import {
+  countActiveFilters,
+  useAnnotationSearch,
+} from '../hooks/useAnnotationSearch';
+import {
+  AnnotationsEmptyState,
+  ReviewEmptyState,
+} from '../../../components/elements/ListEmptyStates.tsx';
 import type { AnnotationsTab } from '../annotationSearchUrl';
 import {
   confidenceChoiceOf,
@@ -108,6 +115,20 @@ export function AnnotationsContent({
   const reviewing = search.tab === 'review';
   const runsOpen = search.tab === 'runs';
   const { showTab } = search;
+
+  // Empty results: filters to clear (the review tab's "drafts" is not one),
+  // or what the page is for. Users who may only read get no "annotate" step.
+  const filtered =
+    search.filters.q.trim() !== '' ||
+    countActiveFilters({
+      ...search.filters,
+      status: reviewing ? '' : search.filters.status,
+    }) > 0;
+  const clearFilters = () => {
+    search.setFilters({ q: '' });
+    search.resetFilters();
+  };
+  const canAnnotate = userProjects.length === 0 || writable.size > 0;
 
   // The assistant sets the filters (they replace the current ones), and the
   // list is shown again if the runs were open.
@@ -424,6 +445,14 @@ export function AnnotationsContent({
             )
           }
           keyboard={!editing && !rejecting}
+          emptyState={
+            <ReviewEmptyState
+              dense
+              filtered={filtered}
+              onClearFilters={clearFilters}
+              onShowAll={() => showTab('all')}
+            />
+          }
         />
       )}
       {!runsOpen && !reviewing && (
@@ -490,6 +519,15 @@ export function AnnotationsContent({
                   setRejecting({ annos: [anno], fromPanel: false, bulk: false })
                 }
                 actionsDisabled={draftActions.busy}
+                emptyState={
+                  <AnnotationsEmptyState
+                    dense
+                    filtered={filtered}
+                    onClearFilters={clearFilters}
+                    canAnnotate={canAnnotate}
+                    onOpenProjects={showProjects}
+                  />
+                }
               />
             </Box>
             {focused && (

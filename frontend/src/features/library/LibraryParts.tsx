@@ -397,9 +397,3 @@ export const LibraryGrid = ({ children }: { children: ReactNode }) => (
     {children}
   </Box>
 );
-
-export const LibraryEmpty = ({ text }: { text: string }) => (
-  <Typography color="text.secondary" sx={{ textAlign: 'center', py: 6 }}>
-    {text}
-  </Typography>
-);

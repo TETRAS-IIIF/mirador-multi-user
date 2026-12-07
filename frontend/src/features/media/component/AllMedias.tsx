@@ -9,7 +9,6 @@ import {
   Tab,
   Tabs,
   Tooltip,
-  Typography,
 } from '@mui/material';
 import {
   Dispatch,
@@ -27,6 +26,7 @@ import { Media } from '../types/types.ts';
 import toast from 'react-hot-toast';
 import { deleteMedia } from '../api/deleteMedia.ts';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
+import { MediaEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.ts';
 import { addMediaToGroup } from '../api/AddMediaToGroup.ts';
 import { ListItem } from '../../../components/types.ts';
@@ -505,6 +505,13 @@ export const AllMedias = ({
     setCurrentPage(1);
   };
 
+  // The search bar keeps its own text: a new key empties it.
+  const [searchKey, setSearchKey] = useState(0);
+  const clearMediaFilter = () => {
+    handleMediaFilter(null);
+    setSearchKey((key) => key + 1);
+  };
+
   return (
     <Box sx={{ padding: 2 }}>
       <MediaDropZone onFilesDropped={uploadFiles}>
@@ -557,6 +564,7 @@ export const AllMedias = ({
             >
               <Grid>
                 <SearchBar
+                  key={searchKey}
                   setFilter={handleMediaFilter}
                   label={t('filterMedia')}
                 />
@@ -597,9 +605,7 @@ export const AllMedias = ({
           </Grid>
           {!medias.length && (
             <Grid container sx={{ justifyContent: 'center' }}>
-              <Typography variant="h6" component="h2">
-                {t('noMediaYet')}
-              </Typography>
+              <MediaEmptyState onUpload={openFilePicker} />
             </Grid>
           )}
           {/* The table has no per-row checkboxes: bulk actions are for cards. */}
@@ -743,9 +749,10 @@ export const AllMedias = ({
                     container
                     sx={{ justifyContent: 'center', alignItems: 'center' }}
                   >
-                    <Typography variant="h6" component="h2">
-                      {t('noMatchingMediaFilter')}
-                    </Typography>
+                    <MediaEmptyState
+                      filtered
+                      onClearFilters={clearMediaFilter}
+                    />
                   </Grid>
                 ))}
             </Grid>

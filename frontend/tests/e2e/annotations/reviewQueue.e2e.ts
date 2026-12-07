@@ -132,7 +132,9 @@ test('review six drafts: three with the buttons, three with the keys', async ({
   await expect(focused).toContainText('Draft number 6');
   await page.keyboard.press('a');
 
-  await expect(queue.getByText('No draft to review.')).toBeVisible();
+  await expect(
+    queue.getByText(/Drafts written by the assistant wait here/),
+  ).toBeVisible();
   const id = (n: number) => `${CANVAS}/annotation/d${n}`;
   await expect
     .poll(() => decisions)

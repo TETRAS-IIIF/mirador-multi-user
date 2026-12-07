@@ -151,6 +151,20 @@ describe('search everything', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers to clear a search that finds nothing', async () => {
+    setup();
+    pressCtrlK();
+    await userEvent.type(searchField(), 'zzqx nothing');
+    await screen.findByText('Nothing found. Try other words.');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear the search' }),
+    );
+    expect(searchField()).toHaveValue('');
+    expect(
+      screen.queryByText('Nothing found. Try other words.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('opens the result chosen with the arrows and Enter', async () => {
     const { goTo } = setup();
     pressCtrlK();

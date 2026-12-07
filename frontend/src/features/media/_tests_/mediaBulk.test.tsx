@@ -182,7 +182,10 @@ describe('media library bulk actions', { timeout: 30_000 }, () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'mediaBulk.errorForbidden',
     );
-    expect(latest.medias.find((m) => m.id === 1)?.tags).toEqual(['old', 'Codex']);
+    expect(latest.medias.find((m) => m.id === 1)?.tags).toEqual([
+      'old',
+      'Codex',
+    ]);
     expect(latest.medias.find((m) => m.id === 2)?.tags).toBeUndefined();
     // Both stay selected for the next action.
     expect(screen.getByText('mediaBulk.selected:2')).toBeInTheDocument();
@@ -345,5 +348,45 @@ describe('folderNameOf', () => {
     expect(files).toEqual([inner, loose]);
     expect(folderNameOf(inner)).toBe('Codex');
     expect(folderNameOf(loose)).toBeNull();
+  });
+});
+
+describe('empty media page', { timeout: 30_000 }, () => {
+  it('says what media are for and offers to upload some', () => {
+    renderPage([]);
+    expect(screen.getByText('emptyState.media')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'emptyState.uploadMedia' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers to clear a search that hides every media', async () => {
+    const u = userEvent.setup({ delay: null });
+    renderPage(library());
+    const search = screen.getByLabelText('filterMedia');
+    await u.type(search, 'nothing like this');
+    expect(
+      await screen.findByText('emptyState.mediaFiltered'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'emptyState.uploadMedia' }),
+    ).toBeNull();
+
+    await u.click(
+      screen.getByRole('button', { name: 'emptyState.clearFilters' }),
+    );
+    expect(screen.queryByText('emptyState.mediaFiltered')).toBeNull();
+    expect(screen.getByLabelText('filterMedia')).toHaveValue('');
+    expect(
+      screen.getByRole('checkbox', { name: 'mediaBulk.selectMedia:a.jpg' }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the bulk actions in the table view (no row checkboxes there)', async () => {
+    const u = userEvent.setup({ delay: null });
+    renderPage(library());
+    expect(screen.getByText('mediaBulk.selectPage')).toBeInTheDocument();
+    await u.click(screen.getByRole('button', { name: 'metadataTable.open' }));
+    expect(screen.queryByText('mediaBulk.selectPage')).toBeNull();
   });
 });

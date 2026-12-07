@@ -124,7 +124,7 @@ describe('collapsible annotation filters', () => {
   it('is folded by default to the search field and the toggle', async () => {
     stubFetch();
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
 
     expect(screen.getByLabelText('Search...')).toBeTruthy();
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
@@ -140,7 +140,7 @@ describe('collapsible annotation filters', () => {
   it('unfolds the full panel and remembers the choice', async () => {
     stubFetch();
     const { unmount } = renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
 
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
@@ -152,7 +152,7 @@ describe('collapsible annotation filters', () => {
 
     // Shown unfolded next time.
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByLabelText('Status')).toBeTruthy();
 
@@ -168,7 +168,7 @@ describe('collapsible annotation filters', () => {
     };
     useStorage({ ...memoryStorage(), getItem: blocked, setItem: blocked });
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
@@ -177,7 +177,7 @@ describe('collapsible annotation filters', () => {
   it('shows the filters the assistant sets as chips, while folded', async () => {
     const calls = stubFetch();
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     expect(chips()).toEqual([]);
 
     await assistantSets({
@@ -212,7 +212,7 @@ describe('collapsible annotation filters', () => {
   it('lets the assistant open the "Check carefully" drafts', async () => {
     const calls = stubFetch();
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     await assistantSets({ status: 'draft', confidence: 'check' });
     expect(chips()).toEqual([
       'Status: Draft',
@@ -241,7 +241,7 @@ describe('collapsible annotation filters', () => {
   it('clears one filter when its chip is removed', async () => {
     const calls = stubFetch();
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     await assistantSets({ status: 'draft', tags: ['boat', 'sea'] });
     expect(chips()).toEqual(['Status: Draft', 'Tag: boat', 'Tag: sea']);
 
@@ -269,7 +269,7 @@ describe('collapsible annotation filters', () => {
   it('shows a batch opened for review as a removable chip', async () => {
     const calls = stubFetch();
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     // What a job card or a publish plan sends (reviewBatchOnPage).
     await act(async () => {
       await reviewBatchOnPage(7, 12, true);
@@ -305,7 +305,7 @@ describe('collapsible annotation filters', () => {
   it('shows no chips once unfolded: the controls show the values', async () => {
     stubFetch();
     renderPage();
-    await screen.findByText('No annotation found.');
+    await screen.findByTestId('empty-state');
     await assistantSets({ status: 'draft' });
     expect(chips()).toEqual(['Status: Draft']);
 
