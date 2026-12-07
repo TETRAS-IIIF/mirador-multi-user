@@ -140,8 +140,7 @@ test('checks the JSON of a stored manifest as it is edited', async ({
 
   await page.goto('/app/manifests', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Edit manifest' }).click();
-  const hidden = { includeHidden: true };
-  await page.getByRole('tab', hidden).filter({ hasText: 'Advanced' }).click();
+  await page.getByRole('tab').filter({ hasText: 'Advanced' }).click();
 
   const checks = page.getByTestId('manifest-checks');
   await expect(checks).toContainText(
@@ -151,7 +150,7 @@ test('checks the JSON of a stored manifest as it is edited', async ({
   expect(checked[0]).toEqual(stored);
 
   // The issue opens the tree at its place and edits the value.
-  await checks.getByRole('button', hidden).filter({ hasText: 'title' }).click();
+  await checks.getByRole('button').filter({ hasText: 'title' }).click();
   const input = page.locator('textarea.jer-input-text');
   await expect(input).toBeVisible();
   await expect(input).toHaveValue('p02');
@@ -164,7 +163,7 @@ test('checks the JSON of a stored manifest as it is edited', async ({
   ).toBeVisible();
 
   // Preview: the JSON shown, in a read-only viewer.
-  await page.getByRole('button', { ...hidden, name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Preview' }).click();
   const dialog = page.getByRole('dialog', { name: 'Preview of the manifest' });
   await expect(dialog.locator('.mirador-viewer')).toBeVisible();
   await expect(dialog.getByText('Codex').first()).toBeVisible();

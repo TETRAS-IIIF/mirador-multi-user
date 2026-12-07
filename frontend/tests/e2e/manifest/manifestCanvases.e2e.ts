@@ -115,22 +115,16 @@ test('reorders the canvases of a stored manifest and saves them', async ({
 
   await page.goto('/app/manifests', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Edit manifest' }).click();
-  // When the instance has the assistant, the edit dialog opens in the page
-  // column and the page is marked aria-hidden around it: roles are looked
-  // up with includeHidden.
-  const hidden = { includeHidden: true };
   // The tab's accessible name is its tooltip: find it by its text.
-  await page.getByRole('tab', hidden).filter({ hasText: 'Canvases' }).click();
+  await page.getByRole('tab').filter({ hasText: 'Canvases' }).click();
 
-  const labels = page.getByRole('textbox', { ...hidden, name: 'Canvas label' });
+  const labels = page.getByRole('textbox', { name: 'Canvas label' });
   await expect(labels).toHaveCount(2);
   await expect(labels.nth(0)).toHaveValue('p01');
-  const save = page.getByRole('button', { ...hidden, name: 'Save canvases' });
+  const save = page.getByRole('button', { name: 'Save canvases' });
   await expect(save).toBeDisabled();
 
-  await page
-    .getByRole('button', { ...hidden, name: 'Move canvas 2 up' })
-    .click();
+  await page.getByRole('button', { name: 'Move canvas 2 up' }).click();
   await expect(labels.nth(0)).toHaveValue('p02');
   await save.click();
   await expect(page.getByText('All changes saved ✓')).toBeVisible();
