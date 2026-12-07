@@ -64,7 +64,7 @@
     "filterByOrigin": "Origin",
     "originHuman": "Person",
     "originAi": "Assistant",
-    "uncertainOnly": "Uncertain only",
+    "uncertainOnly": "To check carefully only",
     "filterByBatch": "Assistant run",
     "filterChips": {
       "show": "Filters",
@@ -93,10 +93,10 @@
       "checkedBy": "checked by {{name}}",
       "checked": "checked by a person"
     },
-    "uncertain": "Uncertain",
+    "uncertain": "Check carefully",
     "uncertainTooltip": "The assistant is unsure: {{note}}",
     "review": {
-      "accept": "Accept",
+      "accept": "Accept (publish)",
       "reject": "Reject (delete)",
       "accepted_one": "{{count}} draft accepted",
       "accepted_other": "{{count}} drafts accepted",
@@ -122,8 +122,7 @@
       "previous": "Previous",
       "next": "Next",
       "close": "Close",
-      "open": "Open in project",
-      "shortcuts": "Keyboard: J / K next and previous, A accept, R reject, D edit the description, E edit, O open, X select, Esc close."
+      "open": "Open in project"
     },
     "changes": {
       "title": "What a person changed",
@@ -275,7 +274,7 @@
   "admin_delete_Confirmation": "Delete this user ?",
   "advancedEdit": "Advanced Edit",
   "advanced_edit_disabled": "Open project a first time to access advanced edit mode",
-  "advanced_edit_disabled_manifest": "This manifest come from a link and can't be edited",
+  "advanced_edit_disabled_manifest": "This manifest comes from a link and can't be edited",
   "advanced_edit_disabled_project": "Open project a first time to access advanced edit mode",
   "advancedEditor": {
     "noTextSelected": "No text selected",
@@ -346,7 +345,6 @@
   "creator": "Creator",
   "customization": "Customization",
   "db_size": "Database Size",
-  "DELETE_OIDC_ACCOUNT_ON_ACCOUNT_DELETE": "Delete OIDC account on account deletion",
   "delete_oidc_account_on_account_delete": "Delete OIDC account on account deletion",
   "defaultProjectTitle": "new project",
   "delete": "DELETE",
@@ -686,7 +684,7 @@
     "addWhileRunning": "Add an instruction while it works",
     "send": "Send",
     "stop": "Stop",
-    "draft": "DRAFT · AI",
+    "draft": "Suggested by AI, not yet checked",
     "accept": "Accept",
     "reject": "Reject",
     "edit": "Edit",
@@ -720,7 +718,7 @@
     "save": "Save",
     "saveAndAccept": "Save and accept",
     "resumed": "Answer still running: continued",
-    "uncertain": "Uncertain",
+    "uncertain": "Check carefully",
     "notSaved": "Not saved",
     "newCanvases_one": "{{count}} new canvas",
     "newCanvases_other": "{{count}} new canvases",
@@ -733,7 +731,6 @@
     "manifestCreateIntro": "Ask me to build a manifest from your media library: one canvas per page, and the images of a page in several bands or lights as layers. You can name a manifest to use as a model. I fill in the form; nothing is saved until you click Create.",
     "manifestEditIntro": "Ask me to improve this manifest: title, description, metadata. My suggestions appear under the fields; nothing is saved until you click Save.",
     "createWithAssistant": "Create with the assistant",
-    "suggestedByAssistant": "Suggested by the assistant",
     "filledByAssistant": "Filled in by the assistant: check it before saving",
     "removedValue": "(removed)",
     "saveChanges": "Save these changes",
@@ -825,22 +822,20 @@
     "noText": "(no text)",
     "empty": "No draft to review.",
     "error": "Something went wrong. The list was reloaded.",
-    "shortcuts": "Keyboard: J / K or arrows to move, A accept, R reject, E edit, O show, X select, Esc close.",
     "acceptAll": "Accept all ({{count}})",
     "rejectAll": "Reject all ({{count}})",
     "select": "Select this draft",
     "selectAll": "Select all shown ({{count}})",
-    "selected": "{{count}} selected",
     "acceptSelected": "Accept selected ({{count}})",
     "rejectSelected": "Reject selected ({{count}})",
     "confirmAccept_one": "Accept this draft?",
     "confirmAccept_other": "Accept these {{count}} drafts?",
-    "confirmReject_one": "Reject (delete) this draft?",
-    "confirmReject_other": "Reject (delete) these {{count}} drafts?",
+    "confirmReject_one": "Reject this draft?",
+    "confirmReject_other": "Reject these {{count}} drafts?",
     "confirm": "Confirm",
-    "uncertainOnly": "Uncertain only",
-    "acceptExceptUncertain_one": "Accept all except uncertain ({{count}})",
-    "acceptExceptUncertain_other": "Accept all except uncertain ({{count}})",
+    "uncertainOnly": "To check carefully only",
+    "acceptExceptUncertain_one": "Accept all but those to check carefully ({{count}})",
+    "acceptExceptUncertain_other": "Accept all but those to check carefully ({{count}})",
     "aiLabel": "Suggested by AI, not yet checked",
     "checkCarefully": "Check carefully",
     "noPreview": "No picture of this region",
@@ -867,7 +862,9 @@
     "acceptConfidentText_one": "{{count}} draft is marked \"Looks confident\". It will be accepted; the drafts to check carefully stay in the list. You can undo for a few seconds.",
     "acceptConfidentText_other": "{{count}} drafts are marked \"Looks confident\". They will be accepted; the drafts to check carefully stay in the list. You can undo for a few seconds.",
     "acceptConfidentConfirm_one": "Accept {{count}} draft",
-    "acceptConfidentConfirm_other": "Accept {{count}} drafts"
+    "acceptConfidentConfirm_other": "Accept {{count}} drafts",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected"
   },
   "assistantHighlight": {
     "here": "The assistant points here"
@@ -911,23 +908,23 @@
     "name": "Name (optional)"
   },
   "batchPublish": {
-    "counts_one": "{{count}} draft: {{sure}} sure, {{uncertain}} uncertain",
-    "counts_other": "{{count}} drafts: {{sure}} sure, {{uncertain}} uncertain",
+    "counts_one": "{{count}} draft · Looks confident: {{sure}} · Check carefully: {{uncertain}}",
+    "counts_other": "{{count}} drafts · Looks confident: {{sure}} · Check carefully: {{uncertain}}",
     "noDraftLeft": "No draft left to review in this batch.",
-    "publishSure_one": "Publish the {{count}} sure",
-    "publishSure_other": "Publish the {{count}} sure",
-    "reviewUncertain_one": "Review the {{count}} uncertain",
-    "reviewUncertain_other": "Review the {{count}} uncertain",
+    "publishSure_one": "Accept the confident draft",
+    "publishSure_other": "Accept the {{count}} confident",
+    "reviewUncertain_one": "Review the draft to check carefully",
+    "reviewUncertain_other": "Review the {{count}} to check carefully",
     "reviewAll_one": "Review the draft",
     "reviewAll_other": "Review the {{count}} drafts",
-    "confirmTitle_one": "Publish this draft?",
-    "confirmTitle_other": "Publish these {{count}} drafts?",
-    "confirmText": "Published annotations are visible to everyone who can see the project. You can still edit or delete them afterwards.",
+    "confirmTitle_one": "Accept this draft?",
+    "confirmTitle_other": "Accept these {{count}} drafts?",
+    "confirmText": "Accepted drafts are published: visible to everyone who can see the project. You can still edit or delete them afterwards.",
     "cancel": "Cancel",
-    "publish_one": "Publish {{count}}",
-    "publish_other": "Publish {{count}}",
-    "published_one": "{{count}} published",
-    "published_other": "{{count}} published",
+    "publish_one": "Accept {{count}}",
+    "publish_other": "Accept {{count}}",
+    "published_one": "{{count}} accepted",
+    "published_other": "{{count}} accepted",
     "failed_one": "{{count}} failed",
     "failed_other": "{{count}} failed",
     "loadFailed": "The drafts could not be loaded.",
@@ -1099,7 +1096,7 @@
     "or": "or",
     "contexts": {
       "everywhere": "Everywhere",
-      "review": "Review queue (an annotation open in the side panel)",
+      "review": "Reviewing drafts (review queue, annotations page)",
       "editor": "Annotation editor (in a project)",
       "json": "JSON editor (manifest and annotation)"
     },
@@ -1110,9 +1107,9 @@
       "reject": "Reject the draft",
       "edit": "Edit",
       "describe": "Edit the description",
-      "open": "Open in its project",
+      "open": "Open (in the viewer, or in its project)",
       "select": "Select or unselect",
-      "close": "Close the side panel"
+      "close": "Close"
     },
     "editor": {
       "create": "New annotation",
@@ -1134,7 +1131,8 @@
     "json": {
       "undo": "Undo",
       "redo": "Redo"
-    }
+    },
+    "reviewHint": "Keyboard: J / K or arrows next and previous, A accept, E edit, D edit the description, R reject, O open, X select, Esc close."
   },
   "shortcutHint": {
     "workspace": "Tip: in a project, press A to create an annotation. Press ? to see all keyboard shortcuts.",
@@ -1275,7 +1273,7 @@
     "linkedHint": "Linked manifest: the metadata is stored in MMU only; the linked manifest is not changed."
   },
   "metadataSuggestions": {
-    "help": "Suggested by the assistant. Apply a value to fill its field below: nothing is saved until you click Save.",
+    "help": "Suggested by AI. Apply a value to fill its field below: nothing is saved until you click Save.",
     "apply": "Apply",
     "ignore": "Ignore",
     "applyAll": "Apply all ({{count}})",
@@ -1411,5 +1409,6 @@
   "deleteAccountFailed": "Your account could not be deleted.",
   "accountCreateFailed": "The account could not be created.",
   "registrationDisabled": "Sign-up is closed on this site. Ask an administrator to create your account.",
-  "signInFailed": "You could not be signed in."
+  "signInFailed": "You could not be signed in.",
+  "editTabsLabel": "Sections of this item"
 }

@@ -331,7 +331,7 @@ export function ReviewQueue({
         sx={{ px: 1.5 }}
         component="p"
       >
-        {t('reviewQueue.shortcuts')}
+        {t('shortcutHelp.reviewHint')}
       </Typography>
       {filters && <Box sx={{ px: 1.5, pt: 1 }}>{filters}</Box>}
       {loadError && (

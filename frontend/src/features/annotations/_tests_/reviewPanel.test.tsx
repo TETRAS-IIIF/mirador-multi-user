@@ -12,7 +12,11 @@ import { renderWithProviders } from '../../../test/test-utils';
 import { AnnotationSearchRow } from '../../mirador/api/annotationApi';
 import { AnnotationsContent } from '../components/AnnotationsContent';
 import { Project } from '../../projects/types/types';
-import { isTyping, reviewAction } from '../hooks/useReviewKeyboard';
+import {
+  isTyping,
+  reviewAction,
+  useReviewKeyboard,
+} from '../hooks/useReviewKeyboard';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
 import { Annotation } from '../types';
 import { configure as configureTestingLibrary } from '@testing-library/react';
@@ -60,6 +64,56 @@ describe('review shortcuts', () => {
     expect(isTyping(input)).toBe(true);
     expect(isTyping(inside)).toBe(true);
     expect(isTyping(document.createElement('tr'))).toBe(false);
+  });
+});
+
+describe('review keys beside the viewer', () => {
+  const handlers = () => ({
+    next: vi.fn(),
+    previous: vi.fn(),
+    accept: vi.fn(),
+    reject: vi.fn(),
+    edit: vi.fn(),
+    describe: vi.fn(),
+    open: vi.fn(),
+    toggleSelect: vi.fn(),
+    close: vi.fn(),
+  });
+
+  it('keeps a review key from also reaching the viewer, unless the viewer has the focus', () => {
+    // The annotation editor listens on the document too (A: new annotation).
+    const viewerKeys = vi.fn();
+    document.addEventListener('keydown', viewerKeys);
+    const viewer = document.createElement('div');
+    viewer.id = 'mirador';
+    const canvas = document.createElement('div');
+    canvas.tabIndex = 0;
+    viewer.appendChild(canvas);
+    document.body.appendChild(viewer);
+    const actions = handlers();
+    const { unmount } = renderHook(() => useReviewKeyboard(true, actions));
+    try {
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(actions.accept).toHaveBeenCalledTimes(1);
+      expect(viewerKeys).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(canvas, { key: 'a' });
+      expect(actions.accept).toHaveBeenCalledTimes(1);
+      expect(viewerKeys).toHaveBeenCalledTimes(1);
+    } finally {
+      unmount();
+      viewer.remove();
+      document.removeEventListener('keydown', viewerKeys);
+    }
+  });
+
+  it('leaves arrows to a select list or a divider that has the focus', () => {
+    const divider = document.createElement('div');
+    divider.setAttribute('role', 'separator');
+    expect(isTyping(divider)).toBe(true);
+    const select = document.createElement('div');
+    select.setAttribute('role', 'combobox');
+    expect(isTyping(select)).toBe(true);
   });
 });
 

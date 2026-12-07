@@ -192,7 +192,7 @@ describe('collapsible annotation filters', () => {
     expect(chips()).toEqual([
       'Status: Draft',
       'Origin: Assistant',
-      'Uncertain only',
+      'To check carefully only',
       'Project: Project 7',
       'Tag: boat',
     ]);
@@ -276,7 +276,7 @@ describe('collapsible annotation filters', () => {
     });
     expect(chips()).toEqual([
       'Status: Draft',
-      'Uncertain only',
+      'To check carefully only',
       'Project: Project 7',
       'Run: #12',
     ]);
@@ -293,7 +293,7 @@ describe('collapsible annotation filters', () => {
     fireEvent.click(within(batch).getByTestId('CancelIcon'));
     expect(chips()).toEqual([
       'Status: Draft',
-      'Uncertain only',
+      'To check carefully only',
       'Project: Project 7',
     ]);
     await waitFor(() => {

@@ -127,22 +127,23 @@ export function DraftCard({
                 spacing={1}
                 sx={{ justifyContent: 'flex-end' }}
               >
-                <Button
-                  size="small"
-                  color="inherit"
-                  onClick={() => onDecide(false)}
-                >
-                  {t('assistant.reject')}
-                </Button>
-                <Button size="small" onClick={onStartEdit}>
-                  {t('assistant.edit')}
-                </Button>
+                {/* The review views' order: Accept, Edit, Reject. */}
                 <Button
                   size="small"
                   variant="contained"
                   onClick={() => onDecide(true)}
                 >
                   {t('assistant.accept')}
+                </Button>
+                <Button size="small" onClick={onStartEdit}>
+                  {t('assistant.edit')}
+                </Button>
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={() => onDecide(false)}
+                >
+                  {t('assistant.reject')}
                 </Button>
               </Stack>
             ) : (

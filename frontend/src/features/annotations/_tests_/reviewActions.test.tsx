@@ -143,8 +143,10 @@ describe('reviewing drafts on the annotations page', () => {
     await screen.findByText('text of d1');
 
     // Only the draft has the buttons.
-    expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(
+      screen.getAllByRole('button', { name: 'Accept (publish)' }),
+    ).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Accept (publish)' }));
     await waitFor(() =>
       expect(sent(calls)).toEqual([
         { projectId: 7, action: 'accept', ids: ['d1'] },
@@ -190,7 +192,9 @@ describe('reviewing drafts on the annotations page', () => {
     stubBackend([draft('d1')]);
     renderPage('reader');
     await screen.findByText('text of d1');
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Accept (publish)' }),
+    ).toBeNull();
   });
 
   it('accepts the selected drafts only, and asks before rejecting', async () => {

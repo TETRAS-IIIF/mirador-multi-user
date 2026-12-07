@@ -725,7 +725,7 @@ export const MMUModalEdit = <
       <Tabs
         value={tabValue}
         onChange={handleChangeTab}
-        aria-label="basic tabs"
+        aria-label={t('editTabsLabel')}
         sx={{ height: '50px' }}
       >
         <Tab

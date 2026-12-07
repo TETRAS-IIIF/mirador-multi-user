@@ -34,14 +34,14 @@ describe('Keyboard shortcut sheet', () => {
     });
     for (const name of [
       'Everywhere',
-      /^Review queue/,
+      /^Reviewing drafts/,
       /^Annotation editor/,
       /^JSON editor/,
     ]) {
       expect(within(dialog).getByRole('heading', { name })).toBeInTheDocument();
     }
     const review = within(dialog).getByRole('region', {
-      name: /^Review queue/,
+      name: /^Reviewing drafts/,
     });
     expect(within(review).getByText('Accept the draft')).toBeInTheDocument();
     expect(within(review).getByLabelText('A')).toBeInTheDocument();
@@ -107,6 +107,31 @@ describe('Keyboard shortcut sheet', () => {
       for (const shortcut of shortcutsOf(context)) {
         expect(lookup(en, shortcut.labelKey), shortcut.labelKey).toBeTruthy();
         expect(lookup(fr, shortcut.labelKey), shortcut.labelKey).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe('Review key hint', () => {
+  it('names every key of the shortcut sheet, in English and French', async () => {
+    const en = (await import('../translation/en/translation.json')).default;
+    const fr = (await import('../translation/fr/translation.json')).default;
+    const hints = {
+      en: en.shortcutHelp.reviewHint,
+      fr: fr.shortcutHelp.reviewHint,
+    };
+    const spelled: Record<string, Record<string, string>> = {
+      en: { Esc: 'Esc' },
+      fr: { Esc: 'Échap' },
+    };
+    for (const [lang, hint] of Object.entries(hints)) {
+      for (const shortcut of shortcutsOf('review')) {
+        for (const key of shortcut.keys) {
+          const word = spelled[lang][key] ?? key;
+          expect(hint, `${lang}: ${shortcut.id}`).toMatch(
+            new RegExp(`(^|[\\s:,/])${word}([\\s,.]|$)`),
+          );
+        }
       }
     }
   });

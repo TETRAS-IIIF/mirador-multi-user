@@ -21,7 +21,7 @@ test('? opens the keyboard shortcut sheet', async ({ page, context }) => {
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(sheet).toBeVisible();
   await expect(
-    sheet.getByRole('heading', { name: /^Review queue/ }),
+    sheet.getByRole('heading', { name: /^Reviewing drafts/ }),
   ).toBeVisible();
   await expect(sheet.getByText('Accept the draft')).toBeVisible();
   await expect(

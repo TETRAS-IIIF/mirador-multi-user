@@ -372,7 +372,7 @@ export const AssistantRunsView = ({
             {t(
               confirm?.kind === 'revert'
                 ? 'annotations.runs.revert'
-                : 'annotations.review.accept',
+                : 'assistant.accept',
             )}
           </Button>
         </DialogActions>

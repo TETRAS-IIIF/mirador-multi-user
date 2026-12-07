@@ -57,14 +57,16 @@ export const SHORTCUTS = {
     keys: ['Mod', '/'],
     labelKey: 'commandPalette.actions.openAssistant',
   },
-  // The review queue's keys (features/annotations/hooks/useReviewKeyboard.ts,
-  // `reviewAction`). That hook doesn't export a key list: keep both in step.
+  // The keys of every review list: review queue and annotations page
+  // (features/annotations/hooks/useReviewKeyboard.ts, `reviewAction`). That
+  // hook doesn't export a key list: keep both, and `shortcutHelp.reviewHint`,
+  // in step. Same order as the buttons: Accept, Edit, Reject.
   reviewNext: review('next', ['J'], ['↓']),
   reviewPrevious: review('previous', ['K'], ['↑']),
   reviewAccept: review('accept', ['A']),
-  reviewReject: review('reject', ['R']),
   reviewEdit: review('edit', ['E']),
   reviewDescribe: review('describe', ['D']),
+  reviewReject: review('reject', ['R']),
   reviewOpen: review('open', ['O']),
   reviewSelect: review('select', ['X']),
   reviewClose: review('close', ['Esc']),
