@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
-vi.mock('../mirador/api/annotationApi.ts', () => ({
+vi.mock('../mirador/api/annotationApi.ts', async () => ({
+  ...(await vi.importActual<object>('../mirador/api/annotationApi.ts')),
   listAnnotations: vi.fn(),
   listBatches: vi.fn(async () => []),
   acceptAnnotation: vi.fn(async () => ({})),

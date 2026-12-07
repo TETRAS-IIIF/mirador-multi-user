@@ -35,7 +35,7 @@ const shapeProps = {
 };
 
 /** The region's shapes (or its xywh rectangle), in canvas coordinates. */
-const RegionShapes = ({
+export const RegionShapes = ({
   region,
   width,
   height,

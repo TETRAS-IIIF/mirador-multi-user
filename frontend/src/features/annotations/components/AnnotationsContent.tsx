@@ -41,6 +41,7 @@ import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
 import { ConfirmBulkDeleteDialog } from './ConfirmBulkDeleteDialog';
 import { AnnotationTable } from './AnnotationTable';
+import { AnnotationsReviewQueue } from './AnnotationsReviewQueue';
 import { MMUModal } from '../../../components/elements/modal';
 import { ModalProjectAlreadyOpenByUser } from '../../projects/components/ModalProjectAlreadyOpenByUser';
 import {
@@ -300,6 +301,7 @@ export function AnnotationsContent({
 
   useReviewKeyboard(
     Boolean(focused) &&
+      !reviewing &&
       !runsOpen &&
       !editing &&
       !rejecting &&
@@ -408,7 +410,28 @@ export function AnnotationsContent({
           }}
         />
       )}
-      {!runsOpen && (
+      {!runsOpen && reviewing && (
+        <AnnotationsReviewQueue
+          annotations={annotations}
+          total={search.total}
+          page={search.page}
+          pageSize={search.pageSize}
+          onPageChange={search.setPage}
+          loading={loading}
+          userProjects={userProjects}
+          writable={writable}
+          onChanged={refresh}
+          onOpen={(anno) =>
+            handleProjectClick(
+              anno.projectId,
+              getAnnotationCanvasId(anno),
+              anno,
+            )
+          }
+          keyboard={!editing && !rejecting}
+        />
+      )}
+      {!runsOpen && !reviewing && (
         <>
           <BulkActionToolbar
             selectedCount={selected.size}
