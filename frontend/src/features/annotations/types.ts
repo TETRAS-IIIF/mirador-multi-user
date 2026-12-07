@@ -17,6 +17,10 @@ export interface AnnotationMeta {
   uncertain: boolean;
   createdById: number | null;
   acceptedById: number | null;
+  /** Name of the person who accepted the draft (as it was then). */
+  acceptedBy?: string | null;
+  /** When the draft was accepted (ISO). */
+  acceptedAt?: string | null;
 }
 
 export interface AnnotationBody {
@@ -51,7 +55,8 @@ export interface Annotation {
   type?: string;
   projectId: string | number;
   projectName?: string;
-  creator?: string;
+  /** W3C creator: a name, an agent (`{ type, name }`) or a list: read it with `creatorName`. */
+  creator?: unknown;
   lastEditor?: string;
   motivation?: string;
   creationDate?: string;

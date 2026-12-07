@@ -73,6 +73,8 @@ export const toTableAnnotation = (
     uncertain: row.uncertain,
     createdById: row.createdById,
     acceptedById: row.acceptedById,
+    acceptedBy: row.acceptedBy ?? null,
+    acceptedAt: row.acceptedAt ?? null,
   },
 });
 

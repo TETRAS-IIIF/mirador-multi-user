@@ -65,6 +65,13 @@
     "aiEdited": "Assistant, modifiée",
     "aiAcceptedTooltip": "Écrite par l'assistant ({{model}}), acceptée par une personne",
     "aiEditedTooltip": "Écrite par l'assistant ({{model}}), puis modifiée par une personne",
+    "provenance": {
+      "suggested": "Suggérée par l'IA ({{model}})",
+      "notChecked": "pas encore vérifiée",
+      "checkedByOn": "vérifiée par {{name}} le {{date}}",
+      "checkedBy": "vérifiée par {{name}}",
+      "checked": "vérifiée par une personne"
+    },
     "uncertain": "Incertaine",
     "uncertainTooltip": "L'assistant n'est pas sûr : {{note}}",
     "review": {

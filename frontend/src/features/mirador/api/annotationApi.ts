@@ -189,6 +189,9 @@ export type AnnotationSearchRow = AnnotationRow & {
   hasOriginal?: boolean;
   createdById: number | null;
   acceptedById: number | null;
+  /** Name of the person who accepted the draft, when they did (ISO). */
+  acceptedBy?: string | null;
+  acceptedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };

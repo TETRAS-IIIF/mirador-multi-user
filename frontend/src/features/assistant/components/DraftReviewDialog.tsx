@@ -34,6 +34,7 @@ import { setShowDrafts } from '../draftsState.ts';
 import { canvasLabel, canvasOfPage } from '../reviewQueue.ts';
 import { isUncertain } from '../batchPublish.ts';
 import { batchLabel } from '../batchLabel.ts';
+import { provenanceLabel } from '../../annotations/provenance.ts';
 
 type Props = {
   open: boolean;
@@ -443,6 +444,16 @@ export function DraftReviewDialog({
                     <Typography variant="body2">
                       {draftText(draft.content) || t('reviewQueue.noText')}
                     </Typography>
+                    {draft.origin === 'ai' && (
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        component="p"
+                        data-testid="review-provenance"
+                      >
+                        {provenanceLabel(draft, draft.content, t)}
+                      </Typography>
+                    )}
                     <Stack
                       direction="row"
                       spacing={0.5}
