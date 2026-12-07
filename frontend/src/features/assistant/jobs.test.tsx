@@ -30,13 +30,16 @@ vi.mock('react-hot-toast', () => {
 vi.mock('./components/DraftReviewDialog.tsx', () => ({
   DraftReviewDialog: ({
     open,
-    initialBatchId,
+    initialFilters,
   }: {
     open: boolean;
-    initialBatchId?: number;
+    initialFilters?: { batch?: string };
   }) =>
     open ? (
-      <div data-testid="review-dialog" data-batch={initialBatchId ?? ''} />
+      <div
+        data-testid="review-dialog"
+        data-batch={initialFilters?.batch ?? ''}
+      />
     ) : null,
 }));
 vi.mock('./components/BatchOutcome.tsx', () => ({ BatchOutcome: () => null }));
@@ -71,6 +74,8 @@ import {
 } from './jobs.ts';
 import { JobDialog } from './components/JobDialog.tsx';
 import { AssistantPanel } from './components/AssistantPanel.tsx';
+import { useProjectReviewRoute } from './useProjectReviewRoute.ts';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const MANIFEST = 'https://example.org/manifest.json';
 const C1 = 'https://example.org/canvas/1';
@@ -379,6 +384,84 @@ describe('panel and background runs', () => {
     fireEvent.click(within(shown).getByText('assistantJob.reviewThem'));
     expect(toast.dismiss).toHaveBeenCalledWith('t1');
     expect(screen.getByTestId('review-dialog')).toHaveAttribute(
+      'data-batch',
+      '12',
+    );
+  });
+
+  it('the toast\'s "Review them" opens the batch\'s queue in the address', async () => {
+    vi.mocked(api.listRuns).mockResolvedValue([
+      {
+        runId: 'job-1',
+        kind: 'job',
+        title: 'Codex Xolotl',
+        startedAt: '',
+        finished: false,
+        stopReason: null,
+        events: 0,
+        progress: null,
+      },
+    ]);
+    let emit: (e: api.AssistantEvent) => void = () => undefined;
+    vi.mocked(api.followRun).mockImplementation(
+      (_id, _from, onEvent) =>
+        new Promise<void>(() => {
+          emit = onEvent;
+        }),
+    );
+    // The panel as the app mounts it: its queue in the address.
+    const Routed = () => {
+      const [review, setReview] = useProjectReviewRoute(7);
+      const location = useLocation();
+      return (
+        <>
+          <div data-testid="location">
+            {location.pathname + location.search}
+          </div>
+          <AssistantPanel
+            projectId={7}
+            viewer={viewer}
+            language="en"
+            onClose={() => undefined}
+            review={review}
+            onReviewChange={setReview}
+          />
+        </>
+      );
+    };
+    render(
+      <MemoryRouter initialEntries={['/app/projects/7?canvas=c2']}>
+        <Routed />
+      </MemoryRouter>,
+    );
+    await screen.findByTestId('assistant-job');
+    emit({
+      type: 'draft',
+      annotationId: 'a',
+      annotationPageId: 'p',
+      canvasId: 'https://example.org/canvas/9',
+      batchId: 12,
+      annotation: {},
+      cropUrl: null,
+    });
+    emit({ type: 'done', stopReason: 'end_turn' });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [content] = vi.mocked(toast.success).mock.calls[0];
+    const renderToast = content as (t: { id: string }) => ReactElement;
+    render(renderToast({ id: 't1' }));
+    expect(screen.queryByTestId('review-dialog')).toBeNull();
+    fireEvent.click(screen.getByText('assistantJob.reviewThem'));
+
+    const url = new URL(
+      screen.getByTestId('location').textContent ?? '',
+      'http://mmu',
+    );
+    expect(url.pathname).toBe('/app/projects/7');
+    expect(url.searchParams.get('review')).toBe('1');
+    expect(url.searchParams.get('batch')).toBe('12');
+    // The other values of the address are kept.
+    expect(url.searchParams.get('canvas')).toBe('c2');
+    expect(await screen.findByTestId('review-dialog')).toHaveAttribute(
       'data-batch',
       '12',
     );

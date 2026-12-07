@@ -59,11 +59,7 @@ import { TopBarSearch } from '../../features/commandPalette/TopBarSearch.tsx';
 import { ShortcutHelp } from '../../features/commandPalette/ShortcutHelp.tsx';
 import { ShortcutHint } from '../../features/commandPalette/ShortcutHint.tsx';
 import { parseAnnotationSearch } from '../../features/annotations/annotationSearchUrl.ts';
-import {
-  parseProjectReview,
-  type ProjectReview,
-  withProjectReview,
-} from '../../features/assistant/reviewRoute.ts';
+import { useProjectReviewRoute } from '../../features/assistant/useProjectReviewRoute.ts';
 import { useAnnotationFromUrl } from '../../features/annotations/hooks/useAnnotationFromUrl.ts';
 
 interface ISideDrawerProps {
@@ -132,26 +128,7 @@ export const SideDrawer = ({
   );
 
   // The open project's review queue (`?review=1&batch=…`).
-  const routeReview = useMemo(
-    () =>
-      routeProjectId !== undefined ? parseProjectReview(searchParams) : null,
-    [routeProjectId, searchParams],
-  );
-  const searchRef = useRef(location.search);
-  searchRef.current = location.search;
-  const setRouteReview = useCallback(
-    (review: ProjectReview | null) => {
-      const next = withProjectReview(
-        new URLSearchParams(searchRef.current),
-        review,
-      ).toString();
-      navigate({
-        pathname: pathnameRef.current,
-        search: next ? `?${next}` : '',
-      });
-    },
-    [navigate],
-  );
+  const [routeReview, setRouteReview] = useProjectReviewRoute(routeProjectId);
 
   // A workspace was opened (after its lock check): its URL follows.
   const setSelectedProjectId = useCallback(
