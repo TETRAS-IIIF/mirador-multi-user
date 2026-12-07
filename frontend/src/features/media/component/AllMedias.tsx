@@ -24,7 +24,6 @@ import { User } from '../../auth/types/types.ts';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import { Media } from '../types/types.ts';
 import toast from 'react-hot-toast';
-import { deleteMedia } from '../api/deleteMedia.ts';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
 import { MediaEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.ts';
@@ -71,13 +70,12 @@ import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { MediaDropZone } from './MediaDropZone.tsx';
 import { mediaThumbnailUrl } from '../../../utils/mediaUrls.ts';
 import {
-  MediaBulkDeleteDialog,
   MediaBulkShareDialog,
   MediaBulkTagDialog,
   MediaBulkToolbar,
 } from './MediaBulkActions.tsx';
 import {
-  deleteMediaForGood,
+  deleteMedia,
   MediaActionError,
   setMediaTags,
   shareMediaWithGroup,
@@ -85,8 +83,9 @@ import {
 import { BulkResult, runWithLimit, withTag } from '../utils/bulkMedia.ts';
 import { canBeOnCanvas } from '../../manifest/utils/mediaToCanvas.ts';
 import { requestManifestCreation } from '../../library/libraryBridge.ts';
+import { showMediaDeleteUndo } from '../utils/mediaTrash.tsx';
 
-type BulkDialog = 'tag' | 'share' | 'delete' | null;
+type BulkDialog = 'tag' | 'share' | null;
 
 interface IAllMediasProps {
   user: User;
@@ -185,16 +184,18 @@ export const AllMedias = ({
     [setOpenModalMediaId, openModalMediaId],
   );
 
-  const HandleDeleteMedia = useCallback(
-    async (mediaId: number) => {
+  /** Deletes one media (to the trash): no confirmation, Undo in a toast. */
+  const HandleDeleteMedia = async (mediaId: number) => {
+    try {
       await deleteMedia(mediaId);
-      const updatedListOfMedias = medias.filter(function (media) {
-        return media.id != mediaId;
-      });
-      setMedias(updatedListOfMedias);
-    },
-    [medias, setMedias],
-  );
+    } catch (error) {
+      console.error(error);
+      toast.error(failureLabel(error));
+      return;
+    }
+    setMedias((prev) => prev.filter((media) => media.id !== mediaId));
+    showMediaDeleteUndo([mediaId], t, fetchMediaForUser);
+  };
 
   const HandleUpdateMedia = useCallback(
     async (mediaToUpdate: Media) => {
@@ -414,7 +415,8 @@ export const AllMedias = ({
    */
   const runBulk = async (
     action: (media: Media) => Promise<unknown>,
-    successKey: string,
+    /** Toast when all worked; null when the caller reports it itself. */
+    successKey: string | null,
   ): Promise<BulkResult<Media>[]> => {
     setBulkDialog(null);
     setBulkBusy(true);
@@ -432,7 +434,7 @@ export const AllMedias = ({
         ),
       );
       if (failed.length === 0) {
-        toast.success(t(successKey, { count: done }));
+        if (successKey) toast.success(t(successKey, { count: done }));
       } else {
         toast.error(
           t('mediaBulk.partialFailure', {
@@ -473,11 +475,9 @@ export const AllMedias = ({
     );
   };
 
+  /** Deletes the selection (to the trash): no confirmation, Undo in a toast. */
   const handleBulkDelete = async () => {
-    const results = await runBulk(
-      (media) => deleteMediaForGood(media.id),
-      'mediaBulk.deleteDone',
-    );
+    const results = await runBulk((media) => deleteMedia(media.id), null);
     const deleted = new Set(
       results.filter((result) => result.ok).map((result) => result.item.id),
     );
@@ -486,6 +486,7 @@ export const AllMedias = ({
     setSelectedIds(
       (prev) => new Set([...prev].filter((id) => !deleted.has(id))),
     );
+    showMediaDeleteUndo([...deleted], t, fetchMediaForUser);
   };
 
   const handleCreateManifest = () => {
@@ -621,7 +622,7 @@ export const AllMedias = ({
                 onClear={clearSelection}
                 onTag={() => setBulkDialog('tag')}
                 onShare={() => setBulkDialog('share')}
-                onDelete={() => setBulkDialog('delete')}
+                onDelete={() => void handleBulkDelete()}
                 onCreateManifest={handleCreateManifest}
               />
             </Grid>
@@ -637,12 +638,6 @@ export const AllMedias = ({
             count={selectedIds.size}
             onClose={() => setBulkDialog(null)}
             onConfirm={(group, rights) => void handleBulkShare(group, rights)}
-          />
-          <MediaBulkDeleteDialog
-            open={bulkDialog === 'delete'}
-            medias={selectedMedias}
-            onClose={() => setBulkDialog(null)}
-            onConfirm={() => void handleBulkDelete()}
           />
           <Grid
             container

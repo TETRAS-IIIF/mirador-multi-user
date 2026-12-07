@@ -27,7 +27,6 @@ import { useTranslation } from 'react-i18next';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.ts';
-import { Media } from '../types/types.ts';
 
 interface MediaBulkToolbarProps {
   selectedCount: number;
@@ -286,50 +285,6 @@ export const MediaBulkShareDialog = ({
           onClick={() => group && onConfirm(group, rights)}
         >
           {t('mediaBulk.shareConfirm', { count })}
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-};
-
-interface MediaBulkDeleteDialogProps {
-  open: boolean;
-  medias: Media[];
-  onClose: () => void;
-  onConfirm: () => void;
-}
-
-/** Media deletion cannot be undone: confirm, with the count and the titles. */
-export const MediaBulkDeleteDialog = ({
-  open,
-  medias,
-  onClose,
-  onConfirm,
-}: MediaBulkDeleteDialogProps) => {
-  const { t } = useTranslation();
-  const shown = medias.slice(0, 10);
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>
-        {t('mediaBulk.deleteTitle', { count: medias.length })}
-      </DialogTitle>
-      <DialogContent>
-        <DialogContentText>{t('mediaBulk.deleteHelp')}</DialogContentText>
-        <Box component="ul" sx={{ pl: 3, mb: 0 }}>
-          {shown.map((media) => (
-            <li key={media.id}>{media.title}</li>
-          ))}
-          {medias.length > shown.length && (
-            <li>
-              {t('mediaBulk.andMore', { count: medias.length - shown.length })}
-            </li>
-          )}
-        </Box>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t('mediaBulk.cancel')}</Button>
-        <Button variant="contained" color="error" onClick={onConfirm}>
-          {t('mediaBulk.deleteConfirm', { count: medias.length })}
         </Button>
       </DialogActions>
     </Dialog>

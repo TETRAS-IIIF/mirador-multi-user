@@ -170,7 +170,7 @@ describeDb('upload folder (e2e, real DB)', () => {
     ]);
   });
 
-  it('deleting the media removes its folder', async () => {
+  it('deleting the media keeps its folder until the purge removes it', async () => {
     const media = await upload();
     const folder = join(UPLOAD_FOLDER, media.hash);
     expect(existsSync(folder)).toBe(true);
@@ -187,6 +187,10 @@ describeDb('upload folder (e2e, real DB)', () => {
       OWNER,
       http().delete(`/link-media-group/media/${media.id}`),
     ).expect(200);
+    // In the trash: the file stays served until the purge.
+    expect(existsSync(folder)).toBe(true);
+
+    await app.get(LinkMediaGroupService).purgeTrash(0);
     expect(existsSync(folder)).toBe(false);
   });
 });

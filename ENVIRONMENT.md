@@ -175,6 +175,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | `YOUTUBE_API_KEY` | API key needed to add YouTube videos as media | (optional) |
 | `URL_FETCH_ALLOWED_HOSTS` | Comma-separated hosts (`host` or `host:port`) the backend may fetch from although they resolve to a private, loopback or link-local address. When a user links a media or a manifest by URL, the backend downloads it (type check, thumbnail, manifest check) and refuses internal addresses, so that users cannot make it reach internal services. List here the internal IIIF or media servers of a self-hosted setup. Only exact host names match; redirects to unlisted internal hosts are still refused. MMU's own file server (the exact origin of `CADDY_URL`) is always allowed. | empty (only public hosts), e.g. `iiif.intranet.example,10.0.0.12:8182` |
 | `ANNOTATION_TRASH_DAYS` | Days a deleted or rejected annotation stays in the database, out of every page, list and search, so that it can be restored (undo after delete or reject). Older ones are removed for good at startup and every 6 hours. `0` removes them at the next purge. Only annotations already deleted are ever purged. | `30` |
+| `MEDIA_TRASH_DAYS` | Days a deleted media stays in the trash: out of every list, search and picker, but restorable (undo after delete), and its file stays on disk, so the URLs already used in manifests keep working. Older ones are removed for good, row and file, at startup and every 6 hours. `0` removes them at the next purge. Only media already deleted are ever purged. | `30` |
 
 ---
 

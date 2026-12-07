@@ -30,7 +30,11 @@ vi.mock('../../features/manifest/api/fetchManifest.ts', () => ({
   fetchManifest: vi.fn().mockResolvedValue({}),
 }));
 
-const renderEdit = (updateItem: () => Promise<void>) => {
+const renderEdit = (
+  updateItem: () => Promise<void>,
+  objectTypes = OBJECT_TYPES.GROUP,
+  deleteItem?: (id: number) => void,
+) => {
   const close = vi.fn();
   renderWithProviders(
     <MMUModalEdit
@@ -42,7 +46,8 @@ const renderEdit = (updateItem: () => Promise<void>) => {
       handleSelectorChange={() => () => Promise.resolve()}
       item={{ id: 3, title: 'Seminar', created_at: dayjs() }}
       itemLabel="Seminar"
-      objectTypes={OBJECT_TYPES.GROUP}
+      objectTypes={objectTypes}
+      deleteItem={deleteItem}
       ownerId={1}
       rights={ITEM_RIGHTS.ADMIN}
       searchBarLabel=""
@@ -85,5 +90,22 @@ describe('saving the edit dialog', () => {
       (screen.getByRole('button', { name: /save/i }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
+  });
+});
+
+describe('deleting from the edit dialog', () => {
+  it('deletes a media at once: it can be restored with Undo', () => {
+    const deleteItem = vi.fn();
+    renderEdit(vi.fn(), OBJECT_TYPES.MEDIA, deleteItem);
+    fireEvent.click(screen.getByText(/^delete$/i).closest('button')!);
+    expect(deleteItem).toHaveBeenCalledWith(3);
+    expect(screen.queryByText(/deleteDefinitely/i)).toBeNull();
+  });
+
+  it('still asks before deleting anything else for good', () => {
+    const deleteItem = vi.fn();
+    renderEdit(vi.fn(), OBJECT_TYPES.GROUP, deleteItem);
+    fireEvent.click(screen.getByText(/^delete$/i).closest('button')!);
+    expect(deleteItem).not.toHaveBeenCalled();
   });
 });

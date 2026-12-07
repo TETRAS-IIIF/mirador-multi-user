@@ -1262,7 +1262,13 @@ export const MMUModalEdit = <
                   >
                     <Button
                       color="error"
-                      onClick={handleConfirmDeleteItemModal}
+                      onClick={
+                        // A deleted media can be restored (Undo toast): no
+                        // confirmation. Other objects are deleted for good.
+                        objectTypes === OBJECT_TYPES.MEDIA
+                          ? () => deleteItem?.(item.id)
+                          : handleConfirmDeleteItemModal
+                      }
                       variant="contained"
                     >
                       {t('delete')}

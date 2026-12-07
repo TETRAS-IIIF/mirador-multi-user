@@ -38,6 +38,13 @@ export const shareMediaWithGroup = (
     rights,
   });
 
-/** Deletes a media for everyone (admin of the media only). */
-export const deleteMediaForGood = (mediaId: number) =>
+/**
+ * Deletes a media for everyone (admin of the media only). It goes to the
+ * trash: `restoreMedia` brings it back until the server purges it.
+ */
+export const deleteMedia = (mediaId: number) =>
   send(`/link-media-group/media/${mediaId}`, 'DELETE');
+
+/** Undoes `deleteMedia` (same rights). */
+export const restoreMedia = (mediaId: number) =>
+  send(`/link-media-group/media/${mediaId}/restore`, 'POST');

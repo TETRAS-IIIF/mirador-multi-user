@@ -221,7 +221,11 @@ export class LinkMediaGroupController {
     return this.linkMediaGroupService.getAllMediaGroup(mediaId);
   }
 
-  @ApiOperation({ summary: 'Delete a media' })
+  @ApiOperation({
+    summary: 'Delete a media',
+    description:
+      'The media goes to the trash: hidden everywhere, its file kept, restorable until it is purged after MEDIA_TRASH_DAYS days.',
+  })
   @SetMetadata('action', ActionType.DELETE)
   @UseGuards(AuthGuard)
   @Delete('/media/:mediaId')
@@ -231,8 +235,25 @@ export class LinkMediaGroupController {
       request.user.sub,
       mediaId,
       async () => {
-        return this.linkMediaGroupService.removeMedia(mediaId);
+        return this.linkMediaGroupService.trashMedia(mediaId);
       },
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Undo the deletion of a media (until it is purged)',
+    description: 'Same rights as deleting it: admin of the media.',
+  })
+  @UseGuards(AuthGuard)
+  @Post('/media/:mediaId/restore')
+  @HttpCode(200)
+  async restoreMedia(@Param('mediaId') mediaId: number, @Req() request) {
+    return await this.linkMediaGroupService.checkPolicies(
+      ActionType.DELETE,
+      request.user.sub,
+      mediaId,
+      async () => this.linkMediaGroupService.restoreMedia(mediaId),
+      { withDeleted: true },
     );
   }
 
