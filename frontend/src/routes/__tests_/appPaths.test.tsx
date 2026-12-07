@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
+import { parseAppPath, pathOfMenu } from '../appPaths';
+import { protectedRoutes } from '../protectedRoutes';
+import { MENU_ELEMENT } from '../../utils/utils';
+
+vi.mock('../../features/miscellaneous/MainContent.tsx', () => ({
+  MainContent: () => <p>main content</p>,
+}));
+
+describe('appPaths', () => {
+  it('gives every menu section a URL that leads back to it', () => {
+    for (const content of Object.values(MENU_ELEMENT)) {
+      expect(parseAppPath(pathOfMenu(content))).toEqual({ content });
+    }
+  });
+
+  it('reads the project and the manifest ids', () => {
+    expect(parseAppPath('/app/projects/12')).toEqual({
+      content: MENU_ELEMENT.PROJECTS,
+      projectId: 12,
+    });
+    expect(parseAppPath('/app/manifests/3/')).toEqual({
+      content: MENU_ELEMENT.MANIFEST,
+      manifestId: 3,
+    });
+  });
+
+  it.each([
+    '/app',
+    '/app/unknown',
+    '/app/projects/abc',
+    '/app/projects/0',
+    '/app/media/4',
+    '/app/projects/1/extra',
+    '/elsewhere/projects',
+  ])('shows no view at %s', (path) => {
+    expect(parseAppPath(path)).toBeNull();
+  });
+});
+
+const Routes = () => (
+  <>
+    <span data-testid="url">{useLocation().pathname}</span>
+    {useRoutes(protectedRoutes)}
+  </>
+);
+
+describe('protected routes', () => {
+  it.each(['/app/my-projects', '/app/my-projects/anything', '/nowhere'])(
+    'redirects %s to the projects list',
+    (path) => {
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <Routes />
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId('url')).toHaveTextContent(/^\/app\/projects$/);
+      expect(screen.getByText('main content')).toBeInTheDocument();
+    },
+  );
+
+  it('shows the app on every view URL', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/manifests/5']}>
+        <Routes />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('url')).toHaveTextContent('/app/manifests/5');
+    expect(screen.getByText('main content')).toBeInTheDocument();
+  });
+});

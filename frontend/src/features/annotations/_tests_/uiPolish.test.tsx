@@ -189,6 +189,7 @@ const setup = (items: AnnotationSearchRow[]) => {
         userProjects={[project]}
         setSelectedProjectId={() => undefined}
         handleSetMiradorState={() => undefined}
+        showProjects={() => undefined}
       />
     </MemoryRouter>,
   );

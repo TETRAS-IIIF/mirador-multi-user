@@ -10,6 +10,7 @@ import {
 import Editor from '@monaco-editor/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useUnsavedChangesGuard } from '../../../utils/customHooks/useUnsavedChangesGuard.tsx';
 
 interface AnnotationEditModalProps {
   open: boolean;
@@ -32,6 +33,14 @@ export const AnnotationEditModal = ({
 }: AnnotationEditModalProps) => {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
+  const isDirty =
+    open &&
+    annotation !== null &&
+    value !== '' &&
+    value !== JSON.stringify(annotation, null, 2);
+  // Escape, backdrop and Cancel ask first while the JSON holds edits, which
+  // includes while those edits are being saved.
+  const { requestClose, confirmDialog } = useUnsavedChangesGuard(isDirty);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,7 +62,12 @@ export const AnnotationEditModal = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog
+      open={open}
+      onClose={() => requestClose(onClose)}
+      maxWidth="md"
+      fullWidth
+    >
       <DialogTitle>{t('annotations.editAnnotation')}</DialogTitle>
       <DialogContent dividers>
         {error && (
@@ -78,7 +92,9 @@ export const AnnotationEditModal = ({
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t('annotations.cancel')}</Button>
+        <Button onClick={() => requestClose(onClose)}>
+          {t('annotations.cancel')}
+        </Button>
         <Button
           onClick={() => handleSave()}
           variant={onSaveAndAccept ? 'outlined' : 'contained'}
@@ -95,6 +111,7 @@ export const AnnotationEditModal = ({
           </Button>
         )}
       </DialogActions>
+      {confirmDialog}
     </Dialog>
   );
 };

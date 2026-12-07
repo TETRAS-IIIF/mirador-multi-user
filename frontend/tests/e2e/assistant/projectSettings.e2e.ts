@@ -50,7 +50,7 @@ test('the Assistant tab saves the settings into the project metadata, keeping th
     localStorage.setItem('Mirador-multi-user-token', JSON.stringify(value));
   }, token);
   const openTab = async () => {
-    await page.goto('/app/my-projects');
+    await page.goto('/app/projects');
     const terms = page.getByRole('button', { name: /validate terms of use/i });
     const filter = page.getByLabel(/filter projects/i);
     await expect(terms.or(filter)).toBeVisible();

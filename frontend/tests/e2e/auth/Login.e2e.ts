@@ -102,7 +102,7 @@ test.describe('Login Page', () => {
       await page.locator('input[name="password"]').fill('a long password 1');
       await page.locator('button[type="submit"]').click();
 
-      await expect(page).toHaveURL(/\/app\/my-projects/);
+      await expect(page).toHaveURL(/\/app\/projects/);
       expect(sentBody).toEqual({
         mail: 'test@example.com',
         password: 'a long password 1',

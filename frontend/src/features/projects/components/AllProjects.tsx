@@ -36,6 +36,7 @@ import { TITLE, UPDATED_AT, useCurrentPageData, } from '../../../utils/customHoo
 import { MMUModal } from '../../../components/elements/modal.tsx';
 import { ModalProjectAlreadyOpenByUser } from './ModalProjectAlreadyOpenByUser.tsx';
 import { useOpenProject } from '../hooks/useOpenProject.ts';
+import { registerProjectCreation } from '../projectCreationBridge.ts';
 
 interface AllProjectsProps {
   user: User;
@@ -87,6 +88,12 @@ export const AllProjects = ({
     filter: projectFilter,
   });
 
+  // "New project" from the search box opens the creation form here.
+  useEffect(
+    () => registerProjectCreation(() => setModalCreateProjectIsOpen(true)),
+    [],
+  );
+
   const fetchUserPersonalGroup = async () => {
     const personalGroup = await getUserPersonalGroup(user.id);
     setUserPersonalGroup(personalGroup);
@@ -122,22 +129,20 @@ export const AllProjects = ({
       };
     }
     const updatedResponse = await updateProject({ ...updatedProject });
-    if (updatedResponse) {
-      toast.success(
-        <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-          {t('projectSaved', { projectTitle: updatedResponse.title })}
-        </div>,
-      );
-    } else {
-      toast.error(
-        <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-          {t('projectSavedFailed', {
-            projectTitle: updatedProject.project.title,
-          })}
-        </div>,
+    fetchProjects();
+    if (!updatedResponse) {
+      // The edit dialog stays open and reports the failure.
+      throw new Error(
+        t('projectSavedFailed', {
+          projectTitle: updatedProject.project.title,
+        }),
       );
     }
-    fetchProjects();
+    toast.success(
+      <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+        {t('projectSaved', { projectTitle: updatedResponse.title })}
+      </div>,
+    );
   };
 
   const {

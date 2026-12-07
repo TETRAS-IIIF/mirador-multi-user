@@ -41,6 +41,23 @@ import {
   pageOfMenu,
 } from '../../features/assistant/pageContext.ts';
 import { registerNavigator } from '../../features/assistant/uiBridge.ts';
+import {
+  useAutosave,
+  useProjectSaveStatus,
+} from '../../features/projects/hooks/useProjectSaveStatus.ts';
+import { useUnsavedChangesGuard } from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  currentAppRoute,
+  HOME_PATH,
+  parseAppPath,
+  pathOfMenu,
+  projectPath,
+} from '../../routes/appPaths.ts';
+import { useProjectFromUrl } from '../../features/projects/hooks/useProjectFromUrl.tsx';
+import { TopBarSearch } from '../../features/commandPalette/TopBarSearch.tsx';
+import { ShortcutHelp } from '../../features/commandPalette/ShortcutHelp.tsx';
+import { ShortcutHint } from '../../features/commandPalette/ShortcutHint.tsx';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -60,18 +77,60 @@ export const SideDrawer = ({
   user,
   handleDisconnect,
   selectedProjectId,
-  setSelectedProjectId,
+  setSelectedProjectId: setOpenProjectId,
   setViewer,
   viewer,
 }: ISideDrawerProps) => {
+  // The URL says which view is shown (see `routes/appPaths.ts`).
+  const location = useLocation();
+  const navigate = useNavigate();
+  const route = currentAppRoute(location.pathname);
+  const selectedContent = route.content;
+  const routeProjectId = route.projectId;
+  const routeCanvasId =
+    new URLSearchParams(location.search).get('canvas') ?? undefined;
+
+  // A URL that shows no view (or the admin page for a non-admin) goes home.
+  const isValidRoute =
+    parseAppPath(location.pathname) !== null &&
+    (selectedContent !== MENU_ELEMENT.ADMIN || Boolean(user._isAdmin));
+  useEffect(() => {
+    if (!isValidRoute) navigate(HOME_PATH, { replace: true });
+  }, [isValidRoute, navigate]);
+
   // Opens on the Manifests page when a project's assistant handed over a
-  // manifest proposal ("Review and create", in a new tab).
-  const [selectedContent, setSelectedContent] = useState(() =>
-    isAssistantEnabled() && hasStashedManifestProposal()
-      ? MENU_ELEMENT.MANIFEST
-      : MENU_ELEMENT.PROJECTS,
+  // manifest proposal ("Review and create", in a new tab, at an old address).
+  useEffect(() => {
+    if (
+      isAssistantEnabled() &&
+      hasStashedManifestProposal() &&
+      location.pathname === HOME_PATH
+    ) {
+      navigate(pathOfMenu(MENU_ELEMENT.MANIFEST), { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only where the app opens
+  }, []);
+
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+  const goTo = useCallback(
+    (path: string) => {
+      if (pathnameRef.current !== path) navigate(path);
+    },
+    [navigate],
   );
+
+  // A workspace was opened (after its lock check): its URL follows.
+  const setSelectedProjectId = useCallback(
+    (id?: number) => {
+      setOpenProjectId(id);
+      if (id !== undefined) goTo(projectPath(id));
+    },
+    [goTo, setOpenProjectId],
+  );
+
   const [userProjects, setUserProjects] = useState<Project[]>([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [miradorState, setMiradorState] = useState<IState | undefined>();
 
@@ -83,30 +142,22 @@ export const SideDrawer = ({
   const [groups, setGroups] = useState<UserGroup[]>([]);
   const [isMiradorRunning, setIsMiradorRunning] = useState(false);
 
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const miradorViewerRef = useRef<MiradorViewerHandle>(null);
 
   const { t, i18n } = useTranslation();
 
-  useEffect(() => {
-    if (miradorViewerRef.current !== null) {
-      if (!intervalRef.current) {
-        intervalRef.current = setInterval(() => {
-          saveProject();
-        }, 50000);
-      }
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
-  }, [miradorViewerRef.current, isMiradorRunning]);
+  const isWorkspaceOpen = Boolean(selectedProjectId && viewer?.store);
+  // Readers can't save the workspace (the backend refuses it): no autosave,
+  // no unsaved-changes prompt, a "Read only" status instead.
+  const isReadOnly =
+    userProjects.find((project) => project.id === selectedProjectId)?.rights ===
+    ITEM_RIGHTS.READER;
+  const canSave = isWorkspaceOpen && !isReadOnly;
+  const saveStatus = useProjectSaveStatus(canSave ? viewer.store : undefined);
+  const { beginSave, endSave } = saveStatus;
+  const saveFailedRef = useRef(false);
+  // The browser asks before leaving while changes are not saved.
+  useUnsavedChangesGuard(canSave && saveStatus.status !== 'saved');
 
   useEffect(() => {
     fetchUserPersonalGroup();
@@ -129,12 +180,10 @@ export const SideDrawer = ({
     [setUserProjects, userProjects],
   );
 
-  const handleChangeContent = async (content: string) => {
-    if (selectedProjectId) {
-      await saveProject(true);
-    }
-    setSelectedProjectId(undefined);
-    setSelectedContent(content);
+  // A menu click: the URL changes, and the workspace (if open) is saved and
+  // closed when it does (below), as for back/forward.
+  const handleChangeContent = (content: string) => {
+    goTo(pathOfMenu(content));
   };
 
   // The assistant's navigation: the same as a click in the menu.
@@ -167,7 +216,7 @@ export const SideDrawer = ({
     setUserProjects(sortedProjects);
   };
 
-  const handleSetMiradorState = (state: IState) => {
+  const handleSetMiradorState = (state: IState | undefined) => {
     setMiradorState(state);
   };
 
@@ -228,32 +277,44 @@ export const SideDrawer = ({
   const saveMiradorState = useCallback(async () => {
     const miradorViewer = miradorViewerRef.current?.setViewer();
     if (selectedProjectId) {
-      const projectToUpdate: Project = userProjects.find(
+      const currentProject = userProjects.find(
         (projectUser) => projectUser.id == selectedProjectId,
-      )!;
-      projectToUpdate.userWorkspace = miradorViewer!;
-      if (projectToUpdate) {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { rights, share, shared, ...projectWithoutRights } =
-          projectToUpdate;
-        const updatedResponse = await updateProject({
+      );
+      if (!currentProject || !miradorViewer) return;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { rights, share, shared, ...projectWithoutRights } = {
+        ...currentProject,
+        userWorkspace: miradorViewer,
+      };
+      beginSave(miradorViewer);
+      let updatedResponse;
+      try {
+        updatedResponse = await updateProject({
           project: projectWithoutRights,
         });
-        if (updatedResponse) {
-          toast.success(
-            <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-              {t('projectSaved', { projectTitle: updatedResponse.title })}
-            </div>,
-          );
-        } else {
-          toast.error(
-            <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-              {t('projectSavedFailed', {
-                projectTitle: projectToUpdate.title,
-              })}
-            </div>,
-          );
-        }
+      } catch (error) {
+        console.error(error);
+      }
+      endSave(Boolean(updatedResponse));
+      if (updatedResponse) {
+        saveFailedRef.current = false;
+        setUserProjects((projects) =>
+          projects.map((project) =>
+            project.id === currentProject.id
+              ? { ...project, userWorkspace: miradorViewer }
+              : project,
+          ),
+        );
+      } else if (!saveFailedRef.current) {
+        // Once per failure streak: the status line keeps showing it.
+        saveFailedRef.current = true;
+        toast.error(
+          <div style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+            {t('projectSavedFailed', {
+              projectTitle: currentProject.title,
+            })}
+          </div>,
+        );
       }
     } else {
       const project: CreateProjectDto = {
@@ -274,6 +335,8 @@ export const SideDrawer = ({
       }
     }
   }, [
+    beginSave,
+    endSave,
     handleSaveProject,
     selectedProjectId,
     setSelectedProjectId,
@@ -302,13 +365,46 @@ export const SideDrawer = ({
   };
 
   const saveProject = async (redirect?: boolean) => {
-    if (redirect !== true) {
-      await handleLock({ projectId: selectedProjectId!, lock: true });
-    } else {
-      await handleLock({ projectId: selectedProjectId!, lock: false });
+    if (isReadOnly) return;
+    try {
+      await handleLock({
+        projectId: selectedProjectId!,
+        lock: redirect !== true,
+      });
+    } catch (error) {
+      console.error(error);
     }
     await saveMiradorState();
   };
+
+  useAutosave(() => saveProject(), canSave);
+
+  // The URL left the open workspace (menu click, back/forward, another
+  // project): save it, release its lock, then close it. Only a change of the
+  // URL counts: just after a project opens, its URL may not be there yet.
+  const saveProjectRef = useRef(saveProject);
+  saveProjectRef.current = saveProject;
+  const selectedProjectIdRef = useRef(selectedProjectId);
+  selectedProjectIdRef.current = selectedProjectId;
+  const previousRouteProjectIdRef = useRef(routeProjectId);
+  const closingRef = useRef(false);
+  useEffect(() => {
+    if (previousRouteProjectIdRef.current === routeProjectId) return;
+    previousRouteProjectIdRef.current = routeProjectId;
+    const openId = selectedProjectIdRef.current;
+    if (openId === undefined || openId === routeProjectId) return;
+    if (closingRef.current) return;
+    closingRef.current = true;
+    void (async () => {
+      try {
+        await saveProjectRef.current(true);
+      } finally {
+        closingRef.current = false;
+        // If the URL came back to it meanwhile, it reopens from the URL.
+        setOpenProjectId(undefined);
+      }
+    })();
+  }, [routeProjectId, setOpenProjectId]);
 
   const handleDisconnectUser = () => {
     handleDisconnect();
@@ -355,6 +451,7 @@ export const SideDrawer = ({
     } catch (error) {
       console.error(t('errorFetchProject'), error);
     }
+    setProjectsLoaded(true);
   }, [t, user.id]);
 
   const fetchMediaForUser = async () => {
@@ -374,6 +471,16 @@ export const SideDrawer = ({
     initializedWorkspace();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, [selectedProjectId]);
+
+  const { confirmModal: confirmReopenModal } = useProjectFromUrl({
+    routeProjectId,
+    routeCanvasId,
+    selectedProjectId,
+    userProjects,
+    projectsLoaded,
+    setSelectedProjectId,
+    handleSetMiradorState,
+  });
 
   const projectSelected = useMemo(() => {
     if (userProjects && selectedProjectId) {
@@ -399,6 +506,8 @@ export const SideDrawer = ({
         handleChangeContent={handleChangeContent}
         projectSelected={projectSelected}
         saveProject={saveProject}
+        saveStatus={isReadOnly ? 'readOnly' : saveStatus.status}
+        lastSavedAt={saveStatus.lastSavedAt}
         setShowSignOutModal={setShowSignOutModal}
         user={user}
         handleGenerateSnapshot={handleGenerateSnapshot}
@@ -421,16 +530,50 @@ export const SideDrawer = ({
           // What sticks out of the column (half-hidden toggles) stays hidden,
           // as it did at the window's edge.
           overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
         <Box
+          component="header"
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            px: 2,
+            py: 0.75,
+            borderBottom: 1,
+            borderColor: 'divider',
+            flexShrink: 0,
+          }}
+        >
+          <TopBarSearch
+            user={user}
+            projects={userProjects}
+            manifests={manifests}
+            medias={medias}
+            projectOpen={Boolean(selectedProjectId)}
+            goTo={goTo}
+          />
+        </Box>
+        <ShortcutHint
+          userId={user.id}
+          workspaceOpen={
+            selectedContent === MENU_ELEMENT.PROJECTS &&
+            Boolean(projectSelected)
+          }
+          annotationsPage={selectedContent === MENU_ELEMENT.ANNOTATION}
+        />
+        <Box
           sx={{
             overflowY: 'auto',
-            height: '100%',
+            flex: 1,
+            minHeight: 0,
           }}
         >
           <Content
             setMedias={setMedias}
+            showProjects={() => handleChangeContent(MENU_ELEMENT.PROJECTS)}
             HandleSetIsRunning={HandleSetIsRunning}
             HandleSetUserProjects={HandleSetUserProjects}
             fetchGroups={fetchGroups}
@@ -471,6 +614,8 @@ export const SideDrawer = ({
         page={pageOfMenu(selectedContent)}
         viewer={viewer}
       />
+      {confirmReopenModal}
+      <ShortcutHelp />
     </Box>
   );
 };

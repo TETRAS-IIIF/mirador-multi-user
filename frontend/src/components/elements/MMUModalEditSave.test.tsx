@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import dayjs from 'dayjs';
+import toast from 'react-hot-toast';
+import { renderWithProviders } from '../../test/test-utils';
+import { MMUModalEdit } from './MMUModalEdit';
+import { ITEM_RIGHTS, OBJECT_TYPES } from '../../utils/mmu_types';
+
+vi.mock('react-hot-toast', () => {
+  const toast = Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  });
+  return { default: toast };
+});
+vi.mock('../../utils/auth.tsx', () => ({
+  useUser: () => ({ data: { id: 1 } }),
+}));
+vi.mock('../../features/metadata/api/getMetadataFormat.ts', () => ({
+  getMetadataFormat: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('../../features/metadata/api/gettingMetadataForObject.ts', () => ({
+  gettingMetadataForObject: vi.fn().mockResolvedValue([{ metadata: {} }]),
+}));
+vi.mock('../../features/metadata/api/createMetadataForItem.ts', () => ({
+  createMetadataForItem: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../../features/manifest/api/fetchManifest.ts', () => ({
+  fetchManifest: vi.fn().mockResolvedValue({}),
+}));
+
+const renderEdit = (updateItem: () => Promise<void>) => {
+  const close = vi.fn();
+  renderWithProviders(
+    <MMUModalEdit
+      HandleOpenModalEdit={close}
+      description=""
+      fetchData={() => Promise.resolve()}
+      handleAddAccessListItem={() => undefined}
+      handleDeleteAccessListItem={() => undefined}
+      handleSelectorChange={() => () => Promise.resolve()}
+      item={{ id: 3, title: 'Seminar', created_at: dayjs() }}
+      itemLabel="Seminar"
+      objectTypes={OBJECT_TYPES.GROUP}
+      ownerId={1}
+      rights={ITEM_RIGHTS.ADMIN}
+      searchBarLabel=""
+      searchInput=""
+      setSearchInput={() => undefined}
+      updateItem={updateItem}
+    />,
+  );
+  return close;
+};
+
+describe('saving the edit dialog', () => {
+  beforeEach(() => {
+    vi.mocked(toast.error).mockClear();
+  });
+
+  it('closes once the save succeeded', async () => {
+    const updateItem = vi.fn().mockResolvedValue(undefined);
+    const close = renderEdit(updateItem);
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    expect(updateItem).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 3, title: 'Seminar' }),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('stays open with the edits and reports the error when the save fails', async () => {
+    const updateItem = vi.fn().mockRejectedValue(new Error('500'));
+    const close = renderEdit(updateItem);
+    const title = screen.getByDisplayValue('Seminar');
+    fireEvent.change(title, { target: { value: 'Seminar 2027' } });
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Seminar 2027')).toBeTruthy();
+    // The save button is usable again, so the user can retry.
+    expect(
+      (screen.getByRole('button', { name: /save/i }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+});

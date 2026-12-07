@@ -19,5 +19,8 @@ export const updateManifest = async (manifest: Manifest) => {
       body: JSON.stringify(manifestToUpdate),
     },
   );
+  if (!response.ok) {
+    throw new Error(`Manifest update failed (${response.status})`);
+  }
   return await response.json();
 };

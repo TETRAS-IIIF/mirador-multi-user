@@ -99,6 +99,7 @@ const setup = () => {
         ]}
         setSelectedProjectId={() => undefined}
         handleSetMiradorState={() => undefined}
+        showProjects={() => undefined}
       />
     </MemoryRouter>,
   );

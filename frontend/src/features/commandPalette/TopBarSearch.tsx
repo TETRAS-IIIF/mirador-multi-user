@@ -1,0 +1,112 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ButtonBase, Typography } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import { useTranslation } from 'react-i18next';
+import { Project } from '../projects/types/types.ts';
+import { Manifest } from '../manifest/types/types.ts';
+import { Media } from '../media/types/types.ts';
+import { User } from '../auth/types/types.ts';
+import { isAssistantEnabled } from '../assistant/api.ts';
+import { CommandPalette } from './CommandPalette.tsx';
+import { paletteActions } from './paletteActions.ts';
+import { useShortcutHelpAvailable } from './helpBridge.ts';
+import { isSearchShortcut, isTypingTarget, SHORTCUTS } from './shortcuts.ts';
+import { ShortcutKeys } from './ShortcutKeys.tsx';
+
+interface TopBarSearchProps {
+  user: User;
+  projects: Project[];
+  manifests: Manifest[];
+  medias: Media[];
+  /** A project's workspace is open. */
+  projectOpen: boolean;
+  /** Shows an app URL. */
+  goTo: (path: string) => void;
+}
+
+/**
+ * The top bar's "search everything" field. A click, or Ctrl+K (⌘K) from
+ * anywhere but another text field, opens the search dialog.
+ */
+export function TopBarSearch({
+  user,
+  projects,
+  manifests,
+  medias,
+  projectOpen,
+  goTo,
+}: TopBarSearchProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const helpAvailable = useShortcutHelpAvailable();
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSearchShortcut(event) || isTypingTarget(event.target)) return;
+      event.preventDefault();
+      setOpen((value) => !value);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const actions = useMemo(
+    () =>
+      paletteActions({
+        isAdmin: Boolean(user._isAdmin),
+        assistantEnabled: isAssistantEnabled(),
+        projectOpen,
+        helpAvailable,
+        goTo,
+      }),
+    [goTo, helpAvailable, projectOpen, user._isAdmin],
+  );
+
+  const placeholder = t('commandPalette.placeholder');
+  return (
+    <>
+      <ButtonBase
+        onClick={() => setOpen(true)}
+        aria-label={placeholder}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K Meta+K"
+        data-testid="top-bar-search"
+        sx={{
+          width: '100%',
+          maxWidth: 560,
+          justifyContent: 'flex-start',
+          gap: 1,
+          px: 1.5,
+          py: 0.75,
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: 1,
+          bgcolor: 'action.hover',
+          color: 'text.secondary',
+          '&:hover': { borderColor: 'text.secondary' },
+        }}
+      >
+        <SearchIcon fontSize="small" />
+        <Typography
+          variant="body2"
+          noWrap
+          sx={{ flex: 1, textAlign: 'left', minWidth: 0 }}
+        >
+          {placeholder}
+        </Typography>
+        <ShortcutKeys keys={SHORTCUTS.search.keys} />
+      </ButtonBase>
+      {open && (
+        <CommandPalette
+          open
+          onClose={() => setOpen(false)}
+          projects={projects}
+          manifests={manifests}
+          medias={medias}
+          actions={actions}
+          goTo={goTo}
+        />
+      )}
+    </>
+  );
+}

@@ -547,7 +547,19 @@
   "saveChanges": "Save Changes",
   "saveError": "Error while saving",
   "saveMAJ": "SAVE",
+  "editSaveFailed": "Your changes could not be saved. They are still in the form: try again.",
+  "retry": "Retry",
+  "discardChangesTitle": "Discard unsaved changes?",
+  "discardChangesText": "Your changes have not been saved. If you close now, they will be lost.",
+  "discardChanges": "Discard",
+  "keepEditing": "Keep editing",
   "saveProject": "Save project",
+  "saveStatusDirty": "Unsaved changes",
+  "saveStatusError": "Not saved",
+  "saveStatusReadOnly": "Read only",
+  "saveStatusRetry": "Retry",
+  "saveStatusSaved": "All changes saved",
+  "saveStatusSaving": "Saving…",
   "saveTemplate": "Save the template",
   "saveUnsaved": "Save (unsaved changes)",
   "search": "Search",
@@ -1038,5 +1050,87 @@
     "unaccepted_other": "{{count}} annotations back to draft",
     "unacceptFailed_one": "{{count}} annotation could not go back to draft",
     "unacceptFailed_other": "{{count}} annotations could not go back to draft"
+  },
+  "projectNotAvailable": "This project does not exist or you no longer have access to it.",
+  "manifestNotAvailable": "This manifest does not exist or you no longer have access to it.",
+  "commandPalette": {
+    "open": "Search everything",
+    "title": "Search everything",
+    "placeholder": "Search projects, manifests, media, annotations, actions…",
+    "results": "Results",
+    "noResults": "Nothing found. Try other words.",
+    "noText": "(annotation without text)",
+    "searchingAnnotations": "Searching annotations…",
+    "annotationsFailed": "Annotations could not be searched. The other results are shown.",
+    "groups": {
+      "projects": "Projects",
+      "manifests": "Manifests",
+      "media": "Media",
+      "annotations": "Annotations",
+      "actions": "Actions"
+    },
+    "actions": {
+      "newProject": "New project",
+      "newManifest": "New manifest",
+      "reviewQueue": "Open the review queue",
+      "reviewQueueKeywords": "drafts to review check accept reject",
+      "assistantJob": "Start an assistant job",
+      "openAssistant": "Open the assistant",
+      "shortcutHelp": "Keyboard shortcuts",
+      "shortcutHelpKeywords": "help keys",
+      "settings": "Settings",
+      "admin": "Admin panel"
+    }
+  },
+  "shortcutHelp": {
+    "title": "Keyboard shortcuts",
+    "menuTooltip": "All keyboard shortcuts ({{key}})",
+    "close": "Close",
+    "or": "or",
+    "contexts": {
+      "everywhere": "Everywhere",
+      "review": "Review queue (an annotation open in the side panel)",
+      "editor": "Annotation editor (in a project)",
+      "json": "JSON editor (manifest and annotation)"
+    },
+    "review": {
+      "next": "Next annotation",
+      "previous": "Previous annotation",
+      "accept": "Accept the draft",
+      "reject": "Reject the draft",
+      "edit": "Edit",
+      "describe": "Edit the description",
+      "open": "Open in its project",
+      "select": "Select or unselect",
+      "close": "Close the side panel"
+    },
+    "editor": {
+      "create": "New annotation",
+      "selectTool": "Select tool",
+      "rectangle": "Rectangle",
+      "ellipse": "Circle / ellipse",
+      "polygon": "Polygon",
+      "freehand": "Freehand",
+      "text": "Text",
+      "undo": "Undo drawing",
+      "redo": "Redo drawing",
+      "duplicate": "Duplicate the selected shape",
+      "next": "Next annotation",
+      "previous": "Previous annotation",
+      "save": "Save (when the annotation is complete)",
+      "cancel": "Cancel / close the editor",
+      "delete": "Delete the selected shape"
+    },
+    "json": {
+      "undo": "Undo",
+      "redo": "Redo"
+    }
+  },
+  "shortcutHint": {
+    "workspace": "Tip: in a project, press A to create an annotation. Press ? to see all keyboard shortcuts.",
+    "annotations": "Tip: press {{search}} to search everything, and ? to see all keyboard shortcuts.",
+    "review": "Tip: in the review queue, press J / K to move, A to accept, R to reject. Press ? to see all keyboard shortcuts.",
+    "showAll": "Show shortcuts",
+    "dismiss": "Got it"
   }
 }

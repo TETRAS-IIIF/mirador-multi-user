@@ -121,6 +121,7 @@ const renderPage = () =>
         ]}
         setSelectedProjectId={() => undefined}
         handleSetMiradorState={() => undefined}
+        showProjects={() => undefined}
       />
     </MemoryRouter>,
   );

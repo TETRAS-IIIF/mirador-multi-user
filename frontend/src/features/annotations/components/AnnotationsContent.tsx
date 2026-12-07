@@ -9,7 +9,6 @@ import {
   Tabs,
 } from '@mui/material';
 import WorkIcon from '@mui/icons-material/Work';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 
@@ -55,14 +54,16 @@ interface AnnotationsContentProps {
   userProjects: Project[];
   setSelectedProjectId: (id: number) => void;
   handleSetMiradorState: (state: IState | undefined) => void;
+  /** Shows the projects list, as the side menu's "Projects" entry does. */
+  showProjects: () => void;
 }
 
 export function AnnotationsContent({
   userProjects,
   setSelectedProjectId,
   handleSetMiradorState,
+  showProjects,
 }: AnnotationsContentProps) {
-  const navigate = useNavigate();
   const { t } = useTranslation();
 
   const search = useAnnotationSearch(userProjects);
@@ -327,7 +328,7 @@ export function AnnotationsContent({
     {
       icon: <WorkIcon />,
       name: t('annotations.chooseProject'),
-      onClick: () => navigate('/projects'),
+      onClick: showProjects,
     },
   ];
 

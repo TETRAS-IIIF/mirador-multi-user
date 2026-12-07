@@ -17,6 +17,9 @@ export const updateMedia = async (mediaToUpdate: Media) => {
       body: JSON.stringify(mediaDto),
     },
   );
+  if (!response.ok) {
+    throw new Error(`Media update failed (${response.status})`);
+  }
   const toReturn = await response.json();
   return toReturn;
 };

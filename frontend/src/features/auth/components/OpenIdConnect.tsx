@@ -37,14 +37,14 @@ export const OpenIdConnect = () => {
       const iss = params.get('iss');
 
       if (!code) {
-        navigate('/login');
+        navigate('/');
         return;
       }
 
       try {
         await tryToConnectWithOpenIdConnect({ code, state, iss });
         clearOidcLoginRestart();
-        navigate('/app/my-projects');
+        navigate('/app/projects');
       } catch (err) {
         if (
           err instanceof OpenIdLoginError &&
@@ -68,7 +68,7 @@ export const OpenIdConnect = () => {
           ),
         );
         console.error('❌ OIDC login failed:', err);
-        navigate('/login');
+        navigate('/');
       }
     };
 

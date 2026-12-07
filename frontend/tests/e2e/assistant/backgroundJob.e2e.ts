@@ -254,7 +254,7 @@ test('start a background job, follow it, and get its drafts in Mirador', async (
   }, token);
 
   // Open the project and add the manifest with Mirador's own "add resource".
-  await page.goto('/app/my-projects');
+  await page.goto('/app/projects');
   const terms = page.getByRole('button', { name: /validate terms of use/i });
   const projectLink = page.getByText(title, { exact: true });
   await expect(terms.or(projectLink)).toBeVisible();

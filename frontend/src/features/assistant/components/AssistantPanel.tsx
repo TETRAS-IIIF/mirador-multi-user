@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { DraftReviewDialog } from './DraftReviewDialog.tsx';
 import { getShowDrafts } from '../draftsState.ts';
 import { JobDialog } from './JobDialog.tsx';
+import { registerJobDialog } from '../jobDialogBridge.ts';
 import { useAssistantModels } from '../useAssistantModels.ts';
 import { useRegionSelection } from '../useRegionSelection.ts';
 import { useAssistantJobs } from '../useAssistantJobs.ts';
@@ -181,6 +182,12 @@ export function AssistantPanel({
   useEffect(() => {
     if (reviewRequest > 0) setReview({});
   }, [reviewRequest]);
+
+  // "Start an assistant job" from the search box, while a project is open.
+  useEffect(() => {
+    if (projectId === undefined) return;
+    return registerJobDialog(() => setJobDialogOpen(true));
+  }, [projectId]);
 
   useEffect(() => {
     // Scroll the message list only (scrollIntoView would also scroll the page).
