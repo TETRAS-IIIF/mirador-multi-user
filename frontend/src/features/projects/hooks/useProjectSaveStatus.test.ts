@@ -5,7 +5,6 @@ import {
   useAutosave,
   useProjectSaveStatus,
 } from './useProjectSaveStatus.ts';
-import { useBeforeUnloadGuard } from '../../../utils/customHooks/useBeforeUnloadGuard.ts';
 
 // A Redux-like store: every change replaces the slices it touches.
 const makeStore = () => {
@@ -135,31 +134,5 @@ describe('useAutosave', () => {
       vi.advanceTimersByTime(5000);
     });
     expect(save).not.toHaveBeenCalled();
-  });
-});
-
-describe('useBeforeUnloadGuard', () => {
-  const leave = () => {
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  };
-
-  it('asks before leaving only while active', () => {
-    const { rerender, unmount } = renderHook(
-      ({ active }) => useBeforeUnloadGuard(active),
-      { initialProps: { active: false } },
-    );
-    expect(leave()).toBe(false);
-
-    rerender({ active: true });
-    expect(leave()).toBe(true);
-
-    rerender({ active: false });
-    expect(leave()).toBe(false);
-
-    rerender({ active: true });
-    unmount();
-    expect(leave()).toBe(false);
   });
 });

@@ -58,9 +58,19 @@ vi.mock('./SideDrawer/MMUDrawer', () => ({
 }));
 
 const workspace = { windows: { w1: {} }, viewers: {}, manifests: {} };
+// A Redux-like Mirador store.
+let state: Record<string, unknown> = workspace;
+const listeners = new Set<() => void>();
 const store = {
-  getState: () => workspace,
-  subscribe: () => () => {},
+  getState: () => state,
+  subscribe: (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  set: (patch: Record<string, unknown>) => {
+    state = { ...state, ...patch };
+    listeners.forEach((listener) => listener());
+  },
 };
 
 // Stands for the project page: mounts the viewer handle, and lets the test
@@ -77,7 +87,7 @@ vi.mock('./SideDrawer/Content', () => ({
   }) => {
     useEffect(() => {
       miradorViewerRef.current = {
-        setViewer: () => workspace,
+        setViewer: () => store.getState(),
         saveProject: () => {},
       };
     }, [miradorViewerRef]);
@@ -116,6 +126,7 @@ const renderDrawer = () =>
 describe('SideDrawer autosave', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    state = workspace;
     vi.mocked(getUserAllProjects).mockResolvedValue([project]);
     vi.mocked(updateProject).mockReset();
     vi.mocked(toast.success).mockClear();
@@ -164,5 +175,28 @@ describe('SideDrawer autosave', () => {
     expect(updateProject).toHaveBeenCalledTimes(2);
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('status')).toHaveTextContent('error');
+  });
+
+  it('asks before leaving the page only while changes are unsaved', async () => {
+    vi.mocked(updateProject).mockImplementation(async ({ project }) => project);
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    renderDrawer();
+    await screen.findByTestId('title');
+    expect(leave()).toBe(false);
+
+    await act(async () => {
+      store.set({ viewers: { w1: { zoom: 2 } } });
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(screen.getByTestId('status')).toHaveTextContent('dirty');
+    expect(leave()).toBe(true);
+
+    await autosave();
+    expect(screen.getByTestId('status')).toHaveTextContent('saved');
+    expect(leave()).toBe(false);
   });
 });

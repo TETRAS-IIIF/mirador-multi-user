@@ -45,7 +45,7 @@ import {
   useAutosave,
   useProjectSaveStatus,
 } from '../../features/projects/hooks/useProjectSaveStatus.ts';
-import { useBeforeUnloadGuard } from '../../utils/customHooks/useBeforeUnloadGuard.ts';
+import { useUnsavedChangesGuard } from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -98,7 +98,8 @@ export const SideDrawer = ({
   );
   const { beginSave, endSave } = saveStatus;
   const saveFailedRef = useRef(false);
-  useBeforeUnloadGuard(isWorkspaceOpen && saveStatus.status !== 'saved');
+  // The browser asks before leaving while changes are not saved.
+  useUnsavedChangesGuard(isWorkspaceOpen && saveStatus.status !== 'saved');
 
   useEffect(() => {
     fetchUserPersonalGroup();
