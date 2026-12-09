@@ -31,7 +31,7 @@
     "updateSwaggerDocumentation": "npx ts-node src/generate-metadata.ts"
   },
   "dependencies": {
-    "@casl/ability": "^6.8.0",
+    "@casl/ability": "^7.1.4",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
