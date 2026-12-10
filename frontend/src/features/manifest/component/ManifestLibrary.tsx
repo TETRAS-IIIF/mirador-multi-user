@@ -1,6 +1,8 @@
 import { Box, Stack } from '@mui/material';
 import {
   ChangeEvent,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -10,6 +12,7 @@ import {
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import LinkIcon from '@mui/icons-material/Link';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import AlternateEmailIcon from '@mui/icons-material/AlternateEmail';
 import AddLinkIcon from '@mui/icons-material/AddLink';
@@ -22,7 +25,10 @@ import { useFetchThumbnails } from '../customHooks/useFetchManifestThumbnails.ts
 import { useLinkManifest } from '../hooks/useLinkManifest.ts';
 import { DrawerLinkManifest } from './DrawerLinkManifest.tsx';
 import { uploadManifest } from '../api/uploadManifest.ts';
-import { readLinkedManifest } from '../utils/readLinkedManifest.ts';
+import {
+  readLinkedManifest,
+  readManifest,
+} from '../utils/readLinkedManifest.ts';
 import { toastError } from '../../../utils/toastError.tsx';
 import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 import {
@@ -58,6 +64,13 @@ import { mentionToAssistant } from '../../assistant/mentionBridge.ts';
 import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
 import { toastManifestSaveError } from '../validation/toastManifestSaveError.tsx';
 
+// Brings Mirador along: only loaded for the first preview.
+const ManifestPreviewDialog = lazy(() =>
+  import('./ManifestPreviewDialog.tsx').then((module) => ({
+    default: module.ManifestPreviewDialog,
+  })),
+);
+
 interface ManifestLibraryProps {
   manifests: Manifest[];
   user: User;
@@ -89,6 +102,7 @@ export const ManifestLibrary = ({
   const [search, setSearch] = useState('');
   const [shown, setShown] = useState(LIBRARY_CHUNK);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [previewed, setPreviewed] = useState<object | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const { mutateAsync, isPending } = useLinkManifest();
   const { data: settings } = useAdminSettings();
@@ -123,6 +137,27 @@ export const ManifestLibrary = ({
       toast.success(t('pathCopiedToClipboard'));
     } catch {
       toast.error(t('pathNotCopiedToClipboard'));
+    }
+  };
+
+  const openLink = (manifest: Manifest) =>
+    panelWindow.open(manifestLink(manifest), '_blank', 'noopener,noreferrer');
+
+  /** Read-only viewer over the page. */
+  const openPreview = async (manifest: Manifest) => {
+    // Mirador only works in the app's window, not in a panel moved out.
+    if (panelWindow !== window) {
+      openLink(manifest);
+      return;
+    }
+    try {
+      setPreviewed(await readManifest(manifestLink(manifest)));
+    } catch (error) {
+      toastError(t, {
+        what: t('library.manifestPreviewFailed'),
+        error,
+        retry: () => void openPreview(manifest),
+      });
     }
   };
 
@@ -191,14 +226,15 @@ export const ManifestLibrary = ({
     },
     {
       key: 'preview',
+      label: t('library.preview'),
+      icon: <VisibilityOutlinedIcon fontSize="small" />,
+      onClick: () => void openPreview(manifest),
+    },
+    {
+      key: 'open',
       label: t('library.openManifest'),
       icon: <OpenInNewIcon fontSize="small" />,
-      onClick: () =>
-        panelWindow.open(
-          manifestLink(manifest),
-          '_blank',
-          'noopener,noreferrer',
-        ),
+      onClick: () => openLink(manifest),
     },
     ...(canMention
       ? [
@@ -247,6 +283,8 @@ export const ManifestLibrary = ({
             title={manifest.title}
             actions={actionsOf(manifest)}
             link={manifestLink(manifest)}
+            onCopy={() => void copyLink(manifest)}
+            onPreview={() => void openPreview(manifest)}
           />
         ))}
       </LibraryGrid>
@@ -263,6 +301,8 @@ export const ManifestLibrary = ({
             date={formatLibraryDate(manifest.updated_at)}
             actions={actionsOf(manifest)}
             link={manifestLink(manifest)}
+            onCopy={() => void copyLink(manifest)}
+            onPreview={() => void openPreview(manifest)}
           />
         ))}
       </Box>
@@ -327,6 +367,15 @@ export const ManifestLibrary = ({
         linkingManifest={linkManifest}
         isPending={isPending}
       />
+      {previewed && (
+        <Suspense fallback={null}>
+          <ManifestPreviewDialog
+            manifest={previewed}
+            onClose={() => setPreviewed(null)}
+            t={t}
+          />
+        </Suspense>
+      )}
     </Stack>
   );
 };

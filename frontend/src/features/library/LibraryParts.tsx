@@ -20,7 +20,15 @@ import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import GridViewIcon from '@mui/icons-material/GridView';
 import ViewListIcon from '@mui/icons-material/ViewList';
-import { DragEvent, MouseEvent, ReactNode, UIEvent, useState } from 'react';
+import {
+  DragEvent,
+  MouseEvent,
+  ReactNode,
+  UIEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LibrarySort, LibraryView } from './libraryUtils.ts';
 
@@ -210,6 +218,36 @@ const dragProps = (link?: string, dragData?: Record<string, string>) =>
       }
     : {};
 
+/** How long a click waits for a second one, before it counts as single. */
+export const DOUBLE_CLICK_DELAY = 250;
+
+/**
+ * Mouse shortcuts of a thumbnail: click copies the link, double-click
+ * previews. The same actions are buttons next to it, for the keyboard.
+ * The click waits for a possible second one, so that a double-click leaves
+ * the clipboard alone.
+ */
+const useThumbnailClicks = (
+  onCopy: () => void,
+  onPreview: (event: MouseEvent<HTMLElement>) => void,
+) => {
+  const { t } = useTranslation();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    'data-testid': 'library-thumbnail',
+    title: t('library.thumbnailHint'),
+    onClick: () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(onCopy, DOUBLE_CLICK_DELAY);
+    },
+    onDoubleClick: (event: MouseEvent<HTMLElement>) => {
+      clearTimeout(timer.current);
+      onPreview(event);
+    },
+  };
+};
+
 /** A grid tile: square thumbnail with a type badge, title, actions. */
 export const LibraryTile = ({
   thumbnail,
@@ -218,6 +256,8 @@ export const LibraryTile = ({
   actions,
   link,
   dragData,
+  onCopy,
+  onPreview,
 }: {
   thumbnail: string;
   title: string;
@@ -226,67 +266,78 @@ export const LibraryTile = ({
   link?: string;
   /** More drag data (type → value), sent with the link. */
   dragData?: Record<string, string>;
-}) => (
-  <Box
-    data-testid="library-item"
-    {...dragProps(link, dragData)}
-    sx={{
-      border: 1,
-      borderColor: 'divider',
-      borderRadius: 1,
-      overflow: 'hidden',
-      bgcolor: 'background.paper',
-      '&:hover, &:focus-within': { borderColor: 'primary.main' },
-    }}
-  >
+  onCopy: () => void;
+  onPreview: (event: MouseEvent<HTMLElement>) => void;
+}) => {
+  const thumbnailClicks = useThumbnailClicks(onCopy, onPreview);
+  return (
     <Box
-      sx={{ position: 'relative', aspectRatio: '1 / 1', bgcolor: 'grey.200' }}
+      data-testid="library-item"
+      {...dragProps(link, dragData)}
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 1,
+        overflow: 'hidden',
+        bgcolor: 'background.paper',
+        '&:hover, &:focus-within': { borderColor: 'primary.main' },
+      }}
     >
       <Box
-        component="img"
-        src={thumbnail}
-        alt=""
-        loading="lazy"
-        draggable={false}
+        {...thumbnailClicks}
         sx={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          display: 'block',
+          position: 'relative',
+          aspectRatio: '1 / 1',
+          bgcolor: 'grey.200',
+          cursor: 'pointer',
         }}
-      />
-      {badge && (
+      >
         <Box
+          component="img"
+          src={thumbnail}
+          alt=""
+          loading="lazy"
+          draggable={false}
           sx={{
-            position: 'absolute',
-            top: 4,
-            left: 4,
-            display: 'flex',
-            p: '2px',
-            borderRadius: 0.5,
-            color: 'white',
-            bgcolor: 'rgba(0,0,0,0.55)',
-            '& svg': { fontSize: 16 },
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            display: 'block',
           }}
-        >
-          {badge}
-        </Box>
-      )}
+        />
+        {badge && (
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 4,
+              left: 4,
+              display: 'flex',
+              p: '2px',
+              borderRadius: 0.5,
+              color: 'white',
+              bgcolor: 'rgba(0,0,0,0.55)',
+              '& svg': { fontSize: 16 },
+            }}
+          >
+            {badge}
+          </Box>
+        )}
+      </Box>
+      <Typography
+        variant="caption"
+        component="p"
+        noWrap
+        title={title}
+        sx={{ px: 0.75, pt: 0.5, fontWeight: 500 }}
+      >
+        {title}
+      </Typography>
+      <Box sx={{ px: 0.25 }}>
+        <LibraryActions actions={actions} />
+      </Box>
     </Box>
-    <Typography
-      variant="caption"
-      component="p"
-      noWrap
-      title={title}
-      sx={{ px: 0.75, pt: 0.5, fontWeight: 500 }}
-    >
-      {title}
-    </Typography>
-    <Box sx={{ px: 0.25 }}>
-      <LibraryActions actions={actions} />
-    </Box>
-  </Box>
-);
+  );
+};
 
 /** A list row: small thumbnail, title, type, date, actions. */
 export const LibraryRow = ({
@@ -297,6 +348,8 @@ export const LibraryRow = ({
   actions,
   link,
   dragData,
+  onCopy,
+  onPreview,
 }: {
   thumbnail: string;
   title: string;
@@ -306,48 +359,65 @@ export const LibraryRow = ({
   link?: string;
   /** More drag data (type → value), sent with the link. */
   dragData?: Record<string, string>;
-}) => (
-  <Stack
-    data-testid="library-item"
-    direction="row"
-    spacing={1}
-    {...dragProps(link, dragData)}
-    sx={{
-      alignItems: 'center',
-      py: 0.5,
-      px: 0.5,
-      borderBottom: 1,
-      borderColor: 'divider',
-      '&:hover, &:focus-within': { bgcolor: 'action.hover' },
-    }}
-  >
-    <Box
-      component="img"
-      src={thumbnail}
-      alt=""
-      loading="lazy"
-      draggable={false}
+  onCopy: () => void;
+  onPreview: (event: MouseEvent<HTMLElement>) => void;
+}) => {
+  const thumbnailClicks = useThumbnailClicks(onCopy, onPreview);
+  return (
+    <Stack
+      data-testid="library-item"
+      direction="row"
+      spacing={1}
+      {...dragProps(link, dragData)}
       sx={{
-        width: 40,
-        height: 40,
-        objectFit: 'cover',
-        borderRadius: 0.5,
-        flexShrink: 0,
+        alignItems: 'center',
+        py: 0.5,
+        px: 0.5,
+        borderBottom: 1,
+        borderColor: 'divider',
+        '&:hover, &:focus-within': { bgcolor: 'action.hover' },
       }}
-    />
-    <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-      <Typography variant="body2" noWrap title={title} sx={{ fontWeight: 500 }}>
-        {title}
-      </Typography>
-      <Typography variant="caption" color="text.secondary" noWrap component="p">
-        {date ? `${type} · ${date}` : type}
-      </Typography>
-    </Box>
-    <Box sx={{ flexShrink: 0 }}>
-      <LibraryActions actions={actions} />
-    </Box>
-  </Stack>
-);
+    >
+      <Box
+        component="img"
+        src={thumbnail}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        {...thumbnailClicks}
+        sx={{
+          cursor: 'pointer',
+          width: 40,
+          height: 40,
+          objectFit: 'cover',
+          borderRadius: 0.5,
+          flexShrink: 0,
+        }}
+      />
+      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+        <Typography
+          variant="body2"
+          noWrap
+          title={title}
+          sx={{ fontWeight: 500 }}
+        >
+          {title}
+        </Typography>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          noWrap
+          component="p"
+        >
+          {date ? `${type} · ${date}` : type}
+        </Typography>
+      </Box>
+      <Box sx={{ flexShrink: 0 }}>
+        <LibraryActions actions={actions} />
+      </Box>
+    </Stack>
+  );
+};
 
 /**
  * Scrollable area that shows more items when scrolled near its end, with a

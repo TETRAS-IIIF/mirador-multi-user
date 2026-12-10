@@ -163,6 +163,9 @@ export const MediaLibrary = ({
     }
   };
 
+  const copyLink = (media: Media) =>
+    void copy(mediaLink(media), t('pathCopiedToClipboard'));
+
   const openPreview = (media: Media, event: MouseEvent<HTMLElement>) => {
     // Web pages and images open in a window over the page; the rest
     // (videos, files) in a new tab.
@@ -178,7 +181,7 @@ export const MediaLibrary = ({
       key: 'copy',
       label: t('library.copyLink'),
       icon: <LinkIcon fontSize="small" />,
-      onClick: () => void copy(mediaLink(media), t('pathCopiedToClipboard')),
+      onClick: () => copyLink(media),
     },
     {
       key: 'preview',
@@ -247,6 +250,8 @@ export const MediaLibrary = ({
             actions={actionsOf(media)}
             link={mediaLink(media)}
             dragData={dragDataOf(media)}
+            onCopy={() => copyLink(media)}
+            onPreview={(event) => openPreview(media, event)}
           />
         ))}
       </LibraryGrid>
@@ -264,6 +269,8 @@ export const MediaLibrary = ({
             actions={actionsOf(media)}
             link={mediaLink(media)}
             dragData={dragDataOf(media)}
+            onCopy={() => copyLink(media)}
+            onPreview={(event) => openPreview(media, event)}
           />
         ))}
       </Box>

@@ -1003,6 +1003,8 @@
     "linkManifest": "Lier un manifeste par URL",
     "copyLink": "Copier le lien",
     "preview": "Aperçu",
+    "thumbnailHint": "Clic : copier le lien. Double-clic : aperçu",
+    "manifestPreviewFailed": "L’aperçu de ce manifeste a échoué.",
     "openManifest": "Ouvrir le manifeste",
     "useInAnnotation": "Utiliser dans une annotation (copie son lien ; la vignette peut aussi être glissée)",
     "copiedForAnnotation": "Lien copié : collez-le dans l'éditeur d'annotation",

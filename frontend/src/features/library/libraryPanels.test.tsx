@@ -25,6 +25,13 @@ vi.mock('./libraryBridge.ts', () => ({
   requestManifestCreation: () => requestManifestCreation(),
 }));
 
+vi.mock('../manifest/component/ManifestPreviewDialog.tsx', () => ({
+  ManifestPreviewDialog: ({ manifest }: { manifest: { id: string } }) => (
+    <div role="dialog">{`preview of ${manifest.id}`}</div>
+  ),
+}));
+
+import { DOUBLE_CLICK_DELAY } from './LibraryParts.tsx';
 import { MediaLibrary } from '../media/component/MediaLibrary.tsx';
 import { ManifestLibrary } from '../manifest/component/ManifestLibrary.tsx';
 
@@ -227,6 +234,79 @@ describe('Media and Manifests panels', () => {
       'text/uri-list',
       'http://files.test/h2/alpha plate.jpg',
     );
+  });
+
+  /** Longer than the wait for a second click. */
+  const afterTheClick = () =>
+    new Promise((resolve) => setTimeout(resolve, DOUBLE_CLICK_DELAY + 100));
+  /** What a browser sends for a double-click. */
+  const doubleClick = (element: HTMLElement) => {
+    fireEvent.click(element);
+    fireEvent.click(element);
+    fireEvent.doubleClick(element);
+  };
+
+  it.each(['Grid view', 'List view'])(
+    'copies the link on a click on the thumbnail, previews on a double-click (%s)',
+    async (view) => {
+      renderMedia();
+      fireEvent.click(screen.getByRole('button', { name: view }));
+      const thumbnail = screen.getAllByTestId('library-thumbnail')[0];
+
+      doubleClick(thumbnail);
+      expect(document.querySelector('img[alt="alpha plate"]')).toHaveAttribute(
+        'src',
+        'http://files.test/h2/alpha plate.jpg',
+      );
+      await afterTheClick();
+      expect(writeText).not.toHaveBeenCalled();
+
+      fireEvent.click(thumbnail);
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          'http://files.test/h2/alpha plate.jpg',
+        ),
+      );
+      expect(writeText).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('previews a manifest in the viewer on a double-click', async () => {
+    const fetchJson = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            '@context': 'http://iiif.io/api/presentation/3/context.json',
+            id: 'https://example.org/codex',
+            type: 'Manifest',
+            label: { en: ['Codex'] },
+            items: [],
+          }),
+        ),
+    );
+    vi.stubGlobal('fetch', fetchJson);
+    try {
+      renderManifests();
+      const thumbnail = screen.getByTestId('library-thumbnail');
+      doubleClick(thumbnail);
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
+        'preview of https://example.org/codex',
+      );
+      expect(fetchJson).toHaveBeenCalledWith(
+        'http://files.test/m8/manifest.json',
+      );
+      await afterTheClick();
+      expect(writeText).not.toHaveBeenCalled();
+
+      fireEvent.click(thumbnail);
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          'http://files.test/m8/manifest.json',
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('mentions a media or a manifest to the assistant', () => {
