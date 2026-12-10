@@ -99,4 +99,23 @@ describe('Manifests page and the assistant dock', () => {
     fireEvent.click(screen.getByLabelText('Edit manifest'));
     await waitFor(() => expect(getManifestForm()).toBeNull());
   });
+
+  it('keeps the edit dialog reachable by screen readers, and only the page around it hidden', async () => {
+    renderPage();
+    await screen.findByText('Codex Xolotl');
+    const editButton = screen.getByLabelText('Edit manifest');
+    fireEvent.click(editButton);
+    await waitFor(() => expect(getManifestForm()).not.toBeNull());
+
+    // Its controls are in the accessibility tree (no `hidden` option).
+    const dialog = document.querySelector<HTMLElement>(
+      '#mmu-page-column > .MuiModal-root',
+    )!;
+    expect(dialog).not.toBeNull();
+    expect(screen.getAllByRole('tab').length).toBeGreaterThan(0);
+    for (let node: HTMLElement | null = dialog; node; node = node.parentElement)
+      expect(node).not.toHaveAttribute('aria-hidden', 'true');
+    // The page behind it is hidden.
+    expect(editButton.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
 });
