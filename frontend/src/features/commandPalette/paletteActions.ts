@@ -2,7 +2,8 @@ import { MENU_ELEMENT } from '../../utils/utils.ts';
 import { pathOfMenu } from '../../routes/appPaths.ts';
 import { requestProjectCreation } from '../projects/projectCreationBridge.ts';
 import { requestManifestCreation } from '../library/libraryBridge.ts';
-import { runPageAction } from '../assistant/uiBridge.ts';
+import { annotationsUrl } from '../annotations/annotationSearchUrl.ts';
+import { projectReviewUrl } from '../assistant/reviewRoute.ts';
 import { requestAssistantJob } from '../assistant/jobDialogBridge.ts';
 import { openAssistantDock } from '../assistant/manifestFormBridge.ts';
 import { openShortcutHelp } from './helpBridge.ts';
@@ -14,6 +15,8 @@ export interface PaletteContext {
   assistantEnabled: boolean;
   /** A project's workspace is open. */
   projectOpen: boolean;
+  /** Its id. */
+  projectId?: number;
   /** The shortcut help is there to open (item 2.3). */
   helpAvailable: boolean;
   /** Shows an app URL. */
@@ -48,8 +51,16 @@ export const paletteActions = (context: PaletteContext): PaletteAction[] => {
       id: 'review-queue',
       labelKey: 'commandPalette.actions.reviewQueue',
       keywordsKey: 'commandPalette.actions.reviewQueueKeywords',
-      // The Annotations page's "To review" list.
-      run: () => void runPageAction('set_page_filters', { status: 'draft' }),
+      // In a project, its docked queue (with the assistant); elsewhere, the
+      // Annotations page's "To review" list.
+      run: () =>
+        context.goTo(
+          context.assistantEnabled &&
+            context.projectOpen &&
+            context.projectId !== undefined
+            ? projectReviewUrl(context.projectId, {})
+            : annotationsUrl({ tab: 'review' }),
+        ),
     },
     context.assistantEnabled &&
       context.projectOpen && {

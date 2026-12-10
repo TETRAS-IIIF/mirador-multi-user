@@ -26,6 +26,11 @@ vi.mock('../mirador/api/annotationApi.ts', async () => {
     updateAnnotation: vi.fn(),
     acceptAnnotation: vi.fn(async () => ({})),
     deleteAnnotation: vi.fn(async () => ({})),
+    reviewActions: vi.fn(
+      async (_projectId: number, _action: string, ids: string[]) => ({
+        results: ids.map((id) => ({ id, ok: true })),
+      }),
+    ),
   };
 });
 vi.mock('./api.ts', async () => {
@@ -300,7 +305,7 @@ describe('inline edit in the draft card', () => {
         { purpose: 'tagging', value: 'colophon' },
       ],
     });
-    expect(annotationApi.acceptAnnotation).not.toHaveBeenCalled();
+    expect(annotationApi.reviewActions).not.toHaveBeenCalled();
     // The card shows the saved version.
     await waitFor(() =>
       expect(card.getByText('anno domini MCCCXLII')).toBeInTheDocument(),
@@ -315,12 +320,17 @@ describe('inline edit in the draft card', () => {
     });
     fireEvent.click(card.getByText('assistant.saveAndAccept'));
     await waitFor(() =>
-      expect(annotationApi.acceptAnnotation).toHaveBeenCalledWith(7, 'd1'),
+      expect(annotationApi.reviewActions).toHaveBeenCalledWith(
+        7,
+        'accept',
+        ['d1'],
+        expect.anything(),
+      ),
     );
     expect(
       vi.mocked(annotationApi.updateAnnotation).mock.invocationCallOrder[0],
     ).toBeLessThan(
-      vi.mocked(annotationApi.acceptAnnotation).mock.invocationCallOrder[0],
+      vi.mocked(annotationApi.reviewActions).mock.invocationCallOrder[0],
     );
     await waitFor(() =>
       expect(card.getByText('assistant.accepted')).toBeInTheDocument(),

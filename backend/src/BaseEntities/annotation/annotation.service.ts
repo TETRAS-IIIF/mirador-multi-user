@@ -2,9 +2,11 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
   OnApplicationBootstrap,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -12,6 +14,8 @@ import {
   DataSource,
   EntityManager,
   In,
+  IsNull,
+  Not,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
@@ -37,6 +41,7 @@ import {
   annotationVersion,
   toClientAnnotation,
   withAcceptProvenance,
+  withoutAcceptProvenance,
   withCreatedDate,
 } from './annotation.utils';
 import {
@@ -50,6 +55,7 @@ import {
   AnnotationSearchDto,
   AnnotationSearchScope,
 } from './dto/annotation-search.dto';
+import { ReviewAction, ReviewActionResult } from './review-actions';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import {
   AnnotationFilterDto,
@@ -84,6 +90,19 @@ export function markHumanEdit(row: Annotation) {
 export const batchTitle = (title: string | null | undefined) =>
   title?.trim() || null;
 
+/** Days a deleted or rejected annotation stays restorable before purge. */
+export const DEFAULT_TRASH_DAYS = 30;
+
+/** `ANNOTATION_TRASH_DAYS`, or the default when unset or invalid. */
+export function trashDays(raw = process.env.ANNOTATION_TRASH_DAYS): number {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_TRASH_DAYS;
+  const days = Number(raw);
+  return Number.isFinite(days) && days >= 0 ? days : DEFAULT_TRASH_DAYS;
+}
+
+/** How often deleted annotations older than the trash delay are purged. */
+const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
 const emptyPage = (annotationPageId: string) => ({
   id: annotationPageId,
   type: 'AnnotationPage',
@@ -91,8 +110,11 @@ const emptyPage = (annotationPageId: string) => ({
 });
 
 @Injectable()
-export class AnnotationService implements OnApplicationBootstrap {
+export class AnnotationService
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new CustomLogger();
+  private purgeTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -125,6 +147,69 @@ export class AnnotationService implements OnApplicationBootstrap {
         `Annotation rows not migrated yet (${error.message}). Run the migrations; pages are also split on first access.`,
       );
     }
+    await this.purgeTrashSafely();
+    this.purgeTimer = setInterval(
+      () => void this.purgeTrashSafely(),
+      PURGE_INTERVAL_MS,
+    );
+    this.purgeTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.purgeTimer) clearInterval(this.purgeTimer);
+  }
+
+  private async purgeTrashSafely() {
+    try {
+      const purged = await this.purgeTrash();
+      if (purged > 0) {
+        this.logger.log(`Purged ${purged} deleted annotation(s)`);
+      }
+    } catch (error) {
+      this.logger.warn(`Deleted annotations not purged (${error.message})`);
+    }
+  }
+
+  /**
+   * Removes for good the annotations deleted or rejected more than `days`
+   * days ago. Live annotations are never touched.
+   */
+  async purgeTrash(days = trashDays()): Promise<number> {
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const result = await this.annotations
+      .createQueryBuilder()
+      .delete()
+      .from(Annotation)
+      .where('deletedAt IS NOT NULL')
+      .andWhere('deletedAt < :cutoff', { cutoff })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  /** Soft delete: the rows leave every read but can be restored. */
+  private async trash(m: EntityManager, ids: number[], caller: Caller) {
+    if (ids.length === 0) return;
+    await m.update(
+      Annotation,
+      { id: In(ids) },
+      { deletedAt: new Date(), deletedById: caller.id },
+    );
+  }
+
+  /**
+   * A new annotation reuses the id of a deleted one (e.g. Mirador's own
+   * undo): the deleted copy goes for good, so the unique key is free.
+   */
+  private async dropTrashed(
+    m: EntityManager,
+    projectId: number,
+    annotationId: string,
+  ) {
+    await m.delete(Annotation, {
+      projectId,
+      annotationId,
+      deletedAt: Not(IsNull()),
+    });
   }
 
   /** Splits every page not yet stored as rows. Idempotent. */
@@ -163,12 +248,13 @@ export class AnnotationService implements OnApplicationBootstrap {
       for (const row of rows) {
         const f = deriveSearchFields(row.content);
         await this.dataSource.query(
-          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
+          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `confidence` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
           [
             f.searchText,
             f.creatorName,
             JSON.stringify(f.tags),
             f.uncertain ? 1 : 0,
+            f.confidence,
             f.annotatedAt,
             f.searchFieldsVersion,
             row.id,
@@ -396,6 +482,7 @@ export class AnnotationService implements OnApplicationBootstrap {
           onPage.find((r) => r.annotationId === annotationId) ??
           (await m.findOne(Annotation, { where: { projectId, annotationId } }));
         if (!row) {
+          await this.dropTrashed(m, projectId, annotationId);
           await m.save(
             m.create(Annotation, {
               annotationId,
@@ -423,11 +510,11 @@ export class AnnotationService implements OnApplicationBootstrap {
         (r) =>
           !keep.has(r.annotationId) && r.status === AnnotationStatus.PUBLISHED,
       );
-      if (stale.length)
-        await m.delete(
-          Annotation,
-          stale.map((r) => r.id),
-        );
+      await this.trash(
+        m,
+        stale.map((r) => r.id),
+        caller,
+      );
     });
     for (const other of movedFrom) {
       await this.withPage(projectId, other, async () => undefined);
@@ -506,6 +593,7 @@ export class AnnotationService implements OnApplicationBootstrap {
             `Annotation ${annotationId} already exists in project ${projectId}`,
           );
         }
+        await this.dropTrashed(m, projectId, annotationId);
         const saved = await m.save(
           m.create(Annotation, {
             annotationId,
@@ -598,8 +686,9 @@ export class AnnotationService implements OnApplicationBootstrap {
   }
 
   /**
-   * Deletes one annotation. A person deleting an assistant draft rejects
-   * it: what was wrong (optional) is recorded for the quality figures.
+   * Deletes one annotation (soft delete, see `restore`). A person deleting
+   * an assistant draft rejects it: what was wrong (optional) is recorded for
+   * the quality figures.
    */
   async remove(
     projectId: number,
@@ -621,7 +710,7 @@ export class AnnotationService implements OnApplicationBootstrap {
             ?.kind ?? null)
         : null;
     await this.withPage(projectId, found.annotationPageId, async (m) => {
-      await m.delete(Annotation, { id: found.id });
+      await this.trash(m, [found.id], caller);
       if (rejected) {
         await m.save(
           m.create(AnnotationRejection, {
@@ -638,6 +727,183 @@ export class AnnotationService implements OnApplicationBootstrap {
       }
     });
     return { deleted: 1, rejected };
+  }
+
+  /**
+   * Brings back a deleted or rejected annotation (undo), as it was. For a
+   * rejected assistant draft, the rejection recorded for the quality
+   * figures is dropped. Already live: returned as is.
+   */
+  async restore(projectId: number, annotationId: string, caller: Caller) {
+    const found = await this.annotations.findOne({
+      where: { projectId, annotationId },
+      withDeleted: true,
+    });
+    if (!found) {
+      throw new NotFoundException(
+        `Annotation ${annotationId} not found in project ${projectId}`,
+      );
+    }
+    if (caller.assistant && found.status !== AnnotationStatus.DRAFT) {
+      throw new ForbiddenException('The assistant can only restore drafts');
+    }
+    if (found.deletedAt === null) return this.toSummary(found);
+    const row = await this.withPage(
+      projectId,
+      found.annotationPageId,
+      async (m) => {
+        await m.update(
+          Annotation,
+          { id: found.id },
+          { deletedAt: null, deletedById: null },
+        );
+        if (
+          found.origin === AnnotationOrigin.AI &&
+          found.status === AnnotationStatus.DRAFT
+        ) {
+          const last = await m.findOne(AnnotationRejection, {
+            where: { projectId, annotationId },
+            order: { id: 'DESC' },
+          });
+          if (last) await m.delete(AnnotationRejection, { id: last.id });
+        }
+        return m.findOne(Annotation, { where: { id: found.id } });
+      },
+    );
+    return this.toSummary(row);
+  }
+
+  /**
+   * Undoes an accept: the annotation goes back to draft. Only for drafts a
+   * person accepted (`acceptedById` set), never for annotations created as
+   * published. `expectedVersion` refuses it (409) if someone saved since.
+   */
+  async unaccept(
+    projectId: number,
+    annotationId: string,
+    caller: Caller,
+    expectedVersion?: string,
+  ) {
+    if (caller.assistant) {
+      throw new ForbiddenException('Only a person can undo an accept');
+    }
+    const found = await this.findRow(projectId, annotationId);
+    const row = await this.withPage(
+      projectId,
+      found.annotationPageId,
+      async (m) => {
+        const fresh = await m.findOne(Annotation, { where: { id: found.id } });
+        if (!fresh) {
+          throw new NotFoundException(`Annotation ${annotationId} not found`);
+        }
+        if (fresh.status === AnnotationStatus.DRAFT) return fresh;
+        if (fresh.acceptedById == null) {
+          throw new BadRequestException(
+            'Only an accepted draft can go back to draft',
+          );
+        }
+        if (expectedVersion && expectedVersion !== annotationVersion(fresh)) {
+          throw new ConflictException({
+            message:
+              'This annotation was changed by someone else since it was accepted.',
+            current: toClientAnnotation(fresh),
+          });
+        }
+        fresh.status = AnnotationStatus.DRAFT;
+        fresh.acceptedById = null;
+        fresh.acceptedByName = null;
+        fresh.acceptedAt = null;
+        fresh.content = withoutAcceptProvenance(fresh.content);
+        return m.save(fresh);
+      },
+    );
+    return this.toSummary(row);
+  }
+
+  /**
+   * One review action over a list of annotations of a project: each id is
+   * handled on its own, so one failure (gone, changed, not a draft) does not
+   * stop the others. Results come back in the order of `ids`.
+   */
+  async reviewActions(
+    projectId: number,
+    action: ReviewAction,
+    ids: string[],
+    caller: Caller,
+    options: {
+      reason?: RejectionReason;
+      comment?: string;
+      expectedVersions?: Record<string, string>;
+    } = {},
+  ): Promise<ReviewActionResult[]> {
+    await this.ensureProjectMigrated(projectId);
+    const results: ReviewActionResult[] = [];
+    for (const id of ids) {
+      try {
+        results.push(
+          await this.reviewAction(projectId, action, id, caller, options),
+        );
+      } catch (error) {
+        if (!(error instanceof HttpException)) throw error;
+        results.push({
+          id,
+          ok: false,
+          status: error.getStatus(),
+          message: error.message,
+        });
+      }
+    }
+    return results;
+  }
+
+  private async reviewAction(
+    projectId: number,
+    action: ReviewAction,
+    id: string,
+    caller: Caller,
+    options: {
+      reason?: RejectionReason;
+      comment?: string;
+      expectedVersions?: Record<string, string>;
+    },
+  ): Promise<ReviewActionResult> {
+    switch (action) {
+      case 'accept':
+        return {
+          id,
+          ok: true,
+          annotation: await this.accept(projectId, id, caller),
+        };
+      case 'unaccept':
+        return {
+          id,
+          ok: true,
+          annotation: await this.unaccept(
+            projectId,
+            id,
+            caller,
+            options.expectedVersions?.[id],
+          ),
+        };
+      case 'restore':
+        return {
+          id,
+          ok: true,
+          annotation: await this.restore(projectId, id, caller),
+        };
+      case 'reject': {
+        const row = await this.findRow(projectId, id);
+        if (row.status !== AnnotationStatus.DRAFT) {
+          throw new BadRequestException(`Annotation ${id} is not a draft`);
+        }
+        const { rejected } = await this.remove(projectId, id, caller, options);
+        return { id, ok: true, rejected };
+      }
+      case 'delete': {
+        const { rejected } = await this.remove(projectId, id, caller, options);
+        return { id, ok: true, rejected };
+      }
+    }
   }
 
   /**
@@ -759,11 +1025,18 @@ export class AnnotationService implements OnApplicationBootstrap {
   }
 
   private applyAccept(row: Annotation, caller: Caller) {
+    const at = new Date();
     row.status = AnnotationStatus.PUBLISHED;
     row.acceptedById = caller.id;
-    if (row.origin === AnnotationOrigin.AI) {
-      row.content = withAcceptProvenance(row.content, row.model, caller.name);
-    }
+    row.acceptedByName = caller.name?.slice(0, 300) || null;
+    row.acceptedAt = at;
+    row.content = withAcceptProvenance(
+      row.content,
+      row.model,
+      caller.name,
+      at,
+      row.origin === AnnotationOrigin.AI,
+    );
   }
 
   // ─── Queries and bulk actions ─────────────────────────────────────────────
@@ -855,10 +1128,8 @@ export class AnnotationService implements OnApplicationBootstrap {
       const ids = pageRows
         .filter((r) => !caller.assistant || r.status === AnnotationStatus.DRAFT)
         .map((r) => r.id);
-      if (ids.length) {
-        await m.delete(Annotation, ids);
-        deleted += ids.length;
-      }
+      await this.trash(m, ids, caller);
+      deleted += ids.length;
     });
     return { deleted };
   }
@@ -1019,7 +1290,11 @@ export class AnnotationService implements OnApplicationBootstrap {
    */
   async revertBatch(
     id: number,
-    { force = false, dryRun = false }: { force?: boolean; dryRun?: boolean },
+    {
+      force = false,
+      dryRun = false,
+      caller,
+    }: { force?: boolean; dryRun?: boolean; caller?: Caller },
   ) {
     const batch = await this.findBatch(id);
     const rows = await this.annotations.find({ where: { batchId: batch.id } });
@@ -1038,7 +1313,11 @@ export class AnnotationService implements OnApplicationBootstrap {
         .filter((r) => r.batchId === batch.id && (force || !r.editedByHuman))
         .map((r) => r.id);
       if (ids.length) {
-        await m.delete(Annotation, ids);
+        await m.update(
+          Annotation,
+          { id: In(ids) },
+          { deletedAt: new Date(), deletedById: caller?.id ?? null },
+        );
         deleted += ids.length;
       }
     });
@@ -1134,6 +1413,20 @@ export class AnnotationService implements OnApplicationBootstrap {
       );
     }
     if (dto.uncertain) qb.andWhere('a.uncertain = 1');
+    if (dto.confidence?.length) {
+      const levels = dto.confidence.filter((c) => c !== 'unknown');
+      const unknown = dto.confidence.includes('unknown');
+      qb.andWhere(
+        new Brackets((w) => {
+          if (levels.length) {
+            w.orWhere('a.confidence IN (:...confidence)', {
+              confidence: levels,
+            });
+          }
+          if (unknown) w.orWhere('a.confidence IS NULL');
+        }),
+      );
+    }
     if (dto.editedByHuman) qb.andWhere('a.editedByHuman = 1');
     if (dto.dateFrom) {
       qb.andWhere(`${dateExpr} >= :dateFrom`, { dateFrom: dto.dateFrom });
@@ -1157,6 +1450,9 @@ export class AnnotationService implements OnApplicationBootstrap {
     creator: 'a.creatorName',
     project: 'a.projectId',
     status: 'a.status',
+    // "Check carefully" first: low, medium, not rated, then high.
+    confidence:
+      "CASE a.confidence WHEN 'low' THEN 0 WHEN 'medium' THEN 1 WHEN 'high' THEN 3 ELSE 2 END",
   };
 
   async search(scope: AnnotationSearchScope, dto: AnnotationSearchDto) {
@@ -1166,7 +1462,11 @@ export class AnnotationService implements OnApplicationBootstrap {
     );
     const total = await qb.getCount();
     const sort = AnnotationService.SORTS[dto.sort ?? 'date'];
-    const order = dto.order === 'asc' ? 'ASC' : 'DESC';
+    // Confidence reads low first unless asked otherwise; the rest newest first.
+    const order =
+      (dto.order ?? (dto.sort === 'confidence' ? 'asc' : 'desc')) === 'asc'
+        ? 'ASC'
+        : 'DESC';
     const rows = await qb
       .addSelect(sort, 'sort_key')
       .orderBy('sort_key', order)
@@ -1209,6 +1509,14 @@ export class AnnotationService implements OnApplicationBootstrap {
       base()
         .select('SUM(a.status = :draft)', 'drafts')
         .addSelect('SUM(a.status = :draft AND a.uncertain = 1)', 'uncertain')
+        .addSelect(
+          "SUM(a.status = :draft AND a.confidence IN ('low', 'medium'))",
+          'checkCarefully',
+        )
+        .addSelect(
+          "SUM(a.status = :draft AND a.confidence = 'high')",
+          'confident',
+        )
         .setParameter('draft', AnnotationStatus.DRAFT)
         .getRawOne(),
     ]);
@@ -1243,6 +1551,10 @@ export class AnnotationService implements OnApplicationBootstrap {
       })),
       drafts: Number(counts?.drafts ?? 0),
       uncertainDrafts: Number(counts?.uncertain ?? 0),
+      /** Drafts the assistant rated low or medium. */
+      checkCarefullyDrafts: Number(counts?.checkCarefully ?? 0),
+      /** Drafts the assistant rated high. */
+      confidentDrafts: Number(counts?.confident ?? 0),
     };
   }
 
@@ -1262,9 +1574,13 @@ export class AnnotationService implements OnApplicationBootstrap {
       hasOriginal: row.originalContent != null,
       createdById: row.createdById ?? null,
       acceptedById: row.acceptedById ?? null,
+      /** Name of the person who accepted it, as it was at that time. */
+      acceptedBy: row.acceptedByName ?? null,
+      acceptedAt: row.acceptedAt ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       uncertain: row.uncertain ?? false,
+      confidence: row.confidence ?? null,
       content: toClientAnnotation(row),
     };
   }

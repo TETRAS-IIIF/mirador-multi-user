@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   keepPreviousData,
   useQuery,
@@ -9,11 +10,32 @@ import {
   AnnotationSearchParams,
   AnnotationSearchRow,
   AnnotationSortKey,
+  ConfidenceFilter,
   getAnnotationFacets,
   searchAnnotations,
 } from '../../mirador/api/annotationApi';
 import { Project } from '../../projects/types/types';
 import { Annotation, AnnotationOrigin, AnnotationStatus } from '../types';
+import {
+  AnnotationPageState,
+  AnnotationsTab,
+  annotationSearchToParams,
+  defaultSortOf,
+  parseAnnotationSearch,
+} from '../annotationSearchUrl';
+
+/**
+ * The AI confidence filter, in plain words: "Check carefully" (low or
+ * medium), "Looks confident" (high), or not rated.
+ */
+export type ConfidenceChoice = '' | 'check' | 'confident' | 'unrated';
+
+const CONFIDENCE_LEVELS: Record<ConfidenceChoice, ConfidenceFilter[]> = {
+  '': [],
+  check: ['low', 'medium'],
+  confident: ['high'],
+  unrated: ['unknown'],
+};
 
 export interface AnnotationSearchFilters {
   q: string;
@@ -25,6 +47,7 @@ export interface AnnotationSearchFilters {
   status: AnnotationStatus | '';
   origin: AnnotationOrigin | '';
   uncertain: boolean;
+  confidence: ConfidenceChoice;
   dateFrom: Dayjs | null;
   dateTo: Dayjs | null;
 }
@@ -39,6 +62,7 @@ export const EMPTY_FILTERS: AnnotationSearchFilters = {
   status: '',
   origin: '',
   uncertain: false,
+  confidence: '',
   dateFrom: null,
   dateTo: null,
 };
@@ -71,8 +95,11 @@ export const toTableAnnotation = (
     editedByHuman: row.editedByHuman,
     hasOriginal: Boolean(row.hasOriginal),
     uncertain: row.uncertain,
+    confidence: row.confidence ?? null,
     createdById: row.createdById,
     acceptedById: row.acceptedById,
+    acceptedBy: row.acceptedBy ?? null,
+    acceptedAt: row.acceptedAt ?? null,
   },
 });
 
@@ -92,6 +119,7 @@ export const toSearchParams = (
   status: filters.status || undefined,
   origin: filters.origin || undefined,
   uncertain: filters.uncertain || undefined,
+  confidence: CONFIDENCE_LEVELS[filters.confidence],
   // Whole local days.
   dateFrom: filters.dateFrom?.startOf('day').toISOString(),
   dateTo: filters.dateTo?.endOf('day').toISOString(),
@@ -112,62 +140,194 @@ export const countActiveFilters = (filters: AnnotationSearchFilters) =>
     filters.status !== '',
     filters.origin !== '',
     filters.uncertain,
+    filters.confidence !== '',
     filters.dateFrom !== null,
     filters.dateTo !== null,
   ].filter(Boolean).length;
 
+/** How a change is written to the address. */
+interface UpdateOptions {
+  /** Replace the history entry instead of adding one (typing). */
+  replace?: boolean;
+}
+
+/**
+ * The Annotations page's search. The address is the source of truth
+ * (`annotationSearchUrl.ts`): a discrete change (a filter, the sort, a page,
+ * a tab) adds a history entry, so back/forward restores it; the search text
+ * is written once typing pauses, replacing the entry.
+ */
 export const useAnnotationSearch = (userProjects: Project[]) => {
   const queryClient = useQueryClient();
-  const [filters, setFiltersState] =
-    useState<AnnotationSearchFilters>(EMPTY_FILTERS);
-  const [debouncedQ, setDebouncedQ] = useState('');
-  const [sort, setSortState] = useState<AnnotationSort>({
-    column: 'date',
-    direction: 'desc',
-  });
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSizeState] = useState(50);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const state = useMemo(
+    () => parseAnnotationSearch(searchParams),
+    [searchParams],
+  );
+  // Several changes in one event (filters, then sort) build on each other,
+  // not on the address of the last render.
+  const latest = useRef(searchParams);
+  latest.current = searchParams;
 
+  const update = useCallback(
+    (
+      change: (prev: AnnotationPageState) => AnnotationPageState,
+      { replace = false }: UpdateOptions = {},
+    ) => {
+      const next = annotationSearchToParams(
+        change(parseAnnotationSearch(latest.current)),
+      );
+      if (next.toString() === latest.current.toString()) return;
+      latest.current = next;
+      setSearchParams(next, { replace });
+    },
+    [setSearchParams],
+  );
+
+  // The text box answers at once; the address follows when typing pauses.
+  const [qInput, setQInput] = useState(state.filters.q);
+  /** The text this page last wrote to the address. */
+  const writtenQ = useRef(state.filters.q);
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQ(filters.q), SEARCH_DELAY_MS);
+    // Back/forward or a link changed it: the box shows it.
+    if (state.filters.q !== writtenQ.current) {
+      writtenQ.current = state.filters.q;
+      setQInput(state.filters.q);
+    }
+  }, [state.filters.q]);
+  useEffect(() => {
+    if (qInput === writtenQ.current) return undefined;
+    const timer = setTimeout(() => {
+      writtenQ.current = qInput;
+      update(
+        (prev) => ({
+          ...prev,
+          filters: { ...prev.filters, q: qInput },
+          page: 0,
+        }),
+        { replace: true },
+      );
+    }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [filters.q]);
+  }, [qInput, update]);
+
+  const { filters: urlFilters, sort, page, pageSize, tab } = state;
+  const filters = useMemo(
+    () => ({ ...urlFilters, q: qInput }),
+    [urlFilters, qInput],
+  );
 
   /** Changing a filter goes back to the first page. */
-  const setFilters = useCallback((patch: Partial<AnnotationSearchFilters>) => {
-    setFiltersState((prev) => ({ ...prev, ...patch }));
-    setPage(0);
-  }, []);
+  const setFilters = useCallback(
+    (patch: Partial<AnnotationSearchFilters>) => {
+      const { q, ...others } = patch;
+      if (q !== undefined) setQInput(q);
+      if (Object.keys(others).length === 0) return;
+      update((prev) => ({
+        ...prev,
+        // The drafts are the review tab; leaving them leaves it.
+        tab:
+          others.status === undefined
+            ? prev.tab
+            : others.status === 'draft'
+              ? 'review'
+              : prev.tab === 'review'
+                ? 'all'
+                : prev.tab,
+        filters: { ...prev.filters, ...others },
+        page: 0,
+      }));
+    },
+    [update],
+  );
 
   const resetFilters = useCallback(() => {
-    setFiltersState((prev) => ({ ...EMPTY_FILTERS, q: prev.q }));
-    setPage(0);
-  }, []);
+    update((prev) => ({
+      ...prev,
+      filters: {
+        ...EMPTY_FILTERS,
+        q: prev.filters.q,
+        // The tab stays: the review queue keeps to drafts.
+        status: prev.tab === 'review' ? 'draft' : '',
+      },
+      page: 0,
+    }));
+  }, [update]);
 
   /** Sorts by a column; same column again flips the direction. */
   const setSort = useCallback(
     (column: AnnotationSortKey, direction?: 'asc' | 'desc') => {
-      setSortState((prev) => ({
-        column,
-        direction:
-          direction ??
-          (prev.column === column && prev.direction === 'desc'
-            ? 'asc'
-            : 'desc'),
+      update((prev) => ({
+        ...prev,
+        sort: {
+          column,
+          direction:
+            direction ??
+            (prev.sort.column === column && prev.sort.direction === 'desc'
+              ? 'asc'
+              : 'desc'),
+        },
+        page: 0,
       }));
-      setPage(0);
     },
-    [],
+    [update],
   );
 
-  const setPageSize = useCallback((size: number) => {
-    setPageSizeState(size);
-    setPage(0);
-  }, []);
+  const setPage = useCallback(
+    (next: number) => update((prev) => ({ ...prev, page: next })),
+    [update],
+  );
+
+  const setPageSize = useCallback(
+    (size: number) => update((prev) => ({ ...prev, pageSize: size, page: 0 })),
+    [update],
+  );
+
+  /**
+   * Shows a tab. `filters` replace the current ones when given (the
+   * assistant, a run's "Review"); the sort is the tab's own unless given.
+   */
+  const showTab = useCallback(
+    (
+      next: AnnotationsTab,
+      {
+        filters: replaced,
+        sort: nextSort,
+      }: {
+        filters?: Partial<AnnotationSearchFilters>;
+        sort?: AnnotationSort;
+      } = {},
+    ) => {
+      if (replaced?.q !== undefined) setQInput(replaced.q);
+      update((prev) => {
+        const base = replaced
+          ? { ...EMPTY_FILTERS, ...replaced, q: replaced.q ?? prev.filters.q }
+          : prev.filters;
+        if (replaced?.q !== undefined) writtenQ.current = replaced.q;
+        return {
+          ...prev,
+          tab: next,
+          filters: {
+            ...base,
+            status:
+              next === 'review'
+                ? 'draft'
+                : base.status === 'draft'
+                  ? ''
+                  : base.status,
+          },
+          sort: nextSort ?? (next === 'runs' ? prev.sort : defaultSortOf(next)),
+          page: 0,
+        };
+      });
+    },
+    [update],
+  );
 
   const params = useMemo(
-    () => toSearchParams({ ...filters, q: debouncedQ }, sort, page, pageSize),
-    [filters, debouncedQ, sort, page, pageSize],
+    // The text as in the address: once typing pauses.
+    () => toSearchParams(urlFilters, sort, page, pageSize),
+    [urlFilters, sort, page, pageSize],
   );
 
   const projectNames = useMemo(
@@ -201,6 +361,8 @@ export const useAnnotationSearch = (userProjects: Project[]) => {
   );
 
   return {
+    tab,
+    showTab,
     filters,
     setFilters,
     resetFilters,

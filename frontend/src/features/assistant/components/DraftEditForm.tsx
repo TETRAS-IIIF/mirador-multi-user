@@ -17,6 +17,7 @@ export function DraftEditForm({
   onCancel,
   onSave,
   onOpenEditor,
+  openEditorLabel,
 }: {
   content: Record<string, unknown>;
   busy: boolean;
@@ -24,6 +25,8 @@ export function DraftEditForm({
   onSave: (text: string, tags: string[], accept: boolean) => void;
   /** Opens the full annotation editor (to change the shape). */
   onOpenEditor: () => void;
+  /** Label of the button opening the other editor. */
+  openEditorLabel?: string;
 }) {
   const { t } = useTranslation();
   const initial = editableParts(content);
@@ -89,7 +92,7 @@ export function DraftEditForm({
         useFlexGap
       >
         <Button size="small" onClick={onOpenEditor} disabled={busy}>
-          {t('assistant.openEditor')}
+          {openEditorLabel ?? t('assistant.openEditor')}
         </Button>
         <Button size="small" onClick={onCancel} disabled={busy}>
           {t('assistant.no')}

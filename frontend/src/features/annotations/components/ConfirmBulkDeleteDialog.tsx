@@ -21,7 +21,7 @@ interface ConfirmBulkDeleteDialogProps {
   onConfirm: () => void;
 }
 
-/** Asks before deleting the selected annotations: it cannot be undone. */
+/** Asks before deleting the selected annotations (Undo stays offered after). */
 export const ConfirmBulkDeleteDialog = ({
   open,
   count,

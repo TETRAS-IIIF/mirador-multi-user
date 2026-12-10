@@ -22,7 +22,10 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MultiSelectFilter } from './MultiSelectFilter.tsx';
-import { AnnotationSearchFilters } from '../hooks/useAnnotationSearch.ts';
+import {
+  AnnotationSearchFilters,
+  ConfidenceChoice,
+} from '../hooks/useAnnotationSearch.ts';
 import { AnnotationFacets } from '../../mirador/api/annotationApi.ts';
 import { Project } from '../../projects/types/types.ts';
 import { canvasFallbackName } from '../regionPreview.ts';
@@ -45,6 +48,12 @@ const saveFiltersOpen = (open: boolean) => {
   } catch {
     // Private window or blocked storage: the choice is not remembered.
   }
+};
+
+const CONFIDENCE_LABELS: Record<Exclude<ConfidenceChoice, ''>, string> = {
+  check: 'annotations.confidenceCheck',
+  confident: 'annotations.confidenceConfident',
+  unrated: 'annotations.confidenceUnrated',
 };
 
 interface FilterChip {
@@ -135,6 +144,15 @@ export const AnnotationFilters = ({
             : 'annotations.originHuman',
         )}`,
         onDelete: () => onChange({ origin: '' }),
+      });
+    }
+    if (filters.confidence) {
+      list.push({
+        key: 'confidence',
+        label: `${t('annotations.filterByConfidence')}: ${t(
+          CONFIDENCE_LABELS[filters.confidence],
+        )}`,
+        onDelete: () => onChange({ confidence: '' }),
       });
     }
     if (filters.uncertain) {
@@ -292,6 +310,37 @@ export const AnnotationFilters = ({
                   {t('annotations.originHuman')}
                 </MenuItem>
                 <MenuItem value="ai">{t('annotations.originAi')}</MenuItem>
+              </Select>
+            </FormControl>
+            <FormControl size="small" sx={{ minWidth: 170 }}>
+              <InputLabel id="annotation-confidence-filter">
+                {t('annotations.filterByConfidence')}
+              </InputLabel>
+              <Select
+                labelId="annotation-confidence-filter"
+                label={t('annotations.filterByConfidence')}
+                value={filters.confidence}
+                data-testid="annotation-confidence-filter"
+                onChange={(e) =>
+                  onChange({ confidence: e.target.value as ConfidenceChoice })
+                }
+              >
+                <MenuItem value="">{t('annotations.all')}</MenuItem>
+                <MenuItem value="check">
+                  {t('annotations.confidenceCheck')}
+                  {facets?.checkCarefullyDrafts
+                    ? ` (${facets.checkCarefullyDrafts})`
+                    : ''}
+                </MenuItem>
+                <MenuItem value="confident">
+                  {t('annotations.confidenceConfident')}
+                  {facets?.confidentDrafts
+                    ? ` (${facets.confidentDrafts})`
+                    : ''}
+                </MenuItem>
+                <MenuItem value="unrated">
+                  {t('annotations.confidenceUnrated')}
+                </MenuItem>
               </Select>
             </FormControl>
             <FormControlLabel

@@ -21,6 +21,7 @@ import RateReviewIcon from '@mui/icons-material/RateReview';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { DraftReviewDialog } from './DraftReviewDialog.tsx';
+import { type ProjectReview, reviewOfBatch } from '../reviewRoute.ts';
 import { getShowDrafts } from '../draftsState.ts';
 import { JobDialog } from './JobDialog.tsx';
 import { registerJobDialog } from '../jobDialogBridge.ts';
@@ -75,6 +76,13 @@ interface AssistantPanelProps {
   onStatusChange?: (status: AssistantStatus) => void;
   /** Opens the review dialog each time it changes (strip button); 0: never. */
   reviewRequest?: number;
+  /**
+   * The review queue the address opens (`?review=1&batch=…`), null: closed.
+   * Given with `onReviewChange`, the queue follows the address.
+   */
+  review?: ProjectReview | null;
+  /** Opens (filters) or closes (null) the review queue, in the address. */
+  onReviewChange?: (review: ProjectReview | null) => void;
   /** The signed-in user: their projects and metadata formats can be mentioned. */
   userId?: number;
   /** The user's media, already loaded by the page: they can be mentioned. */
@@ -104,6 +112,8 @@ export function AssistantPanel({
   onClose,
   onStatusChange,
   reviewRequest = 0,
+  review: routeReview,
+  onReviewChange,
   userId,
   medias,
   manifests,
@@ -118,11 +128,18 @@ export function AssistantPanel({
     openProjectId === OUTSIDE_PROJECTS ? undefined : openProjectId;
   const inProject = projectId !== undefined;
   const [jobDialogOpen, setJobDialogOpen] = useState(false);
-  /** The review dialog, if open: on one batch (or its uncertain drafts). */
-  const [review, setReview] = useState<{
-    batchId?: number;
-    uncertain?: boolean;
-  } | null>(null);
+  /** The review dialog, if open, and its filters (a batch, uncertain…). */
+  const [localReview, setLocalReview] = useState<ProjectReview | null>(null);
+  const review = onReviewChange ? (routeReview ?? null) : localReview;
+  /** Opens the review dialog on one batch (or its uncertain drafts). */
+  const setReview = useCallback(
+    (next: { batchId?: number; uncertain?: boolean } | null) => {
+      const filters = next === null ? null : reviewOfBatch(next);
+      if (onReviewChange) onReviewChange(filters);
+      else setLocalReview(filters);
+    },
+    [onReviewChange],
+  );
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const showDrafts = useCallback(
@@ -182,6 +199,7 @@ export function AssistantPanel({
 
   useEffect(() => {
     if (reviewRequest > 0) setReview({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each new request only
   }, [reviewRequest]);
 
   // "Start an assistant job" from the search box, while a project is open.
@@ -549,8 +567,7 @@ export function AssistantPanel({
           <DraftReviewDialog
             open={review !== null}
             onClose={() => setReview(null)}
-            initialBatchId={review?.batchId}
-            initialUncertain={review?.uncertain}
+            initialFilters={review ?? undefined}
             projectId={projectId}
             viewer={viewer}
             showDrafts={showDrafts}

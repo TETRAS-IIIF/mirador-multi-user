@@ -5,6 +5,7 @@ import {
   Delete,
   forwardRef,
   Get,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -26,6 +27,8 @@ import { AnnotationService, Caller } from './annotation.service';
 import {
   AnnotationFilterDto,
   CreateAnnotationDto,
+  ReviewActionsDto,
+  UnacceptAnnotationDto,
   UpdateAnnotationDto,
 } from './dto/annotation.dto';
 import {
@@ -197,6 +200,33 @@ export class AnnotationController {
     return this.annotationService.bulkAccept(filter, callerFrom(request));
   }
 
+  @ApiOperation({
+    summary:
+      'Accept, unaccept, reject, delete or restore a list of annotations of one project; one result per id (ok, or the HTTP status and message of its failure)',
+  })
+  @Post('review-actions')
+  @HttpCode(200)
+  async reviewActions(@Body() dto: ReviewActionsDto, @Req() request) {
+    await assertProjectRight(
+      this.links,
+      request.user.sub,
+      dto.projectId,
+      WRITE_RIGHTS,
+    );
+    const results = await this.annotationService.reviewActions(
+      Number(dto.projectId),
+      dto.action,
+      dto.ids,
+      callerFrom(request),
+      {
+        reason: dto.reason,
+        comment: dto.comment?.trim(),
+        expectedVersions: dto.expectedVersions,
+      },
+    );
+    return { results };
+  }
+
   @ApiOperation({ summary: 'Delete annotations in bulk (filters in query)' })
   @Delete()
   async bulkDelete(@Query() query: Record<string, any>, @Req() request) {
@@ -313,7 +343,57 @@ export class AnnotationController {
 
   @ApiOperation({
     summary:
-      'Delete (or reject) one annotation; for an assistant draft, reason and comment in query say what was wrong',
+      'Undo an accept: the accepted draft goes back to draft (409 if it changed since expectedVersion)',
+  })
+  @Post(':projectId/:annotationId/unaccept')
+  @HttpCode(200)
+  async unaccept(
+    @Param('projectId') projectId: string,
+    @Param('annotationId') annotationId: string,
+    @Body() dto: UnacceptAnnotationDto,
+    @Req() request,
+  ) {
+    await assertProjectRight(
+      this.links,
+      request.user.sub,
+      Number(projectId),
+      WRITE_RIGHTS,
+    );
+    return this.annotationService.unaccept(
+      Number(projectId),
+      annotationId,
+      callerFrom(request),
+      dto?.expectedVersion,
+    );
+  }
+
+  @ApiOperation({
+    summary:
+      'Undo a delete or a reject: the annotation comes back as it was (until it is purged)',
+  })
+  @Post(':projectId/:annotationId/restore')
+  @HttpCode(200)
+  async restore(
+    @Param('projectId') projectId: string,
+    @Param('annotationId') annotationId: string,
+    @Req() request,
+  ) {
+    await assertProjectRight(
+      this.links,
+      request.user.sub,
+      Number(projectId),
+      WRITE_RIGHTS,
+    );
+    return this.annotationService.restore(
+      Number(projectId),
+      annotationId,
+      callerFrom(request),
+    );
+  }
+
+  @ApiOperation({
+    summary:
+      'Delete (or reject) one annotation; for an assistant draft, reason and comment in query say what was wrong. It can be restored until purged',
   })
   @Delete(':projectId/:annotationId')
   async remove(

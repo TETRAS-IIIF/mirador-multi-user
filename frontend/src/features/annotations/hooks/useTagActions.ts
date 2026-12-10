@@ -3,10 +3,14 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { updateAnnotation } from '../../mirador/api/annotationApi';
 import { toContent } from '../annotationUtils';
+import { ContentChange, showContentUndoToast } from '../reviewUndo';
 import { changeTags } from '../tagEdit';
 import { Annotation } from '../types';
 
-/** Adds and removes tags on annotations, then reloads the results. */
+/**
+ * Adds and removes tags on annotations, then reloads the results. A toast
+ * offers to put the previous tags back for 10 seconds.
+ */
 export const useTagActions = (onDone: () => unknown) => {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -17,11 +21,17 @@ export const useTagActions = (onDone: () => unknown) => {
         .filter((a) => a.id)
         .map((anno) => ({
           anno,
+          before: toContent(anno),
           next: changeTags(toContent(anno), add, remove),
         }))
         .filter(
-          (c): c is { anno: Annotation; next: Record<string, any> } =>
-            c.next !== null,
+          (
+            c,
+          ): c is {
+            anno: Annotation;
+            before: Record<string, any>;
+            next: Record<string, any>;
+          } => c.next !== null,
         );
       if (changes.length === 0) return { done: 0, failed: 0 };
       setBusy(true);
@@ -34,13 +44,29 @@ export const useTagActions = (onDone: () => unknown) => {
             }),
           ),
         );
-        const failed = results.filter((r) => r.status === 'rejected').length;
-        const done = results.length - failed;
-        results.forEach((r) => {
+        const undoable: ContentChange[] = [];
+        results.forEach((r, i) => {
           if (r.status === 'rejected') console.error(r.reason);
+          else {
+            const { anno, before } = changes[i];
+            undoable.push({
+              projectId: Number(anno.projectId),
+              id: String(anno.id),
+              before,
+              saved: r.value,
+            });
+          }
         });
-        if (done)
-          toast.success(t('annotations.tagEdit.updated', { count: done }));
+        const done = undoable.length;
+        const failed = results.length - done;
+        if (done) {
+          showContentUndoToast(
+            t('annotations.tagEdit.updated', { count: done }),
+            undoable,
+            t,
+            onDone,
+          );
+        }
         if (failed)
           toast.error(t('annotations.tagEdit.failed', { count: failed }));
         await onDone();

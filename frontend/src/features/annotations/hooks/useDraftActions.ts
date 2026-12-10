@@ -1,18 +1,15 @@
 import { useCallback, useState } from 'react';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import {
-  acceptAnnotation,
-  deleteAnnotation,
-  RejectionReason,
-} from '../../mirador/api/annotationApi';
+import { RejectionReason } from '../../mirador/api/annotationApi';
+import { reviewWithUndo } from '../reviewUndo';
 import { Annotation } from '../types';
 
 export const isDraft = (anno: Annotation) => anno.mmu?.status === 'draft';
 
 /**
- * Accept (publish) or reject (delete) assistant drafts from the annotations
- * page, one by one or in bulk, then reload the results.
+ * Accept (publish) or reject assistant drafts from the annotations page,
+ * one by one or in bulk (one request per project), then reload the results.
+ * A toast offers to undo for 10 seconds.
  */
 export const useDraftActions = (onDone: () => unknown) => {
   const { t } = useTranslation();
@@ -21,23 +18,22 @@ export const useDraftActions = (onDone: () => unknown) => {
   const run = useCallback(
     async (
       annos: Annotation[],
-      action: (anno: Annotation) => Promise<unknown>,
-      keys: { done: string; failed: string },
+      action: 'accept' | 'reject',
+      rejection: { reason?: RejectionReason; comment?: string } = {},
     ) => {
       const drafts = annos.filter((a) => isDraft(a) && a.id);
       if (drafts.length === 0) return { done: 0, failed: 0 };
       setBusy(true);
       try {
-        const results = await Promise.allSettled(drafts.map(action));
-        const failed = results.filter((r) => r.status === 'rejected').length;
-        const done = results.length - failed;
-        results.forEach((r) => {
-          if (r.status === 'rejected') console.error(r.reason);
-        });
-        if (done) toast.success(t(keys.done, { count: done }));
-        if (failed) toast.error(t(keys.failed, { count: failed }));
-        await onDone();
-        return { done, failed };
+        const outcome = await reviewWithUndo(
+          action,
+          drafts.map((a) => ({
+            projectId: Number(a.projectId),
+            id: String(a.id),
+          })),
+          { t, onChanged: onDone, ...rejection },
+        );
+        return { done: outcome.done.length, failed: outcome.failed.length };
       } finally {
         setBusy(false);
       }
@@ -46,11 +42,7 @@ export const useDraftActions = (onDone: () => unknown) => {
   );
 
   const accept = useCallback(
-    (annos: Annotation[]) =>
-      run(annos, (a) => acceptAnnotation(Number(a.projectId), String(a.id)), {
-        done: 'annotations.review.accepted',
-        failed: 'annotations.review.acceptFailed',
-      }),
+    (annos: Annotation[]) => run(annos, 'accept'),
     [run],
   );
 
@@ -58,15 +50,7 @@ export const useDraftActions = (onDone: () => unknown) => {
     (
       annos: Annotation[],
       rejection: { reason?: RejectionReason; comment?: string } = {},
-    ) =>
-      run(
-        annos,
-        (a) => deleteAnnotation(Number(a.projectId), String(a.id), rejection),
-        {
-          done: 'annotations.review.rejected',
-          failed: 'annotations.review.rejectFailed',
-        },
-      ),
+    ) => run(annos, 'reject', rejection),
     [run],
   );
 

@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Tab, Tabs } from '@mui/material';
 import { renderWithProviders } from '../../test/test-utils.tsx';
 import { ShortcutHelp } from './ShortcutHelp.tsx';
 import { ShortcutHint } from './ShortcutHint.tsx';
@@ -114,13 +113,19 @@ describe('Keyboard shortcut sheet', () => {
 });
 
 /** The Annotations page's tabs, as the review queue draws them. */
-function FakeAnnotationsPage() {
-  const [tab, setTab] = useState('all');
+/** The Annotations page's tip; the button goes to `?tab=review`. */
+function AnnotationsPageHint() {
+  const [reviewQueue, setReviewQueue] = useState(false);
   return (
-    <Tabs value={tab} onChange={(_, value) => setTab(value)}>
-      <Tab value="all" label="All" />
-      <Tab value="review" label="To review" data-testid="review-tab" />
-    </Tabs>
+    <>
+      <button onClick={() => setReviewQueue(true)}>To review</button>
+      <ShortcutHint
+        userId={7}
+        workspaceOpen={false}
+        annotationsPage
+        reviewQueue={reviewQueue}
+      />
+    </>
   );
 }
 
@@ -168,15 +173,10 @@ describe('First-time shortcut tips', () => {
   });
 
   it('shows the review queue tip when its tab is opened', async () => {
-    renderWithProviders(
-      <>
-        <FakeAnnotationsPage />
-        <ShortcutHint userId={7} workspaceOpen={false} annotationsPage />
-      </>,
-    );
+    renderWithProviders(<AnnotationsPageHint />);
     expect(screen.getByTestId('shortcut-hint-annotations')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'To review' }));
+    await userEvent.click(screen.getByRole('button', { name: 'To review' }));
     const tip = await screen.findByTestId('shortcut-hint-review');
     expect(tip).toHaveTextContent('press J / K to move, A to accept');
     await userEvent.click(within(tip).getByRole('button', { name: 'Got it' }));

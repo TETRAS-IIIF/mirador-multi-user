@@ -25,6 +25,7 @@ import {
   getAnnotationCanvasId,
 } from '../annotationUtils.ts';
 import { Project } from '../../projects/types/types';
+import { creatorName } from '../provenance';
 import { AnnotationRegionPreview } from './AnnotationRegionPreview';
 
 interface AnnotationTableRowProps {
@@ -79,7 +80,7 @@ export const AnnotationTableRow = ({
   const { t } = useTranslation();
   const canvasId = getAnnotationCanvasId(anno);
   const projectName = anno.projectName || String(anno.projectId);
-  const creator = anno.creator || t('annotations.unknown');
+  const creator = creatorName(anno.creator) || t('annotations.unknown');
   const fullDate = formatAnnotationDate(anno);
   const canvasLabel = canvasId
     ? [

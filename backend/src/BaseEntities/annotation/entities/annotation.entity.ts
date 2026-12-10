@@ -3,6 +3,7 @@ import {
   BeforeUpdate,
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   JoinColumn,
@@ -13,7 +14,11 @@ import {
   VersionColumn,
 } from 'typeorm';
 import { AnnotationBatch } from './annotation-batch.entity';
-import { deriveSearchFields } from '../annotation-search.utils';
+import {
+  CONFIDENCE_LEVELS,
+  type Confidence,
+  deriveSearchFields,
+} from '../annotation-search.utils';
 
 export enum AnnotationStatus {
   DRAFT = 'draft',
@@ -29,12 +34,17 @@ export enum AnnotationOrigin {
  * One row per W3C annotation. `annotation_page.content` is rebuilt from these
  * rows (published only) after each change, so the page JSON stays available
  * to snapshots, exports and older code.
+ *
+ * Deleting or rejecting an annotation sets `deletedAt` (soft delete): the row
+ * is left out of every read (TypeORM adds `deletedAt IS NULL`), can be
+ * restored, and is purged after `ANNOTATION_TRASH_DAYS` days.
  */
 @Entity()
 @Unique(['projectId', 'annotationId'])
 @Index(['projectId', 'annotationPageId'])
 @Index(['projectId', 'status'])
 @Index('IDX_annotation_project_annotated_at', ['projectId', 'annotatedAt'])
+@Index('IDX_annotation_deleted_at', ['deletedAt'])
 export class Annotation {
   @PrimaryGeneratedColumn()
   id: number;
@@ -81,6 +91,13 @@ export class Annotation {
   @Column({ nullable: true })
   acceptedById: number | null;
 
+  /** Name of the person who accepted the draft, when they did. */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  acceptedByName: string | null;
+
+  @Column({ type: 'datetime', precision: 6, nullable: true })
+  acceptedAt: Date | null;
+
   /**
    * Incremented on every save. Served as `mmu:version`; an update sent with an
    * older `expectedVersion` is refused (someone else saved meanwhile).
@@ -109,6 +126,14 @@ export class Annotation {
   @UpdateDateColumn()
   updatedAt: Date;
 
+  /** Set when deleted or rejected; null while the annotation is live. */
+  @DeleteDateColumn({ type: 'datetime', precision: 6, nullable: true })
+  deletedAt: Date | null;
+
+  /** Who deleted or rejected it; null while live. */
+  @Column({ type: 'int', nullable: true })
+  deletedById: number | null;
+
   // ─── Derived from `content`, for search on the annotations page ──────────
 
   /** Plain text of the bodies, tags, creator and motivation. */
@@ -125,6 +150,13 @@ export class Annotation {
   /** The assistant flagged it (`assessing` body). */
   @Column({ default: false })
   uncertain: boolean;
+
+  /**
+   * How sure the assistant was (`confidence` in the content): the review
+   * queue shows "Check carefully" (low, medium) first. Null: not rated.
+   */
+  @Column({ type: 'enum', enum: CONFIDENCE_LEVELS, nullable: true })
+  confidence: Confidence | null;
 
   /** `creationDate` or `created` of the content; null when it has none. */
   @Column({ type: 'datetime', nullable: true })

@@ -14,7 +14,6 @@ import { searchAnnotations } from '../mirador/api/annotationApi.ts';
 import { requestProjectCreation } from '../projects/projectCreationBridge.ts';
 import { requestManifestCreation } from '../library/libraryBridge.ts';
 import { requestAssistantJob } from '../assistant/jobDialogBridge.ts';
-import { runPageAction } from '../assistant/uiBridge.ts';
 import { isAssistantEnabled } from '../assistant/api.ts';
 import type { User } from '../auth/types/types.ts';
 import type { Project } from '../projects/types/types.ts';
@@ -54,7 +53,9 @@ const manifests = [
 ] as Manifest[];
 const medias = [{ id: 21, title: 'harbour.jpg' }] as Media[];
 
-const setup = (props: Partial<{ user: User; projectOpen: boolean }> = {}) => {
+const setup = (
+  props: Partial<{ user: User; projectOpen: boolean; projectId: number }> = {},
+) => {
   const goTo = vi.fn();
   renderWithProviders(
     <>
@@ -65,6 +66,7 @@ const setup = (props: Partial<{ user: User; projectOpen: boolean }> = {}) => {
         manifests={manifests}
         medias={medias}
         projectOpen={props.projectOpen ?? false}
+        projectId={props.projectId}
         goTo={goTo}
       />
     </>,
@@ -274,9 +276,8 @@ describe('search everything', () => {
     pressCtrlK();
     await userEvent.type(searchField(), 'drafts');
     await userEvent.keyboard('{Enter}');
-    expect(runPageAction).toHaveBeenCalledWith('set_page_filters', {
-      status: 'draft',
-    });
+    // Outside a project: the Annotations page's review queue, by its URL.
+    expect(goTo).toHaveBeenCalledWith('/app/annotations?tab=review');
 
     pressCtrlK();
     await userEvent.type(searchField(), 'settings');
@@ -296,6 +297,15 @@ describe('search everything', () => {
       screen.getByRole('option', { name: /Start an assistant job/ }),
     );
     expect(requestAssistantJob).toHaveBeenCalled();
+  });
+
+  it("opens the project's review queue by its URL in a project", async () => {
+    vi.mocked(isAssistantEnabled).mockReturnValue(true);
+    const { goTo } = setup({ projectOpen: true, projectId: 2 });
+    pressCtrlK();
+    await userEvent.type(searchField(), 'drafts');
+    await userEvent.keyboard('{Enter}');
+    expect(goTo).toHaveBeenCalledWith('/app/projects/2?review=1');
   });
 
   it('offers no assistant job outside a project', async () => {

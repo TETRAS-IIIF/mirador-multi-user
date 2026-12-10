@@ -14,13 +14,11 @@ import toast from 'react-hot-toast';
 
 import { Project } from '../../projects/types/types';
 import IState from '../../mirador/interface/IState';
-import { deleteAnnotation } from '../../mirador/api/annotationApi.ts';
+import { reviewWithUndo } from '../reviewUndo';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
-import {
-  EMPTY_FILTERS,
-  useAnnotationSearch,
-} from '../hooks/useAnnotationSearch';
+import { useAnnotationSearch } from '../hooks/useAnnotationSearch';
+import type { AnnotationsTab } from '../annotationSearchUrl';
 import { registerAnnotationFilters } from '../../assistant/uiBridge.ts';
 import { isDraft, useDraftActions } from '../hooks/useDraftActions';
 import { useFocusedAnnotation } from '../hooks/useFocusedAnnotation';
@@ -40,6 +38,7 @@ import { AnnotationFilters } from './AnnotationFilters';
 import { BulkActionToolbar } from './BulkActionToolbar';
 import { ConfirmBulkDeleteDialog } from './ConfirmBulkDeleteDialog';
 import { AnnotationTable } from './AnnotationTable';
+import { AnnotationsReviewQueue } from './AnnotationsReviewQueue';
 import { MMUModal } from '../../../components/elements/modal';
 import { ModalProjectAlreadyOpenByUser } from '../../projects/components/ModalProjectAlreadyOpenByUser';
 import {
@@ -66,7 +65,6 @@ export function AnnotationsContent({
   const { t } = useTranslation();
 
   const search = useAnnotationSearch(userProjects);
-  const { setFilters, setSort } = search;
   const { annotations, loading, refresh } = search;
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -103,36 +101,31 @@ export function AnnotationsContent({
     [userProjects],
   );
 
-  const reviewing = search.filters.status === 'draft';
-  const [runsOpen, setRunsOpen] = useState(false);
+  // The tab is in the address (`?tab=review`): back/forward and links.
+  const reviewing = search.tab === 'review';
+  const runsOpen = search.tab === 'runs';
+  const { showTab } = search;
 
   // The assistant sets the filters (they replace the current ones), and the
   // list is shown again if the runs were open.
   useEffect(
     () =>
       registerAnnotationFilters((filters) => {
-        setRunsOpen(false);
-        setFilters({
-          ...EMPTY_FILTERS,
-          projectIds: (filters.project_ids ?? []).map(String),
-          status: filters.status ?? '',
-          origin: filters.origin ?? '',
-          uncertain: filters.uncertain ?? false,
-          tags: filters.tags ?? [],
-          batchIds: (filters.batch_ids ?? []).map(String),
-          q: filters.text ?? '',
+        const review = filters.status === 'draft';
+        showTab(review ? 'review' : 'all', {
+          filters: {
+            projectIds: (filters.project_ids ?? []).map(String),
+            status: filters.status ?? '',
+            origin: filters.origin ?? '',
+            uncertain: filters.uncertain ?? false,
+            tags: filters.tags ?? [],
+            batchIds: (filters.batch_ids ?? []).map(String),
+            q: filters.text ?? '',
+          },
         });
-        // The review list: oldest drafts first, as in the "To review" tab.
-        if (filters.status === 'draft') setSort('date', 'asc');
       }),
-    [setFilters, setSort],
+    [showTab],
   );
-  const showReview = (review: boolean) => {
-    setRunsOpen(false);
-    search.setFilters({ status: review ? 'draft' : '' });
-    // Oldest drafts first: review in the order the assistant wrote them.
-    search.setSort('date', review ? 'asc' : 'desc');
-  };
 
   // A new page of results starts with nothing selected.
   useEffect(() => setSelected(new Set()), [annotations]);
@@ -190,50 +183,9 @@ export function AnnotationsContent({
     [userProjects, openProject, t],
   );
 
-  // Deleting asks first: it cannot be undone.
+  // Deleting asks first, then offers to undo for a few seconds.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  const handleBulkDelete = async () => {
-    const selectedAnnotations = annotations.filter((a, i) =>
-      selected.has(getAnnotationId(a, i)),
-    );
-
-    for (const anno of selectedAnnotations) {
-      const project = userProjects.find((p) => p.id === anno.projectId);
-
-      if (!project) {
-        toast.error(t('annotations.errors.projectNotFound'));
-        continue;
-      }
-
-      if (
-        project.rights !== ITEM_RIGHTS.ADMIN &&
-        project.rights !== ITEM_RIGHTS.EDITOR
-      ) {
-        toast.error(
-          t('annotations.errors.noPermission', { projectName: project.title }),
-        );
-        continue;
-      }
-
-      try {
-        if (!anno.id) {
-          toast.error(t('annotations.errors.noAnnotationPageId'));
-          continue;
-        }
-
-        // Deletes this annotation only, not the whole canvas page.
-        await deleteAnnotation(Number(anno.projectId), String(anno.id));
-      } catch (error) {
-        toast.error(t('annotations.errors.deleteFailed'));
-        console.error(error);
-      }
-    }
-
-    setSelected(new Set());
-    await refresh();
-  };
 
   const selectedEditable = useMemo(
     () =>
@@ -244,6 +196,20 @@ export function AnnotationsContent({
       ),
     [annotations, selected, writable],
   );
+  /** Deletes the selection in editable projects, one request per project. */
+  const handleBulkDelete = async () => {
+    const targets = selectedEditable
+      .filter((anno) => anno.id)
+      .map((anno) => ({
+        projectId: Number(anno.projectId),
+        id: String(anno.id),
+      }));
+    setSelected(new Set());
+    if (targets.length) {
+      await reviewWithUndo('delete', targets, { t, onChanged: refresh });
+    }
+  };
+
   const tagActions = useTagActions(refresh);
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
   const tagSuggestions = useMemo(
@@ -328,6 +294,7 @@ export function AnnotationsContent({
 
   useReviewKeyboard(
     Boolean(focused) &&
+      !reviewing &&
       !runsOpen &&
       !editing &&
       !rejecting &&
@@ -375,12 +342,8 @@ export function AnnotationsContent({
         }}
       >
         <Tabs
-          value={runsOpen ? 'runs' : reviewing ? 'review' : 'all'}
-          onChange={(_, value) =>
-            value === 'runs'
-              ? setRunsOpen(true)
-              : showReview(value === 'review')
-          }
+          value={search.tab}
+          onChange={(_, value: AnnotationsTab) => showTab(value)}
           sx={{ mb: 1 }}
         >
           <Tab value="all" label={t('annotations.review.allTab')} />
@@ -425,18 +388,40 @@ export function AnnotationsContent({
         <AssistantRunsView
           userProjects={userProjects}
           onChanged={refresh}
-          onReview={(run) => {
-            setRunsOpen(false);
-            search.setFilters({
-              status: 'draft',
-              batchIds: [String(run.id)],
-              projectIds: [],
-            });
-            search.setSort('date', 'asc');
-          }}
+          onReview={(run) =>
+            showTab('review', {
+              filters: {
+                ...search.filters,
+                batchIds: [String(run.id)],
+                projectIds: [],
+              },
+              sort: { column: 'date', direction: 'asc' },
+            })
+          }
         />
       )}
-      {!runsOpen && (
+      {!runsOpen && reviewing && (
+        <AnnotationsReviewQueue
+          annotations={annotations}
+          total={search.total}
+          page={search.page}
+          pageSize={search.pageSize}
+          onPageChange={search.setPage}
+          loading={loading}
+          userProjects={userProjects}
+          writable={writable}
+          onChanged={refresh}
+          onOpen={(anno) =>
+            handleProjectClick(
+              anno.projectId,
+              getAnnotationCanvasId(anno),
+              anno,
+            )
+          }
+          keyboard={!editing && !rejecting}
+        />
+      )}
+      {!runsOpen && !reviewing && (
         <>
           <BulkActionToolbar
             selectedCount={selected.size}

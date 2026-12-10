@@ -24,6 +24,7 @@ import {
   toContent,
 } from '../annotationUtils';
 import { descriptionOf } from '../descriptionEdit';
+import { creatorName, provenanceLabel } from '../provenance';
 import { Annotation } from '../types';
 import { AnnotationBodyContent } from './AnnotationBodyContent';
 import { AnnotationBodyTags } from './AnnotationBodyTags';
@@ -104,6 +105,11 @@ export const AnnotationDetailPanel = ({
   const { t } = useTranslation();
   const draft = anno.mmu?.status === 'draft';
   const note = uncertainty(anno as unknown as Record<string, unknown>);
+  const provenance = provenanceLabel(
+    anno.mmu,
+    anno as unknown as Record<string, unknown>,
+    t,
+  );
   const target = Array.isArray(anno.target) ? anno.target[0] : anno.target;
   const canvasId = getCanvasIdFromTarget(target);
   const description =
@@ -182,11 +188,26 @@ export const AnnotationDetailPanel = ({
       >
         <AnnotationOriginCell anno={anno} />
         <Typography variant="caption" color="text.secondary">
-          {[anno.creator, formatAnnotationDate(anno), anno.motivation]
+          {[
+            creatorName(anno.creator),
+            formatAnnotationDate(anno),
+            anno.motivation,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </Typography>
       </Box>
+      {provenance && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          component="p"
+          sx={{ mb: 1 }}
+          data-testid="panel-provenance"
+        >
+          {provenance}
+        </Typography>
+      )}
 
       <AnnotationRegionPreview anno={anno} project={project} />
 

@@ -7,6 +7,7 @@ import {
   type AssistantPage,
 } from '../../../features/assistant/api.ts';
 import { useAssistantSidePanel } from '../../../features/assistant/components/AssistantDock.tsx';
+import type { ProjectReview } from '../../../features/assistant/reviewRoute.ts';
 import {
   MANIFESTS_PANEL,
   MEDIA_PANEL,
@@ -32,6 +33,10 @@ interface AppSideBarProps {
   page: AssistantPage;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mirador viewer instance
   viewer: any;
+  /** The open project's review queue, from the address; null: closed. */
+  projectReview?: ProjectReview | null;
+  /** Opens (filters) or closes (null) it, in the address. */
+  onProjectReviewChange?: (review: ProjectReview | null) => void;
 }
 
 /**
@@ -91,6 +96,8 @@ function SideBarWithAssistant({
   projectTitle,
   page,
   viewer,
+  projectReview,
+  onProjectReviewChange,
 }: AppSideBarProps & { panels: SideBarPanel[] }) {
   const assistant = useAssistantSidePanel({
     projectId,
@@ -101,6 +108,8 @@ function SideBarWithAssistant({
     userId: user.id,
     medias,
     manifests,
+    review: projectReview,
+    onReviewChange: onProjectReviewChange,
   });
   return <RightSideBar panels={[assistant, ...panels]} />;
 }

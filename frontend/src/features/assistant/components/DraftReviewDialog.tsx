@@ -1,39 +1,51 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Box,
-  Button,
   Checkbox,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
   MenuItem,
+  Portal,
   Stack,
   TextField,
-  Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {
-  acceptAnnotation,
-  acceptAnnotations,
   type AnnotationBatch,
-  type AnnotationFilter,
   type AnnotationRow,
-  deleteAnnotation,
-  deleteAnnotations,
   listAnnotations,
   listBatches,
 } from '../../mirador/api/annotationApi.ts';
-import { draftTags, draftText } from '../draftContent.ts';
+import { ReviewQueue } from '../../annotations/components/ReviewQueue.tsx';
+import { useReviewLayout } from '../../annotations/hooks/useReviewLayout.ts';
+import type { ReviewItem } from '../../annotations/hooks/useReviewQueue.ts';
+import {
+  type AnnotationRegion,
+  findCanvas,
+  getCanvasPreview,
+} from '../../annotations/regionPreview.ts';
+import { usePanelWindow } from '../../../components/elements/RightSideBar/panelWindow.ts';
+import { draftTags } from '../draftContent.ts';
 import { refreshCanvas, showAnnotation } from '../viewerBridge.ts';
 import { setShowDrafts } from '../draftsState.ts';
 import { canvasLabel, canvasOfPage } from '../reviewQueue.ts';
 import { isUncertain } from '../batchPublish.ts';
 import { batchLabel } from '../batchLabel.ts';
+
+/** Filters of the queue; '' is "all". */
+export type DraftQueueFilters = {
+  canvas: string;
+  batch: string;
+  tag: string;
+  uncertainOnly: boolean;
+};
+
+const ALL = '';
+const NO_FILTERS: DraftQueueFilters = {
+  canvas: ALL,
+  batch: ALL,
+  tag: ALL,
+  uncertainOnly: false,
+};
 
 type Props = {
   open: boolean;
@@ -48,21 +60,24 @@ type Props = {
   initialBatchId?: number;
   /** Opens on the uncertain drafts only. */
   initialUncertain?: boolean;
+  /** Filters to open with (e.g. read from the address, later). */
+  initialFilters?: Partial<DraftQueueFilters>;
 };
 
-const ALL = '';
 /** Selects show "All" (the empty value) instead of an empty box. */
 const showAll = {
   inputLabel: { shrink: true },
   select: { displayEmpty: true },
 };
 
+/** Waits this long on an item before the viewer follows it (J held down). */
+const FOLLOW_DELAY_MS = 150;
+
 /**
- * Every draft of the project in one list, with filters (canvas, batch, tag),
- * Accept / Reject / Show, a checkbox per draft for bulk actions on the
- * selection (on the whole filtered list when nothing is selected), and
- * keyboard shortcuts: J / K to move, X to select, A to accept, R to reject,
- * S to show.
+ * The project's drafts in the review queue (the same as on the annotations
+ * page), docked on the left of the Mirador viewer: the viewer zooms on the
+ * focused draft, the queue stays open. "List only" shows the list alone,
+ * wider, and the viewer moves only on Show (O).
  */
 export function DraftReviewDialog({
   open,
@@ -73,22 +88,17 @@ export function DraftReviewDialog({
   onChanged,
   initialBatchId,
   initialUncertain = false,
+  initialFilters,
 }: Props) {
   const { t } = useTranslation();
+  const panelWindow = usePanelWindow();
   const [drafts, setDrafts] = useState<AnnotationRow[] | null>(null);
   const [batches, setBatches] = useState<AnnotationBatch[]>([]);
   const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [canvas, setCanvas] = useState(ALL);
-  const [batch, setBatch] = useState(ALL);
-  const [tag, setTag] = useState(ALL);
-  const [uncertainOnly, setUncertainOnly] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [confirming, setConfirming] = useState<
-    'accept' | 'acceptSure' | 'reject' | null
-  >(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
+  const [filters, setFilters] = useState<DraftQueueFilters>(NO_FILTERS);
+  const [layout, setLayout] = useReviewLayout();
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const shownCanvas = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setError(false);
@@ -106,15 +116,24 @@ export function DraftReviewDialog({
     }
   }, [projectId]);
 
+  const initialKey = JSON.stringify(initialFilters ?? {});
   useEffect(() => {
     if (!open) return;
     setDrafts(null);
-    setConfirming(null);
-    setSelected(new Set());
-    setBatch(initialBatchId !== undefined ? String(initialBatchId) : ALL);
-    setUncertainOnly(initialUncertain);
+    shownCanvas.current = null;
+    setFilters({
+      ...NO_FILTERS,
+      ...(initialBatchId !== undefined
+        ? { batch: String(initialBatchId) }
+        : {}),
+      uncertainOnly: initialUncertain,
+      ...(JSON.parse(initialKey) as Partial<DraftQueueFilters>),
+    });
     load();
-  }, [open, load, initialBatchId, initialUncertain]);
+  }, [open, load, initialBatchId, initialUncertain, initialKey]);
+
+  const setFilter = (patch: Partial<DraftQueueFilters>) =>
+    setFilters((prev) => ({ ...prev, ...patch }));
 
   const canvases = useMemo(
     () => [
@@ -127,445 +146,215 @@ export function DraftReviewDialog({
       [...new Set((drafts ?? []).flatMap((d) => draftTags(d.content)))].sort(),
     [drafts],
   );
-  const visible = useMemo(
-    () =>
-      (drafts ?? []).filter(
-        (d) =>
-          (canvas === ALL || canvasOfPage(d.annotationPageId) === canvas) &&
-          (batch === ALL || String(d.batchId) === batch) &&
-          (tag === ALL || draftTags(d.content).includes(tag)) &&
-          (!uncertainOnly || isUncertain(d)),
-      ),
-    [drafts, canvas, batch, tag, uncertainOnly],
-  );
-
-  /** Selected drafts still in the filtered list: hidden ones are left alone. */
-  const selectedVisible = useMemo(
-    () => visible.filter((d) => selected.has(d.id)),
-    [visible, selected],
-  );
-  /** Bulk actions apply to the selection, or to the whole filtered list. */
-  const bulkTargets = selectedVisible.length > 0 ? selectedVisible : visible;
-  const allSelected =
-    visible.length > 0 && selectedVisible.length === visible.length;
-  /** "Accept all except uncertain": the bulk targets the assistant was sure of. */
-  const sureTargets = bulkTargets.filter((d) => !isUncertain(d));
   const batchIds = [
     ...new Set([
       ...(drafts ?? []).map((d) => String(d.batchId)),
-      ...(batch !== ALL ? [batch] : []),
+      ...(filters.batch !== ALL ? [filters.batch] : []),
     ]),
   ];
 
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const labelOf = useCallback(
+    (id: number | null, withModel = false) => {
+      const job = batches.find((b) => b.id === id);
+      if (!job) return id === null ? t('reviewQueue.noBatch') : `#${id}`;
+      return batchLabel(job, t, withModel ? [job.model] : []);
+    },
+    [batches, t],
+  );
 
-  const toggleAll = () =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const d of visible) {
-        if (allSelected) next.delete(d.id);
-        else next.add(d.id);
+  const items = useMemo<ReviewItem[]>(
+    () =>
+      (drafts ?? [])
+        .filter(
+          (d) =>
+            (filters.canvas === ALL ||
+              canvasOfPage(d.annotationPageId) === filters.canvas) &&
+            (filters.batch === ALL || String(d.batchId) === filters.batch) &&
+            (filters.tag === ALL ||
+              draftTags(d.content).includes(filters.tag)) &&
+            (!filters.uncertainOnly || isUncertain(d)),
+        )
+        .map((d) => {
+          const canvasId = canvasOfPage(d.annotationPageId);
+          return {
+            projectId: d.projectId ?? projectId,
+            id: d.id,
+            content: d.content,
+            canvasId,
+            fromAssistant: d.origin === 'ai',
+            provenance: d,
+            context: `${canvasLabel(viewer, canvasId)} · ${labelOf(d.batchId, true)}`,
+          };
+        }),
+    [drafts, filters, viewer, labelOf, projectId],
+  );
+
+  /** The canvas picture, from the manifests loaded in Mirador. */
+  const resolvePreview = useCallback(
+    async (region: AnnotationRegion) => {
+      if (!region.canvasId) return null;
+      const manifests = viewer?.store?.getState()?.manifests ?? {};
+      for (const manifest of Object.values<{ json?: unknown }>(manifests)) {
+        const canvas =
+          manifest?.json && findCanvas(manifest.json, region.canvasId);
+        if (canvas) return getCanvasPreview(canvas);
       }
-      return next;
-    });
+      return null;
+    },
+    [viewer],
+  );
 
-  useEffect(() => {
-    if (current >= visible.length) setCurrent(Math.max(0, visible.length - 1));
-  }, [visible.length, current]);
+  /**
+   * Shows the draft in the viewer, the queue staying open: drafts are
+   * displayed (the project's switch may hide them), its canvas is reloaded
+   * with them, then the viewer opens it, zooms on its region beside the
+   * queue and selects it.
+   */
+  const show = useCallback(
+    async (item: ReviewItem, reload = true) => {
+      if (!showDrafts()) setShowDrafts(projectId, true);
+      if (reload || shownCanvas.current !== item.canvasId) {
+        await refreshCanvas(viewer, projectId, item.canvasId, () => true).catch(
+          console.error,
+        );
+        shownCanvas.current = item.canvasId;
+      }
+      const dock = dockRef.current?.getBoundingClientRect();
+      showAnnotation(
+        viewer,
+        { id: item.id, canvasId: item.canvasId, target: item.content?.target },
+        layout === 'split' && dock ? { coveredUntilX: dock.right } : {},
+      );
+    },
+    [viewer, projectId, showDrafts, layout],
+  );
 
-  /** Reloads the given canvases in Mirador, then the list. */
-  const afterChange = async (pageIds: string[]) => {
+  // Beside the viewer, the viewer follows the focused draft.
+  const follow = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(follow.current), []);
+  const onFocusChange = (item: ReviewItem | undefined) => {
+    clearTimeout(follow.current);
+    if (!item || layout !== 'split') return;
+    follow.current = setTimeout(() => void show(item, false), FOLLOW_DELAY_MS);
+  };
+
+  /** After an action or its undo: the canvases, the counts, the list. */
+  const afterChange = async (changed: ReviewItem[]) => {
     await Promise.all(
-      [...new Set(pageIds)].map((pageId) =>
-        refreshCanvas(
-          viewer,
-          projectId,
-          canvasOfPage(pageId),
-          showDrafts,
-        ).catch(console.error),
+      [...new Set(changed.map((i) => i.canvasId))].map((canvasId) =>
+        refreshCanvas(viewer, projectId, canvasId, showDrafts).catch(
+          console.error,
+        ),
       ),
     );
     onChanged?.();
+    await load();
   };
 
-  const decide = async (draft: AnnotationRow, accept: boolean) => {
-    setBusy(true);
-    try {
-      if (accept) await acceptAnnotation(projectId, draft.id);
-      else await deleteAnnotation(projectId, draft.id);
-      setDrafts((prev) => (prev ?? []).filter((d) => d.id !== draft.id));
-      await afterChange([draft.annotationPageId]);
-    } catch (e) {
-      console.error(e);
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  };
+  if (!open) return null;
 
-  /** Accepts or rejects the selection, or the whole filtered list. */
-  const decideAll = async (accept: boolean, exceptUncertain = false) => {
-    setConfirming(null);
-    setBusy(true);
-    const targets = exceptUncertain ? sureTargets : bulkTargets;
-    try {
-      if (tag === ALL && !uncertainOnly && targets.length === visible.length) {
-        // One request: same filter on the server.
-        const filter: AnnotationFilter = { projectId, status: 'draft' };
-        if (canvas !== ALL)
-          filter.annotationPageId = `${canvas}/annotationPage`;
-        if (batch !== ALL) filter.batchId = Number(batch);
-        if (accept) await acceptAnnotations(filter);
-        else await deleteAnnotations(filter);
-      } else {
-        for (const draft of targets) {
-          if (accept) await acceptAnnotation(projectId, draft.id);
-          else await deleteAnnotation(projectId, draft.id);
+  const filterControls = (
+    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }} useFlexGap>
+      <TextField
+        select
+        size="small"
+        slotProps={showAll}
+        label={t('reviewQueue.canvas')}
+        value={filters.canvas}
+        onChange={(e) => setFilter({ canvas: e.target.value })}
+        sx={{ minWidth: 160 }}
+      >
+        <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
+        {canvases.map((id) => (
+          <MenuItem key={id} value={id}>
+            {canvasLabel(viewer, id)}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        size="small"
+        slotProps={showAll}
+        label={t('reviewQueue.batch')}
+        value={filters.batch}
+        onChange={(e) => setFilter({ batch: e.target.value })}
+        sx={{ minWidth: 160 }}
+      >
+        <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
+        {batchIds.map((id) => (
+          <MenuItem key={id} value={id}>
+            {labelOf(id === 'null' ? null : Number(id))}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        size="small"
+        slotProps={showAll}
+        label={t('reviewQueue.tag')}
+        value={filters.tag}
+        onChange={(e) => setFilter({ tag: e.target.value })}
+        sx={{ minWidth: 120 }}
+      >
+        <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
+        {tags.map((value) => (
+          <MenuItem key={value} value={value}>
+            {value}
+          </MenuItem>
+        ))}
+      </TextField>
+      <FormControlLabel
+        control={
+          <Checkbox
+            size="small"
+            checked={filters.uncertainOnly}
+            onChange={(e) => setFilter({ uncertainOnly: e.target.checked })}
+          />
         }
-      }
-      setSelected(new Set());
-      await afterChange(targets.map((d) => d.annotationPageId));
-      await load();
-    } catch (e) {
-      console.error(e);
-      setError(true);
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /**
-   * Shows the draft in the viewer: drafts are displayed (the project's switch
-   * may hide them), its canvas is reloaded with them, then the viewer opens
-   * it, zooms on its region and selects it.
-   */
-  const show = async (draft: AnnotationRow) => {
-    const canvasId = canvasOfPage(draft.annotationPageId);
-    onClose();
-    if (!showDrafts()) setShowDrafts(projectId, true);
-    await refreshCanvas(viewer, projectId, canvasId, () => true).catch(
-      console.error,
-    );
-    showAnnotation(viewer, {
-      id: draft.id,
-      canvasId,
-      target: draft.content?.target,
-    });
-  };
-
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    const target = event.target as HTMLElement;
-    if (busy || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-    if (target.getAttribute('role') === 'combobox') return;
-    const draft = visible[current];
-    const key = event.key.toLowerCase();
-    if (key === 'j' || event.key === 'ArrowDown') {
-      setCurrent((i) => Math.min(i + 1, visible.length - 1));
-    } else if (key === 'k' || event.key === 'ArrowUp') {
-      setCurrent((i) => Math.max(i - 1, 0));
-    } else if (key === 'x' && draft) {
-      toggle(draft.id);
-    } else if (key === 'a' && draft) {
-      decide(draft, true);
-    } else if (key === 'r' && draft) {
-      decide(draft, false);
-    } else if (key === 's' && draft) {
-      show(draft);
-    } else {
-      return;
-    }
-    event.preventDefault();
-  };
-
-  useEffect(() => {
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-index="${current}"]`)
-      ?.scrollIntoView?.({ block: 'nearest' });
-  }, [current]);
-
-  const labelOf = (id: number | null, withModel = false) => {
-    const job = batches.find((b) => b.id === id);
-    if (!job) return id === null ? t('reviewQueue.noBatch') : `#${id}`;
-    return batchLabel(job, t, withModel ? [job.model] : []);
-  };
+        label={t('reviewQueue.uncertainOnly')}
+      />
+    </Stack>
+  );
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="md"
-      onKeyDown={onKeyDown}
-      aria-labelledby="draft-review-title"
-    >
-      <DialogTitle id="draft-review-title">
-        {t('reviewQueue.title', { count: drafts?.length ?? 0 })}
-      </DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ flexWrap: 'wrap' }}
-            useFlexGap
-          >
-            <TextField
-              select
-              size="small"
-              slotProps={showAll}
-              label={t('reviewQueue.canvas')}
-              value={canvas}
-              onChange={(e) => setCanvas(e.target.value)}
-              sx={{ minWidth: 200 }}
-            >
-              <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
-              {canvases.map((id) => (
-                <MenuItem key={id} value={id}>
-                  {canvasLabel(viewer, id)}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              size="small"
-              slotProps={showAll}
-              label={t('reviewQueue.batch')}
-              value={batch}
-              onChange={(e) => setBatch(e.target.value)}
-              sx={{ minWidth: 200 }}
-            >
-              <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
-              {batchIds.map((id) => (
-                <MenuItem key={id} value={id}>
-                  {labelOf(id === 'null' ? null : Number(id))}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              size="small"
-              slotProps={showAll}
-              label={t('reviewQueue.tag')}
-              value={tag}
-              onChange={(e) => setTag(e.target.value)}
-              sx={{ minWidth: 160 }}
-            >
-              <MenuItem value={ALL}>{t('reviewQueue.all')}</MenuItem>
-              {tags.map((value) => (
-                <MenuItem key={value} value={value}>
-                  {value}
-                </MenuItem>
-              ))}
-            </TextField>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={uncertainOnly}
-                  onChange={(e) => setUncertainOnly(e.target.checked)}
-                />
-              }
-              label={t('reviewQueue.uncertainOnly')}
-            />
-          </Stack>
-          {error && <Alert severity="error">{t('reviewQueue.error')}</Alert>}
-          <Typography variant="caption" color="text.secondary">
-            {t('reviewQueue.shortcuts')}
-          </Typography>
-          {visible.length > 0 && (
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={allSelected}
-                  indeterminate={selectedVisible.length > 0 && !allSelected}
-                  onChange={toggleAll}
-                />
-              }
-              label={
-                selectedVisible.length > 0
-                  ? t('reviewQueue.selected', {
-                      count: selectedVisible.length,
-                    })
-                  : t('reviewQueue.selectAll', { count: visible.length })
-              }
-            />
-          )}
-          {drafts === null ? (
-            <CircularProgress size={24} />
-          ) : visible.length === 0 ? (
-            <Typography color="text.secondary">
-              {t('reviewQueue.empty')}
-            </Typography>
-          ) : (
-            <Stack spacing={1} ref={listRef} data-testid="review-list">
-              {visible.map((draft, index) => (
-                <Box
-                  key={draft.id}
-                  data-index={index}
-                  data-testid="review-item"
-                  aria-current={index === current}
-                  aria-selected={selected.has(draft.id)}
-                  onClick={() => setCurrent(index)}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 1,
-                    border: 1,
-                    borderColor: index === current ? 'primary.main' : 'divider',
-                    borderRadius: 1,
-                    p: 1,
-                    outline: index === current ? '1px solid' : 'none',
-                    outlineColor: 'primary.main',
-                    bgcolor: selected.has(draft.id)
-                      ? 'action.selected'
-                      : 'transparent',
-                  }}
-                >
-                  <Checkbox
-                    size="small"
-                    checked={selected.has(draft.id)}
-                    onChange={() => toggle(draft.id)}
-                    onClick={(e) => e.stopPropagation()}
-                    slotProps={{
-                      input: { 'aria-label': t('reviewQueue.select') },
-                    }}
-                    sx={{ p: 0.5 }}
-                  />
-                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <Typography variant="body2">
-                      {draftText(draft.content) || t('reviewQueue.noText')}
-                    </Typography>
-                    <Stack
-                      direction="row"
-                      spacing={0.5}
-                      useFlexGap
-                      sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}
-                    >
-                      {isUncertain(draft) && (
-                        <Chip
-                          size="small"
-                          color="warning"
-                          variant="outlined"
-                          label={t('assistant.uncertain')}
-                          data-testid="review-uncertain"
-                        />
-                      )}
-                      {draftTags(draft.content).map((value) => (
-                        <Chip key={value} size="small" label={value} />
-                      ))}
-                      <Typography variant="caption" color="text.secondary">
-                        {canvasLabel(
-                          viewer,
-                          canvasOfPage(draft.annotationPageId),
-                        )}
-                        {' · '}
-                        {labelOf(draft.batchId, true)}
-                      </Typography>
-                      <Box sx={{ flexGrow: 1 }} />
-                      <Button size="small" onClick={() => show(draft)}>
-                        {t('reviewQueue.show')}
-                      </Button>
-                      <Button
-                        size="small"
-                        color="error"
-                        disabled={busy}
-                        onClick={() => decide(draft, false)}
-                      >
-                        {t('assistant.reject')}
-                      </Button>
-                      <Button
-                        size="small"
-                        variant="contained"
-                        disabled={busy}
-                        onClick={() => decide(draft, true)}
-                      >
-                        {t('assistant.accept')}
-                      </Button>
-                    </Stack>
-                  </Box>
-                </Box>
-              ))}
-            </Stack>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        {confirming ? (
-          <>
-            <Typography variant="body2" sx={{ mr: 1 }}>
-              {t(
-                confirming === 'reject'
-                  ? 'reviewQueue.confirmReject'
-                  : 'reviewQueue.confirmAccept',
-                {
-                  count:
-                    confirming === 'acceptSure'
-                      ? sureTargets.length
-                      : bulkTargets.length,
-                },
-              )}
-            </Typography>
-            <Button onClick={() => setConfirming(null)}>
-              {t('assistant.no')}
-            </Button>
-            <Button
-              variant="contained"
-              color={confirming === 'reject' ? 'error' : 'primary'}
-              onClick={() =>
-                decideAll(confirming !== 'reject', confirming === 'acceptSure')
-              }
-            >
-              {t('reviewQueue.confirm')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              color="error"
-              disabled={busy || visible.length === 0}
-              onClick={() => setConfirming('reject')}
-            >
-              {selectedVisible.length > 0
-                ? t('reviewQueue.rejectSelected', {
-                    count: selectedVisible.length,
-                  })
-                : t('reviewQueue.rejectAll', { count: visible.length })}
-            </Button>
-            <Button
-              disabled={busy || visible.length === 0}
-              onClick={() => setConfirming('accept')}
-            >
-              {selectedVisible.length > 0
-                ? t('reviewQueue.acceptSelected', {
-                    count: selectedVisible.length,
-                  })
-                : t('reviewQueue.acceptAll', { count: visible.length })}
-            </Button>
-            {sureTargets.length > 0 &&
-              sureTargets.length < bulkTargets.length && (
-                <Button
-                  disabled={busy}
-                  onClick={() => setConfirming('acceptSure')}
-                  data-testid="accept-except-uncertain"
-                >
-                  {t('reviewQueue.acceptExceptUncertain', {
-                    count: sureTargets.length,
-                  })}
-                </Button>
-              )}
-            <Box sx={{ flexGrow: 1 }} />
-            <Button onClick={onClose}>{t('assistant.close')}</Button>
-          </>
-        )}
-      </DialogActions>
-    </Dialog>
+    <Portal container={panelWindow.document.body}>
+      <Box
+        ref={dockRef}
+        data-testid="review-dock"
+        data-layout={layout}
+        sx={{
+          position: 'fixed',
+          top: 8,
+          bottom: 8,
+          // Above Mirador, under dialogs (the reject reasons).
+          zIndex: 1250,
+          display: 'flex',
+          ...(layout === 'split'
+            ? { left: 8, width: 'min(560px, 45vw)' }
+            : {
+                left: '50%',
+                transform: 'translateX(-50%)',
+                width: 'min(900px, 94vw)',
+              }),
+        }}
+      >
+        <ReviewQueue
+          items={items}
+          title={t('reviewQueue.title', { count: drafts?.length ?? 0 })}
+          loading={drafts === null}
+          loadError={error}
+          filters={filterControls}
+          onChanged={afterChange}
+          onShow={(item) => void show(item)}
+          showLabel={t('reviewQueue.show')}
+          onFocusChange={onFocusChange}
+          onClose={onClose}
+          layout={layout}
+          onLayoutChange={setLayout}
+          resolvePreview={resolvePreview}
+          sx={{ flex: 1, width: '100%', boxShadow: 8 }}
+        />
+      </Box>
+    </Portal>
   );
 }

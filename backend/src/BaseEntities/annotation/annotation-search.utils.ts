@@ -9,11 +9,16 @@ export const SEARCH_FIELDS_VERSION = 1;
 const MAX_TEXT = 60000;
 const MAX_TAGS = 100;
 
+/** How sure the assistant was of a draft (`confidence` in its content). */
+export const CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const;
+export type Confidence = (typeof CONFIDENCE_LEVELS)[number];
+
 export interface SearchFields {
   searchText: string;
   creatorName: string | null;
   tags: string[];
   uncertain: boolean;
+  confidence: Confidence | null;
   annotatedAt: Date | null;
   searchFieldsVersion: number;
 }
@@ -116,6 +121,18 @@ export const isUncertain = (content: any): boolean =>
       b.value.replace(/^\s*uncertain\s*:\s*/i, '').trim() !== '',
   );
 
+/**
+ * The assistant's `confidence` (low, medium or high) at the top level of
+ * the content; null when absent or unknown (older drafts, human annotations).
+ */
+export const confidenceOf = (content: any): Confidence | null => {
+  const value = content?.confidence;
+  return typeof value === 'string' &&
+    (CONFIDENCE_LEVELS as readonly string[]).includes(value)
+    ? (value as Confidence)
+    : null;
+};
+
 export function deriveSearchFields(content: any): SearchFields {
   const tags = tagsOf(content);
   const creatorName = creatorNameOf(content?.creator);
@@ -137,6 +154,7 @@ export function deriveSearchFields(content: any): SearchFields {
     creatorName,
     tags,
     uncertain: isUncertain(content),
+    confidence: confidenceOf(content),
     annotatedAt: annotatedAtOf(content),
     searchFieldsVersion: SEARCH_FIELDS_VERSION,
   };

@@ -1,6 +1,6 @@
 import { Alert, Button } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { HintId, useHint, useReviewTabSelected } from './shortcutHints.ts';
+import { HintId, useHint } from './shortcutHints.ts';
 import { openShortcutHelp } from './helpBridge.ts';
 import { formatShortcut, SHORTCUTS } from './shortcuts.ts';
 
@@ -10,6 +10,8 @@ interface ShortcutHintProps {
   workspaceOpen: boolean;
   /** The Annotations page is shown. */
   annotationsPage: boolean;
+  /** On it, the review queue (`/app/annotations?tab=review`). */
+  reviewQueue?: boolean;
 }
 
 /**
@@ -21,12 +23,12 @@ export function ShortcutHint({
   userId,
   workspaceOpen,
   annotationsPage,
+  reviewQueue = false,
 }: ShortcutHintProps) {
   const { t } = useTranslation();
-  const reviewing = useReviewTabSelected(annotationsPage);
   const review = useHint(
     userId,
-    annotationsPage && reviewing ? 'review' : null,
+    annotationsPage && reviewQueue ? 'review' : null,
   );
   const annotations = useHint(userId, annotationsPage ? 'annotations' : null);
   const workspace = useHint(userId, workspaceOpen ? 'workspace' : null);

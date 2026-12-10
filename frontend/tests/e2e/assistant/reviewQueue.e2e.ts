@@ -237,15 +237,20 @@ test('review every draft of the project from the assistant panel', async ({
   const review = panel.getByRole('button', { name: /review all drafts/i });
   await expect(review).toContainText('2');
   await review.click();
-  const dialog = page.getByRole('dialog');
-  const items = dialog.getByTestId('review-item');
+  // The queue is docked beside the viewer.
+  const queue = page.getByTestId('review-queue');
+  const items = queue.getByTestId('review-item');
   await expect(items).toHaveCount(2);
-  await expect(dialog).toContainText('folio 12');
+  await expect(queue).toContainText('folio 12');
 
   // A accepts the current draft (the first), Reject deletes the other.
-  await dialog.getByTestId('review-list').press('a');
+  await page.keyboard.press('a');
   await expect(items).toHaveCount(1);
   await items.getByRole('button', { name: /reject/i }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /reject/i })
+    .click();
   await expect(items).toHaveCount(0);
 
   const accepted = await (
@@ -261,6 +266,6 @@ test('review every draft of the project from the assistant panel', async ({
   );
   expect(rejected.status()).toBe(404);
 
-  await dialog.getByRole('button', { name: /close/i }).click();
+  await queue.getByRole('button', { name: /close/i }).click();
   await expect(review).not.toContainText('2');
 });
