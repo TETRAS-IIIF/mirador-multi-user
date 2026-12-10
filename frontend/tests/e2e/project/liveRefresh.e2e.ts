@@ -154,7 +154,7 @@ test('an annotation saved by someone else appears in the open viewer', async ({
   await page.addInitScript((value) => {
     localStorage.setItem('Mirador-multi-user-token', JSON.stringify(value));
   }, token);
-  await page.goto('/app/my-projects');
+  await page.goto('/app/projects');
   const terms = page.getByRole('button', { name: /validate terms of use/i });
   const projectLink = page.getByText(title, { exact: true });
   await expect(terms.or(projectLink)).toBeVisible();

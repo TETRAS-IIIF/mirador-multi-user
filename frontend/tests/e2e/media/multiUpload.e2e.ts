@@ -54,7 +54,7 @@ async function mockUploads(context: BrowserContext) {
 }
 
 async function openMediaPage(page: Page) {
-  await page.goto('/app/my-projects', { waitUntil: 'networkidle' });
+  await page.goto('/app/projects', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /^medias$/i }).click();
   await expect(page.getByTestId('media-drop-zone')).toBeVisible();
 }

@@ -5,10 +5,18 @@ import { MiradorManifestExposed } from '../features/mirador/MiradorManifestExpos
 import { MailConfirmation } from '../features/auth/components/MailConfirmation.tsx';
 import { Terms } from '../features/miscellaneous/Terms.tsx';
 import { Impersonate } from '../features/admin/components/Impersonate.tsx';
+import { HOME_PATH } from './appPaths.ts';
 
 export const protectedRoutes = [
+  // The old address of the whole app, kept for bookmarks and links.
   {
-    path: '/app/my-projects',
+    path: '/app/my-projects/*',
+    element: <Navigate to={HOME_PATH} replace />,
+  },
+  // Every main view (see `appPaths.ts`). One route, so the page stays mounted
+  // (and a project's workspace open) while the URL changes.
+  {
+    path: '/app/*',
     element: <MainContent />,
   },
   {
@@ -31,5 +39,5 @@ export const protectedRoutes = [
     path: '/impersonate/*',
     element: <Impersonate />,
   },
-  { path: '*', element: <Navigate to="/app/my-projects" /> },
+  { path: '*', element: <Navigate to={HOME_PATH} replace /> },
 ];

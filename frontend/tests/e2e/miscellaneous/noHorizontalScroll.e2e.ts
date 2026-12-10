@@ -97,7 +97,7 @@ for (const width of [1280, 1024]) {
       route.fulfill(json([group])),
     );
 
-    await page.goto('/app/my-projects', { waitUntil: 'networkidle' });
+    await page.goto('/app/projects', { waitUntil: 'networkidle' });
     await expect(page.getByText('Mon Premier Projet')).toBeVisible();
     await expect(page.getByTestId('media-library')).toBeVisible();
 

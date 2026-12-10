@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { SideDrawer } from './SideDrawer.tsx';
 import { updateProject } from '../../features/projects/api/Project/updateProject.ts';
 import { getUserAllProjects } from '../../features/projects/api/Project/getUserAllProjects.ts';
@@ -50,6 +51,9 @@ vi.mock(
     generateSnapshot: vi.fn(),
   }),
 );
+vi.mock('../../utils/customHooks/useAdminSettings.ts', () => ({
+  useAdminSettings: () => ({ data: undefined, isPending: false }),
+}));
 vi.mock('./RightSideBar/AppSideBar.tsx', () => ({ AppSideBar: () => null }));
 // The drawer only shows the status it is given.
 vi.mock('./SideDrawer/MMUDrawer', () => ({
@@ -114,14 +118,16 @@ const project = { id: 1, title: 'First title', rights: 'ADMIN' };
 
 const renderDrawer = () =>
   render(
-    <SideDrawer
-      user={user}
-      handleDisconnect={vi.fn()}
-      selectedProjectId={1}
-      setSelectedProjectId={vi.fn()}
-      setViewer={vi.fn()}
-      viewer={{ store }}
-    />,
+    <MemoryRouter initialEntries={['/app/projects/1']}>
+      <SideDrawer
+        user={user}
+        handleDisconnect={vi.fn()}
+        selectedProjectId={1}
+        setSelectedProjectId={vi.fn()}
+        setViewer={vi.fn()}
+        viewer={{ store }}
+      />
+    </MemoryRouter>,
   );
 
 describe('SideDrawer autosave', () => {

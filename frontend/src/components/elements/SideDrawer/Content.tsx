@@ -76,6 +76,11 @@ export function Content({
   userProjects,
   viewer,
 }: ContentProps) {
+  // While a workspace is open (or being saved before it closes), it is the
+  // only page shown.
+  const showsPage = (content: string) =>
+    Boolean(user?.id && !selectedProjectId && selectedContent === content);
+
   return (
     <Box
       component="main"
@@ -98,29 +103,20 @@ export function Content({
           viewer={viewer}
         />
       )}
-      {Boolean(
-        user?.id && user._isAdmin && selectedContent === MENU_ELEMENT.ADMIN,
-      ) && <AdminPanel />}
-      {user &&
-        user.id &&
-        selectedContent === MENU_ELEMENT.PROJECTS &&
-        !selectedProjectId && (
-          <AllProjects
-            handleSetMiradorState={handleSetMiradorState}
-            selectedProjectId={selectedProjectId}
-            setSelectedProjectId={setSelectedProjectId}
-            setUserProjects={HandleSetUserProjects}
-            user={user}
-            userProjects={userProjects}
-            fetchProjects={fetchProjects}
-            fetchManifestForUser={fetchManifestForUser}
-          />
-        )}
-      {Boolean(
-        user?.id &&
-        !selectedProjectId &&
-        selectedContent === MENU_ELEMENT.MEDIA,
-      ) && (
+      {showsPage(MENU_ELEMENT.ADMIN) && user._isAdmin && <AdminPanel />}
+      {showsPage(MENU_ELEMENT.PROJECTS) && (
+        <AllProjects
+          handleSetMiradorState={handleSetMiradorState}
+          selectedProjectId={selectedProjectId}
+          setSelectedProjectId={setSelectedProjectId}
+          setUserProjects={HandleSetUserProjects}
+          user={user}
+          userProjects={userProjects}
+          fetchProjects={fetchProjects}
+          fetchManifestForUser={fetchManifestForUser}
+        />
+      )}
+      {showsPage(MENU_ELEMENT.MEDIA) && (
         <AllMedias
           fetchMediaForUser={fetchMediaForUser}
           medias={medias}
@@ -129,28 +125,25 @@ export function Content({
           userPersonalGroup={userPersonalGroup}
         />
       )}
-      {Boolean(user?.id && selectedContent === MENU_ELEMENT.GROUPS) && (
+      {showsPage(MENU_ELEMENT.GROUPS) && (
         <AllGroups fetchGroups={fetchGroups} groups={groups} user={user} />
       )}
-      {Boolean(user?.id && selectedContent === MENU_ELEMENT.MANIFEST) && (
+      {showsPage(MENU_ELEMENT.MANIFEST) && (
         <AllManifests
           fetchManifestForUser={fetchManifestForUser}
           manifests={manifests}
           user={user}
         />
       )}
-      {Boolean(user?.id && selectedContent === MENU_ELEMENT.SETTING) && (
-        <UserSettings user={user} />
+      {showsPage(MENU_ELEMENT.SETTING) && <UserSettings user={user} />}
+      {showsPage(MENU_ELEMENT.ANNOTATION) && (
+        <AnnotationsContent
+          userProjects={userProjects}
+          setSelectedProjectId={setSelectedProjectId}
+          handleSetMiradorState={handleSetMiradorState}
+          showProjects={showProjects}
+        />
       )}
-      {Boolean(user?.id && selectedContent === MENU_ELEMENT.ANNOTATION) &&
-        !selectedProjectId && (
-          <AnnotationsContent
-            userProjects={userProjects}
-            setSelectedProjectId={setSelectedProjectId}
-            handleSetMiradorState={handleSetMiradorState}
-            showProjects={showProjects}
-          />
-        )}
       {showSignOutModal && (
         <MMUModal
           openModal={showSignOutModal}

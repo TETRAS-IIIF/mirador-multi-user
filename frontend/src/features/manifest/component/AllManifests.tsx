@@ -36,6 +36,13 @@ import { getAllManifestGroups } from '../api/getAllManifestGroups.ts';
 import { ListItem } from '../../../components/types.ts';
 import { updateAccessToManifest } from '../api/updateAccessToManifest.ts';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  currentAppRoute,
+  manifestPath,
+  pathOfMenu,
+} from '../../../routes/appPaths.ts';
+import { MENU_ELEMENT } from '../../../utils/utils.ts';
 import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
 import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
@@ -103,8 +110,20 @@ export const AllManifests = ({
   user,
 }: IAllManifests) => {
   const [createManifestIsOpen, setCreateManifestIsOpen] = useState(false);
-  const [openModalManifestId, setOpenModalManifestId] = useState<number | null>(
-    null,
+  // The open edit modal is in the URL: /app/manifests/:manifestId.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const openModalManifestId =
+    currentAppRoute(location.pathname).manifestId ?? null;
+  const setOpenModalManifestId = useCallback(
+    (manifestId: number | null, options?: { replace?: boolean }) =>
+      navigate(
+        manifestId === null
+          ? pathOfMenu(MENU_ELEMENT.MANIFEST)
+          : manifestPath(manifestId),
+        options,
+      ),
+    [navigate],
   );
   const [modalLinkManifestIsOpen, setModalLinkManifestIsOpen] = useState(false);
   const [manifestFilter, setManifestFilter] = useState<string | null>(null);
@@ -161,6 +180,32 @@ export const AllManifests = ({
     itemsPerPage,
     filter: manifestFilter,
   });
+
+  // Every manifest the list shows, in its order: to find the page of the one
+  // in the URL.
+  const { currentPageData: listedManifests } = useCurrentPageData({
+    currentPage: 1,
+    sortField,
+    sortOrder,
+    items: manifests,
+    itemsPerPage: Number.MAX_SAFE_INTEGER,
+    filter: manifestFilter,
+  });
+
+  // A manifest URL shows the page where its card is, or tells it is gone.
+  useEffect(() => {
+    if (openModalManifestId === null || manifests.length === 0) return;
+    if (!manifests.some(({ id }) => id === openModalManifestId)) {
+      toast.error(t('manifestNotAvailable'));
+      setOpenModalManifestId(null, { replace: true });
+      return;
+    }
+    const index = listedManifests.findIndex(
+      ({ id }) => id === openModalManifestId,
+    );
+    if (index >= 0) setCurrentPage(Math.floor(index / itemsPerPage) + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the URL or the list changes, not on sorting
+  }, [openModalManifestId, manifests]);
 
   const handleCreateManifest = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -413,7 +458,7 @@ export const AllManifests = ({
   };
   const handleDeleteManifest = async (manifestId: number) => {
     await deleteManifest(manifestId);
-    setOpenModalManifestId(null);
+    setOpenModalManifestId(null, { replace: true });
     fetchManifestForUser();
   };
 
