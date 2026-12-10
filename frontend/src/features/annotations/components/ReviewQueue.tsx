@@ -504,7 +504,6 @@ export function ReviewQueue({
               })}
             </Stack>
           )}
-          {footer}
         </Box>
         {showDetail && (
           <Box
@@ -512,14 +511,15 @@ export function ReviewQueue({
             sx={{
               flexShrink: 0,
               alignSelf: 'flex-start',
-              position: 'sticky',
-              top: 8,
+              maxHeight: '100%',
+              overflowY: 'auto',
             }}
           >
             {detail(focused)}
           </Box>
         )}
       </Box>
+      {footer && <Box sx={{ flexShrink: 0, px: 1.5, pb: 1 }}>{footer}</Box>}
 
       <Dialog
         open={pending?.kind === 'acceptConfident'}

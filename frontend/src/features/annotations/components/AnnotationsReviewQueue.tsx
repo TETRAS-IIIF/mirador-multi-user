@@ -118,6 +118,7 @@ export function AnnotationsReviewQueue({
         if (anno) onOpen(anno);
       }}
       showLabel={t('annotations.panel.open')}
+      sx={{ flex: 1, minHeight: 240 }}
       layout={layout}
       onLayoutChange={setLayout}
       resolvePreview={resolvePreview}
@@ -135,7 +136,7 @@ export function AnnotationsReviewQueue({
           <Stack
             direction="row"
             spacing={1}
-            sx={{ alignItems: 'center', justifyContent: 'center', mt: 1 }}
+            sx={{ alignItems: 'center', justifyContent: 'center' }}
           >
             <Button
               disabled={page === 0}

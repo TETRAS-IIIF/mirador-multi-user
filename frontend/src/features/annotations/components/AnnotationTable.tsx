@@ -67,8 +67,8 @@ const COLUMNS: ColumnDef[] = [
 const COLUMN_COUNT = COLUMNS.length + 2;
 
 /**
- * Pages longer than this render only the rows in view (plus a margin), in
- * a scrolling box: 200 rows with tooltips, previews and tags are slow to
+ * Pages longer than this render only the rows in view (plus a margin):
+ * 200 rows with tooltips, previews and tags are slow to
  * mount and to update on each selection.
  */
 export const VIRTUALIZE_ABOVE = 50;
@@ -110,6 +110,8 @@ interface AnnotationTableProps {
   actionsDisabled?: boolean;
   /** Shown when there is no annotation (default: a short sentence). */
   emptyState?: ReactNode;
+  /** Room at the right of the pagination, for the page's round button. */
+  paginationEndSpace?: boolean;
 }
 
 const canEditAnnotation = (
@@ -150,6 +152,7 @@ export const AnnotationTable = ({
   onReject,
   actionsDisabled,
   emptyState,
+  paginationEndSpace = false,
 }: AnnotationTableProps) => {
   const { t } = useTranslation();
 
@@ -231,14 +234,14 @@ export const AnnotationTable = ({
     ) : null;
 
   return (
-    <Paper>
+    <Paper sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {fetching && !loading && <LinearProgress />}
       <TableContainer
         ref={scrollRef}
         data-testid="annotation-table-scroll"
-        sx={virtual ? { maxHeight: '75vh' } : undefined}
+        sx={{ flex: '0 1 auto', minHeight: 0, overflow: 'auto' }}
       >
-        <Table size="small" stickyHeader={virtual}>
+        <Table size="small" stickyHeader>
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox">
@@ -308,6 +311,16 @@ export const AnnotationTable = ({
         onPageChange={(_, next) => onPageChange(next)}
         onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value))}
         labelRowsPerPage={t('annotations.rowsPerPage')}
+        sx={{
+          flexShrink: 0,
+          // Narrow table (side panel open): wrap, so no button is cut off.
+          '& .MuiTablePagination-toolbar': {
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            ...(paginationEndSpace && { pr: 10 }),
+          },
+          '& .MuiTablePagination-spacer': { display: 'none' },
+        }}
       />
     </Paper>
   );

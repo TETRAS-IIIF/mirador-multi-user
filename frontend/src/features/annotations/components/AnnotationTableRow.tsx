@@ -114,6 +114,8 @@ export const AnnotationTableRow = ({
       data-testid="annotation-row"
       sx={{
         cursor: 'pointer',
+        // Scrolled into view below the sticky column headers.
+        scrollMarginTop: '48px',
         ...(focused && {
           outline: (theme) => `2px solid ${theme.palette.primary.main}`,
           outlineOffset: -2,

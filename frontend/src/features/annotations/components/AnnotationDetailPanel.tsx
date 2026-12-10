@@ -124,12 +124,13 @@ export const AnnotationDetailPanel = ({
       sx={{
         width: DETAIL_PANEL_WIDTH,
         flexShrink: 0,
-        position: 'sticky',
-        top: 8,
         alignSelf: 'flex-start',
-        maxHeight: 'calc(100vh - 16px)',
+        boxSizing: 'border-box',
+        maxHeight: '100%',
         overflowY: 'auto',
         p: 1.5,
+        // Its end can be scrolled clear of the page's round button.
+        pb: 9,
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>

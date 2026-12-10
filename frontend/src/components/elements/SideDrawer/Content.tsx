@@ -88,6 +88,9 @@ export function Content({
         flexGrow: 1,
         padding: 0,
         margin: 0,
+        // This page fills the window and scrolls its own list, to keep its
+        // filters and pagination in view.
+        ...(showsPage(MENU_ELEMENT.ANNOTATION) && { height: '100%' }),
       }}
     >
       {selectedProjectId && projectSelected && (
