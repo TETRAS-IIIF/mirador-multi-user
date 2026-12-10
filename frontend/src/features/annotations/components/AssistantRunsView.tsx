@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useTranslation } from 'react-i18next';
 import {
   acceptRun,
@@ -165,7 +166,11 @@ export const AssistantRunsView = ({
       });
     } catch (e) {
       console.error(e);
-      toast.error(t('annotations.runs.failed'));
+      toastError(t, {
+        what: t('annotations.runs.failed'),
+        error: e,
+        retry: () => askRevert(run),
+      });
     } finally {
       setBusy(false);
     }
@@ -186,8 +191,9 @@ export const AssistantRunsView = ({
       setConfirm(null);
       await onChanged();
     } catch (e) {
+      // The confirm dialog stays open: its button repeats the action.
       console.error(e);
-      toast.error(t('annotations.runs.failed'));
+      toastError(t, { what: t('annotations.runs.failed'), error: e });
     } finally {
       setBusy(false);
     }

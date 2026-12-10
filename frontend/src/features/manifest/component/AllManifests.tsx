@@ -25,6 +25,7 @@ import { SearchBar } from '../../../components/elements/SearchBar.tsx';
 import { ModalButton } from '../../../components/elements/ModalButton.tsx';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
 import { ManifestCreationWizard } from './ManifestCreationWizard.tsx';
@@ -53,7 +54,7 @@ import {
 } from '../../../routes/appPaths.ts';
 import { MENU_ELEMENT } from '../../../utils/utils.ts';
 import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
-import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
+import { readLinkedManifest } from '../utils/readLinkedManifest.ts';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -408,21 +409,23 @@ export const AllManifests = ({
     toast.success(t('pathCopiedToClipboard'));
   };
 
+  /**
+   * Links an external manifest. Throws on failure, after telling the user
+   * what went wrong: the drawer stays open with the address.
+   */
   const handleLinkManifest = useCallback(
-    async (path: string) => {
+    async (path: string): Promise<void> => {
+      let label: string | undefined;
       try {
-        const response = await fetch(path);
-        if (!response.ok) {
-          throw new Error(`HTTP error: ${response.status}`);
-        }
+        ({ label } = await readLinkedManifest(path));
+      } catch (error) {
+        // Unreachable, not public (CORS) or not a IIIF manifest.
+        console.error('Error reading the linked manifest:', error);
+        toast.error(t('manifestLinkUnreadable'), { duration: 10_000 });
+        throw error;
+      }
 
-        const manifest = await response.json();
-        // IIIF Presentation 2 or 3.
-        if (!isIiifManifest(manifest)) {
-          throw new Error('Invalid IIIF manifest structure');
-        }
-        const label = manifestLabel(manifest);
-
+      try {
         await mutateAsync({
           url: path,
           rights: ITEM_RIGHTS.ADMIN,
@@ -430,16 +433,20 @@ export const AllManifests = ({
           path,
           title: label ?? 'new manifest',
         });
-
-        toast.success(t('manifestCreated'));
-        fetchManifestForUser();
-        setModalLinkManifestIsOpen(!modalLinkManifestIsOpen);
       } catch (error) {
         console.error('Error linking manifest:', error);
-        toast.error(t('manifestCreationFailed'));
+        toastError(t, {
+          what: t('manifestCreationFailed'),
+          error,
+          inputKept: true,
+        });
+        throw error;
       }
+
+      toast.success(t('manifestCreated'));
+      fetchManifestForUser();
     },
-    [fetchManifestForUser, modalLinkManifestIsOpen, mutateAsync, t, user.id],
+    [fetchManifestForUser, mutateAsync, t, user.id],
   );
 
   /** Creates the manifest; throws on failure so the wizard keeps all. */

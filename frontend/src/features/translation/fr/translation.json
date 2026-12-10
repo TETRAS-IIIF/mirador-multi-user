@@ -122,7 +122,7 @@
     "runs": {
       "tab": "Exécutions de l'assistant",
       "loadFailed": "Impossible de charger les exécutions de l'assistant.",
-      "failed": "L'action a échoué. Réessayez.",
+      "failed": "L'action a échoué.",
       "accepted_one": "{{count}} acceptée",
       "accepted_other": "{{count}} acceptées",
       "edited_one": "{{count}} modifiée",
@@ -588,7 +588,7 @@
   "template": "Modèle",
   "templateChoice": "Choisissez un modèle",
   "terms": "conditions d'utilisation",
-  "termsValidationFailed": "Échec de la validation des conditions. Veuillez réessayer.",
+  "termsValidationFailed": "Votre acceptation des conditions n'a pas été enregistrée.",
   "terms_validated_at": "Date d'acceptation des conditions générales",
   "TEST_FEATURES": "Fonctionnalités expérimentales",
   "test_features": "Fonctionnalités expérimentales",
@@ -761,7 +761,10 @@
     "deleteConversation": "Supprimer",
     "deleteConversationTitle": "Supprimer cette conversation ?",
     "deleteConversationText": "« {{title}} » et ses messages seront supprimés définitivement.",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "stopFailed": "La tâche n'a pas pu être arrêtée.",
+    "noteFailed": "Votre note n'a pas été envoyée : elle est de retour dans le champ de message.",
+    "answerFailed": "Votre réponse n'a pas été envoyée : choisissez à nouveau."
   },
   "assistantUsage": {
     "title": "Utilisation de l'assistant",
@@ -1024,7 +1027,7 @@
     "untitled": "Lot",
     "rename": "Renommer",
     "renameLabel": "Nom",
-    "renameFailed": "Impossible de renommer. Réessayez."
+    "renameFailed": "Impossible de renommer."
   },
   "reviewUndo": {
     "undo": "Annuler",
@@ -1366,5 +1369,35 @@
     "showAllAnnotations": "Voir toutes les annotations",
     "assistantRuns": "Chaque fois que l'assistant écrit des annotations dans vos projets, son passage est listé ici, pour que vous puissiez le relire ou l'annuler.",
     "askAssistant": "Demander à l'assistant"
-  }
+  },
+  "requestError": {
+    "signedOut": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+    "forbidden": "Vous n'avez pas les droits pour cela. Demandez au propriétaire de le partager avec vous.",
+    "notFound": "Introuvable : l'élément a peut-être été supprimé. Rechargez la page pour voir la liste à jour.",
+    "conflict": "Quelqu'un l'a modifié entre-temps. Rechargez la page pour voir sa version, puis réessayez.",
+    "tooLarge": "Trop volumineux pour le serveur. Essayez avec un fichier plus petit.",
+    "tooMany": "Trop de tentatives. Attendez une minute, puis réessayez.",
+    "invalid": "Le serveur a refusé ce qui a été envoyé. Vérifiez votre saisie, puis réessayez.",
+    "server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
+    "offline": "Le serveur est injoignable. Vérifiez votre connexion internet, puis réessayez.",
+    "unknown": "Une erreur s'est produite. Réessayez ; si cela continue, rechargez la page.",
+    "inputKept": "Votre saisie est conservée.",
+    "signIn": "Se reconnecter",
+    "reload": "Recharger"
+  },
+  "snapshotCreateFailed": "L'instantané n'a pas pu être créé.",
+  "snapshotDeleteFailed": "L'instantané n'a pas pu être supprimé.",
+  "snapshotRenameFailed": "L'instantané n'a pas pu être renommé.",
+  "projectsLoadFailed": "Vos projets n'ont pas pu être chargés.",
+  "projectOpenFailed": "Le projet n'a pas pu être ouvert.",
+  "groupCreateFailed": "Le groupe « {{title}} » n'a pas pu être créé.",
+  "mediaLinkFailed": "Le média n'a pas pu être ajouté depuis ce lien.",
+  "manifestLinkUnreadable": "Cette adresse n'a pas pu être lue comme un manifeste IIIF. Vérifiez qu'il s'agit bien de l'adresse du manifeste (souvent terminée par manifest.json) et qu'elle est publique. L'adresse est conservée : corrigez-la et réessayez.",
+  "manifestLoadFailed": "Le contenu du manifeste n'a pas pu être chargé.",
+  "metadataImportFailed": "Le format de métadonnées n'a pas pu être importé.",
+  "metadataImportInvalid": "Ce fichier n'est pas un format de métadonnées exporté depuis MMU. Vérifiez que vous avez choisi le bon fichier.",
+  "deleteAccountFailed": "Votre compte n'a pas pu être supprimé.",
+  "accountCreateFailed": "Le compte n'a pas pu être créé.",
+  "registrationDisabled": "L'inscription est fermée sur ce site. Demandez à un administrateur de créer votre compte.",
+  "signInFailed": "Vous n'avez pas pu être connecté."
 }

@@ -1,6 +1,5 @@
-import { t } from "i18next";
-import { fetchBackendAPIConnected } from "../../../../utils/fetchBackendAPI.ts";
-import toast from "react-hot-toast";
+import storage from "../../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../../utils/errorMessage.ts";
 
 interface IdtoUpdateSnapshotProps {
   title: string;
@@ -8,25 +7,23 @@ interface IdtoUpdateSnapshotProps {
   projectId: number;
 }
 
+/** Renames a snapshot; throws an HttpError when the server refuses. */
 export const updateSnapshot = async (
   dtoUpdateSnapshot: IdtoUpdateSnapshotProps,
 ) => {
-  return fetchBackendAPIConnected(
-    "link-group-project/snapshot/update",
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/link-group-project/snapshot/update`,
     {
       method: "POST",
       headers: {
+        Authorization: `Bearer ${storage.getToken()}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
         ...dtoUpdateSnapshot,
       }),
     },
-    () => {
-      toast.success(t("snapshotUpdated"));
-    },
-    () => {
-      toast.error(t("saveError"));
-    },
   );
+  throwIfNotOk(response, "Snapshot update");
+  return await response.json();
 };

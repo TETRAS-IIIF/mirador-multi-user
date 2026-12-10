@@ -1,5 +1,6 @@
 import storage from '../../../utils/storage.ts';
 import { LinkMediaDto } from '../types/types.ts';
+import { HttpError } from '../../../utils/errorMessage.ts';
 
 export const createMediaLink = async (mediaLinkDto: LinkMediaDto) => {
   const token = storage.getToken();
@@ -16,12 +17,14 @@ export const createMediaLink = async (mediaLinkDto: LinkMediaDto) => {
   );
 
   if (!response.ok) {
-    if (response.status === 400) {
-      const errorBody = await response.json();
-      console.log('errorBody : ', errorBody);
-      throw new Error(errorBody.message);
-    }
-    throw new Error('media_creation_failed');
+    // The server's message (400) or a translation key; the status tells the
+    // user what to do next.
+    const errorBody =
+      response.status === 400 ? await response.json().catch(() => null) : null;
+    throw new HttpError(
+      response.status,
+      errorBody?.message ?? 'media_creation_failed',
+    );
   }
 
   return await response.json();

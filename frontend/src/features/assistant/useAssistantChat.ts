@@ -35,6 +35,7 @@ import {
 } from './viewerBridge.ts';
 import { isPageAction, runPageAction } from './uiBridge.ts';
 import { highlightControl } from './highlight.ts';
+import { errorMessage } from '../../utils/errorMessage.ts';
 
 interface UseAssistantChatOptions {
   /**
@@ -369,7 +370,19 @@ export function useAssistantChat({
         // Mentions stay as @[label](kind:id) tokens: the assistant reads the
         // kind and id, and opens the element with its tools if needed.
         const note = encodeInput ? encodeInput(input).message : input;
-        addNote(runId, note.trim()).catch(console.error);
+        const typed = input;
+        addNote(runId, note.trim()).catch((error) => {
+          console.error(error);
+          // Give the text back, so the user can send it again.
+          setInput((current) => current || typed);
+          setItems((prev) => [
+            ...prev,
+            {
+              kind: 'error',
+              message: `${t('assistant.noteFailed')} ${errorMessage(error, t)}`,
+            },
+          ]);
+        });
         setItems((prev) => [...prev, { kind: 'user', text: note.trim() }]);
         setInput('');
       }
@@ -387,7 +400,19 @@ export function useAssistantChat({
   const answerConfirmAt = (index: number, approved: boolean) => {
     const item = items[index];
     if (item?.kind !== 'confirm') return;
-    if (runId) answerConfirm(runId, item.callId, approved).catch(console.error);
+    if (runId) {
+      answerConfirm(runId, item.callId, approved).catch((error) => {
+        console.error(error);
+        // Show the buttons again, so the user can answer once more.
+        setItems((prev) => [
+          ...prev.map((i, j) => (j === index ? { ...item } : i)),
+          {
+            kind: 'error',
+            message: `${t('assistant.answerFailed')} ${errorMessage(error, t)}`,
+          },
+        ]);
+      });
+    }
     setItems((prev) =>
       prev.map((i, j) => (j === index ? { ...item, answer: approved } : i)),
     );

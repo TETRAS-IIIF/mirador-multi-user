@@ -31,6 +31,8 @@ import { Manifest } from '../../features/manifest/types/types';
 import { MENU_ELEMENT } from '../../utils/utils.ts';
 import { generateSnapshot } from '../../features/projects/api/snapshot/generateProjectSnapShot.ts';
 import toast from 'react-hot-toast';
+import { errorStatus } from '../../utils/errorMessage.ts';
+import { toastError } from '../../utils/toastError.tsx';
 import dayjs from 'dayjs';
 import { getUserManifests } from '../../features/manifest/api/getUserGroupManifests.ts';
 import { isAssistantEnabled } from '../../features/assistant/api.ts';
@@ -361,17 +363,27 @@ export const SideDrawer = ({
       .format('LLLL')
       .toString();
 
-    const snapshot = await generateSnapshot({
-      title: `Snapshot ${generated_at}`,
-      projectId: projectId,
-    });
-
-    if (!snapshot) return;
+    try {
+      await generateSnapshot({
+        title: `Snapshot ${generated_at}`,
+        projectId: projectId,
+      });
+    } catch (error) {
+      if (errorStatus(error) === 400) {
+        // The project has no saved workspace yet.
+        toast.error(t('Error_generate_snapshot'));
+      } else {
+        toastError(t, {
+          what: t('snapshotCreateFailed'),
+          error,
+          retry: () => handleGenerateSnapshot(projectId),
+        });
+      }
+      return;
+    }
 
     fetchProjects();
-    if (snapshot) {
-      toast.success(t('snapshot_success'));
-    }
+    toast.success(t('snapshot_success'));
   };
 
   const saveProject = async (redirect?: boolean) => {
@@ -468,9 +480,20 @@ export const SideDrawer = ({
       setUserProjects(uniqueProjects);
     } catch (error) {
       console.error(t('errorFetchProject'), error);
+      // One toast, replaced on each failure: the list may load in a loop.
+      toastError(t, {
+        what: t('projectsLoadFailed'),
+        error,
+        id: 'projects-load-failed',
+        retry: () => fetchProjectsRef.current(),
+      });
     }
     setProjectsLoaded(true);
   }, [t, user.id]);
+  const fetchProjectsRef = useRef(fetchProjects);
+  useEffect(() => {
+    fetchProjectsRef.current = fetchProjects;
+  }, [fetchProjects]);
 
   const fetchMediaForUser = async () => {
     const allMedias = await getUserMedias();

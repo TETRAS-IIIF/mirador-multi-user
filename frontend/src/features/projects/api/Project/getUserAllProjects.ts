@@ -1,5 +1,6 @@
 import storage from "../../../../utils/storage.ts";
 import dayjs from "dayjs";
+import { throwIfNotOk } from "../../../../utils/errorMessage.ts";
 
 export const getUserAllProjects = async (userPersonalGroupId: number) => {
   const token = storage.getToken();
@@ -13,6 +14,7 @@ export const getUserAllProjects = async (userPersonalGroupId: number) => {
     },
   );
 
+  throwIfNotOk(response, "Project list");
   const projectData = await response.json();
 
   //convert created_at to dayJS for materialUI input in editModal

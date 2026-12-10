@@ -1,6 +1,7 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { MouseEvent, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useTranslation } from 'react-i18next';
 import LinkIcon from '@mui/icons-material/Link';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
@@ -386,6 +387,12 @@ export const MediaLibrary = ({
               fetchMediaForUser();
             } catch (error) {
               console.error('Error adding the media link: %s', error);
+              toastError(t, {
+                what: t('mediaLinkFailed'),
+                error,
+                inputKept: true,
+              });
+              throw error;
             }
           }}
           modalCreateMediaIsOpen={linkOpen}

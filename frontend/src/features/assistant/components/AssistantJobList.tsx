@@ -9,6 +9,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { stopRun } from '../api.ts';
+import { toastError } from '../../../utils/toastError.tsx';
 import { jobCostText, type JobState } from '../jobs.ts';
 import { BatchOutcome } from './BatchOutcome.tsx';
 import { InlineRename } from './InlineRename.tsx';
@@ -39,6 +40,15 @@ export function AssistantJobList({
   onPublished,
 }: AssistantJobListProps) {
   const { t } = useTranslation();
+  const stop = (runId: string): Promise<void> =>
+    stopRun(runId).catch((error) => {
+      console.error(error);
+      toastError(t, {
+        what: t('assistant.stopFailed'),
+        error,
+        retry: () => stop(runId),
+      });
+    });
   if (jobs.length === 0) return null;
   return (
     <Stack spacing={1} sx={{ px: 1.5, py: 1 }} data-testid="assistant-jobs">
@@ -76,7 +86,7 @@ export function AssistantJobList({
               <Button
                 size="small"
                 color="error"
-                onClick={() => stopRun(job.runId).catch(console.error)}
+                onClick={() => stop(job.runId)}
               >
                 {t('assistant.stop')}
               </Button>

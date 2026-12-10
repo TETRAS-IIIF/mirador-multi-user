@@ -1,24 +1,21 @@
 import storage from '../../../utils/storage.ts';
 import { useMutation } from '@tanstack/react-query';
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
+/** Records that the user accepted the terms; throws when it failed. */
 const validTerms = async () => {
-  try {
-    const token = storage.getToken();
-
-    const response = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/users/validTerms`,
-      {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+  const token = storage.getToken();
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/users/validTerms`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-    );
-    return response.status;
-  } catch (error) {
-    console.error('Network error:', error);
-    return 500;
-  }
+    },
+  );
+  throwIfNotOk(response, 'Terms validation');
+  return response.status;
 };
 
 export const useValidTerms = (opts?: {

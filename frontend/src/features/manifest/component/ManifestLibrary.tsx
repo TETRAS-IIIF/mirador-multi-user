@@ -22,7 +22,8 @@ import { useFetchThumbnails } from '../customHooks/useFetchManifestThumbnails.ts
 import { useLinkManifest } from '../hooks/useLinkManifest.ts';
 import { DrawerLinkManifest } from './DrawerLinkManifest.tsx';
 import { uploadManifest } from '../api/uploadManifest.ts';
-import { isIiifManifest, manifestLabel } from '../utils/iiifManifest.ts';
+import { readLinkedManifest } from '../utils/readLinkedManifest.ts';
+import { toastError } from '../../../utils/toastError.tsx';
 import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 import {
   getSettingValue,
@@ -125,28 +126,37 @@ export const ManifestLibrary = ({
     }
   };
 
+  /** Links an external manifest; throws so the drawer keeps the address. */
   const linkManifest = useCallback(
-    async (path: string) => {
+    async (path: string): Promise<void> => {
+      let label: string | undefined;
       try {
-        const response = await fetch(path);
-        if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
-        const json = await response.json();
-        if (!isIiifManifest(json))
-          throw new Error('Invalid IIIF manifest structure');
+        ({ label } = await readLinkedManifest(path));
+      } catch (error) {
+        // Unreachable, not public (CORS) or not a IIIF manifest.
+        toast.error(t('manifestLinkUnreadable'), { duration: 10_000 });
+        throw error;
+      }
+      try {
         await mutateAsync({
           url: path,
           rights: ITEM_RIGHTS.ADMIN,
           idCreator: user.id,
           user_group: userPersonalGroup,
           path,
-          title: manifestLabel(json) ?? t('newManifest'),
+          title: label ?? t('newManifest'),
         });
-        fetchManifestForUser();
-        setLinkOpen(false);
-        toast.success(t('manifestCreated'));
-      } catch {
-        toast.error(t('manifestLinkingFailed'));
+      } catch (error) {
+        toastError(t, {
+          what: t('manifestLinkingFailed'),
+          error,
+          inputKept: true,
+        });
+        throw error;
       }
+      fetchManifestForUser();
+      setLinkOpen(false);
+      toast.success(t('manifestCreated'));
     },
     [fetchManifestForUser, mutateAsync, t, user.id, userPersonalGroup],
   );

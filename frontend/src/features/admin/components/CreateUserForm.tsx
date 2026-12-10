@@ -3,6 +3,8 @@ import { Button, Grid, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import FormField from '../../../components/elements/FormField.tsx';
 import { useRegister } from '../../../utils/auth.tsx';
+import { errorStatus } from '../../../utils/errorMessage.ts';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useForm } from 'react-hook-form';
 import { makeUserSchema, RegisterFormData } from '../../auth/types/types.ts';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -40,15 +42,17 @@ export const CreateUserForm = ({
           setopenAddUserModal(false);
         },
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('error', error);
-      if (
-        error.toString() ===
-        'Error: a user with this email or username already exists'
-      ) {
+      if (errorStatus(error) === 409) {
         return toast.error(t('user_already_exists'));
       }
-      toast.error(error.toString());
+      // The form keeps what was typed.
+      toastError(t, {
+        what: t('accountCreateFailed'),
+        error,
+        inputKept: true,
+      });
     }
   };
 

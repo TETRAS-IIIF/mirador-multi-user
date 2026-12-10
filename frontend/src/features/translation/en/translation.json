@@ -134,7 +134,7 @@
     "runs": {
       "tab": "Assistant runs",
       "loadFailed": "Could not load the assistant runs.",
-      "failed": "The action failed. Try again.",
+      "failed": "The action failed.",
       "accepted_one": "{{count}} accepted",
       "accepted_other": "{{count}} accepted",
       "edited_one": "{{count}} edited",
@@ -601,7 +601,7 @@
   "template": "Template",
   "templateChoice": "Choose a template",
   "terms": "terms of use",
-  "termsValidationFailed": "Failed to validate terms. Please try again.",
+  "termsValidationFailed": "Your acceptance of the terms was not recorded.",
   "terms_validated_at": "Date when terms and conditions were accepted",
   "TEST_FEATURES": "Experimental features",
   "test_features": "Experimental features",
@@ -774,7 +774,10 @@
     "deleteConversation": "Delete",
     "deleteConversationTitle": "Delete this conversation?",
     "deleteConversationText": "“{{title}}” and its messages will be deleted for good.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "stopFailed": "The job could not be stopped.",
+    "noteFailed": "Your note was not sent: it is back in the message field.",
+    "answerFailed": "Your answer was not sent: choose again."
   },
   "assistantUsage": {
     "title": "Assistant usage",
@@ -1036,7 +1039,7 @@
     "untitled": "Batch",
     "rename": "Rename",
     "renameLabel": "Name",
-    "renameFailed": "Could not rename it. Try again."
+    "renameFailed": "Could not rename it."
   },
   "reviewUndo": {
     "undo": "Undo",
@@ -1378,5 +1381,35 @@
     "showAllAnnotations": "See all annotations",
     "assistantRuns": "Each time the assistant writes annotations in your projects, the run is listed here, so you can review or undo it.",
     "askAssistant": "Ask the assistant"
-  }
+  },
+  "requestError": {
+    "signedOut": "Your session has ended. Sign in again, then try once more.",
+    "forbidden": "You don't have the rights for this. Ask the owner to share it with you.",
+    "notFound": "It was not found: it may have been deleted. Reload the page to see the current list.",
+    "conflict": "Someone changed it in the meantime. Reload the page to see their version, then try again.",
+    "tooLarge": "It is too large for the server. Try with a smaller file.",
+    "tooMany": "Too many attempts. Wait a minute, then try again.",
+    "invalid": "The server refused what was sent. Check what you entered, then try again.",
+    "server": "The server had a problem. Try again in a moment.",
+    "offline": "The server can't be reached. Check your internet connection, then try again.",
+    "unknown": "Something went wrong. Try again; if it keeps failing, reload the page.",
+    "inputKept": "What you entered is kept.",
+    "signIn": "Sign in again",
+    "reload": "Reload"
+  },
+  "snapshotCreateFailed": "The snapshot could not be created.",
+  "snapshotDeleteFailed": "The snapshot could not be deleted.",
+  "snapshotRenameFailed": "The snapshot could not be renamed.",
+  "projectsLoadFailed": "Your projects could not be loaded.",
+  "projectOpenFailed": "The project could not be opened.",
+  "groupCreateFailed": "The group \"{{title}}\" could not be created.",
+  "mediaLinkFailed": "The media could not be added from this link.",
+  "manifestLinkUnreadable": "This address could not be read as a IIIF manifest. Check that it is the manifest's own address (often ending in manifest.json) and that it is public. The address is kept: correct it and try again.",
+  "manifestLoadFailed": "The manifest's content could not be loaded.",
+  "metadataImportFailed": "The metadata format could not be imported.",
+  "metadataImportInvalid": "This file is not a metadata format exported from MMU. Check that you picked the right file.",
+  "deleteAccountFailed": "Your account could not be deleted.",
+  "accountCreateFailed": "The account could not be created.",
+  "registrationDisabled": "Sign-up is closed on this site. Ask an administrator to create your account.",
+  "signInFailed": "You could not be signed in."
 }

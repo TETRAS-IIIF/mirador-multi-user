@@ -1,5 +1,6 @@
 import { UserResponse } from "../export";
 import storage from "../../../utils/storage.ts";
+import { HttpError } from "../../../utils/errorMessage.ts";
 
 export type RegisterCredentialsDTO = {
   name: string;
@@ -38,9 +39,9 @@ export const register = async (
       );
     }
     if (response.status === 403) {
-      throw new Error("Account creation is disabled");
+      throw new HttpError(403, "Account creation is disabled");
     }
-    throw new Error("Failed to create user");
+    throw new HttpError(response.status, "Failed to create user");
   }
   const user = await response.json();
   return user;

@@ -1,4 +1,5 @@
 import storage from '../../../utils/storage.ts';
+import { HttpError } from '../../../utils/errorMessage.ts';
 
 /**
  * Revokes every login token of the user (all browsers and devices, copied API
@@ -15,7 +16,10 @@ export const logoutEverywhere = async () => {
     },
   );
   if (!response.ok) {
-    throw new Error(`Failed to log out everywhere (${response.status})`);
+    throw new HttpError(
+      response.status,
+      `Failed to log out everywhere (${response.status})`,
+    );
   }
   const data = await response.json();
   storage.clearToken();

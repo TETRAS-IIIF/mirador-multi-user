@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import FormField from 'components/elements/FormField.tsx';
 import { makeUserSchema, RegisterFormData } from '../types/types.ts';
 import { useRegister } from '../../../utils/auth.tsx';
+import { errorMessage, errorStatus } from '../../../utils/errorMessage.ts';
 import { RegisterCredentialsDTO } from '../api/register.ts';
 import { SuccessCard } from './SuccesCard.tsx';
 
@@ -47,8 +48,12 @@ export const RegisterForm = () => {
           return;
         }
 
-        setMessage(error?.toString?.() ?? String(error));
         console.error('error creation', error);
+        setMessage(
+          errorStatus(error) === 403
+            ? t('registrationDisabled')
+            : `${t('accountCreateFailed')} ${errorMessage(error, t)}`,
+        );
       },
     });
   };

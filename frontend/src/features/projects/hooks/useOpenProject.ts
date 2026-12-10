@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import toast from 'react-hot-toast';
+import { toastError } from '../../../utils/toastError.tsx';
 import { useTranslation } from 'react-i18next';
 
 import { Project } from '../types/types';
@@ -91,7 +92,7 @@ export const useOpenProject = ({
         await handleLock({ projectId: project.id, lock: true });
       } catch (error) {
         console.error(error);
-        toast.error(String(error));
+        toastError(t, { what: t('projectOpenFailed'), error });
         return 'refused';
       }
 
