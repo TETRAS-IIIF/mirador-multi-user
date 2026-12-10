@@ -714,7 +714,7 @@ export const AllManifests = ({
           {!createManifestIsOpen && manifests.length > 0 && tableView && (
             <Grid sx={{ marginBottom: '70px' }}>
               <MetadataTable
-                items={currentPageData}
+                items={listedManifests}
                 objectType={OBJECT_TYPES.MANIFEST}
                 userId={user.id}
                 onClose={() => setTableView(false)}
@@ -876,7 +876,8 @@ export const AllManifests = ({
               isPending={isPending}
             />
           </Grid>
-          {!createManifestIsOpen && (
+          {/* The table pages through the whole list itself. */}
+          {!createManifestIsOpen && !tableView && (
             <PaginationControls
               currentPage={currentPage}
               totalPages={totalPages}

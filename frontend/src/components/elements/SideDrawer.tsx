@@ -168,8 +168,11 @@ export const SideDrawer = ({
   const saveStatus = useProjectSaveStatus(canSave ? viewer.store : undefined);
   const { beginSave, endSave } = saveStatus;
   const saveFailedRef = useRef(false);
-  // The browser asks before leaving while changes are not saved.
-  useUnsavedChangesGuard(canSave && saveStatus.status !== 'saved');
+  // The browser asks before leaving while changes are not saved. Going to
+  // another view in the app saves the workspace instead of asking.
+  useUnsavedChangesGuard(canSave && saveStatus.status !== 'saved', {
+    blockNavigation: false,
+  });
 
   useEffect(() => {
     fetchUserPersonalGroup();

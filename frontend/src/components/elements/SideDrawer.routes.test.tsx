@@ -248,7 +248,10 @@ describe('a URL for every main view', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('projectNotAvailable'),
     );
-    expect(url()).toHaveTextContent(/^\/app\/projects$/);
+    // The data router navigates asynchronously, after the toast.
+    await waitFor(() =>
+      expect(url()).toHaveTextContent(/^\/app\/projects$/),
+    );
     expect(isProjectLocked).not.toHaveBeenCalled();
   });
 

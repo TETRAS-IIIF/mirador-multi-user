@@ -51,13 +51,40 @@ export const useDiscardConfirm = (isDirty: boolean) => {
 };
 
 /**
+ * Set by `NavigationGuardProvider` (`components/elements/NavigationGuard.tsx`):
+ * registers a source of unsaved changes while it is dirty, and returns its
+ * unregistration.
+ */
+export const NavigationGuardContext = createContext<(() => () => void) | null>(
+  null,
+);
+
+interface UnsavedChangesGuardOptions {
+  /**
+   * Also ask before an in-app navigation leaves the view (default `true`).
+   * Off for content saved on leave, such as a project's workspace.
+   */
+  blockNavigation?: boolean;
+}
+
+/**
  * Guards unsaved changes while `isDirty` is true:
  * - the browser asks before leaving or reloading the page;
+ * - the app asks before going to another view (`NavigationGuardProvider`);
  * - an enclosing `MMUModal` asks before closing;
  * - `requestClose(close)` asks before running `close` (render `confirmDialog`).
  */
-export const useUnsavedChangesGuard = (isDirty: boolean) => {
+export const useUnsavedChangesGuard = (
+  isDirty: boolean,
+  { blockNavigation = true }: UnsavedChangesGuardOptions = {},
+) => {
   const reportToModal = useContext(UnsavedChangesContext);
+  const registerWithNavigation = useContext(NavigationGuardContext);
+
+  useEffect(() => {
+    if (!registerWithNavigation || !blockNavigation || !isDirty) return;
+    return registerWithNavigation();
+  }, [registerWithNavigation, blockNavigation, isDirty]);
 
   useEffect(() => {
     if (!isDirty) return;

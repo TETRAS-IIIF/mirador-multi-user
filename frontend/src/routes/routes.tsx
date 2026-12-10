@@ -4,6 +4,7 @@ import { protectedRoutes } from './protectedRoutes.tsx';
 import { publicRoutes } from './publicRoutes.tsx';
 import storage from '../utils/storage.ts';
 import { Grid } from '@mui/material';
+import { NavigationGuardProvider } from '../components/elements/NavigationGuard.tsx';
 
 export function AppRoutes() {
   const token = storage.getToken();
@@ -24,5 +25,9 @@ export function AppRoutes() {
 
   const content = useRoutes(routes);
 
-  return <Grid sx={{ minHeight: '100vh' }}>{content}</Grid>;
+  return (
+    <NavigationGuardProvider>
+      <Grid sx={{ minHeight: '100vh' }}>{content}</Grid>
+    </NavigationGuardProvider>
+  );
 }

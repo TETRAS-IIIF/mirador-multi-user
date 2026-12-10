@@ -5,6 +5,7 @@ import { renderWithProviders } from '../../../test/test-utils';
 import { ITEM_RIGHTS, OBJECT_TYPES } from '../../../utils/mmu_types';
 import { MetadataTable } from '../components/MetadataTable';
 import { saveMetadataForItem } from '../api/createMetadataForItem';
+import { fetchMetadataForObject } from '../api/gettingMetadataForObject';
 
 vi.mock('react-hot-toast', () => {
   const toast = Object.assign(vi.fn(), {
@@ -219,5 +220,65 @@ describe('MetadataTable', () => {
     expect(leavePage()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Back to cards' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('pages through every item and keeps unsaved edits across pages', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      id: i + 1,
+      title: `Item ${i + 1}`,
+      rights: ITEM_RIGHTS.ADMIN,
+    }));
+    renderWithProviders(
+      <MetadataTable
+        items={many}
+        objectType={OBJECT_TYPES.MANIFEST}
+        userId={7}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByText('Maps');
+    // 25 rows a page: only their metadata is loaded.
+    expect(screen.getByText('1–25 of 30')).toBeTruthy();
+    expect(screen.queryByTestId('metadata-row-26')).toBeNull();
+    await waitFor(() =>
+      expect(cell('Item 2', 'Subject').getAttribute('aria-readonly')).toBe(
+        'false',
+      ),
+    );
+    expect(fetchMetadataForObject).not.toHaveBeenCalledWith(
+      26,
+      OBJECT_TYPES.MANIFEST,
+    );
+
+    // An edit on the first page.
+    fireEvent.keyDown(cell('Item 2', 'Subject'), { key: 'X' });
+    fireEvent.keyDown(editor('Item 2', 'Subject'), { key: 'Enter' });
+    expect(cell('Item 2', 'Subject').textContent).toBe('X');
+
+    // The next page shows the last items.
+    fireEvent.click(screen.getByRole('button', { name: /next page/i }));
+    expect(await screen.findByTestId('metadata-row-30')).toBeTruthy();
+    expect(screen.queryByTestId('metadata-row-2')).toBeNull();
+    expect(screen.getByText('26–30 of 30')).toBeTruthy();
+    expect(fetchMetadataForObject).toHaveBeenCalledWith(
+      26,
+      OBJECT_TYPES.MANIFEST,
+    );
+    expect(screen.getByText('1 row not saved yet')).toBeTruthy();
+    expect(leavePage()).toBe(true);
+
+    // Back on the first page: the edit is still there.
+    fireEvent.click(screen.getByRole('button', { name: /previous page/i }));
+    expect(cell('Item 2', 'Subject').textContent).toBe('X');
+    expect(cell('Item 2', 'Subject').getAttribute('data-unsaved')).toBe('true');
+
+    // A larger page shows every row.
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: /rows per page/i }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: '50' }));
+    expect(await screen.findByTestId('metadata-row-30')).toBeTruthy();
+    expect(screen.getByTestId('metadata-row-1')).toBeTruthy();
+    expect(cell('Item 2', 'Subject').textContent).toBe('X');
   });
 });

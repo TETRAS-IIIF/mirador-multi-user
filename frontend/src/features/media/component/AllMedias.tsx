@@ -151,7 +151,7 @@ export const AllMedias = ({
     [mediaTabShown],
   );
 
-  const { currentPageData, totalPages } = useCurrentPageData({
+  const { currentPageData, totalPages, allPagesData } = useCurrentPageData({
     currentPage,
     sortField,
     sortOrder,
@@ -659,7 +659,7 @@ export const AllMedias = ({
               {/* Kept while the filter shows nothing: its unsaved edits stay. */}
               {medias.length > 0 && tableView && (
                 <MetadataTable
-                  items={currentPageData}
+                  items={allPagesData}
                   objectType={OBJECT_TYPES.MEDIA}
                   userId={user.id}
                   onClose={() => setTableView(false)}
@@ -756,11 +756,13 @@ export const AllMedias = ({
                   </Grid>
                 ))}
             </Grid>
-            <PaginationControls
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-            />
+            {!tableView && (
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+              />
+            )}
           </Grid>
           <Grid>
             <DrawerLinkMedia

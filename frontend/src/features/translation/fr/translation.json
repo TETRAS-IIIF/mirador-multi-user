@@ -1302,6 +1302,8 @@
     "unsavedCell": "Pas encore enregistré",
     "unsavedRows_one": "{{count}} ligne pas encore enregistrée",
     "unsavedRows_other": "{{count}} lignes pas encore enregistrées",
+    "rowsPerPage": "Lignes par page",
+    "displayedRows": "{{from}}–{{to}} sur {{count}}",
     "help": "Cliquez sur une cellule ou utilisez les flèches pour vous déplacer. Entrée ou la saisie modifie une cellule, Tab passe à la cellule suivante, Échap annule. Collez une colonne copiée d’un tableur pour remplir les cellules en dessous.",
     "hostedHint": "Manifestes stockés dans MMU : les métadonnées sont aussi écrites dans le manifeste IIIF. Manifestes liés : enregistrées dans MMU seulement.",
     "linked": "Lié",
