@@ -12,7 +12,8 @@ import {
   TableRow,
   TableSortLabel,
 } from '@mui/material';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
 import { getAnnotationCanvasId, getAnnotationId } from '../annotationUtils.ts';
 import { canvasKey, useCanvasNames } from '../hooks/useCanvasNames.ts';
@@ -64,6 +65,17 @@ const COLUMNS: ColumnDef[] = [
 
 /** Checkbox + columns + actions. */
 const COLUMN_COUNT = COLUMNS.length + 2;
+
+/**
+ * Pages longer than this render only the rows in view (plus a margin), in
+ * a scrolling box: 200 rows with tooltips, previews and tags are slow to
+ * mount and to update on each selection.
+ */
+export const VIRTUALIZE_ABOVE = 50;
+/** First guess of a row's height; each row is then measured. */
+const ESTIMATED_ROW_HEIGHT = 64;
+/** Rows rendered above and below the visible ones. */
+const OVERSCAN = 8;
 
 interface AnnotationTableProps {
   annotations: Annotation[];
@@ -144,11 +156,86 @@ export const AnnotationTable = ({
   );
   const canvasNames = useCanvasNames(annotations, projectsMap);
 
+  const rowIds = useMemo(
+    () => annotations.map((anno, index) => getAnnotationId(anno, index)),
+    [annotations],
+  );
+  const virtual = !loading && annotations.length > VIRTUALIZE_ABOVE;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: virtual ? annotations.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    getItemKey: (index) => rowIds[index],
+    overscan: OVERSCAN,
+  });
+
+  // Keyboard navigation (J/K) onto a row out of view: render it, in view.
+  // (A rendered row scrolls itself into view.)
+  const focusedIndex = focusedId ? rowIds.indexOf(focusedId) : -1;
+  useEffect(() => {
+    if (virtual && focusedIndex >= 0)
+      virtualizer.scrollToIndex(focusedIndex, { align: 'auto' });
+  }, [virtual, focusedIndex, virtualizer]);
+
+  // Another page: back to its top.
+  useEffect(() => {
+    scrollRef.current?.scrollTo?.({ top: 0 });
+  }, [page, pageSize]);
+
+  const renderRow = (anno: Annotation, index: number) => {
+    const id = rowIds[index];
+    const canvasId = getAnnotationCanvasId(anno);
+    return (
+      <AnnotationTableRow
+        key={id}
+        anno={anno}
+        id={id}
+        index={index}
+        measureRef={virtual ? virtualizer.measureElement : undefined}
+        canEdit={canEditAnnotation(anno, projectsMap)}
+        project={projectsMap.get(String(anno.projectId))}
+        canvasNames={
+          canvasId
+            ? canvasNames.get(canvasKey(anno.projectId, canvasId))
+            : undefined
+        }
+        isSelected={selected.has(id)}
+        searchQuery={searchQuery}
+        onEdit={(_, row) => onEdit(row)}
+        focused={focusedId === id}
+        onFocusRow={onFocusRow}
+        onToggleSelect={onToggleSelect}
+        onProjectClick={onProjectClick}
+        onAccept={onAccept}
+        onReject={onReject}
+        actionsDisabled={actionsDisabled}
+      />
+    );
+  };
+
+  const virtualRows = virtual ? virtualizer.getVirtualItems() : [];
+  const spaceAbove = virtualRows[0]?.start ?? 0;
+  const spaceBelow = virtual
+    ? virtualizer.getTotalSize() - (virtualRows.at(-1)?.end ?? 0)
+    : 0;
+  /** Empty row standing for the rows not rendered. */
+  const spacer = (height: number, testId: string) =>
+    height > 0 ? (
+      <TableRow aria-hidden data-testid={testId} sx={{ height }}>
+        <TableCell colSpan={COLUMN_COUNT} sx={{ p: 0, border: 0 }} />
+      </TableRow>
+    ) : null;
+
   return (
     <Paper>
       {fetching && !loading && <LinearProgress />}
-      <TableContainer>
-        <Table size="small">
+      <TableContainer
+        ref={scrollRef}
+        data-testid="annotation-table-scroll"
+        sx={virtual ? { maxHeight: '75vh' } : undefined}
+      >
+        <Table size="small" stickyHeader={virtual}>
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox">
@@ -189,35 +276,16 @@ export const AnnotationTable = ({
                   <CircularProgress />
                 </TableCell>
               </TableRow>
+            ) : virtual ? (
+              <>
+                {spacer(spaceAbove, 'rows-above')}
+                {virtualRows.map(({ index }) =>
+                  renderRow(annotations[index], index),
+                )}
+                {spacer(spaceBelow, 'rows-below')}
+              </>
             ) : annotations.length > 0 ? (
-              annotations.map((anno, index) => {
-                const id = getAnnotationId(anno, index);
-                return (
-                  <AnnotationTableRow
-                    key={id}
-                    anno={anno}
-                    id={id}
-                    canEdit={canEditAnnotation(anno, projectsMap)}
-                    project={projectsMap.get(String(anno.projectId))}
-                    canvasNames={(() => {
-                      const canvasId = getAnnotationCanvasId(anno);
-                      return canvasId
-                        ? canvasNames.get(canvasKey(anno.projectId, canvasId))
-                        : undefined;
-                    })()}
-                    isSelected={selected.has(id)}
-                    searchQuery={searchQuery}
-                    onEdit={(_, row) => onEdit(row)}
-                    focused={focusedId === id}
-                    onFocusRow={onFocusRow}
-                    onToggleSelect={onToggleSelect}
-                    onProjectClick={onProjectClick}
-                    onAccept={onAccept}
-                    onReject={onReject}
-                    actionsDisabled={actionsDisabled}
-                  />
-                );
-              })
+              annotations.map(renderRow)
             ) : (
               <TableRow>
                 <TableCell colSpan={COLUMN_COUNT} align="center">

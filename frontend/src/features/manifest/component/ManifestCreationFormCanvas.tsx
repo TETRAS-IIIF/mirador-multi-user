@@ -1,5 +1,6 @@
 import { FieldForm } from '../../../components/elements/FieldForm';
 import {
+  Box,
   Button,
   Grid,
   IconButton,
@@ -12,16 +13,30 @@ import {
 } from '@mui/material';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
 import LayersIcon from '@mui/icons-material/Layers';
-import { ChangeEvent, useState } from 'react';
+import {
+  ChangeEvent,
+  DragEvent,
+  KeyboardEvent,
+  ReactNode,
+  useState,
+} from 'react';
 import { MEDIA_TYPES } from '../../../utils/mmu_types.ts';
 import { MediaImageThumbnail } from './MediaImageThumbnail';
 import { MediaVideoThumbnail } from './MediaVideoThumbnail';
 import { IIIFCanvases, MediaField } from './ManifestCreationForm';
 import { canAddLayer } from '../utils/canvasLayers.ts';
 import { DraftChip } from './DraftChip.tsx';
+import {
+  type DraggedMedia,
+  isMediaDrag,
+  readDraggedMedia,
+} from '../utils/mediaToCanvas.ts';
 
 type TFunction = {
   (key: string): string;
@@ -31,13 +46,17 @@ type TFunction = {
 interface ManifestCreationFormCanvasProps {
   canvas: IIIFCanvases;
   canvasIndex: number;
+  /** How many canvases the list holds (to disable "Move down" on the last). */
+  canvasCount: number;
   t: TFunction;
-  handleMediaURLChange: (
-    canvasIndex: number,
-    mediaIndex: number,
-    mediaURL: string,
-  ) => Promise<void>;
-  handleRemoveCanvas: (canvasIndex: number) => void;
+  handleMediaURLChange: (mediaIndex: number, mediaURL: string) => Promise<void>;
+  handleRemoveCanvas: () => void;
+  /** Moves the canvas to another position of the list. */
+  onMove: (to: number) => void;
+  /** A media dragged from the Media panel (or a link) dropped on the canvas. */
+  onDropMedia: (media: DraggedMedia) => void;
+  /** The drag handle, given by the sortable list. */
+  dragHandle?: ReactNode;
   setMedia: (media: MediaField, mediaIndex: number) => void;
   onLabelChange: (label: string) => void;
   onAddLayer: () => void;
@@ -169,9 +188,13 @@ const LayerRow = ({
 export const ManifestCreationFormCanvas = ({
   canvas,
   canvasIndex,
+  canvasCount,
   t,
   handleMediaURLChange,
   handleRemoveCanvas,
+  onMove,
+  onDropMedia,
+  dragHandle,
   setMedia,
   onLabelChange,
   onAddLayer,
@@ -180,78 +203,160 @@ export const ManifestCreationFormCanvas = ({
   onMakeDefault,
 }: ManifestCreationFormCanvasProps) => {
   const layered = canvas.media.length > 1;
+  const [dropping, setDropping] = useState(false);
+  const position = canvasIndex + 1;
+  const isFirst = canvasIndex === 0;
+  const isLast = canvasIndex === canvasCount - 1;
+
+  // Alt+Up / Alt+Down move the canvas, as the buttons do.
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowUp' && !isFirst) {
+      event.preventDefault();
+      onMove(canvasIndex - 1);
+    } else if (event.key === 'ArrowDown' && !isLast) {
+      event.preventDefault();
+      onMove(canvasIndex + 1);
+    }
+  };
+
+  const handleDragOver = (event: DragEvent) => {
+    if (!isMediaDrag(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setDropping(true);
+  };
+
+  const handleDrop = (event: DragEvent) => {
+    setDropping(false);
+    const media = readDraggedMedia(event.dataTransfer);
+    if (!media) return;
+    event.preventDefault();
+    // The list's drop zone must not add the same media again.
+    event.stopPropagation();
+    onDropMedia(media);
+  };
 
   return (
-    <Grid key={canvasIndex}>
-      <Paper elevation={3} sx={{ padding: 2, width: '100%' }}>
-        <Grid container sx={{ flexDirection: 'column' }} spacing={2}>
-          {canvas.fromAssistant && (
-            <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
-              <DraftChip t={t} />
-            </Stack>
-          )}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              label={t('canvasLabel')}
-              placeholder={t('canvasLabelPlaceholder', {
-                index: canvasIndex + 1,
-              })}
-              value={canvas.label ?? ''}
-              onChange={(e) => onLabelChange(e.target.value)}
-              fullWidth
-              slotProps={{ htmlInput: { maxLength: 255 } }}
-            />
-          </Grid>
-          {layered && (
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <LayersIcon fontSize="small" color="action" />
-              <Typography variant="caption" color="text.secondary">
-                {t('layersHelp')}
-              </Typography>
-            </Stack>
-          )}
-          {canvas.media.map((media, mediaIndex) => (
-            <LayerRow
-              key={mediaIndex}
-              media={media}
-              mediaIndex={mediaIndex}
-              layerCount={canvas.media.length}
-              t={t}
-              onURLChange={(url) =>
-                handleMediaURLChange(canvasIndex, mediaIndex, url)
-              }
-              setMedia={(m) => setMedia(m, mediaIndex)}
-              onRemove={() => onRemoveLayer(mediaIndex)}
-              onMove={(to) => onMoveLayer(mediaIndex, to)}
-              onMakeDefault={() => onMakeDefault(mediaIndex)}
-            />
-          ))}
-          <Stack direction="row" spacing={2}>
-            <Tooltip
-              title={
-                canAddLayer(canvas) ? t('addLayerHelp') : t('layersImagesOnly')
-              }
-            >
-              <span>
-                <Button
-                  startIcon={<AddIcon />}
-                  onClick={onAddLayer}
-                  disabled={!canAddLayer(canvas)}
-                >
-                  {t('addLayer')}
-                </Button>
-              </span>
-            </Tooltip>
-            <Button
-              variant="contained"
-              color="error"
-              onClick={() => handleRemoveCanvas(canvasIndex)}
-            >
-              {t('canvasRemoving', { index: canvasIndex + 1 })}
-            </Button>
-          </Stack>
+    <Paper
+      elevation={3}
+      data-testid="canvas-item"
+      aria-label={t('manifestWizard.canvasPosition', { index: position })}
+      role="group"
+      onKeyDown={handleKeyDown}
+      onDragOver={handleDragOver}
+      onDragLeave={() => setDropping(false)}
+      onDrop={handleDrop}
+      sx={{
+        padding: 2,
+        width: '100%',
+        outline: dropping ? '3px dashed' : 'none',
+        outlineColor: 'primary.main',
+      }}
+    >
+      <Grid container sx={{ flexDirection: 'column' }} spacing={2}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+        >
+          {dragHandle}
+          <Typography variant="subtitle2" sx={{ minWidth: 24 }}>
+            {position}
+          </Typography>
+          <Tooltip title={t('manifestWizard.moveUpHelp')}>
+            <span>
+              <Button
+                size="small"
+                startIcon={<KeyboardArrowUpIcon />}
+                disabled={isFirst}
+                onClick={() => onMove(canvasIndex - 1)}
+                aria-label={t('manifestWizard.moveCanvasUp', {
+                  index: position,
+                })}
+              >
+                {t('manifestWizard.moveUp')}
+              </Button>
+            </span>
+          </Tooltip>
+          <Tooltip title={t('manifestWizard.moveDownHelp')}>
+            <span>
+              <Button
+                size="small"
+                startIcon={<KeyboardArrowDownIcon />}
+                disabled={isLast}
+                onClick={() => onMove(canvasIndex + 1)}
+                aria-label={t('manifestWizard.moveCanvasDown', {
+                  index: position,
+                })}
+              >
+                {t('manifestWizard.moveDown')}
+              </Button>
+            </span>
+          </Tooltip>
+          <Box sx={{ flexGrow: 1 }} />
+          {canvas.fromAssistant && <DraftChip t={t} />}
+          <Button
+            size="small"
+            color="error"
+            startIcon={<DeleteOutlineIcon />}
+            onClick={handleRemoveCanvas}
+          >
+            {t('canvasRemoving', { index: position })}
+          </Button>
+        </Stack>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <TextField
+            label={t('canvasLabel')}
+            placeholder={t('canvasLabelPlaceholder', {
+              index: position,
+            })}
+            value={canvas.label ?? ''}
+            onChange={(e) => onLabelChange(e.target.value)}
+            fullWidth
+            slotProps={{ htmlInput: { maxLength: 255 } }}
+          />
         </Grid>
-      </Paper>
-    </Grid>
+        {layered && (
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <LayersIcon fontSize="small" color="action" />
+            <Typography variant="caption" color="text.secondary">
+              {t('layersHelp')}
+            </Typography>
+          </Stack>
+        )}
+        {canvas.media.map((media, mediaIndex) => (
+          <LayerRow
+            key={mediaIndex}
+            media={media}
+            mediaIndex={mediaIndex}
+            layerCount={canvas.media.length}
+            t={t}
+            onURLChange={(url) => handleMediaURLChange(mediaIndex, url)}
+            setMedia={(m) => setMedia(m, mediaIndex)}
+            onRemove={() => onRemoveLayer(mediaIndex)}
+            onMove={(to) => onMoveLayer(mediaIndex, to)}
+            onMakeDefault={() => onMakeDefault(mediaIndex)}
+          />
+        ))}
+        <Stack direction="row" spacing={2}>
+          <Tooltip
+            title={
+              canAddLayer(canvas) ? t('addLayerHelp') : t('layersImagesOnly')
+            }
+          >
+            <span>
+              <Button
+                startIcon={<AddIcon />}
+                onClick={onAddLayer}
+                disabled={!canAddLayer(canvas)}
+              >
+                {t('addLayer')}
+              </Button>
+            </span>
+          </Tooltip>
+        </Stack>
+      </Grid>
+    </Paper>
   );
 };

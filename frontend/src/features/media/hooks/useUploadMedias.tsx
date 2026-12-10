@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { createMedia } from '../api/createMedia.ts';
 import { UserGroup } from '../../user-group/types/types.ts';
+import { Media } from '../types/types.ts';
 import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
 import { getSettingValue, SettingKeys } from '../../../utils/utils.ts';
 import {
@@ -16,7 +17,17 @@ interface UseUploadMediasParams {
   userPersonalGroup: UserGroup;
   /** Called once, after the whole batch. */
   onUploaded: () => void;
+  /** Called with the media created, in upload order (file inputs too). */
+  onCreated?: (media: Media[]) => void;
 }
+
+/** The media in the upload answer (the media's link to the user's group). */
+const createdMedia = (answer: unknown): Media | null => {
+  const value = (answer as { media?: Media } | null)?.media ?? answer;
+  return value && typeof value === 'object' && 'id' in value
+    ? (value as Media)
+    : null;
+};
 
 /**
  * Uploads several files as media, one after the other, with one progress
@@ -26,6 +37,7 @@ export const useUploadMedias = ({
   userId,
   userPersonalGroup,
   onUploaded,
+  onCreated,
 }: UseUploadMediasParams) => {
   const { t } = useTranslation();
   const { data: settings } = useAdminSettings();
@@ -55,11 +67,12 @@ export const useUploadMedias = ({
     [maxSizeMb, t],
   );
 
+  /** Uploads the files; resolves with the media created. */
   const uploadFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[]): Promise<Media[]> => {
       if (uploadingRef.current) {
         toast.error(t('uploadInProgress'));
-        return;
+        return [];
       }
       const { accepted, rejected: rejectedBefore } = splitFilesForUpload(
         files,
@@ -67,7 +80,7 @@ export const useUploadMedias = ({
       );
       if (accepted.length === 0 && rejectedBefore.length === 0) {
         toast.error(t('noFileToUpload'));
-        return;
+        return [];
       }
 
       uploadingRef.current = true;
@@ -76,24 +89,27 @@ export const useUploadMedias = ({
         t('uploadProgress', { done: 0, total: accepted.length }),
       );
       try {
-        const { uploaded, rejected: rejectedByServer } =
-          await uploadFilesSequentially(
-            accepted,
-            (file) =>
-              createMedia({
-                idCreator: userId,
-                user_group: userPersonalGroup,
-                file,
+        const {
+          uploaded,
+          rejected: rejectedByServer,
+          results,
+        } = await uploadFilesSequentially(
+          accepted,
+          (file) =>
+            createMedia({
+              idCreator: userId,
+              user_group: userPersonalGroup,
+              file,
+            }),
+          (done, total) =>
+            toast.loading(
+              t('uploadProgress', {
+                done: Math.min(done + 1, total),
+                total,
               }),
-            (done, total) =>
-              toast.loading(
-                t('uploadProgress', {
-                  done: Math.min(done + 1, total),
-                  total,
-                }),
-                { id: toastId },
-              ),
-          );
+              { id: toastId },
+            ),
+        );
         const rejected = [...rejectedBefore, ...rejectedByServer];
 
         if (rejected.length === 0) {
@@ -119,12 +135,25 @@ export const useUploadMedias = ({
           );
         }
         if (uploaded > 0) onUploaded();
+        const created = results
+          .map(createdMedia)
+          .filter((media): media is Media => media !== null);
+        if (created.length > 0) onCreated?.(created);
+        return created;
       } finally {
         uploadingRef.current = false;
         setIsUploading(false);
       }
     },
-    [maxSizeMb, onUploaded, reasonLabel, t, userId, userPersonalGroup],
+    [
+      maxSizeMb,
+      onCreated,
+      onUploaded,
+      reasonLabel,
+      t,
+      userId,
+      userPersonalGroup,
+    ],
   );
 
   /** onChange handler for both hidden inputs (files and folder). */

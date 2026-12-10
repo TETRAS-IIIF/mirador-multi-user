@@ -133,6 +133,9 @@ export function Content({
           fetchManifestForUser={fetchManifestForUser}
           manifests={manifests}
           user={user}
+          medias={medias}
+          fetchMediaForUser={fetchMediaForUser}
+          userPersonalGroup={userPersonalGroup}
         />
       )}
       {showsPage(MENU_ELEMENT.SETTING) && <UserSettings user={user} />}

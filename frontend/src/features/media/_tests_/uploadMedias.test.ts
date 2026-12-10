@@ -89,6 +89,7 @@ describe('uploadFilesSequentially', () => {
       await new Promise((resolve) => setTimeout(resolve, 1));
       order.push(file.name);
       running--;
+      return `created ${file.name}`;
     });
 
     const summary = await uploadFilesSequentially(
@@ -98,7 +99,11 @@ describe('uploadFilesSequentially', () => {
 
     expect(order).toEqual(['1.jpg', '2.jpg', '3.jpg']);
     expect(maxRunning).toBe(1);
-    expect(summary).toEqual({ uploaded: 3, rejected: [] });
+    expect(summary).toEqual({
+      uploaded: 3,
+      rejected: [],
+      results: ['created 1.jpg', 'created 2.jpg', 'created 3.jpg'],
+    });
   });
 
   it('keeps going after a failure and reports why each file failed', async () => {
@@ -128,6 +133,7 @@ describe('uploadFilesSequentially', () => {
         { name: 'bad.bin', reason: 'unsupported' },
         { name: 'boom.jpg', reason: 'server' },
       ],
+      results: [undefined],
     });
     expect(progress).toHaveBeenLastCalledWith(4, 4);
   });

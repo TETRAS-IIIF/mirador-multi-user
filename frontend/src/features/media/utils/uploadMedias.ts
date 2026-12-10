@@ -11,9 +11,11 @@ export type UploadRejection = {
   reason: UploadRejectionReason;
 };
 
-export type UploadSummary = {
+export type UploadSummary<T = unknown> = {
   uploaded: number;
   rejected: UploadRejection[];
+  /** What `upload` returned for each uploaded file, in upload order. */
+  results: T[];
 };
 
 /** Hidden files (".DS_Store", files inside ".git/"...) are never uploaded. */
@@ -60,23 +62,24 @@ const reasonFromError = (error: unknown): UploadRejectionReason => {
  * Uploads files one after the other. A failed file does not stop the others:
  * it is added to the returned rejections.
  */
-export const uploadFilesSequentially = async (
+export const uploadFilesSequentially = async <T>(
   files: File[],
-  upload: (file: File) => Promise<unknown>,
+  upload: (file: File) => Promise<T>,
   onProgress?: (done: number, total: number) => void,
-): Promise<UploadSummary> => {
+): Promise<UploadSummary<T>> => {
   const rejected: UploadRejection[] = [];
+  const results: T[] = [];
   let uploaded = 0;
 
   for (let i = 0; i < files.length; i++) {
     onProgress?.(i, files.length);
     try {
-      await upload(files[i]);
+      results.push(await upload(files[i]));
       uploaded++;
     } catch (error) {
       rejected.push({ name: files[i].name, reason: reasonFromError(error) });
     }
   }
   onProgress?.(files.length, files.length);
-  return { uploaded, rejected };
+  return { uploaded, rejected, results };
 };
