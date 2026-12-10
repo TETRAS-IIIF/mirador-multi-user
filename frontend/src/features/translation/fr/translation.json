@@ -1017,5 +1017,56 @@
       "settings": "Paramètres",
       "admin": "Administration"
     }
+  },
+  "shortcutHelp": {
+    "title": "Raccourcis clavier",
+    "menuTooltip": "Tous les raccourcis clavier ({{key}})",
+    "close": "Fermer",
+    "or": "ou",
+    "contexts": {
+      "everywhere": "Partout",
+      "review": "File de relecture (une annotation ouverte dans le panneau latéral)",
+      "editor": "Éditeur d'annotations (dans un projet)",
+      "json": "Éditeur JSON (manifeste et annotation)"
+    },
+    "review": {
+      "next": "Annotation suivante",
+      "previous": "Annotation précédente",
+      "accept": "Accepter le brouillon",
+      "reject": "Rejeter le brouillon",
+      "edit": "Modifier",
+      "describe": "Modifier la description",
+      "open": "Ouvrir dans son projet",
+      "select": "Sélectionner ou désélectionner",
+      "close": "Fermer le panneau latéral"
+    },
+    "editor": {
+      "create": "Nouvelle annotation",
+      "selectTool": "Outil de sélection",
+      "rectangle": "Rectangle",
+      "ellipse": "Cercle / ellipse",
+      "polygon": "Polygone",
+      "freehand": "Main levée",
+      "text": "Texte",
+      "undo": "Annuler le dessin",
+      "redo": "Rétablir le dessin",
+      "duplicate": "Dupliquer la forme sélectionnée",
+      "next": "Annotation suivante",
+      "previous": "Annotation précédente",
+      "save": "Enregistrer (quand l'annotation est complète)",
+      "cancel": "Annuler / fermer l'éditeur",
+      "delete": "Supprimer la forme sélectionnée"
+    },
+    "json": {
+      "undo": "Annuler",
+      "redo": "Rétablir"
+    }
+  },
+  "shortcutHint": {
+    "workspace": "Astuce : dans un projet, appuyez sur A pour créer une annotation. Appuyez sur ? pour voir tous les raccourcis clavier.",
+    "annotations": "Astuce : appuyez sur {{search}} pour tout rechercher, et sur ? pour voir tous les raccourcis clavier.",
+    "review": "Astuce : dans la file de relecture, appuyez sur J / K pour vous déplacer, A pour accepter, R pour rejeter. Appuyez sur ? pour voir tous les raccourcis clavier.",
+    "showAll": "Voir les raccourcis",
+    "dismiss": "Compris"
   }
 }

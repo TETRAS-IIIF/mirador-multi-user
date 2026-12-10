@@ -1029,5 +1029,56 @@
       "settings": "Settings",
       "admin": "Admin panel"
     }
+  },
+  "shortcutHelp": {
+    "title": "Keyboard shortcuts",
+    "menuTooltip": "All keyboard shortcuts ({{key}})",
+    "close": "Close",
+    "or": "or",
+    "contexts": {
+      "everywhere": "Everywhere",
+      "review": "Review queue (an annotation open in the side panel)",
+      "editor": "Annotation editor (in a project)",
+      "json": "JSON editor (manifest and annotation)"
+    },
+    "review": {
+      "next": "Next annotation",
+      "previous": "Previous annotation",
+      "accept": "Accept the draft",
+      "reject": "Reject the draft",
+      "edit": "Edit",
+      "describe": "Edit the description",
+      "open": "Open in its project",
+      "select": "Select or unselect",
+      "close": "Close the side panel"
+    },
+    "editor": {
+      "create": "New annotation",
+      "selectTool": "Select tool",
+      "rectangle": "Rectangle",
+      "ellipse": "Circle / ellipse",
+      "polygon": "Polygon",
+      "freehand": "Freehand",
+      "text": "Text",
+      "undo": "Undo drawing",
+      "redo": "Redo drawing",
+      "duplicate": "Duplicate the selected shape",
+      "next": "Next annotation",
+      "previous": "Previous annotation",
+      "save": "Save (when the annotation is complete)",
+      "cancel": "Cancel / close the editor",
+      "delete": "Delete the selected shape"
+    },
+    "json": {
+      "undo": "Undo",
+      "redo": "Redo"
+    }
+  },
+  "shortcutHint": {
+    "workspace": "Tip: in a project, press A to create an annotation. Press ? to see all keyboard shortcuts.",
+    "annotations": "Tip: press {{search}} to search everything, and ? to see all keyboard shortcuts.",
+    "review": "Tip: in the review queue, press J / K to move, A to accept, R to reject. Press ? to see all keyboard shortcuts.",
+    "showAll": "Show shortcuts",
+    "dismiss": "Got it"
   }
 }

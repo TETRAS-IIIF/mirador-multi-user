@@ -56,6 +56,8 @@ import {
 } from '../../routes/appPaths.ts';
 import { useProjectFromUrl } from '../../features/projects/hooks/useProjectFromUrl.tsx';
 import { TopBarSearch } from '../../features/commandPalette/TopBarSearch.tsx';
+import { ShortcutHelp } from '../../features/commandPalette/ShortcutHelp.tsx';
+import { ShortcutHint } from '../../features/commandPalette/ShortcutHint.tsx';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -554,6 +556,14 @@ export const SideDrawer = ({
             goTo={goTo}
           />
         </Box>
+        <ShortcutHint
+          userId={user.id}
+          workspaceOpen={
+            selectedContent === MENU_ELEMENT.PROJECTS &&
+            Boolean(projectSelected)
+          }
+          annotationsPage={selectedContent === MENU_ELEMENT.ANNOTATION}
+        />
         <Box
           sx={{
             overflowY: 'auto',
@@ -605,6 +615,7 @@ export const SideDrawer = ({
         viewer={viewer}
       />
       {confirmReopenModal}
+      <ShortcutHelp />
     </Box>
   );
 };
