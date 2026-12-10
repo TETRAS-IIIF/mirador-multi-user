@@ -33,6 +33,7 @@ export const AnnotationEditModal = ({
   const { t } = useTranslation();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (annotation) {
@@ -41,15 +42,33 @@ export const AnnotationEditModal = ({
     }
   }, [annotation]);
 
-  const handleSave = (save = onSave) => {
+  // Close only once the save succeeded: on failure the dialog stays open
+  // with the edited JSON and the error, so nothing is lost.
+  const handleSave = async (save = onSave) => {
+    let parsed: Record<string, any>;
     try {
-      const parsed = JSON.parse(value);
-      setError(null);
-      if (annotationId) save(parsed);
-      onClose();
+      parsed = JSON.parse(value);
     } catch (e) {
       setError(t('annotations.invalidJson', { message: (e as Error).message }));
+      return;
     }
+    setError(null);
+    if (!annotationId) {
+      onClose();
+      return;
+    }
+    setSaving(true);
+    try {
+      await save(parsed);
+    } catch (e) {
+      setError(
+        (e instanceof Error && e.message) || t('annotations.errors.saveFailed'),
+      );
+      return;
+    } finally {
+      setSaving(false);
+    }
+    onClose();
   };
 
   return (
@@ -81,6 +100,7 @@ export const AnnotationEditModal = ({
         <Button onClick={onClose}>{t('annotations.cancel')}</Button>
         <Button
           onClick={() => handleSave()}
+          disabled={saving}
           variant={onSaveAndAccept ? 'outlined' : 'contained'}
         >
           {t('annotations.save')}
@@ -88,6 +108,7 @@ export const AnnotationEditModal = ({
         {onSaveAndAccept && (
           <Button
             onClick={() => handleSave(onSaveAndAccept)}
+            disabled={saving}
             variant="contained"
             color="success"
           >
