@@ -41,6 +41,7 @@ import { PaletteAction } from './paletteActions.ts';
 import { isSearchShortcut } from './shortcuts.ts';
 import { ShortcutKeys } from './ShortcutKeys.tsx';
 import { useAnnotationQuickSearch } from './useAnnotationQuickSearch.ts';
+import { SearchEmptyState } from '../../components/elements/ListEmptyStates.tsx';
 
 /** Results shown per group (projects, manifests, media). */
 export const RESULTS_PER_GROUP = 5;
@@ -316,9 +317,7 @@ export function CommandPalette({
         })}
       </List>
       {items.length === 0 && !annotations.searching && (
-        <Typography color="text.secondary" sx={{ px: 2, py: 2 }}>
-          {t('commandPalette.noResults')}
-        </Typography>
+        <SearchEmptyState onClear={() => setText('')} />
       )}
       {annotations.failed && (
         <Typography color="error" variant="body2" sx={{ px: 2, pb: 1 }}>

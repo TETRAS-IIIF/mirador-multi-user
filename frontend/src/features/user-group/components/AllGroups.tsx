@@ -1,5 +1,5 @@
 import { User } from '../../auth/types/types.ts';
-import { Box, Grid, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Grid, IconButton, Tooltip } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CreateGroupDto, LinkUserGroup, UserGroup } from '../types/types.ts';
 import { FloatingActionButton } from '../../../components/elements/FloatingActionButton.tsx';
@@ -7,6 +7,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { DrawerCreateGroup } from './DrawerCreateGroup.tsx';
 import { createGroup } from '../api/createGroup.ts';
 import { SearchBar } from '../../../components/elements/SearchBar.tsx';
+import { GroupsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import MMUCard from '../../../components/elements/MMUCard.tsx';
 import { ChangeAccessToGroup } from '../api/ChangeAccessToGroup.ts';
 import { deleteGroup } from '../api/deleteGroup.ts';
@@ -173,6 +174,13 @@ export const AllGroups = ({
     setCurrentPage(1);
   };
 
+  // The search bar keeps its own text: a new key empties it.
+  const [searchKey, setSearchKey] = useState(0);
+  const clearGroupFilter = () => {
+    handleGroupFilter(null);
+    setSearchKey((key) => key + 1);
+  };
+
   return (
     <>
       <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -192,7 +200,11 @@ export const AllGroups = ({
             }}
           >
             <Grid>
-              <SearchBar label={t('filterGroups')} setFilter={handleGroupFilter} />
+              <SearchBar
+                key={searchKey}
+                label={t('filterGroups')}
+                setFilter={handleGroupFilter}
+              />
             </Grid>
             <Grid>
               <SortItemSelector<UserGroup>
@@ -224,9 +236,7 @@ export const AllGroups = ({
                 container
                 sx={{ justifyContent: 'center', marginTop: '10px' }}
               >
-                <Typography variant="h6" component="h2">
-                  {t('noGroupYet')}
-                </Typography>
+                <GroupsEmptyState onCreate={toggleModalGroupCreation} />
               </Grid>
             )}
             {groups.length > 0 &&
@@ -273,9 +283,10 @@ export const AllGroups = ({
                 ))
               ) : (
                 <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                  <Typography variant="h6" component="h2">
-                    {t('noMatchingGroupFilter')}
-                  </Typography>
+                  <GroupsEmptyState
+                    filtered
+                    onClearFilters={clearGroupFilter}
+                  />
                 </Grid>
               ))}
             <PaginationControls

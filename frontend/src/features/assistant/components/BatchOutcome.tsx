@@ -20,7 +20,8 @@ interface BatchOutcomeProps {
 /**
  * The end of a job: "41 drafts: 38 sure, 3 uncertain", with "Publish the 38
  * sure" (after a confirmation, with the user's own client) and "Review the 3
- * uncertain".
+ * uncertain". Sure: rated `high` by the assistant (see `isSure`). Publishing
+ * comes with an Undo toast.
  */
 export function BatchOutcome({
   projectId,
@@ -52,6 +53,14 @@ export function BatchOutcome({
         await publishDrafts(
           projectId,
           sure.map((d) => d.id),
+          {
+            t,
+            onUndone: () => {
+              setResult(null);
+              reload();
+              onPublished?.();
+            },
+          },
         ),
       );
       onPublished?.();

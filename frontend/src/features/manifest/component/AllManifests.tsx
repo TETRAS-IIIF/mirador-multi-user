@@ -5,7 +5,6 @@ import {
   IconButton,
   styled,
   Tooltip,
-  Typography,
 } from '@mui/material';
 import {
   ChangeEvent,
@@ -29,6 +28,7 @@ import toast from 'react-hot-toast';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
 import { ManifestCreationWizard } from './ManifestCreationWizard.tsx';
+import { ManifestsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { Media } from '../../media/types/types.ts';
 import SpeedDialTooltipOpen from '../../../components/elements/SpeedDial.tsx';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -137,6 +137,11 @@ export const AllManifests = ({
   userPersonalGroup,
 }: IAllManifests) => {
   const [createManifestIsOpen, setCreateManifestIsOpen] = useState(false);
+  // The media library's "Create manifest from selection" gives the media.
+  const [creationMedias, setCreationMedias] = useState<{
+    key: number;
+    medias: Media[];
+  } | null>(null);
   // The open edit modal is in the URL: /app/manifests/:manifestId.
   const location = useLocation();
   const navigate = useNavigate();
@@ -273,12 +278,14 @@ export const AllManifests = ({
   );
 
   const HandleCreateManifestIsOpen = () => {
+    setCreationMedias(null);
     setCreateManifestIsOpen(!createManifestIsOpen);
     closeAssistantForm('manifest-create');
   };
 
   /** The creation form, with the assistant (in the dock) working on it. */
   const openCreationWithAssistant = (proposal?: ManifestDiff) => {
+    setCreationMedias(null);
     setCreateManifestIsOpen(true);
     if (proposal) setCreationProposal(toCreationProposal(proposal));
     setManifestForm({
@@ -308,7 +315,13 @@ export const AllManifests = ({
 
   // The Library's "Create a manifest" opens the creation form here.
   useEffect(
-    () => registerManifestCreation(() => setCreateManifestIsOpen(true)),
+    () =>
+      registerManifestCreation((selected) => {
+        setCreationMedias(
+          selected?.length ? { key: Date.now(), medias: selected } : null,
+        );
+        setCreateManifestIsOpen(true);
+      }),
     [],
   );
 
@@ -586,6 +599,13 @@ export const AllManifests = ({
     setCurrentPage(1);
   };
 
+  // The search bar keeps its own text: a new key empties it.
+  const [searchKey, setSearchKey] = useState(0);
+  const clearManifestFilter = () => {
+    handleManifestFilter(null);
+    setSearchKey((key) => key + 1);
+  };
+
   return (
     <>
       <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -616,6 +636,7 @@ export const AllManifests = ({
               >
                 <Grid>
                   <SearchBar
+                    key={searchKey}
                     label={t('filterManifest')}
                     setFilter={handleManifestFilter}
                   />
@@ -681,9 +702,10 @@ export const AllManifests = ({
           </Grid>
           {!manifests.length && !createManifestIsOpen && (
             <Grid container sx={{ justifyContent: 'center' }}>
-              <Typography variant="h6" component="h2">
-                {t('no_manifest_yet')}
-              </Typography>
+              <ManifestsEmptyState
+                onCreate={HandleCreateManifestIsOpen}
+                onLink={() => setModalLinkManifestIsOpen(true)}
+              />
             </Grid>
           )}
           {/* Kept while the filter shows nothing: its unsaved edits stay. */}
@@ -797,10 +819,14 @@ export const AllManifests = ({
               </Grid>
               )
             ) : (
-              <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                <Typography variant="h6" component="h2">
-                  {t('noMatchingManifestFilter')}
-                </Typography>
+              <Grid
+                container
+                sx={{ justifyContent: 'center', alignItems: 'center' }}
+              >
+                <ManifestsEmptyState
+                  filtered
+                  onClearFilters={clearManifestFilter}
+                />
               </Grid>
             ))}
           {createManifestIsOpen && (
@@ -817,6 +843,8 @@ export const AllManifests = ({
                 <Grid container wrap="nowrap" spacing={2}>
                   <Grid size="grow" sx={{ minWidth: 0 }}>
                     <ManifestCreationWizard
+                      key={creationMedias?.key}
+                      initialMedias={creationMedias?.medias}
                       handleSubmit={handleSubmitManifestCreationForm}
                       t={t}
                       proposal={creationProposal}

@@ -69,14 +69,21 @@ const isInFilter = (item: any, filter: string | null) => {
   const normalizedFilter = filter.toLowerCase();
   const normalizedTitle = String(item?.title ?? '').toLowerCase();
   const normalizedDescription = String(item?.description ?? '').toLowerCase();
+  // Media tags (e.g. the folder they were uploaded from).
+  const tags: unknown[] = Array.isArray(item?.tags) ? item.tags : [];
 
   return (
     normalizedTitle.includes(normalizedFilter) ||
-    normalizedDescription.includes(normalizedFilter)
+    normalizedDescription.includes(normalizedFilter) ||
+    tags.some((tag) => String(tag).toLowerCase().includes(normalizedFilter))
   );
 };
 
-const sortItem = (sortField: keyof any, items: any[], sortOrder: string) => {
+export const sortItem = (
+  sortField: keyof any,
+  items: any[],
+  sortOrder: string,
+) => {
   return [...items].sort((a, b) => {
     const aValue = a[sortField];
     const bValue = b[sortField];

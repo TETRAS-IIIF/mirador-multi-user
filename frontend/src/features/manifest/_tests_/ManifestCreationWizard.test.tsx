@@ -371,4 +371,24 @@ describe('ManifestCreationWizard', { timeout: 60_000 }, () => {
     expect(onCancel).not.toHaveBeenCalled();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
+
+  it('opens at step 2 with the media chosen in the library, in that order', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWizard(
+      <ManifestCreationWizard
+        handleSubmit={vi.fn()}
+        t={t}
+        medias={library}
+        initialMedias={[library[2], library[0]]}
+      />,
+    );
+    expect(labels()).toEqual(['p03', 'p01']);
+    // Back to step 1: they are the ones checked.
+    await user.click(
+      screen.getByRole('button', { name: 'manifestWizard.back' }),
+    );
+    expect(screen.getByRole('checkbox', { name: 'p03.jpg' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'p01.jpg' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'p02.jpg' })).not.toBeChecked();
+  });
 });

@@ -16,6 +16,22 @@ type Entry = {
 const readFile = (entry: Entry) =>
   new Promise<File>((resolve, reject) => entry.file!(resolve, reject));
 
+/**
+ * The dropped folder each file came from. Files read from a dropped folder
+ * have no `webkitRelativePath`, unlike files picked with the folder input.
+ */
+const droppedFolders = new WeakMap<File, string>();
+
+/**
+ * The name of the folder a file was uploaded from (the folder picked or
+ * dropped, not its subfolders), or null for a single file.
+ */
+export const folderNameOf = (file: File): string | null => {
+  const relative = file.webkitRelativePath;
+  if (relative && relative.includes('/')) return relative.split('/')[0];
+  return droppedFolders.get(file) ?? null;
+};
+
 const readAllEntries = async (directory: Entry) => {
   const reader = directory.createReader!();
   const entries: Entry[] = [];
@@ -29,11 +45,17 @@ const readAllEntries = async (directory: Entry) => {
   }
 };
 
-const collectFromEntry = async (entry: Entry): Promise<File[]> => {
+const collectFromEntry = async (
+  entry: Entry,
+  topFolder: string | null = null,
+): Promise<File[]> => {
   if (entry.isFile) {
     // A file the browser cannot read is skipped, not fatal for the drop.
     return readFile(entry).then(
-      (file) => [file],
+      (file) => {
+        if (topFolder) droppedFolders.set(file, topFolder);
+        return [file];
+      },
       () => [],
     );
   }
@@ -41,7 +63,9 @@ const collectFromEntry = async (entry: Entry): Promise<File[]> => {
   // Hidden folders (".git"...) are skipped as a whole.
   if (entry.name.startsWith('.')) return [];
   const children = await readAllEntries(entry);
-  const nested = await Promise.all(children.map(collectFromEntry));
+  const nested = await Promise.all(
+    children.map((child) => collectFromEntry(child, topFolder ?? entry.name)),
+  );
   return nested.flat();
 };
 
@@ -61,15 +85,14 @@ export const collectDroppedFiles = (
   const entries = items
     .filter((item) => item.kind === 'file')
     .map(
-      (item) =>
-        (item.webkitGetAsEntry?.() as unknown as Entry | null) ?? null,
+      (item) => (item.webkitGetAsEntry?.() as unknown as Entry | null) ?? null,
     );
 
   if (entries.length === 0 || entries.some((entry) => entry === null)) {
     // No entry support: plain files only.
     return Promise.resolve(Array.from(dataTransfer.files));
   }
-  return Promise.all((entries as Entry[]).map(collectFromEntry)).then(
+  return Promise.all((entries as Entry[]).map((e) => collectFromEntry(e))).then(
     (files) => files.flat(),
   );
 };

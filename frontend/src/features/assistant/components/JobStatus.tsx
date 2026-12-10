@@ -12,7 +12,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 import ErrorIcon from '@mui/icons-material/Error';
 import { useTranslation } from 'react-i18next';
-import type { JobState } from '../jobs.ts';
+import { jobCostText, type JobState } from '../jobs.ts';
 import { jobOutcome, useJobStatusText } from '../useTrackedJob.ts';
 import { BatchOutcome } from './BatchOutcome.tsx';
 
@@ -28,9 +28,11 @@ export function JobStatusIcon({
   job: JobState;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation();
   const statusText = useJobStatusText();
   const outcome = jobOutcome(job);
-  const text = statusText(job);
+  const cost = jobCostText(job, t);
+  const text = cost ? `${statusText(job)} · ${cost}` : statusText(job);
   return (
     <Tooltip title={text} placement="left">
       <IconButton
@@ -98,6 +100,7 @@ export function JobStatusCard({
   const { t } = useTranslation();
   const statusText = useJobStatusText();
   const outcome = jobOutcome(job);
+  const cost = jobCostText(job, t);
   return (
     <Paper
       variant="outlined"
@@ -121,6 +124,15 @@ export function JobStatusCard({
       </Box>
       <Stack sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body2">{statusText(job)}</Typography>
+        {cost && (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            data-testid="assistant-job-card-cost"
+          >
+            {cost}
+          </Typography>
+        )}
         {projectTitle && (
           <Typography variant="caption" color="text.secondary" noWrap>
             {t('assistantJob.inProject', { project: projectTitle })}

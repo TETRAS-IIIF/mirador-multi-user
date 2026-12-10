@@ -31,6 +31,7 @@ export function DrawerElementContentMenu({
             icon={<WorkIcon />}
             text={t('project')}
             action={() => handleChangeContent(MENU_ELEMENT.PROJECTS)}
+            assistantTarget="nav.projects"
           />
         </ListItem>
       </Tooltip>
@@ -42,6 +43,7 @@ export function DrawerElementContentMenu({
             icon={<ArticleIcon />}
             text={t('manifests')}
             action={() => handleChangeContent(MENU_ELEMENT.MANIFEST)}
+            assistantTarget="nav.manifests"
           />
         </ListItem>
       </Tooltip>
@@ -53,6 +55,7 @@ export function DrawerElementContentMenu({
             icon={<PermMediaIcon />}
             text={t('media')}
             action={() => handleChangeContent(MENU_ELEMENT.MEDIA)}
+            assistantTarget="nav.media"
           />
         </ListItem>
       </Tooltip>
@@ -64,6 +67,7 @@ export function DrawerElementContentMenu({
             icon={<GroupsIcon />}
             text={t('group')}
             action={() => handleChangeContent(MENU_ELEMENT.GROUPS)}
+            assistantTarget="nav.groups"
           />
         </ListItem>
       </Tooltip>
@@ -75,6 +79,7 @@ export function DrawerElementContentMenu({
             icon={<CommentIcon />}
             text={t('annotation')}
             action={() => handleChangeContent(MENU_ELEMENT.ANNOTATION)}
+            assistantTarget="nav.annotations"
           />
         </ListItem>
       </Tooltip>

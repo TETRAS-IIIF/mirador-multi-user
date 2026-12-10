@@ -73,10 +73,10 @@ const renderMedia = (medias: Media[] = MEDIAS, canMention = true) =>
     />,
   );
 
-const renderManifests = () =>
+const renderManifests = (manifests: Manifest[] = MANIFESTS) =>
   renderWithProviders(
     <ManifestLibrary
-      manifests={MANIFESTS}
+      manifests={manifests}
       user={{ id: 1 } as unknown as User}
       userPersonalGroup={{ id: 1 } as unknown as UserGroup}
       fetchManifestForUser={() => undefined}
@@ -273,5 +273,38 @@ describe('Media and Manifests panels', () => {
       screen.getByRole('menuitem', { name: 'Create a manifest' }),
     );
     expect(requestManifestCreation).toHaveBeenCalled();
+  });
+
+  it('with no media, says what they are for and offers to upload', () => {
+    renderMedia([]);
+    expect(screen.getByText(/Media are the images/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Upload media' }),
+    ).toBeInTheDocument();
+  });
+
+  it('clears the search and type filter that hide every media', () => {
+    renderMedia();
+    fireEvent.click(screen.getByRole('button', { name: 'Videos 1' }));
+    fireEvent.change(screen.getByLabelText('Search media…'), {
+      target: { value: 'plate' },
+    });
+    expect(
+      screen.getByText('No media matches your search or filters.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(titles()).toHaveLength(4);
+  });
+
+  it('with no manifest, leads to the wizard', () => {
+    renderManifests([]);
+    expect(screen.getByText(/A manifest lists, in order/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create your first manifest' }),
+    );
+    expect(requestManifestCreation).toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Add a manifest from its link' }),
+    ).toBeInTheDocument();
   });
 });

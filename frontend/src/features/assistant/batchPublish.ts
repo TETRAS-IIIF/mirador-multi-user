@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import type { TFunction } from 'i18next';
 import {
-  acceptAnnotation,
   type AnnotationRow,
   listAnnotations,
 } from '../mirador/api/annotationApi.ts';
+import {
+  applyReviewAction,
+  showUndoToast,
+  undoReviewAction,
+} from '../annotations/reviewUndo.tsx';
+import { confidenceOf } from '../annotations/confidence.ts';
 import { uncertainty } from './uncertainty.ts';
 
 /**
@@ -16,7 +23,18 @@ import { uncertainty } from './uncertainty.ts';
 export const isUncertain = (row: Pick<AnnotationRow, 'content'>) =>
   uncertainty(row.content ?? {}) !== null;
 
-/** A batch's drafts, split into sure and uncertain ones. */
+/**
+ * Whether the draft can be published without a look: rated `high` by the
+ * assistant. Drafts without a rating (written before ratings existed) keep
+ * the old rule: sure unless flagged uncertain. A flagged draft is never sure.
+ */
+export const isSure = (row: Pick<AnnotationRow, 'content'>) => {
+  if (isUncertain(row)) return false;
+  const confidence = confidenceOf(row.content ?? {});
+  return confidence === null || confidence === 'high';
+};
+
+/** A batch's drafts, split into sure and uncertain (not sure) ones. */
 export type BatchSummary = {
   drafts: AnnotationRow[];
   sure: AnnotationRow[];
@@ -27,38 +45,48 @@ export function summarizeDrafts(drafts: AnnotationRow[]): BatchSummary {
   const sure: AnnotationRow[] = [];
   const uncertain: AnnotationRow[] = [];
   for (const draft of drafts) {
-    (isUncertain(draft) ? uncertain : sure).push(draft);
+    (isSure(draft) ? sure : uncertain).push(draft);
   }
   return { drafts, sure, uncertain };
 }
 
 export type PublishResult = { published: number; failed: number };
 
-const PARALLEL = 4;
-
 /**
- * Publishes drafts one by one (a few at a time) with the user's own client.
- * Each draft is accepted on its own, so one failure leaves the others alone.
+ * Publishes drafts in one request (per 500) with the user's own client; each
+ * draft succeeds or fails on its own. What was published comes with an Undo
+ * toast, which puts those drafts back to draft and then calls `onUndone`.
  */
 export async function publishDrafts(
   projectId: number,
   ids: string[],
+  { t, onUndone }: { t: TFunction; onUndone?: () => unknown },
 ): Promise<PublishResult> {
-  let published = 0;
-  let failed = 0;
-  for (let i = 0; i < ids.length; i += PARALLEL) {
-    const results = await Promise.allSettled(
-      ids.slice(i, i + PARALLEL).map((id) => acceptAnnotation(projectId, id)),
+  const outcome = await applyReviewAction(
+    'accept',
+    ids.map((id) => ({ projectId, id })),
+  );
+  outcome.failed.forEach((f) => console.error(f.message));
+  if (outcome.done.length) {
+    showUndoToast(
+      t('batchPublish.published', { count: outcome.done.length }),
+      async () => {
+        const undone = await undoReviewAction('accept', outcome);
+        if (undone.done.length) {
+          toast.success(t('reviewUndo.undone', { count: undone.done.length }));
+        }
+        if (undone.failed.length) {
+          undone.failed.forEach((f) => console.error(f.message));
+          toast.error(
+            t('reviewUndo.undoFailed', { count: undone.failed.length }),
+          );
+        }
+        await onUndone?.();
+      },
+      t,
     );
-    for (const result of results) {
-      if (result.status === 'fulfilled') published += 1;
-      else {
-        failed += 1;
-        console.error(result.reason);
-      }
-    }
   }
-  return { published, failed };
+  return { published: outcome.done.length, failed: outcome.failed.length };
 }
 
 /** Ids among `ids` that are still drafts of the project (and batch). */

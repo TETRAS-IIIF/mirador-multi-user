@@ -19,6 +19,7 @@ import { MEDIA_TYPES } from '../../../utils/mmu_types.ts';
 import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 import { thumbnailOf } from '../utils/mediaThumbnail.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
+import { MediaEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { createMediaLink } from '../api/createMediaWithLink.ts';
 import { isHTMLMediaFile } from '../utils/utils.ts';
 import { MediaDropZone } from './MediaDropZone.tsx';
@@ -28,7 +29,6 @@ import { DraggableResizablePopover } from './DraggableResizablePopover.tsx';
 import {
   LIBRARY_CHUNK,
   LibraryAction,
-  LibraryEmpty,
   LibraryFilterChips,
   LibraryGrid,
   LibraryRow,
@@ -216,9 +216,24 @@ export const MediaLibrary = ({
 
   const page = visible.slice(0, shown);
   let content;
-  if (medias.length === 0) content = <LibraryEmpty text={t('noMediaYet')} />;
+  if (medias.length === 0)
+    content = (
+      <MediaEmptyState
+        dense
+        onUpload={isUploading ? undefined : openFilePicker}
+      />
+    );
   else if (visible.length === 0)
-    content = <LibraryEmpty text={t('noMatchingMediaFilter')} />;
+    content = (
+      <MediaEmptyState
+        dense
+        filtered
+        onClearFilters={() => {
+          setSearch('');
+          setFilter('all');
+        }}
+      />
+    );
   else if (view === 'grid')
     content = (
       <LibraryGrid>

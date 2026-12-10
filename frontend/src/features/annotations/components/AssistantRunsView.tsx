@@ -31,6 +31,10 @@ import { InlineRename } from '../../assistant/components/InlineRename';
 import { Project } from '../../projects/types/types';
 import { ANNOTATIONS_QUERY_KEY } from '../hooks/useAnnotationSearch';
 import { ReviewStatsTable } from './ReviewStatsTable';
+import { AssistantRunsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
+import { isAssistantEnabled } from '../../assistant/api';
+import { openAssistantDock } from '../../assistant/manifestFormBridge';
+import { ITEM_RIGHTS } from '../../../utils/mmu_types';
 
 interface AssistantRunsViewProps {
   userProjects: Project[];
@@ -200,10 +204,17 @@ export const AssistantRunsView = ({
     return <Alert severity="error">{t('annotations.runs.loadFailed')}</Alert>;
   }
   if (runs.data.length === 0) {
+    // Asking the assistant to annotate needs a project the user may edit.
+    const canAsk =
+      isAssistantEnabled() &&
+      userProjects.some(
+        (p) =>
+          p.rights === ITEM_RIGHTS.ADMIN || p.rights === ITEM_RIGHTS.EDITOR,
+      );
     return (
-      <Typography color="text.secondary" sx={{ p: 2 }}>
-        {t('annotations.runs.empty')}
-      </Typography>
+      <AssistantRunsEmptyState
+        onAskAssistant={canAsk ? openAssistantDock : undefined}
+      />
     );
   }
 

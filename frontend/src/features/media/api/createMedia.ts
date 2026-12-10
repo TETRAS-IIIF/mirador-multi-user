@@ -22,6 +22,9 @@ export const createMedia = async (mediaDto: CreateMediaDto) => {
   formData.append('file', mediaDto.file, mediaDto.file.name);
   formData.append('idCreator', mediaDto.idCreator.toString());
   formData.append('user_group', JSON.stringify(mediaDto.user_group));
+  if (mediaDto.tags?.length) {
+    formData.append('tags', JSON.stringify(mediaDto.tags));
+  }
 
   const response = await fetch(
     `${import.meta.env.VITE_BACKEND_URL}/link-media-group/media/upload`,

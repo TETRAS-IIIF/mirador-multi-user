@@ -79,6 +79,8 @@ export interface ReviewQueueProps {
   canEdit?: (item: ReviewItem) => boolean;
   /** Keys are on (off while something else has the keyboard). */
   keyboard?: boolean;
+  /** Shown when nothing is left to review (default: a short sentence). */
+  emptyState?: ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -123,6 +125,7 @@ export function ReviewQueue({
   resolvePreview,
   canEdit = () => true,
   keyboard = true,
+  emptyState,
   sx,
 }: ReviewQueueProps) {
   const { t } = useTranslation();
@@ -454,9 +457,11 @@ export function ReviewQueue({
           {loading ? (
             <CircularProgress size={24} />
           ) : visible.length === 0 ? (
-            <Typography color="text.secondary">
-              {t('reviewQueue.empty')}
-            </Typography>
+            (emptyState ?? (
+              <Typography color="text.secondary">
+                {t('reviewQueue.empty')}
+              </Typography>
+            ))
           ) : (
             <Stack spacing={1} ref={listRef} data-testid="review-list">
               {visible.map((item, index) => {

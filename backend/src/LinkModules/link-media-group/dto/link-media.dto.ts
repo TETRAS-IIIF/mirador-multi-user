@@ -25,4 +25,8 @@ export class UploadMediaDto {
 
   @IsOptional()
   description?: string;
+
+  /** JSON array of tags (e.g. the name of the uploaded folder). */
+  @IsOptional()
+  tags?: string;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import { Button, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Project } from '../../projects/types/types';
@@ -28,6 +28,8 @@ interface AnnotationsReviewQueueProps {
   onOpen: (annotation: Annotation) => void;
   /** Another part of the page has the keyboard. */
   keyboard: boolean;
+  /** Shown when there is no draft. */
+  emptyState?: ReactNode;
 }
 
 /**
@@ -46,6 +48,7 @@ export function AnnotationsReviewQueue({
   onChanged,
   onOpen,
   keyboard,
+  emptyState,
 }: AnnotationsReviewQueueProps) {
   const { t } = useTranslation();
   const [layout, setLayout] = useReviewLayout();
@@ -120,6 +123,7 @@ export function AnnotationsReviewQueue({
       resolvePreview={resolvePreview}
       canEdit={(item) => writable.has(String(item.projectId))}
       keyboard={keyboard}
+      emptyState={emptyState}
       detail={(item) => {
         const anno = annotationOf(item);
         return anno ? (
