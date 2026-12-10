@@ -1,7 +1,8 @@
 import storage from "../../../utils/storage.ts";
 import { manifestCreationDto } from "../types/types.ts";
-import toast from "react-hot-toast";
+import { manifestSaveError } from "../validation/manifestValidation.ts";
 
+/** Creates a manifest; rejects with a `ManifestSaveError` when refused. */
 export const createManifest = async (
   createManifestDto: manifestCreationDto,
 ) => {
@@ -17,13 +18,9 @@ export const createManifest = async (
       body: JSON.stringify(createManifestDto),
     },
   );
-  const manifest = await response.json();
   if (!response.ok) {
-    if (response.status === 400) {
-      toast.error(manifest.message);
-      throw new Error("invalid format");
-    }
-    throw new Error(`Error: ${response.statusText}`);
+    // The caller shows why: the server's message, or the IIIF issues.
+    throw await manifestSaveError(response, "Manifest creation failed");
   }
-  return manifest;
+  return response.json();
 };

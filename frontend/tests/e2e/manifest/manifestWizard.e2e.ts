@@ -49,6 +49,17 @@ test('creates a 3-canvas manifest step by step', async ({ context, page }) => {
   await context.route(`${IMAGES}/**`, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
   );
+  // Steps 4 and 5 ask MMU for the manifest it would build (preview, checks).
+  await context.route(
+    `${BACKEND_URL}/link-manifest-group/manifest/creation/preview`,
+    (route) =>
+      route.fulfill(
+        json({
+          manifest: { type: 'Manifest', items: [] },
+          validation: { valid: true, version: 3, issues: [] },
+        }),
+      ),
+  );
   let sent: Record<string, unknown> | null = null;
   await context.route(
     `${BACKEND_URL}/link-manifest-group/manifest/creation`,

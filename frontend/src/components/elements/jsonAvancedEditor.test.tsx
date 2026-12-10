@@ -7,6 +7,10 @@ type EditorProps = {
   data: unknown;
   setData: (next: unknown) => void;
   searchText?: string;
+  externalTriggers?: {
+    collapse?: { path: unknown[]; collapsed: boolean }[];
+    edit?: { path: unknown[] };
+  };
 };
 
 // Keep the props the editor received last, to play the library's role.
@@ -124,5 +128,55 @@ describe('the JSON editor undo/redo keys', () => {
     expect(onUpdate).toHaveBeenLastCalledWith({
       newData: { ...manifest, label: { en: ['Seminar 2028'] } },
     });
+  });
+
+  it('opens the tree at a JSON Pointer given by the footer', () => {
+    renderWithProviders(
+      <JsonEditorWithControls
+        initialData={manifest}
+        toolbarExtra={() => <button type="button">Extra</button>}
+        footer={(data, showPath) => (
+          <>
+            <button type="button" onClick={() => showPath('/label/en/0')}>
+              label
+            </button>
+            <button type="button" onClick={() => showPath('/items/0/width')}>
+              width
+            </button>
+            <span data-testid="footer-data">{JSON.stringify(data)}</span>
+          </>
+        )}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Extra' })).toBeTruthy();
+    expect(screen.getByTestId('footer-data').textContent).toContain(
+      'Seminar 2027',
+    );
+    fireEvent.change(screen.getByPlaceholderText('Search...'), {
+      target: { value: 'seminar' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'label' }));
+    // The search is cleared, the path unfolded and the value edited.
+    expect(lastEditorProps!.searchText).toBe('');
+    expect(lastEditorProps!.externalTriggers!.collapse).toEqual([
+      { path: [], collapsed: true, includeChildren: true },
+      { path: [], collapsed: false, includeChildren: false },
+      { path: ['label'], collapsed: false, includeChildren: false },
+      { path: ['label', 'en'], collapsed: false, includeChildren: false },
+    ]);
+    expect(lastEditorProps!.externalTriggers!.edit).toEqual({
+      path: ['label', 'en', 0],
+    });
+
+    // A missing value: its parent is unfolded, nothing is edited.
+    fireEvent.click(screen.getByRole('button', { name: 'width' }));
+    expect(lastEditorProps!.externalTriggers!.collapse).toEqual([
+      { path: [], collapsed: true, includeChildren: true },
+      { path: [], collapsed: false, includeChildren: false },
+      { path: ['items'], collapsed: false, includeChildren: false },
+      { path: ['items', 0], collapsed: false, includeChildren: false },
+    ]);
+    expect(lastEditorProps!.externalTriggers!.edit).toBeUndefined();
   });
 });

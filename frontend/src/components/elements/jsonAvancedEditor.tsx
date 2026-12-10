@@ -24,9 +24,7 @@ import SearchIcon from '@mui/icons-material/Search';
 
 type JSONPrimitive = string | number | boolean | null;
 export type JSONValue =
-  | JSONPrimitive
-  | { [k: string]: JSONValue }
-  | JSONValue[];
+  JSONPrimitive | { [k: string]: JSONValue } | JSONValue[];
 
 function sortKeysDeep<T>(value: T): T {
   if (Array.isArray(value))
@@ -50,6 +48,52 @@ type Props = {
   fullscreenMode?: 'dialog' | 'browser';
   title?: string;
   onUpdate?: (data: { newData: any }) => Promise<void> | void;
+  /** Extra buttons in the toolbar, given the JSON shown. */
+  toolbarExtra?: (data: JSONValue) => React.ReactNode;
+  /**
+   * Shown under the editor, given the JSON shown and a function that opens
+   * the editor at a JSON Pointer (RFC 6901).
+   */
+  footer?: (
+    data: JSONValue,
+    showPath: (pointer: string) => void,
+  ) => React.ReactNode;
+};
+
+/** Keys of a JSON Pointer, numbers for array indexes. */
+const pointerPath = (pointer: string, root: JSONValue): (string | number)[] => {
+  const path: (string | number)[] = [];
+  let node: JSONValue | undefined = root;
+  for (const raw of pointer.split('/').slice(1)) {
+    const key = raw.replace(/~1/g, '/').replace(/~0/g, '~');
+    const index: string | number =
+      Array.isArray(node) && /^\d+$/.test(key) ? Number(key) : key;
+    path.push(index);
+    node =
+      node && typeof node === 'object'
+        ? (node as Record<string | number, JSONValue>)[index]
+        : undefined;
+  }
+  return path;
+};
+
+/** The longest beginning of `path` that exists in `root`. */
+const existingPath = (
+  path: (string | number)[],
+  root: JSONValue,
+): (string | number)[] => {
+  let node: JSONValue | undefined = root;
+  const found: (string | number)[] = [];
+  for (const key of path) {
+    if (!node || typeof node !== 'object') break;
+    const next: JSONValue | undefined = (
+      node as Record<string | number, JSONValue>
+    )[key];
+    if (next === undefined) break;
+    found.push(key);
+    node = next;
+  }
+  return found;
 };
 
 export default function JsonEditorWithControls({
@@ -58,6 +102,8 @@ export default function JsonEditorWithControls({
   fullscreenMode = 'dialog',
   title = 'JSON editor',
   onUpdate,
+  toolbarExtra,
+  footer,
 }: Readonly<Props>) {
   const { t } = useTranslation();
 
@@ -86,11 +132,45 @@ export default function JsonEditorWithControls({
   const [searchTerm, setSearchTerm] = React.useState('');
 
   type JsonEditorProps = React.ComponentProps<typeof JsonEditor>;
-  const externalTriggers = React.useMemo<JsonEditorProps['externalTriggers']>(
-    () => ({
-      collapse: [{ path: [], collapsed: allCollapsed, includeChildren: true }],
-    }),
-    [allCollapsed],
+  type Triggers = NonNullable<JsonEditorProps['externalTriggers']>;
+  const [shownPath, setShownPath] = React.useState<Triggers | null>(null);
+  const externalTriggers = React.useMemo<Triggers>(
+    () =>
+      shownPath ?? {
+        collapse: [
+          { path: [], collapsed: allCollapsed, includeChildren: true },
+        ],
+      },
+    [allCollapsed, shownPath],
+  );
+
+  /**
+   * Opens the tree down to a JSON Pointer, the rest folded, and edits the
+   * value there when it exists and is not a list or an object.
+   */
+  const showPath = React.useCallback(
+    (pointer: string) => {
+      const path = existingPath(pointerPath(pointer, data), data);
+      let node: JSONValue | undefined = data;
+      for (const key of path) {
+        node = (node as Record<string | number, JSONValue>)[key];
+      }
+      const isLeaf = node === null || typeof node !== 'object';
+      setSearchTerm('');
+      setShownPath({
+        collapse: [
+          { path: [], collapsed: true, includeChildren: true },
+          { path: [], collapsed: false, includeChildren: false },
+          ...path.slice(0, isLeaf ? -1 : undefined).map((_, i, all) => ({
+            path: all.slice(0, i + 1),
+            collapsed: false,
+            includeChildren: false,
+          })),
+        ],
+        ...(isLeaf && path.length ? { edit: { path } } : {}),
+      });
+    },
+    [data],
   );
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -145,8 +225,14 @@ export default function JsonEditorWithControls({
     setData(sorted);
     await onUpdate?.({ newData: sorted });
   };
-  const expandAll = () => setAllCollapsed(false);
-  const collapseAll = () => setAllCollapsed(true);
+  const expandAll = () => {
+    setShownPath(null);
+    setAllCollapsed(false);
+  };
+  const collapseAll = () => {
+    setShownPath(null);
+    setAllCollapsed(true);
+  };
   const exitDialog = () => setDialogOpen(false);
 
   const handleSetData = React.useCallback(
@@ -156,6 +242,21 @@ export default function JsonEditorWithControls({
       await onUpdate?.({ newData: nextJson });
     },
     [setData, onUpdate],
+  );
+
+  const footerNode = footer && (
+    <Box
+      sx={{
+        borderTop: 1,
+        borderColor: 'divider',
+        p: 1,
+        maxHeight: '40%',
+        overflowY: 'auto',
+        flexShrink: 0,
+      }}
+    >
+      {footer(data, showPath)}
+    </Box>
   );
 
   const fullscreenIcon = (() => {
@@ -245,8 +346,10 @@ export default function JsonEditorWithControls({
             placeholder={t('jsonEditor.search', { defaultValue: 'Search...' })}
             slotProps={{
               input: {
-              startAdornment: <SearchIcon fontSize="small" sx={{ mr: 0.5 }} />,
-            },
+                startAdornment: (
+                  <SearchIcon fontSize="small" sx={{ mr: 0.5 }} />
+                ),
+              },
             }}
             sx={{ width: 200 }}
             value={searchTerm}
@@ -286,6 +389,8 @@ export default function JsonEditorWithControls({
             <RedoIcon />
           </IconButton>
 
+          {toolbarExtra?.(data)}
+
           <IconButton
             onClick={toggleFullscreen}
             title={t('jsonEditor.fullscreen', { defaultValue: 'Fullscreen' })}
@@ -298,6 +403,7 @@ export default function JsonEditorWithControls({
       {fullscreenMode === 'dialog' ? (
         <>
           {!dialogOpen && editor}
+          {!dialogOpen && footerNode}
           <Dialog
             fullScreen
             open={dialogOpen}
@@ -326,10 +432,14 @@ export default function JsonEditorWithControls({
               </Toolbar>
             </AppBar>
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>{editor}</Box>
+            {dialogOpen && footerNode}
           </Dialog>
         </>
       ) : (
-        editor
+        <>
+          {editor}
+          {footerNode}
+        </>
       )}
     </Box>
   );

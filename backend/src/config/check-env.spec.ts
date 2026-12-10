@@ -58,6 +58,19 @@ describe('checkEnv', () => {
     ).toHaveLength(1);
   });
 
+  it('warns about an invalid MANIFEST_VALIDATION only', () => {
+    for (const value of ['off', 'warn', 'reject', 'REJECT', '', undefined]) {
+      expect(
+        checkEnv({ ...complete, MANIFEST_VALIDATION: value }).warnings,
+      ).toEqual([]);
+    }
+    expect(
+      checkEnv({ ...complete, MANIFEST_VALIDATION: 'strict' }).warnings,
+    ).toEqual([
+      'MANIFEST_VALIDATION is not valid (off, warn or reject): warn is used',
+    ]);
+  });
+
   it('never reports a value', () => {
     const { errors, warnings } = checkEnv({
       ...complete,

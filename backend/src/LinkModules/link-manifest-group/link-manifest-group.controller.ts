@@ -27,7 +27,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ManifestGroupRights } from '../../enum/rights';
 import { manifestOrigin } from '../../enum/origins';
-import { MediaInterceptor } from '../../utils/Custom_pipes/manifest-creation.pipe';
+import {
+  CreationMedia,
+  MediaInterceptor,
+  resolveCanvasMedia,
+} from '../../utils/Custom_pipes/manifest-creation.pipe';
+import { ResolveCanvasMediaDto } from './dto/ResolveCanvasMediaDto';
 import { manifestCreationDto } from './dto/manifestCreationDto';
 import { UpdateManifestDto } from '../../BaseEntities/manifest/dto/update-manifest.dto';
 import { UpdateManifestGroupRelation } from './dto/update-manifest-group-Relation';
@@ -49,7 +54,14 @@ import { serializeToValidUrl } from '../../utils/serializeToValideUrl';
 import { uploadDir } from '../../utils/upload-urls';
 import { UPLOAD_FOLDER } from '../../utils/constants';
 import { assertCanShare } from '../../utils/sharing-rights';
+import { inUploadFolder } from '../../utils/upload-folder';
 import { isAssistantRequest } from '../../BaseEntities/annotation/annotation.utils';
+import { ValidateManifestDto } from './dto/ValidateManifestDto';
+import { validateManifest } from '../../utils/iiif-validation/manifest-validator';
+import {
+  checkManifestBeforeSave,
+  checkManifestFileBeforeSave,
+} from '../../utils/iiif-validation/manifest-validation-mode';
 
 @ApiBearerAuth()
 @Controller('link-manifest-group')
@@ -101,11 +113,23 @@ export class LinkManifestGroupController {
       fileFilter: fileFilterManifest,
     }),
   )
-  uploadManifest(
+  async uploadManifest(
     @Body() createGroupManifestDto: CreateGroupManifestDto,
     @Req() req,
     @UploadedFile() file,
   ) {
+    // IIIF check (MANIFEST_VALIDATION): in reject mode an invalid file is
+    // removed, with the new folder made for it, and refused.
+    const hash: string = (req as any).generatedHash;
+    let validation: ReturnType<typeof checkManifestFileBeforeSave>;
+    try {
+      validation = checkManifestFileBeforeSave(() =>
+        fs.readFileSync(inUploadFolder(hash, file.filename), 'utf-8'),
+      );
+    } catch (error) {
+      fs.rmSync(inUploadFolder(hash), { recursive: true, force: true });
+      throw error;
+    }
     const manifestToCreate = {
       rights: ManifestGroupRights.ADMIN,
       origin: manifestOrigin.UPLOAD,
@@ -117,7 +141,9 @@ export class LinkManifestGroupController {
       title: file.originalname,
       idCreator: req.user.sub,
     };
-    return this.linkManifestGroupService.createManifest(manifestToCreate);
+    const created =
+      await this.linkManifestGroupService.createManifest(manifestToCreate);
+    return validation ? { ...created, validation } : created;
   }
 
   @ApiOperation({ summary: 'Create a manifest with a link a manifest' })
@@ -178,6 +204,11 @@ export class LinkManifestGroupController {
     ) {
       throw new BadRequestException('Invalid manifest location.');
     }
+    // IIIF check of the built manifest (MANIFEST_VALIDATION), before any
+    // file is written.
+    const validation = checkManifestBeforeSave(
+      createManifestDto.processedManifest,
+    );
     fs.mkdirSync(uploadPath, { recursive: true });
 
     try {
@@ -195,9 +226,9 @@ export class LinkManifestGroupController {
         thumbnailUrl: createManifestDto.manifestThumbnail,
       };
 
-      return await this.linkManifestGroupService.createManifest(
-        manifestToCreate,
-      );
+      const created =
+        await this.linkManifestGroupService.createManifest(manifestToCreate);
+      return validation ? { ...created, validation } : created;
     } catch (error) {
       console.error(`Error occurred while creating manifest: ${error.message}`);
       if (error instanceof HttpException) {
@@ -207,6 +238,33 @@ export class LinkManifestGroupController {
         `An error occurred: ${error.message}`,
       );
     }
+  }
+
+  @ApiOperation({
+    summary: 'Build a manifest as the creation would, without saving it',
+    description:
+      'Same body as POST /manifest/creation. Returns { manifest, validation }: the IIIF JSON the creation would write (its ids point to a folder that is never created) and its IIIF check. Nothing is stored.',
+  })
+  @ApiBody({ type: manifestCreationDto })
+  @UseGuards(AuthGuard)
+  @Post('/manifest/creation/preview')
+  @HttpCode(200)
+  @UseInterceptors(MediaInterceptor)
+  previewManifestCreation(@Body() createManifestDto: manifestCreationDto) {
+    const manifest = createManifestDto.processedManifest;
+    return { manifest, validation: validateManifest(manifest) };
+  }
+
+  @ApiOperation({
+    summary: 'Check a IIIF manifest without saving it',
+    description:
+      'Returns { valid, version, issues }: each issue has a severity (error or warning), a stable code, a JSON Pointer path and an English message. Nothing is stored.',
+  })
+  @UseGuards(AuthGuard)
+  @Post('/manifest/validate')
+  @HttpCode(200)
+  validateManifest(@Body() validateManifestDto: ValidateManifestDto) {
+    return validateManifest(validateManifestDto.json);
   }
 
   /**
@@ -268,6 +326,28 @@ export class LinkManifestGroupController {
       );
     }
     return result;
+  }
+
+  @ApiOperation({
+    summary:
+      'Type, size and painting body of media to put on canvases of a manifest stored in MMU (canvas editor); nothing is saved',
+  })
+  @UseGuards(AuthGuard)
+  @Post('/manifest/:manifestId/canvas-media')
+  @HttpCode(200)
+  async resolveCanvasMedia(
+    @Param('manifestId') manifestId: string,
+    @Body() dto: ResolveCanvasMediaDto,
+    @Req() request,
+  ) {
+    const id = Number(manifestId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException('manifestId is required.');
+    }
+    const media = canvasMediaFromBody(dto.media);
+    return this.withRight(ActionType.UPDATE, request.user.sub, id, () =>
+      resolveCanvasMedia(media),
+    );
   }
 
   @ApiOperation({
@@ -405,4 +485,32 @@ export class LinkManifestGroupController {
       request.user.sub,
     );
   }
+}
+
+const optionalNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/**
+ * The media of a canvas-media request, keeping only the fields the creation
+ * pipeline reads. Each needs an http(s) URL.
+ */
+export function canvasMediaFromBody(media: unknown): CreationMedia[] {
+  if (!Array.isArray(media) || media.length === 0) {
+    throw new BadRequestException('media must be a non-empty array.');
+  }
+  return media.map((item, index) => {
+    const value =
+      item && typeof item === 'object' ? (item as any).value : undefined;
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) {
+      throw new BadRequestException(`media ${index + 1} needs an http(s) URL.`);
+    }
+    const { label, width, height, duration } = item as Record<string, unknown>;
+    return {
+      value: value.trim(),
+      label: typeof label === 'string' ? label : undefined,
+      width: optionalNumber(width),
+      height: optionalNumber(height),
+      duration: optionalNumber(duration),
+    };
+  });
 }

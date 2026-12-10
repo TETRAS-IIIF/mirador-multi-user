@@ -94,6 +94,8 @@ import {
   toEditSuggestions,
 } from '../../assistant/manifestProposal.ts';
 import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
+import { toastManifestSaveError } from '../validation/toastManifestSaveError.tsx';
+import { previewManifestCreation } from '../validation/manifestValidation.ts';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -240,10 +242,15 @@ export const AllManifests = ({
             }),
           );
         } else {
-          await uploadManifest({
-            idCreator: user.id,
-            file: event.target.files[0],
-          });
+          try {
+            await uploadManifest({
+              idCreator: user.id,
+              file: event.target.files[0],
+            });
+          } catch (error) {
+            toastManifestSaveError(error, t, t('manifestUploadFailed'));
+            return;
+          }
           fetchManifestForUser();
           setCreateManifestIsOpen(false);
         }
@@ -789,6 +796,7 @@ export const AllManifests = ({
                       userId={user.id}
                       userPersonalGroup={userPersonalGroup}
                       onCancel={HandleCreateManifestIsOpen}
+                      previewCreation={previewManifestCreation}
                     />
                   </Grid>
                 </Grid>

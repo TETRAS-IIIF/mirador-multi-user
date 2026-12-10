@@ -1,7 +1,8 @@
 import storage from "../../../utils/storage.ts";
 import { UploadAndLinkManifestDto } from "../types/types.ts";
-import toast from "react-hot-toast";
+import { manifestSaveError } from "../validation/manifestValidation.ts";
 
+/** Uploads a manifest file; rejects with a `ManifestSaveError` when refused. */
 export const uploadManifest = async (
   createManifestDto: UploadAndLinkManifestDto,
 ) => {
@@ -22,11 +23,8 @@ export const uploadManifest = async (
   );
 
   if (!response.ok) {
-    if (response.status === 400) {
-      toast.error("The manifest must be in PDF format.");
-      throw new Error("invalid format");
-    }
-    throw new Error(`Error: ${response.statusText}`);
+    // The caller shows why: the server's message, or the IIIF issues.
+    throw await manifestSaveError(response, "Manifest upload failed");
   }
 
   const data = await response.json();

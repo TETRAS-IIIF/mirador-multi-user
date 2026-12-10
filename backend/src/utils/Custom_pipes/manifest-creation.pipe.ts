@@ -237,7 +237,9 @@ async function imageSize(
 }
 
 /** Finds the type and size of a media from its URL. */
-async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
+export async function resolveMedia(
+  media: CreationMedia,
+): Promise<ResolvedMedia> {
   const filePath = mmuFilePath(media.value);
   // Type checks of MMU's own files go to the internal file server, a
   // constant host on the private network: only it skips the address check.
@@ -340,6 +342,25 @@ async function resolveMedia(media: CreationMedia): Promise<ResolvedMedia> {
 }
 
 /**
+ * Resolves the media of a canvas one by one, in order. A media that can't be
+ * resolved fails the whole request with a 400 naming the reason.
+ */
+export async function resolveCanvasMedia(
+  medias: CreationMedia[],
+): Promise<(ResolvedMedia & { label?: string })[]> {
+  const layers: (ResolvedMedia & { label?: string })[] = [];
+  for (const media of medias) {
+    try {
+      layers.push({ ...(await resolveMedia(media)), label: media.label });
+    } catch (error) {
+      console.error('error details:', error.detail ?? error);
+      throw new BadRequestException(`Error fetching media: ${error.message}`);
+    }
+  }
+  return layers;
+}
+
+/**
  * Manifest thumbnail: the image the form gives, with its image service when
  * it is one of MMU's images that the image server reads.
  */
@@ -394,17 +415,7 @@ export class MediaInterceptor implements NestInterceptor {
     const canvases = manifestMedias as CreationCanvas[];
     for (const [index, canvas] of canvases.entries()) {
       const medias = Array.isArray(canvas?.media) ? canvas.media : [];
-      const layers: (ResolvedMedia & { label?: string })[] = [];
-      for (const media of medias) {
-        try {
-          layers.push({ ...(await resolveMedia(media)), label: media.label });
-        } catch (error) {
-          console.error('error details:', error.detail ?? error);
-          throw new BadRequestException(
-            `Error fetching media: ${error.message}`,
-          );
-        }
-      }
+      const layers = await resolveCanvasMedia(medias);
       manifestToCreate.items.push(
         buildCanvas(manifestBase, index + 1, {
           label: canvas.label,

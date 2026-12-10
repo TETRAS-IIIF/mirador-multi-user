@@ -10,6 +10,7 @@ import {
 } from './manifest-creation.pipe';
 import * as utils from './utils';
 import { UPLOAD_FOLDER } from '../constants';
+import { validateManifest } from '../iiif-validation/manifest-validator';
 
 // Every test file gets its own empty upload folder.
 jest.mock('../constants', () => {
@@ -183,6 +184,12 @@ describe('MediaInterceptor', () => {
     // Sizes read from the upload folder, nothing downloaded.
     expect(sharp).toHaveBeenCalledTimes(3);
     expect(fetchMock).not.toHaveBeenCalled();
+    // What the form builds passes MMU's own IIIF check.
+    expect(validateManifest(manifest)).toEqual({
+      valid: true,
+      version: 3,
+      issues: [],
+    });
   });
 
   it('reads localhost media from the upload folder, keeps their URL', async () => {
