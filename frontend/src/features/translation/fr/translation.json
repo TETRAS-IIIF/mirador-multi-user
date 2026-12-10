@@ -988,5 +988,34 @@
     "renameFailed": "Impossible de renommer. Réessayez."
   },
   "projectNotAvailable": "Ce projet n’existe pas ou vous n’y avez plus accès.",
-  "manifestNotAvailable": "Ce manifeste n’existe pas ou vous n’y avez plus accès."
+  "manifestNotAvailable": "Ce manifeste n’existe pas ou vous n’y avez plus accès.",
+  "commandPalette": {
+    "open": "Tout rechercher",
+    "title": "Tout rechercher",
+    "placeholder": "Rechercher projets, manifestes, médias, annotations, actions…",
+    "results": "Résultats",
+    "noResults": "Aucun résultat. Essayez d'autres mots.",
+    "noText": "(annotation sans texte)",
+    "searchingAnnotations": "Recherche des annotations…",
+    "annotationsFailed": "La recherche d'annotations a échoué. Les autres résultats sont affichés.",
+    "groups": {
+      "projects": "Projets",
+      "manifests": "Manifestes",
+      "media": "Médias",
+      "annotations": "Annotations",
+      "actions": "Actions"
+    },
+    "actions": {
+      "newProject": "Nouveau projet",
+      "newManifest": "Nouveau manifeste",
+      "reviewQueue": "Ouvrir la file de relecture",
+      "reviewQueueKeywords": "brouillons relire vérifier accepter rejeter",
+      "assistantJob": "Lancer une tâche de l'assistant",
+      "openAssistant": "Ouvrir l'assistant",
+      "shortcutHelp": "Raccourcis clavier",
+      "shortcutHelpKeywords": "aide touches",
+      "settings": "Paramètres",
+      "admin": "Administration"
+    }
+  }
 }

@@ -55,6 +55,7 @@ import {
   projectPath,
 } from '../../routes/appPaths.ts';
 import { useProjectFromUrl } from '../../features/projects/hooks/useProjectFromUrl.tsx';
+import { TopBarSearch } from '../../features/commandPalette/TopBarSearch.tsx';
 
 interface ISideDrawerProps {
   handleDisconnect: () => void;
@@ -527,12 +528,37 @@ export const SideDrawer = ({
           // What sticks out of the column (half-hidden toggles) stays hidden,
           // as it did at the window's edge.
           overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
         <Box
+          component="header"
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            px: 2,
+            py: 0.75,
+            borderBottom: 1,
+            borderColor: 'divider',
+            flexShrink: 0,
+          }}
+        >
+          <TopBarSearch
+            user={user}
+            projects={userProjects}
+            manifests={manifests}
+            medias={medias}
+            projectOpen={Boolean(selectedProjectId)}
+            goTo={goTo}
+          />
+        </Box>
+        <Box
           sx={{
             overflowY: 'auto',
-            height: '100%',
+            flex: 1,
+            minHeight: 0,
           }}
         >
           <Content

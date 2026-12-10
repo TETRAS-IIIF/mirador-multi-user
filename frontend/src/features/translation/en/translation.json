@@ -1000,5 +1000,34 @@
     "renameFailed": "Could not rename it. Try again."
   },
   "projectNotAvailable": "This project does not exist or you no longer have access to it.",
-  "manifestNotAvailable": "This manifest does not exist or you no longer have access to it."
+  "manifestNotAvailable": "This manifest does not exist or you no longer have access to it.",
+  "commandPalette": {
+    "open": "Search everything",
+    "title": "Search everything",
+    "placeholder": "Search projects, manifests, media, annotations, actions…",
+    "results": "Results",
+    "noResults": "Nothing found. Try other words.",
+    "noText": "(annotation without text)",
+    "searchingAnnotations": "Searching annotations…",
+    "annotationsFailed": "Annotations could not be searched. The other results are shown.",
+    "groups": {
+      "projects": "Projects",
+      "manifests": "Manifests",
+      "media": "Media",
+      "annotations": "Annotations",
+      "actions": "Actions"
+    },
+    "actions": {
+      "newProject": "New project",
+      "newManifest": "New manifest",
+      "reviewQueue": "Open the review queue",
+      "reviewQueueKeywords": "drafts to review check accept reject",
+      "assistantJob": "Start an assistant job",
+      "openAssistant": "Open the assistant",
+      "shortcutHelp": "Keyboard shortcuts",
+      "shortcutHelpKeywords": "help keys",
+      "settings": "Settings",
+      "admin": "Admin panel"
+    }
+  }
 }
