@@ -431,6 +431,7 @@ export const SideDrawer = ({
         >
           <Content
             setMedias={setMedias}
+            showProjects={() => handleChangeContent(MENU_ELEMENT.PROJECTS)}
             HandleSetIsRunning={HandleSetIsRunning}
             HandleSetUserProjects={HandleSetUserProjects}
             fetchGroups={fetchGroups}

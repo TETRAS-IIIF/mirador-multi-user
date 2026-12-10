@@ -204,6 +204,7 @@ describe('editing the description in the preview', () => {
           ]}
           setSelectedProjectId={() => undefined}
           handleSetMiradorState={() => undefined}
+          showProjects={() => undefined}
         />
       </MemoryRouter>,
     );
