@@ -135,6 +135,7 @@ export function AssistantPanel({
     viewer,
     projectId,
     showDrafts,
+    (batchId) => setReview({ batchId }),
   );
   const mentions = useMentions({
     viewer: inProject ? viewer : undefined,
@@ -533,8 +534,8 @@ export function AssistantPanel({
             viewer={viewer}
             model={model}
             language={language}
-            onStarted={(startedRunId, jobTitle) => {
-              followJob(startedRunId, jobTitle);
+            onStarted={(startedRunId, jobTitle, estimateUsd) => {
+              followJob(startedRunId, jobTitle, estimateUsd);
               toast(t('assistantJob.started', { title: jobTitle }));
             }}
           />

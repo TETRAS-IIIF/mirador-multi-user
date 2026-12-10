@@ -30,7 +30,8 @@ type Props = {
   viewer: any;
   model: string | null;
   language: string;
-  onStarted: (runId: string, title: string) => void;
+  /** `estimateUsd`: the cost estimated for the canvases picked. */
+  onStarted: (runId: string, title: string, estimateUsd: number) => void;
 };
 
 /**
@@ -114,7 +115,7 @@ export function JobDialog({
       const { runId } = await startJob(
         request(all ? undefined : selected.map((c) => c.id)),
       );
-      onStarted(runId, title.trim() || estimate.manifestLabel);
+      onStarted(runId, title.trim() || estimate.manifestLabel, cost);
       onClose();
     });
 
