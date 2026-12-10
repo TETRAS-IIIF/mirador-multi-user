@@ -112,27 +112,33 @@ export default function JsonEditorWithControls({
     }
   };
 
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      const isMod = e.ctrlKey || e.metaKey;
-      if (!isMod) return;
+  // Undo/redo keys only act on the editor: the handler sits on the editor's
+  // own tree (React events also bubble out of the fullscreen dialog), and
+  // text fields keep their native undo.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const isMod = e.ctrlKey || e.metaKey;
+    if (!isMod) return;
+    const target = e.target as HTMLElement;
+    if (
+      target.isContentEditable ||
+      target.closest('input, textarea, select, [contenteditable="true"]')
+    ) {
+      return;
+    }
 
-      if (key === 'z') {
-        e.preventDefault();
-        if (e.shiftKey && canRedo) {
-          redo();
-        } else if (!e.shiftKey && canUndo) {
-          undo();
-        }
-      } else if (key === 'y' && canRedo) {
-        e.preventDefault();
+    const key = e.key.toLowerCase();
+    if (key === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) {
         redo();
+      } else {
+        undo();
       }
-    };
-    globalThis.addEventListener('keydown', onKey);
-    return () => globalThis.removeEventListener('keydown', onKey);
-  }, [undo, redo, canUndo, canRedo]);
+    } else if (key === 'y' && canRedo) {
+      e.preventDefault();
+      redo();
+    }
+  };
 
   const sortCurrent = async () => {
     const sorted = sortKeysDeep(data) as JSONValue;
@@ -165,7 +171,11 @@ export default function JsonEditorWithControls({
 
   const editor = (
     <Box
+      // Focusable, so that a click in the tree gives it the undo/redo keys.
+      tabIndex={-1}
+      data-testid="json-editor-area"
       sx={{
+        outline: 'none',
         position: 'relative',
         flex: 1,
         minHeight: 0,
@@ -200,6 +210,7 @@ export default function JsonEditorWithControls({
   return (
     <Box
       ref={containerRef}
+      onKeyDown={onKeyDown}
       sx={{
         border: 1,
         borderColor: 'divider',
