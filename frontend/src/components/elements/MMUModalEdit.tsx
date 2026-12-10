@@ -71,6 +71,7 @@ import {
   withAssistantSettings,
 } from '../../features/assistant/projectSettings.ts';
 import { hostedFileUrl } from '../../utils/mediaUrls.ts';
+import { useUnsavedChangesGuard } from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
 
 interface ModalItemProps<T> {
   HandleOpenModalEdit: () => void;
@@ -226,9 +227,13 @@ export const MMUModalEdit = <
     objectTypes === OBJECT_TYPES.PROJECT && isAssistantEnabled();
   const itemMetadata = (item as { metadata?: Record<string, unknown> })
     .metadata;
-  const [assistantSettings, setAssistantSettings] = useState(() =>
+  const [initialAssistantSettings] = useState(() =>
     readAssistantSettings(itemMetadata ?? metadata),
   );
+  const [assistantSettings, setAssistantSettings] = useState(
+    initialAssistantSettings,
+  );
+  const [metadataEdited, setMetadataEdited] = useState(false);
   const [metadataFormats, setMetadataFormats] = useState<MetadataFormat[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedMetadataFormat, setSelectedMetadataFormat] = useState<
@@ -272,7 +277,18 @@ export const MMUModalEdit = <
   const user = useUser();
   const { t } = useTranslation();
 
+  // Fields saved by SAVE (tags, templates and the advanced editors save on
+  // their own). The enclosing modal asks before discarding them.
+  const isDirty =
+    newItemTitle !== itemLabel ||
+    newItemDescription !== description ||
+    (newItemThumbnailUrl ?? '') !== (thumbnailUrl ?? '') ||
+    metadataEdited ||
+    assistantSettings !== initialAssistantSettings;
+  useUnsavedChangesGuard(isDirty);
+
   const handeUpdateMetadata = (updateData: any) => {
+    setMetadataEdited(true);
     setSelectedMetadataData(updateData);
   };
 
