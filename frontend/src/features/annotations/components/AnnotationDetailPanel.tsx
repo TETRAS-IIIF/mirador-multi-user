@@ -313,29 +313,18 @@ export const AnnotationDetailPanel = ({
       <Divider sx={{ my: 1 }} />
 
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        {/* The review views' order: Accept, Edit, Reject. */}
         {canEdit && draft && (
-          <>
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              startIcon={<CheckIcon />}
-              onClick={onAccept}
-              disabled={busy}
-            >
-              {t('annotations.review.accept')} <Shortcut>A</Shortcut>
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<CloseIcon />}
-              onClick={onReject}
-              disabled={busy}
-            >
-              {t('annotations.review.reject')} <Shortcut>R</Shortcut>
-            </Button>
-          </>
+          <Button
+            size="small"
+            variant="contained"
+            color="success"
+            startIcon={<CheckIcon />}
+            onClick={onAccept}
+            disabled={busy}
+          >
+            {t('assistant.accept')} <Shortcut>A</Shortcut>
+          </Button>
         )}
         {canEdit && (
           <Button
@@ -345,7 +334,19 @@ export const AnnotationDetailPanel = ({
             onClick={onEdit}
             disabled={busy}
           >
-            {t('annotations.editAnnotation')} <Shortcut>E</Shortcut>
+            {t('reviewQueue.edit')} <Shortcut>E</Shortcut>
+          </Button>
+        )}
+        {canEdit && draft && (
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            startIcon={<CloseIcon />}
+            onClick={onReject}
+            disabled={busy}
+          >
+            {t('assistant.reject')} <Shortcut>R</Shortcut>
           </Button>
         )}
         <Button size="small" startIcon={<OpenInNewIcon />} onClick={onOpen}>
@@ -359,7 +360,7 @@ export const AnnotationDetailPanel = ({
         component="p"
         sx={{ mt: 1 }}
       >
-        {t('annotations.panel.shortcuts')}
+        {t('shortcutHelp.reviewHint')}
       </Typography>
     </Paper>
   );

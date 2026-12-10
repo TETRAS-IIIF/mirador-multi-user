@@ -74,7 +74,7 @@ describe('provenanceLabel', () => {
     i18n.addResourceBundle('fr', 'translation', fr, true, false);
     expect(
       provenanceLabel({ ...ai, status: 'draft' }, {}, i18n.getFixedT('fr')),
-    ).toBe("Suggérée par l'IA (claude-opus-5-5) · pas encore vérifiée");
+    ).toBe("Suggestion de l'IA (claude-opus-5-5) · pas encore vérifiée");
   });
 });
 

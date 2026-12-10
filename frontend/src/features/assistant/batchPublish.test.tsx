@@ -129,7 +129,9 @@ describe('end-of-job card', () => {
       />,
     );
     expect(
-      await screen.findByText('3 drafts: 2 sure, 1 uncertain'),
+      await screen.findByText(
+        '3 drafts · Looks confident: 2 · Check carefully: 1',
+      ),
     ).toBeTruthy();
     expect(list).toHaveBeenCalledWith({
       projectId: 7,
@@ -137,21 +139,25 @@ describe('end-of-job card', () => {
       batchId: 3,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publish the 2 sure' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Accept the 2 confident' }),
+    );
     // Nothing is published before the confirmation.
     const dialog = await screen.findByTestId('publish-confirm');
     expect(review).not.toHaveBeenCalled();
-    expect(within(dialog).getByText('Publish these 2 drafts?')).toBeTruthy();
+    expect(within(dialog).getByText('Accept these 2 drafts?')).toBeTruthy();
 
     list.mockResolvedValue([row('b', 3, true)]);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish 2' }));
-    expect(await screen.findByText('2 published')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Accept 2' }));
+    expect(await screen.findByText('2 accepted')).toBeTruthy();
     // One request for both; the uncertain draft is left alone.
     expect(reviewed('accept')).toEqual([['a', 'c']]);
     expect(accept).not.toHaveBeenCalled();
     expect(onPublished).toHaveBeenCalled();
     expect(
-      await screen.findByText('1 draft: 0 sure, 1 uncertain'),
+      await screen.findByText(
+        '1 draft · Looks confident: 0 · Check carefully: 1',
+      ),
     ).toBeTruthy();
   });
 
@@ -161,7 +167,7 @@ describe('end-of-job card', () => {
       <BatchOutcome projectId={7} batchId={3} onReview={vi.fn()} />,
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Publish the 1 sure' }),
+      await screen.findByRole('button', { name: 'Accept the confident draft' }),
     );
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
@@ -188,18 +194,22 @@ describe('end-of-job card', () => {
       <BatchOutcome projectId={7} batchId={3} onReview={onReview} />,
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Review the 1 uncertain' }),
+      await screen.findByRole('button', {
+        name: 'Review the draft to check carefully',
+      }),
     );
     expect(onReview).toHaveBeenCalledWith(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publish the 2 sure' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Accept the 2 confident' }),
+    );
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
-        name: 'Publish 2',
+        name: 'Accept 2',
       }),
     );
     expect((await screen.findByTestId('publish-result')).textContent).toBe(
-      '1 published · 1 failed',
+      '1 accepted · 1 failed',
     );
   });
 });
@@ -217,15 +227,19 @@ describe('publishing the sure drafts', () => {
       <BatchOutcome projectId={7} batchId={3} onReview={vi.fn()} />,
     );
     expect(
-      await screen.findByText('5 drafts: 3 sure, 2 uncertain'),
+      await screen.findByText(
+        '5 drafts · Looks confident: 3 · Check carefully: 2',
+      ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Publish the 3 sure' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Accept the 3 confident' }),
+    );
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
-        name: 'Publish 3',
+        name: 'Accept 3',
       }),
     );
-    await screen.findByText('3 published');
+    await screen.findByText('3 accepted');
     expect(review).toHaveBeenCalledTimes(1);
     expect(reviewed('accept')).toEqual([['a', 'd', 'e']]);
   });
@@ -259,18 +273,18 @@ describe('publishing the sure drafts', () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Publish the 2 sure' }),
+      await screen.findByRole('button', { name: 'Accept the 2 confident' }),
     );
     list.mockResolvedValue([]);
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
-        name: 'Publish 2',
+        name: 'Accept 2',
       }),
     );
-    await screen.findByText('2 published');
+    await screen.findByText('2 accepted');
     const toast = vi.mocked(showUndoToast);
     expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast.mock.calls[0][0]).toBe('2 published');
+    expect(toast.mock.calls[0][0]).toBe('2 accepted');
 
     list.mockResolvedValue([row('a', 3, false, 'high'), row('c', 3)]);
     onPublished.mockClear();
@@ -281,7 +295,9 @@ describe('publishing the sure drafts', () => {
     expect(onPublished).toHaveBeenCalled();
     // The card shows the drafts waiting again, without the stale result.
     expect(
-      await screen.findByText('2 drafts: 2 sure, 0 uncertain'),
+      await screen.findByText(
+        '2 drafts · Looks confident: 2 · Check carefully: 0',
+      ),
     ).toBeTruthy();
     expect(screen.queryByTestId('publish-result')).toBeNull();
   });
@@ -311,14 +327,14 @@ describe('publish plan card', () => {
       within(screen.getByTestId('plan-keep')).getByText('Text b'),
     ).toBeTruthy();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept 2' }));
     expect(review).not.toHaveBeenCalled();
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
-        name: 'Publish 2',
+        name: 'Accept 2',
       }),
     );
-    expect(await screen.findByText('2 published')).toBeTruthy();
+    expect(await screen.findByText('2 accepted')).toBeTruthy();
     expect(reviewed('accept')).toEqual([['a', 'c']]);
     expect(showUndoToast).toHaveBeenCalledTimes(1);
   });
@@ -331,7 +347,7 @@ describe('publish plan card', () => {
       <PublishPlanCard plan={plan} showDrafts={() => true} />,
     );
     expect(await screen.findByTestId('plan-nothing-left')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();
     expect(review).not.toHaveBeenCalled();
   });
 
@@ -340,13 +356,13 @@ describe('publish plan card', () => {
     renderWithProviders(
       <PublishPlanCard plan={plan} showDrafts={() => true} />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     fireEvent.click(
       within(await screen.findByTestId('publish-confirm')).getByRole('button', {
-        name: 'Publish 1',
+        name: 'Accept 1',
       }),
     );
-    await screen.findByText('1 published');
+    await screen.findByText('1 accepted');
     expect(reviewed('accept')).toEqual([['c']]);
   });
 });

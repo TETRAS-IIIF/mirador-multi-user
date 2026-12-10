@@ -331,7 +331,7 @@ export function ReviewQueue({
         sx={{ px: 1.5 }}
         component="p"
       >
-        {t('reviewQueue.shortcuts')}
+        {t('shortcutHelp.reviewHint')}
       </Typography>
       {filters && <Box sx={{ px: 1.5, pt: 1 }}>{filters}</Box>}
       {loadError && (
@@ -385,19 +385,7 @@ export function ReviewQueue({
             </>
           ) : (
             <>
-              <Button
-                color="error"
-                disabled={bulkTargets.length === 0}
-                onClick={() =>
-                  setPending({ kind: 'reject', items: bulkTargets })
-                }
-              >
-                {selectedVisible.length > 0
-                  ? t('reviewQueue.rejectSelected', {
-                      count: bulkTargets.length,
-                    })
-                  : t('reviewQueue.rejectAll', { count: bulkTargets.length })}
-              </Button>
+              {/* The review views' order: Accept, then Reject. */}
               <Button
                 disabled={bulkTargets.length === 0}
                 onClick={() =>
@@ -440,6 +428,19 @@ export function ReviewQueue({
                   })}
                 </Button>
               )}
+              <Button
+                color="error"
+                disabled={bulkTargets.length === 0}
+                onClick={() =>
+                  setPending({ kind: 'reject', items: bulkTargets })
+                }
+              >
+                {selectedVisible.length > 0
+                  ? t('reviewQueue.rejectSelected', {
+                      count: bulkTargets.length,
+                    })
+                  : t('reviewQueue.rejectAll', { count: bulkTargets.length })}
+              </Button>
             </>
           )}
         </Stack>

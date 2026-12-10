@@ -40,21 +40,20 @@ export function AssistantSuggestion({
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <AutoAwesomeIcon fontSize="small" color="action" />
-        <Typography variant="caption" color="text.secondary">
-          {label ?? t('assistant.suggestedByAssistant')}
-        </Typography>
+        {/* The chip already says "Suggested by AI": no default caption. */}
+        {label && (
+          <Typography variant="caption" color="text.secondary">
+            {label}
+          </Typography>
+        )}
         <Chip
           size="small"
           color="warning"
           variant="outlined"
           label={t('assistant.draft')}
         />
+        {/* The review views' order: Accept, then Reject. */}
         <Stack direction="row" spacing={1} sx={{ ml: 'auto !important' }}>
-          {onReject && (
-            <Button size="small" color="inherit" onClick={onReject}>
-              {rejectLabel ?? t('assistant.reject')}
-            </Button>
-          )}
           {copyOnly ? (
             <Button
               size="small"
@@ -70,6 +69,11 @@ export function AssistantSuggestion({
                 {acceptLabel ?? t('assistant.accept')}
               </Button>
             )
+          )}
+          {onReject && (
+            <Button size="small" color="inherit" onClick={onReject}>
+              {rejectLabel ?? t('assistant.reject')}
+            </Button>
           )}
         </Stack>
       </Stack>
