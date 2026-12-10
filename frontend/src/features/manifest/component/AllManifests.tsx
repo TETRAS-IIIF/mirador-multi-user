@@ -96,6 +96,8 @@ import {
 import { hostedFileUrl } from '../../../utils/mediaUrls.ts';
 import { toastManifestSaveError } from '../validation/toastManifestSaveError.tsx';
 import { previewManifestCreation } from '../validation/manifestValidation.ts';
+import { MetadataTable } from '../../metadata/components/MetadataTable.tsx';
+import TableChartIcon from '@mui/icons-material/TableChart';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -153,6 +155,8 @@ export const AllManifests = ({
   const [modalLinkManifestIsOpen, setModalLinkManifestIsOpen] = useState(false);
   const [manifestFilter, setManifestFilter] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  // Metadata of the listed manifests in a table instead of cards.
+  const [tableView, setTableView] = useState(false);
   const [userGroupSearch, setUserGroupSearch] = useState<LinkUserGroup[]>([]);
   const [userToAdd, setUserToAdd] = useState<LinkUserGroup | null>(null);
   const [groupList, setGroupList] = useState<ProjectGroup[]>([]);
@@ -616,6 +620,18 @@ export const AllManifests = ({
                     setFilter={handleManifestFilter}
                   />
                 </Grid>
+                {manifests.length > 0 && !tableView && (
+                  <Grid>
+                    <Tooltip describeChild title={t('metadataTable.openTooltip')}>
+                      <Button
+                        startIcon={<TableChartIcon />}
+                        onClick={() => setTableView(true)}
+                      >
+                        {t('metadataTable.open')}
+                      </Button>
+                    </Tooltip>
+                  </Grid>
+                )}
                 <Grid>
                   <SortItemSelector<Manifest>
                     sortField={sortField}
@@ -670,9 +686,21 @@ export const AllManifests = ({
               </Typography>
             </Grid>
           )}
+          {/* Kept while the filter shows nothing: its unsaved edits stay. */}
+          {!createManifestIsOpen && manifests.length > 0 && tableView && (
+              <Grid sx={{ marginBottom: '70px' }}>
+                <MetadataTable
+                  items={currentPageData}
+                  objectType={OBJECT_TYPES.MANIFEST}
+                  userId={user.id}
+                  onClose={() => setTableView(false)}
+                />
+              </Grid>
+            )}
           {!createManifestIsOpen &&
             manifests.length > 0 &&
             (currentPageData.length > 0 ? (
+              !tableView && (
               <Grid
                 container
                 spacing={1}
@@ -767,6 +795,7 @@ export const AllManifests = ({
                   </Grid>
                 ))}
               </Grid>
+              )
             ) : (
               <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
                 <Typography variant="h6" component="h2">

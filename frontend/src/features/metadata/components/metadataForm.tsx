@@ -12,6 +12,8 @@ import {
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import MetadataField from './metadataField.tsx';
 import { OBJECT_ORIGIN } from '../../../utils/mmu_types.ts';
+import { useTranslation } from 'react-i18next';
+import { isEditedElsewhere } from '../metadataValues.ts';
 
 interface MetadataFormProps<T> {
   handleSetMetadataFormData: (data: any) => void;
@@ -53,6 +55,7 @@ export const MetadataForm = <T extends { id: number }>({
   handleSetMetadataFormData,
   item,
 }: MetadataFormProps<T>) => {
+  const { t } = useTranslation();
   const [generatingFields, setGeneratingFields] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -66,12 +69,6 @@ export const MetadataForm = <T extends { id: number }>({
     },
     [handleSetMetadataFormData, selectedMetadataData],
   );
-
-  const doesItemContainMetadataField = (fieldTerm: string): boolean => {
-    return Object.keys(item).some(
-      (itemKey) => itemKey.toLowerCase() === fieldTerm.toLowerCase(),
-    );
-  };
 
   const handleFormatChange = async (event: SelectChangeEvent) => {
     setGeneratingFields(true);
@@ -91,13 +88,8 @@ export const MetadataForm = <T extends { id: number }>({
     }, 300);
   };
 
-  const shouldDisplayField = (field: any): boolean => {
-    if (field.term.toLowerCase() === 'date' && 'created_at' in item)
-      return false;
-    if (field.term.toLowerCase() === 'creator' && 'ownerId' in item)
-      return false;
-    return !doesItemContainMetadataField(field.term);
-  };
+  const shouldDisplayField = (field: MetadataFormatField): boolean =>
+    !isEditedElsewhere(field.term, item);
 
   const handleExampleMetadata = () => {
     const fileUrl = '/exampleMetadata.json';
@@ -130,23 +122,25 @@ export const MetadataForm = <T extends { id: number }>({
         >
           <Box sx={{ minWidth: 120, paddingTop: 2, paddingBottom: 2 }}>
             <FormControl sx={{ width: '90%' }}>
-              <InputLabel id="metadata-format-label">Format</InputLabel>
+              <InputLabel id="metadata-format-label">
+                {t('metadataForm.format')}
+              </InputLabel>
               <Select
                 labelId="metadata-format-label"
                 value={
                   selectedMetadataFormat ? selectedMetadataFormat.title : ''
                 }
-                label="Format"
+                label={t('metadataForm.format')}
                 onChange={handleFormatChange}
               >
                 <MenuItem value="upload">
-                  ... Upload new metadata template
+                  {t('metadataForm.uploadTemplate')}
                 </MenuItem>
                 <MenuItem
                   value="download-example"
                   onClick={handleExampleMetadata}
                 >
-                  ... Download metadata templates example
+                  {t('metadataForm.downloadExample')}
                 </MenuItem>
                 {metadataFormats.map((metadataFormat) => (
                   <MenuItem

@@ -45,6 +45,7 @@ import { createMetadataForItem } from '../../features/metadata/api/createMetadat
 import { gettingMetadataForObject } from '../../features/metadata/api/gettingMetadataForObject.ts';
 import { labelMetadata } from '../../features/metadata/types/types.ts';
 import { uploadMetadataFormat } from '../../features/metadata/api/uploadMetadataFormat.ts';
+import { MetadataSuggestions } from '../../features/metadata/components/MetadataSuggestions.tsx';
 import toast from 'react-hot-toast';
 import { fetchManifest } from '../../features/manifest/api/fetchManifest.ts';
 import { updateManifestJson } from '../../features/manifest/api/updateManifestJson.ts';
@@ -1050,22 +1051,26 @@ export const MMUModalEdit = <
                 width: '100%',
               }}
             >
-              {metadataSuggestions.length > 0 && (
-                <Grid sx={{ width: '100%', mb: 1 }}>
-                  <Typography variant="caption" color="text.secondary">
-                    {t('assistant.metadataSuggestionsHelp')}
-                  </Typography>
-                  {metadataSuggestions.map((m) => (
-                    <AssistantSuggestion
-                      key={m.label}
-                      label={m.label}
-                      suggested={m.value}
-                      copyOnly
-                      onReject={() => settle(`metadata.${m.label}`)}
-                    />
-                  ))}
-                </Grid>
+              {objectTypes === OBJECT_TYPES.MANIFEST && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ width: '100%' }}
+                  data-testid="metadata-storage-hint"
+                >
+                  {item.origin === OBJECT_ORIGIN.LINK
+                    ? t('metadataForm.linkedHint')
+                    : t('metadataForm.hostedHint')}
+                </Typography>
               )}
+              <MetadataSuggestions
+                key={`${assistantSuggestions?.key}-${selectedMetadataFormat?.title}`}
+                suggestions={metadataSuggestions}
+                fields={selectedMetadataFormat?.metadata}
+                values={selectedMetadataData}
+                onChange={handeUpdateMetadata}
+                onIgnore={(label) => settle(`metadata.${label}`)}
+              />
               <MetadataForm
                 selectedMetadataData={selectedMetadataData}
                 item={item}
