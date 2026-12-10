@@ -1,5 +1,6 @@
 import storage from "../../../utils/storage.ts";
 import { RemoveProjectToGroupDto } from "../types/types.ts";
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
 export const removeProjectToGroup = async (dto: RemoveProjectToGroupDto) => {
   const token = storage.getToken();
@@ -13,5 +14,5 @@ export const removeProjectToGroup = async (dto: RemoveProjectToGroupDto) => {
       },
     },
   );
-  return response.json();
+  throwIfNotOk(response, 'Project access removal');
 };

@@ -13,6 +13,8 @@ jest.mock('./link-media-group.service', () => {
     getAllMediaGroup = jest.fn();
     checkPolicies = jest.fn();
     removeMedia = jest.fn();
+    trashMedia = jest.fn();
+    restoreMedia = jest.fn();
     updateMedia = jest.fn();
     updateMediaGroupRelation = jest.fn();
     addMediaToGroup = jest.fn();
@@ -82,6 +84,8 @@ describe('LinkMediaGroupController', () => {
       getAllMediaGroup: jest.fn(),
       checkPolicies: jest.fn(),
       removeMedia: jest.fn(),
+      trashMedia: jest.fn(),
+      restoreMedia: jest.fn(),
       updateMedia: jest.fn(),
       updateMediaGroupRelation: jest.fn(),
       addMediaToGroup: jest.fn(),
@@ -301,14 +305,14 @@ describe('LinkMediaGroupController', () => {
     expect(service.getAllMediaGroup).not.toHaveBeenCalled();
   });
 
-  it('deleteMedia() passes through checkPolicies and removeMedia', async () => {
+  it('deleteMedia() moves the media to the trash through checkPolicies', async () => {
     const mediaId = 7;
     const req = {
       user: { sub: 1 },
       metadata: { action: ActionType.DELETE },
     } as any;
-    const removed = { success: true };
-    service.removeMedia.mockResolvedValue(removed as any);
+    const trashed = { status: 200 };
+    service.trashMedia.mockResolvedValue(trashed as any);
 
     const result = await controller.deleteMedia(mediaId as any, req);
 
@@ -318,8 +322,31 @@ describe('LinkMediaGroupController', () => {
       mediaId,
       expect.any(Function),
     );
-    expect(service.removeMedia).toHaveBeenCalledWith(mediaId);
-    expect(result).toBe(removed);
+    expect(service.trashMedia).toHaveBeenCalledWith(mediaId);
+    expect(service.removeMedia).not.toHaveBeenCalled();
+    expect(result).toBe(trashed);
+  });
+
+  it('restoreMedia() needs the delete right, media in the trash included', async () => {
+    const restored = { id: 7 };
+    service.restoreMedia.mockResolvedValue(restored as any);
+
+    const result = await controller.restoreMedia(
+      7 as any,
+      {
+        user: { sub: 1 },
+      } as any,
+    );
+
+    expect(service.checkPolicies).toHaveBeenCalledWith(
+      ActionType.DELETE,
+      1,
+      7,
+      expect.any(Function),
+      { withDeleted: true },
+    );
+    expect(service.restoreMedia).toHaveBeenCalledWith(7);
+    expect(result).toBe(restored);
   });
 
   it('updateMedia() passes through checkPolicies and updateMedia', async () => {

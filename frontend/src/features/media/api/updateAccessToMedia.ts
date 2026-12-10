@@ -1,5 +1,6 @@
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
 import storage from '../../../utils/storage.ts';
+import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
 export const updateAccessToMedia = async (
   mediaId: number,
@@ -22,5 +23,6 @@ export const updateAccessToMedia = async (
       }),
     },
   );
-  return await response.json();
+  // 204 on success: no body to read.
+  throwIfNotOk(response, 'Media rights change');
 };

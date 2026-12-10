@@ -74,11 +74,19 @@ export class MediaAccessService {
     hash: string;
     fileName: string;
   }): Promise<boolean> {
-    if (await this.mediaRepository.exists({ where: { hash, path: fileName } }))
+    // A media in the trash keeps its file and stays served until purged.
+    if (
+      await this.mediaRepository.exists({
+        where: { hash, path: fileName },
+        withDeleted: true,
+      })
+    )
       return true;
     return (
-      (await this.mediaRepository.exists({ where: { hash } })) ||
-      (await this.manifestRepository.exists({ where: { hash } }))
+      (await this.mediaRepository.exists({
+        where: { hash },
+        withDeleted: true,
+      })) || (await this.manifestRepository.exists({ where: { hash } }))
     );
   }
 }

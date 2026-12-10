@@ -1,4 +1,5 @@
 import storage from "../../../../utils/storage.ts";
+import { throwIfNotOk } from '../../../../utils/errorMessage.ts';
 
 export const removeProjectFromList = async (projectId: number) => {
   const token = storage.getToken();
@@ -12,5 +13,5 @@ export const removeProjectFromList = async (projectId: number) => {
       },
     },
   );
-  return response.json();
+  throwIfNotOk(response, 'Removal from the list');
 };

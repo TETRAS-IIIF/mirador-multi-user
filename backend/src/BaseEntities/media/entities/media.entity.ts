@@ -1,7 +1,9 @@
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
+  Index,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -11,7 +13,14 @@ import { LinkMediaGroup } from '../../../LinkModules/link-media-group/entities/l
 import { mediaOrigin } from '../../../enum/origins';
 import { mediaTypes } from '../../../enum/mediaTypes';
 
+/**
+ * Deleting a media sets `deletedAt` (soft delete): the row is left out of
+ * every read (TypeORM adds `deletedAt IS NULL`), its file stays on disk so
+ * the URLs used in manifests keep working, it can be restored, and it is
+ * purged (row and file) after `MEDIA_TRASH_DAYS` days.
+ */
 @Entity()
+@Index('IDX_media_deleted_at', ['deletedAt'])
 export class Media {
   @PrimaryGeneratedColumn()
   id: number;
@@ -68,6 +77,9 @@ export class Media {
     onUpdate: 'CURRENT_TIMESTAMP(6)',
   })
   public updated_at: Date;
+
+  @DeleteDateColumn({ type: 'datetime', precision: 6, nullable: true })
+  deletedAt: Date | null;
 
   @OneToMany(() => LinkMediaGroup, (linkMediaGroup) => linkMediaGroup.media)
   linkMediaGroup: LinkMediaGroup;

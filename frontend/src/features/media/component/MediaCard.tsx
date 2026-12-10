@@ -37,7 +37,8 @@ interface IMediaCardProps {
     eventValue: string,
     itemId: number,
     owner: any,
-  ) => Promise<void>;
+    // false: the change was refused, the selector goes back to the old value.
+  ) => Promise<void | boolean>;
   getGroupByOption: (option: any) => string;
   handleRemoveMediaFromList: (
     mediaId: number,

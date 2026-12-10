@@ -41,3 +41,11 @@ export const withTag = (tags: string[] | null | undefined, tag: string) => {
     ? current
     : [...current, tag];
 };
+
+/** Whether a list has a tag (case-insensitive). */
+export const hasTag = (tags: string[] | null | undefined, tag: string) =>
+  (tags ?? []).some((t) => t.toLowerCase() === tag.toLowerCase());
+
+/** The list without a tag (case-insensitive), keeping the others in order. */
+export const withoutTag = (tags: string[] | null | undefined, tag: string) =>
+  (tags ?? []).filter((t) => t.toLowerCase() !== tag.toLowerCase());

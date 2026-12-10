@@ -3,7 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { LinkMediaGroupService } from './link-media-group.service';
+import {
+  LinkMediaGroupService,
+  mediaTrashDays,
+} from './link-media-group.service';
 import { LinkMediaGroup } from './entities/link-media-group.entity';
 import { UserGroupService } from '../../BaseEntities/user-group/user-group.service';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
@@ -15,6 +18,7 @@ describe('LinkMediaGroupService', () => {
   let service: LinkMediaGroupService;
   let repo: jest.Mocked<Repository<LinkMediaGroup>>;
   let groups: jest.Mocked<UserGroupService>;
+  let media: jest.Mocked<MediaService>;
 
   beforeEach(async () => {
     const repoMock: Partial<jest.Mocked<Repository<LinkMediaGroup>>> = {
@@ -41,6 +45,9 @@ describe('LinkMediaGroupService', () => {
       findOne: jest.fn(),
       remove: jest.fn(),
       update: jest.fn(),
+      softRemove: jest.fn(),
+      restore: jest.fn(),
+      findTrashedBefore: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -70,6 +77,7 @@ describe('LinkMediaGroupService', () => {
       Repository<LinkMediaGroup>
     >;
     groups = module.get(UserGroupService);
+    media = module.get(MediaService);
   });
 
   const { READER, EDITOR, ADMIN } = MediaGroupRights;
@@ -104,7 +112,7 @@ describe('LinkMediaGroupService', () => {
           await expect(result).rejects.toBeInstanceOf(ForbiddenException);
           expect(callback).not.toHaveBeenCalled();
         }
-        expect(highest).toHaveBeenCalledWith(1, 9);
+        expect(highest).toHaveBeenCalledWith(1, 9, { withDeleted: false });
       },
     );
 
@@ -245,6 +253,71 @@ describe('LinkMediaGroupService', () => {
         NotFoundException,
       );
       expect(repo.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('trash', () => {
+    it('reads MEDIA_TRASH_DAYS, 30 when unset or invalid', () => {
+      expect(mediaTrashDays(undefined)).toBe(30);
+      expect(mediaTrashDays('')).toBe(30);
+      expect(mediaTrashDays('abc')).toBe(30);
+      expect(mediaTrashDays('-1')).toBe(30);
+      expect(mediaTrashDays('0')).toBe(0);
+      expect(mediaTrashDays('7')).toBe(7);
+    });
+
+    it('deleting a media moves it to the trash and keeps its file', async () => {
+      const remove = jest.spyOn(service, 'removeMedia');
+      await service.trashMedia(5);
+      expect(media.softRemove).toHaveBeenCalledWith(5);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('restores a media in the trash', async () => {
+      media.findOne
+        .mockResolvedValueOnce({ id: 5, deletedAt: new Date() } as any)
+        .mockResolvedValueOnce({ id: 5, deletedAt: null } as any);
+      await expect(service.restoreMedia(5)).resolves.toEqual({
+        id: 5,
+        deletedAt: null,
+      });
+      expect(media.findOne).toHaveBeenCalledWith(5, { withDeleted: true });
+      expect(media.restore).toHaveBeenCalledWith(5);
+    });
+
+    it('answers 404 to restoring a media that does not exist', async () => {
+      media.findOne.mockResolvedValue(null);
+      await expect(service.restoreMedia(5)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(media.restore).not.toHaveBeenCalled();
+    });
+
+    it('purges the media deleted before the delay, one failure not stopping the others', async () => {
+      media.findTrashedBefore.mockResolvedValue([{ id: 1 }, { id: 2 }] as any);
+      const remove = jest
+        .spyOn(service, 'removeMedia')
+        .mockRejectedValueOnce(new Error('disk'))
+        .mockResolvedValueOnce({} as any);
+      const before = Date.now();
+
+      await expect(service.purgeTrash(10)).resolves.toBe(1);
+
+      const cutoff = media.findTrashedBefore.mock.calls[0][0].getTime();
+      expect(cutoff).toBeLessThanOrEqual(before - 10 * 24 * 3600 * 1000 + 50);
+      expect(remove).toHaveBeenCalledWith(1);
+      expect(remove).toHaveBeenCalledWith(2);
+    });
+
+    it('leaves out the links of media in the trash', async () => {
+      groups.findUserPersonalGroup.mockResolvedValue({ id: 1 } as any);
+      (
+        service as any
+      ).linkUserGroupService.findALlGroupsForUser.mockResolvedValue([]);
+      repo.find.mockResolvedValue([
+        { rights: ADMIN, media: null } as any,
+      ] as LinkMediaGroup[]);
+      await expect(service.getHighestRightForMedia(1, 9)).resolves.toBeNull();
     });
   });
 });

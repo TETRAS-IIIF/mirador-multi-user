@@ -8,7 +8,7 @@ import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Media } from './entities/media.entity';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 
 @Injectable()
@@ -54,9 +54,13 @@ export class MediaService {
     }
   }
 
-  async findOne(id: number) {
+  /** A media; one in the trash only with `withDeleted`. */
+  async findOne(id: number, { withDeleted = false } = {}) {
     try {
-      return await this.mediaRepository.findOneBy({ id });
+      return await this.mediaRepository.findOne({
+        where: { id },
+        withDeleted,
+      });
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
@@ -110,6 +114,26 @@ export class MediaService {
     }
   }
 
+  /** Moves a media to the trash: hidden everywhere, file kept. */
+  async softRemove(id: number) {
+    const done = await this.mediaRepository.softDelete(id);
+    if (done.affected != 1) throw new NotFoundException(id);
+  }
+
+  /** Takes a media out of the trash. */
+  async restore(id: number) {
+    const done = await this.mediaRepository.restore(id);
+    if (done.affected != 1) throw new NotFoundException(id);
+  }
+
+  /** Media put in the trash before `cutoff`. */
+  async findTrashedBefore(cutoff: Date) {
+    return this.mediaRepository.find({
+      where: { deletedAt: LessThan(cutoff) },
+      withDeleted: true,
+    });
+  }
+
   async findMediasByPartialStringAndUserGroup(
     partialString: string,
     userGroupId: number,
@@ -141,8 +165,10 @@ export class MediaService {
 
   async findOwnedMedia(userId) {
     try {
+      // Media in the trash too: they go with their owner.
       return await this.mediaRepository.find({
         where: { idCreator: userId },
+        withDeleted: true,
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);

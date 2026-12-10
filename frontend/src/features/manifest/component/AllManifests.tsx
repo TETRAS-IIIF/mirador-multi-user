@@ -19,6 +19,7 @@ import { ModalButton } from '../../../components/elements/ModalButton.tsx';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import toast from 'react-hot-toast';
 import { toastError } from '../../../utils/toastError.tsx';
+import { errorStatus } from '../../../utils/errorMessage.ts';
 import ModeEditIcon from '@mui/icons-material/ModeEdit';
 import CreateIcon from '@mui/icons-material/Create';
 import { ManifestCreationWizard } from './ManifestCreationWizard.tsx';
@@ -527,15 +528,27 @@ export const AllManifests = ({
 
   const handleGrantAccess = async (manifestId: number) => {
     if (userToAdd == null) {
-      toast.error('select an item in the list');
+      toast.error(t('selectItemToast'));
+      return;
     }
     const linkUserGroupToAdd = userGroupSearch.find(
-      (linkUserGroup) => linkUserGroup.user_group.id === userToAdd!.id,
+      (linkUserGroup) => linkUserGroup.user_group.id === userToAdd.id,
     );
-    await grantAccessToManifest({
-      manifestId: manifestId,
-      userGroupId: linkUserGroupToAdd!.user_group.id,
-    });
+    try {
+      await grantAccessToManifest({
+        manifestId: manifestId,
+        userGroupId: linkUserGroupToAdd!.user_group.id,
+      });
+    } catch (error) {
+      // The user or group stays selected in the search field.
+      toastError(t, {
+        what: t('accessAddFailed', {
+          name: linkUserGroupToAdd?.user_group.title,
+        }),
+        error,
+        inputKept: true,
+      });
+    }
   };
 
   const getOptionLabel = (option: UserGroup): string => {
@@ -565,13 +578,23 @@ export const AllManifests = ({
     eventValue: string,
     manifestId: number,
   ) => {
-    const newRights = await updateAccessToManifest(
-      manifestId,
-      group.id,
-      eventValue as ITEM_RIGHTS,
-    );
-    if (newRights.error) {
-      toast.error(t('not_allowed_to_modify_rights'));
+    try {
+      await updateAccessToManifest(
+        manifestId,
+        group.id,
+        eventValue as ITEM_RIGHTS,
+      );
+    } catch (error) {
+      console.error(error);
+      toastError(t, {
+        // 403 here: the other member has higher rights than the user.
+        what:
+          errorStatus(error) === 403
+            ? t('not_allowed_to_modify_rights')
+            : t('rightsChangeFailed', { name: group.title }),
+        error,
+      });
+      return false;
     }
   };
 
@@ -583,14 +606,29 @@ export const AllManifests = ({
       toast.error(t('share-manifest-error-message'));
       return;
     } else {
-      await removeManifestFromList(manifestId);
+      try {
+        await removeManifestFromList(manifestId);
+      } catch (error) {
+        console.error(error);
+        toastError(t, {
+          what: t('removeFromListFailed'),
+          error,
+          retry: () => handleRemoveManifestFromList(manifestId, share),
+        });
+        return;
+      }
       toast.success(t('removedManifestFromList'));
       fetchManifestForUser();
     }
   };
 
   const handleRemoveAccess = async (manifestId: number, groupId: number) => {
-    await removeManifestToGroup(manifestId, groupId);
+    try {
+      await removeManifestToGroup(manifestId, groupId);
+    } catch (error) {
+      console.error(error);
+      toastError(t, { what: t('accessRemoveFailed'), error });
+    }
   };
 
   const handleManifestFilter = (filter: string | null) => {

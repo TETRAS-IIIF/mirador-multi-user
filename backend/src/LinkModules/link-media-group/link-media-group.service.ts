@@ -7,6 +7,8 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { CreateLinkMediaGroupDto } from './dto/create-link-media-group.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -32,9 +34,32 @@ import { Media } from '../../BaseEntities/media/entities/media.entity';
 import { THUMBNAIL_FILE_NAME } from '../../utils/upload-urls';
 import { inUploadFolder } from '../../utils/upload-folder';
 
+/** Days a deleted media stays restorable before it is purged. */
+export const DEFAULT_MEDIA_TRASH_DAYS = 30;
+
+/** `MEDIA_TRASH_DAYS`, or the default when unset or invalid. */
+export function mediaTrashDays(raw = process.env.MEDIA_TRASH_DAYS): number {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_MEDIA_TRASH_DAYS;
+  const days = Number(raw);
+  return Number.isFinite(days) && days >= 0 ? days : DEFAULT_MEDIA_TRASH_DAYS;
+}
+
+/** How often media deleted longer ago than the trash delay are purged. */
+const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Links whose media is in the trash come back with `media: null` (TypeORM
+ * leaves soft-deleted rows out of joins): they are left out.
+ */
+const liveLinks = <T extends { media?: Media | null }>(links: T[]) =>
+  links.filter((link) => link.media);
+
 @Injectable()
-export class LinkMediaGroupService {
+export class LinkMediaGroupService
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new CustomLogger();
+  private purgeTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     @InjectRepository(LinkMediaGroup)
@@ -44,6 +69,71 @@ export class LinkMediaGroupService {
     @Inject(forwardRef(() => MediaService))
     private readonly mediaService: MediaService,
   ) {}
+
+  async onApplicationBootstrap() {
+    await this.purgeTrashSafely();
+    this.purgeTimer = setInterval(
+      () => void this.purgeTrashSafely(),
+      PURGE_INTERVAL_MS,
+    );
+    this.purgeTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.purgeTimer) clearInterval(this.purgeTimer);
+  }
+
+  private async purgeTrashSafely() {
+    try {
+      const purged = await this.purgeTrash();
+      if (purged > 0) {
+        this.logger.log(`Purged ${purged} deleted media`);
+      }
+    } catch (error) {
+      // Expected on the first start, before the migrations ran.
+      this.logger.warn(`Deleted media not purged (${error.message})`);
+    }
+  }
+
+  /**
+   * Removes for good (row and file) the media deleted more than `days` days
+   * ago. Media not in the trash are never touched.
+   */
+  async purgeTrash(days = mediaTrashDays()): Promise<number> {
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const trashed = await this.mediaService.findTrashedBefore(cutoff);
+    let purged = 0;
+    for (const media of trashed) {
+      try {
+        await this.removeMedia(media.id);
+        purged += 1;
+      } catch (error) {
+        this.logger.warn(`Media ${media.id} not purged (${error.message})`);
+      }
+    }
+    return purged;
+  }
+
+  /**
+   * Deletes a media: it goes to the trash, leaves every list and search, and
+   * its file stays on disk (its URL keeps working) until it is purged.
+   */
+  async trashMedia(mediaId: number) {
+    await this.mediaService.softRemove(Number(mediaId));
+    return {
+      status: HttpStatus.OK,
+      message: 'Media deleted; it can be restored until it is purged',
+    };
+  }
+
+  /** Takes a media out of the trash, as it was. */
+  async restoreMedia(mediaId: number) {
+    const id = Number(mediaId);
+    const media = await this.mediaService.findOne(id, { withDeleted: true });
+    if (!media) throw new NotFoundException(`Media ${id} not found`);
+    if (media.deletedAt) await this.mediaService.restore(id);
+    return this.mediaService.findOne(id);
+  }
 
   async create(createLinkMediaGroupDto: CreateLinkMediaGroupDto) {
     try {
@@ -206,7 +296,9 @@ export class LinkMediaGroupService {
 
   async removeMedia(mediaId: number) {
     try {
-      const mediaToRemove = await this.mediaService.findOne(mediaId);
+      const mediaToRemove = await this.mediaService.findOne(mediaId, {
+        withDeleted: true,
+      });
       if (!mediaToRemove) {
         throw new HttpException('Media not found', HttpStatus.NOT_FOUND);
       }
@@ -304,7 +396,7 @@ export class LinkMediaGroupService {
         where: { user_group: { id } },
         relations: ['user_group'],
       });
-      return request.map((linkGroup: LinkMediaGroup) => ({
+      return liveLinks(request).map((linkGroup: LinkMediaGroup) => ({
         ...linkGroup,
       }));
     } catch (error) {
@@ -325,7 +417,7 @@ export class LinkMediaGroupService {
         where: { media: { id: mediaId } },
         relations: ['user_group', 'media'],
       });
-      return request.map((linkGroup: LinkMediaGroup) => linkGroup);
+      return liveLinks(request).map((linkGroup: LinkMediaGroup) => linkGroup);
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
@@ -340,10 +432,12 @@ export class LinkMediaGroupService {
 
   async findAllMediaGroupByUserGroupId(userGroupId: number) {
     try {
-      return await this.linkMediaGroupRepository.find({
-        where: { user_group: { id: userGroupId } },
-        relations: ['media'],
-      });
+      return liveLinks(
+        await this.linkMediaGroupRepository.find({
+          where: { user_group: { id: userGroupId } },
+          relations: ['media'],
+        }),
+      );
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
@@ -420,7 +514,15 @@ export class LinkMediaGroupService {
     }
   }
 
-  async getHighestRightForMedia(userId: number, mediaId: number) {
+  /**
+   * The caller's highest link to a media, null without one. A media in the
+   * trash has no link, except with `withDeleted` (to restore it).
+   */
+  async getHighestRightForMedia(
+    userId: number,
+    mediaId: number,
+    { withDeleted = false } = {},
+  ) {
     const userPersonalGroup: UserGroup =
       await this.groupService.findUserPersonalGroup(userId);
 
@@ -441,9 +543,10 @@ export class LinkMediaGroupService {
           media: { id: mediaId },
         },
         relations: ['media', 'user_group'],
+        withDeleted,
       });
 
-      linkEntities = linkEntities.concat(linkGroups);
+      linkEntities = linkEntities.concat(liveLinks(linkGroups));
     }
 
     if (linkEntities.length === 0) {
@@ -485,11 +588,14 @@ export class LinkMediaGroupService {
   async checkPolicies(
     action: string,
     userId: number,
-    manifestId: number,
+    mediaId: number,
     callback: (linkEntity: LinkMediaGroup) => any,
+    { withDeleted = false } = {},
   ) {
     try {
-      const linkEntity = await this.getHighestRightForMedia(userId, manifestId);
+      const linkEntity = await this.getHighestRightForMedia(userId, mediaId, {
+        withDeleted,
+      });
 
       if (!linkEntity) {
         throw new ForbiddenException(
