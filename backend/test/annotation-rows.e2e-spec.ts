@@ -1705,4 +1705,117 @@ describeDb('annotation rows (e2e, real DB)', () => {
       ).expect(404);
     });
   });
+
+  describe('page versions (live refresh)', () => {
+    const versionsUrl = (pages: string[], drafts = false) => {
+      const params = new URLSearchParams({ projectId: String(PROJECT) });
+      pages.forEach((page) => params.append('annotationPageId', page));
+      if (drafts) params.set('drafts', 'true');
+      return `/annotation/page-versions?${params.toString()}`;
+    };
+    const versions = async (
+      user: number,
+      pages = [PAGE, PAGE2],
+      drafts = false,
+    ) =>
+      (await as(user, http().get(versionsUrl(pages, drafts))).expect(200)).body;
+    const publish = (id: string, page = PAGE) =>
+      as(
+        EDITOR,
+        http()
+          .post('/annotation')
+          .send({
+            projectId: PROJECT,
+            annotationPageId: page,
+            content: anno(id),
+          }),
+      ).expect(201);
+
+    it('refuses no token, outsiders and bad parameters', async () => {
+      await http()
+        .get(versionsUrl([PAGE]))
+        .expect(401);
+      await as(OUTSIDER, http().get(versionsUrl([PAGE]))).expect(403);
+      await as(
+        EDITOR,
+        http().get(
+          `/annotation/page-versions?projectId=${FOREIGN_PROJECT}&annotationPageId=${encodeURIComponent(PAGE)}`,
+        ),
+      ).expect(403);
+      await as(
+        EDITOR,
+        http().get('/annotation/page-versions?annotationPageId=x'),
+      ).expect(400);
+      const many = Array.from({ length: 51 }, (_, i) => `${PAGE}/${i}`);
+      await as(EDITOR, http().get(versionsUrl(many))).expect(400);
+    });
+
+    it('gives readers and editors a token per page with rows', async () => {
+      expect(await versions(READER)).toEqual({});
+      await publish('v1');
+      const reader = await versions(READER);
+      expect(Object.keys(reader)).toEqual([PAGE]);
+      expect(typeof reader[PAGE]).toBe('string');
+      expect(await versions(EDITOR)).toEqual(reader);
+      // Only the pages asked for.
+      expect(await versions(READER, [PAGE2])).toEqual({});
+    });
+
+    it('changes on create, edit, delete, restore, accept and unaccept only for that page', async () => {
+      await publish('v1');
+      await publish('w1', PAGE2);
+      let before = await versions(EDITOR);
+      const step = async (label: string, action: () => Promise<unknown>) => {
+        await action();
+        const after = await versions(EDITOR);
+        expect({ label, changed: after[PAGE] !== before[PAGE] }).toEqual({
+          label,
+          changed: true,
+        });
+        expect({ label, other: after[PAGE2] }).toEqual({
+          label,
+          other: before[PAGE2],
+        });
+        before = after;
+      };
+      await step('create', () => publish('v2'));
+      await step('edit', () =>
+        as(
+          EDITOR,
+          http()
+            .patch(`/annotation/${PROJECT}/v2`)
+            .send({ content: anno('v2', 'edited') }),
+        ).expect(200),
+      );
+      await step('delete', () =>
+        as(EDITOR, http().delete(`/annotation/${PROJECT}/v2`)).expect(200),
+      );
+      await step('restore', () =>
+        as(EDITOR, http().post(`/annotation/${PROJECT}/v2/restore`)).expect(
+          200,
+        ),
+      );
+      await createDraft('d1');
+      before = await versions(EDITOR);
+      await step('accept', () =>
+        as(EDITOR, http().post(`/annotation/${PROJECT}/d1/accept`)).expect(201),
+      );
+      await step('unaccept', () =>
+        as(EDITOR, http().post(`/annotation/${PROJECT}/d1/unaccept`)).expect(
+          200,
+        ),
+      );
+    });
+
+    it('counts drafts only for editors who ask for them', async () => {
+      await publish('v1');
+      const published = await versions(EDITOR, [PAGE]);
+      const withDrafts = await versions(EDITOR, [PAGE], true);
+      await createDraft('d1');
+      // A new draft is invisible without drafts, and to readers.
+      expect(await versions(EDITOR, [PAGE])).toEqual(published);
+      expect(await versions(READER, [PAGE], true)).toEqual(published);
+      expect(await versions(EDITOR, [PAGE], true)).not.toEqual(withDrafts);
+    });
+  });
 });

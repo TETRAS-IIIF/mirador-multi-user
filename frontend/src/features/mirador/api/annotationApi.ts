@@ -184,6 +184,22 @@ export const getAnnotation = (projectId: number, annotationId: string) =>
 export const countAnnotations = (filter: AnnotationFilter) =>
   call<{ count: number }>(`${base()}/count?${query(filter)}`);
 
+/**
+ * A version token per annotation page (pages without annotations are left
+ * out): it changes whenever the page served by `/annotation-page` changes.
+ * `drafts` counts drafts too (ignored for readers).
+ */
+export const getPageVersions = (
+  projectId: number,
+  annotationPageIds: string[],
+  drafts = false,
+) => {
+  const params = new URLSearchParams({ projectId: String(projectId) });
+  annotationPageIds.forEach((id) => params.append('annotationPageId', id));
+  if (drafts) params.set('drafts', 'true');
+  return call<Record<string, string>>(`${base()}/page-versions?${params}`);
+};
+
 /** Annotations of a project matching the filter, oldest first. */
 export const listAnnotations = (filter: AnnotationFilter) =>
   call<AnnotationRow[]>(`${base()}?${query(filter)}`);
