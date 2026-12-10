@@ -396,23 +396,20 @@ export const AllManifests = ({
     }
   };
 
+  // Rejects when the save fails: the edit dialog stays open and says so.
   const handleUpdateManifest = async (manifestToUpdate: Manifest) => {
-    try {
-      if (manifestToUpdate.origin === OBJECT_ORIGIN.LINK) {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { json, rights, personalOwnerGroupId, ...manifestDto } =
-          manifestToUpdate;
-        await updateManifest(manifestDto);
-      } else {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { rights, personalOwnerGroupId, ...manifestDto } =
-          manifestToUpdate;
-        await updateManifest(manifestDto);
-      }
-      fetchManifestForUser();
-    } catch (error) {
-      console.error('Error updating Manifest', error);
+    if (manifestToUpdate.origin === OBJECT_ORIGIN.LINK) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { json, rights, personalOwnerGroupId, ...manifestDto } =
+        manifestToUpdate;
+      await updateManifest(manifestDto);
+    } else {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { rights, personalOwnerGroupId, ...manifestDto } =
+        manifestToUpdate;
+      await updateManifest(manifestDto);
     }
+    fetchManifestForUser();
   };
   const handleDeleteManifest = async (manifestId: number) => {
     await deleteManifest(manifestId);

@@ -19,6 +19,9 @@ export const UpdateGroup = async (
         body: JSON.stringify(updateGroupDto),
       },
     );
+    if (!response.ok) {
+      throw new Error(`Group update failed (${response.status})`);
+    }
     return await response.json();
   } catch (error) {
     console.error(error);

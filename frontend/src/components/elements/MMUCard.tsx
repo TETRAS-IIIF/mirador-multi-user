@@ -42,7 +42,7 @@ interface IMMUCardProps<T, X> {
   item: T;
   searchModalEditItem?: (partialString: string) => Promise<any[]> | any[];
   setItemToAdd?: Dispatch<SetStateAction<any>>;
-  updateItem?: (item: T) => void;
+  updateItem?: (item: T) => void | Promise<void>;
   getAccessToItem?: (itemId: number) => Promise<any>;
   removeAccessListItemFunction?: (
     itemId: number,
