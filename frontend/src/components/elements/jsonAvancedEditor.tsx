@@ -61,8 +61,25 @@ export default function JsonEditorWithControls({
 }: Readonly<Props>) {
   const { t } = useTranslation();
 
-  const [{ present: data }, { set: setData, undo, redo, canUndo, canRedo }] =
-    useUndo<JSONValue>(sortKeysDeep(initialData as JSONValue));
+  const [
+    { past, present: data, future },
+    { set: setData, undo: undoState, redo: redoState, canUndo, canRedo },
+  ] = useUndo<JSONValue>(sortKeysDeep(initialData as JSONValue));
+
+  // Undo and redo save the restored tree, so the server matches the screen.
+  const undo = React.useCallback(() => {
+    if (!canUndo) return;
+    const previous = past[past.length - 1];
+    undoState();
+    void onUpdate?.({ newData: previous });
+  }, [canUndo, past, undoState, onUpdate]);
+
+  const redo = React.useCallback(() => {
+    if (!canRedo) return;
+    const next = future[0];
+    redoState();
+    void onUpdate?.({ newData: next });
+  }, [canRedo, future, redoState, onUpdate]);
 
   const [allCollapsed, setAllCollapsed] =
     React.useState<boolean>(startCollapsed);
@@ -135,54 +152,6 @@ export default function JsonEditorWithControls({
     [setData, onUpdate],
   );
 
-  const filterJson = (input: JSONValue): JSONValue => {
-    if (!searchTerm.trim()) return input;
-    const term = searchTerm.toLowerCase();
-
-    if (Array.isArray(input)) {
-      const filtered = input
-        .map((v) => filterJson(v))
-        .filter((v) => v !== null && v !== undefined);
-      return filtered as JSONValue;
-    }
-
-    if (input && typeof input === 'object') {
-      const entries = Object.entries(input).filter(([k, v]) => {
-        if (k.toLowerCase().includes(term)) return true;
-        if (typeof v === 'string' && v.toLowerCase().includes(term))
-          return true;
-
-        const nested = filterJson(v);
-        return (
-          nested && typeof nested === 'object' && Object.keys(nested).length > 0
-        );
-      });
-
-      const obj = Object.fromEntries(
-        entries.map(([k, v]) => [k, filterJson(v)]),
-      );
-      return obj;
-    }
-
-    if (
-      typeof input === 'string' ||
-      typeof input === 'number' ||
-      typeof input === 'boolean'
-    ) {
-      return String(input).toLowerCase().includes(term)
-        ? input
-        : ({} as JSONValue);
-    }
-
-    return {} as JSONValue;
-  };
-
-  const visibleData = React.useMemo<JSONValue>(
-    () => filterJson(data),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the filter function is recreated on every render; it only depends on the listed values
-    [data, searchTerm],
-  );
-
   const fullscreenIcon = (() => {
     if (fullscreenMode === 'dialog') {
       return dialogOpen ? <FullscreenExitIcon /> : <FullscreenIcon />;
@@ -214,9 +183,13 @@ export default function JsonEditorWithControls({
         },
       }}
     >
+      {/* The editor always holds the full tree and filters it itself, so an
+          edit made while searching keeps the entries the search hides. */}
       <JsonEditor
-        data={visibleData}
+        data={data}
         setData={handleSetData}
+        searchText={searchTerm}
+        searchFilter="all"
         externalTriggers={externalTriggers}
         maxWidth="none"
         minWidth={0}
@@ -288,14 +261,14 @@ export default function JsonEditorWithControls({
             <UnfoldMoreIcon />
           </IconButton>
           <IconButton
-            onClick={() => canUndo && undo()}
+            onClick={undo}
             disabled={!canUndo}
             title={t('jsonEditor.undo', { defaultValue: 'Undo' })}
           >
             <UndoIcon />
           </IconButton>
           <IconButton
-            onClick={() => canRedo && redo()}
+            onClick={redo}
             disabled={!canRedo}
             title={t('jsonEditor.redo', { defaultValue: 'Redo' })}
           >
