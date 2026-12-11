@@ -13,6 +13,12 @@ export class FakeOidcProvider {
   clientId = 'mmu';
   discoveryCalls = 0;
   tokenRequests: URLSearchParams[] = [];
+  /** `Authorization` header of each token request. */
+  tokenAuthorizations: (string | undefined)[] = [];
+  /** Announced `token_endpoint_auth_methods_supported`. */
+  tokenAuthMethods: string[] | undefined;
+  /** When set, discovery answers 503. */
+  discoveryDown = false;
   /** Nonce put in the next ID tokens; tests set it from the login request. */
   idTokenNonce: string | undefined;
   /** Extra ID token claims (e.g. email_verified). */
@@ -56,6 +62,9 @@ export class FakeOidcProvider {
   reset() {
     this.discoveryCalls = 0;
     this.tokenRequests = [];
+    this.tokenAuthorizations = [];
+    this.tokenAuthMethods = undefined;
+    this.discoveryDown = false;
     this.idTokenNonce = undefined;
     this.idTokenClaims = {};
     this.tokenError = null;
@@ -93,6 +102,7 @@ export class FakeOidcProvider {
     const path = req.url!.replace(/^\/realms\/test/, '');
     if (path === '/.well-known/openid-configuration') {
       this.discoveryCalls++;
+      if (this.discoveryDown) return this.json(res, 503, {});
       return this.json(res, 200, {
         issuer: this.issuer,
         authorization_endpoint: `${this.issuer}/auth`,
@@ -102,6 +112,7 @@ export class FakeOidcProvider {
         authorization_response_iss_parameter_supported: true,
         id_token_signing_alg_values_supported: ['RS256'],
         code_challenge_methods_supported: ['S256'],
+        token_endpoint_auth_methods_supported: this.tokenAuthMethods,
       });
     }
     if (path === '/certs') return this.json(res, 200, { keys: [this.jwk] });
@@ -111,6 +122,7 @@ export class FakeOidcProvider {
       req.on('data', (c) => (raw += c));
       req.on('end', () => {
         this.tokenRequests.push(new URLSearchParams(raw));
+        this.tokenAuthorizations.push(req.headers.authorization);
         if (this.tokenError) {
           return this.json(res, 400, { error: this.tokenError });
         }

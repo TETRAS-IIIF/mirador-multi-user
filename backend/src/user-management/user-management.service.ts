@@ -15,7 +15,8 @@ import { LinkUserGroup } from '../LinkModules/link-user-group/entities/link-user
 import { Repository } from 'typeorm';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Issuer } from 'openid-client';
+import { clientCredentialsGrant } from 'openid-client';
+import { discoverOidcClient } from '../auth/oidc-client';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import { EmailServerService } from '../utils/email/email.service';
@@ -113,18 +114,11 @@ export class UserManagementService {
         throw new Error('OIDC_ISSUER is not defined');
       }
 
-      const issuer = await Issuer.discover(issuerUrl);
-
-      const client = new issuer.Client({
-        client_id: process.env.OIDC_CLIENT_ID!,
-        client_secret: process.env.OIDC_CLIENT_SECRET!,
-      });
+      const client = await discoverOidcClient(issuerUrl);
 
       this.logger.warn(`OIDC client: ${process.env.OIDC_CLIENT_ID}`);
 
-      const tokenSet = await client.grant({
-        grant_type: 'client_credentials',
-      });
+      const tokenSet = await clientCredentialsGrant(client);
 
       if (!tokenSet.access_token) {
         throw new Error('No access token returned by OIDC provider');
@@ -134,7 +128,7 @@ export class UserManagementService {
         `Admin token obtained (expires in ${tokenSet.expires_in}s)`,
       );
 
-      const issuerString: string = String(issuer.issuer);
+      const issuerString: string = client.serverMetadata().issuer;
 
       const realmMatch = issuerString.match(/\/realms\/([^/]+)$/);
       if (!realmMatch) {

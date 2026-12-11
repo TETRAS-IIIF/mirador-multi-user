@@ -99,7 +99,7 @@ export class LinkGroupProjectService {
     try {
       return await this.linkGroupProjectRepository.find({
         where: { user_group: { id: userId } },
-        relations: ['project', 'project.snapshots', 'user_group'],
+        relations: { project: { snapshots: true }, user_group: true },
       });
     } catch (error) {
       if (error instanceof HttpException) {
@@ -142,7 +142,7 @@ export class LinkGroupProjectService {
     try {
       const originalProject = await this.linkGroupProjectRepository.findOne({
         where: { project: { id: projectId } },
-        relations: ['project', 'user_group'],
+        relations: { project: true, user_group: true },
       });
       if (!originalProject) {
         throw new NotFoundException(`Object with ID ${projectId} not found`);
@@ -186,7 +186,7 @@ export class LinkGroupProjectService {
     try {
       const listOfGroups = await this.linkGroupProjectRepository.find({
         where: { project: { id: projectId } },
-        relations: ['user_group'],
+        relations: { user_group: true },
       });
 
       return await Promise.all(
@@ -580,7 +580,7 @@ export class LinkGroupProjectService {
           user_group: { id: group.id },
           project: { id: projectId },
         },
-        relations: ['project', 'user_group'],
+        relations: { project: true, user_group: true },
       });
       linkEntities = linkEntities.concat(linkGroups);
     }

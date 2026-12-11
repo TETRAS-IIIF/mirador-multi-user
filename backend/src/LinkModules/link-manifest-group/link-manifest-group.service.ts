@@ -375,7 +375,7 @@ export class LinkManifestGroupService {
     try {
       const request = await this.linkManifestGroupRepository.find({
         where: { manifest: { id: manifestId } },
-        relations: ['user_group', 'manifest'],
+        relations: { user_group: true, manifest: true },
       });
       return request.map((linkGroup: LinkManifestGroup) => linkGroup);
     } catch (error) {
@@ -395,7 +395,7 @@ export class LinkManifestGroupService {
     try {
       return await this.linkManifestGroupRepository.find({
         where: { user_group: { id: userGroupId } },
-        relations: ['manifest', 'user_group'],
+        relations: { manifest: true, user_group: true },
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);
@@ -544,7 +544,7 @@ export class LinkManifestGroupService {
           user_group: { id: group.id },
           manifest: { id: manifestId },
         },
-        relations: ['manifest', 'user_group'],
+        relations: { manifest: true, user_group: true },
       });
       linkEntities = linkEntities.concat(linkGroups);
     }

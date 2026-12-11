@@ -32,7 +32,7 @@
     "updateSwaggerDocumentation": "npx ts-node src/generate-metadata.ts"
   },
   "dependencies": {
-    "@casl/ability": "^6.8.0",
+    "@casl/ability": "^7.1.4",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
@@ -51,13 +51,13 @@
     "multer": "^2.5.0",
     "mysql2": "^3.26.1",
     "nodemailer": "^10.6.4",
-    "openid-client": "^5.5.0",
+    "openid-client": "^6.9.1",
     "passport": "^0.7.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "sharp": "^0.35.6",
-    "typeorm": "^0.3.31",
-    "uuid": "^11.1.1"
+    "typeorm": "^1.1.4",
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@compodoc/compodoc": "^2.0.0",
@@ -68,9 +68,9 @@
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/jsdom": "^27.0.0",
-    "@types/multer": "^1.4.11",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.11",
-    "@types/nodemailer": "^6.4.16",
+    "@types/nodemailer": "^8.0.2",
     "@types/passport": "^1.0.17",
     "@types/supertest": "^7.2.1",
     "@typescript-eslint/eslint-plugin": "^8.74.0",

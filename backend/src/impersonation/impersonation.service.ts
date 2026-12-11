@@ -128,7 +128,7 @@ export class ImpersonationService {
 
     const impersonation = await this.impersonationRepository.findOne({
       where: { token },
-      relations: ['user', 'adminUser'],
+      relations: { user: true, adminUser: true },
     });
     if (!impersonation?.user || !impersonation.adminUser) {
       throw new UnauthorizedException('Impersonation token is invalid');

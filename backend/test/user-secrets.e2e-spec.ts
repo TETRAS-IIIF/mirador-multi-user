@@ -216,9 +216,10 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
     await signUp('dave@example.org').expect(201);
     const token = await tokenOf('dave@example.org');
     const dave = await users().findOneBy({ mail: 'dave@example.org' });
-    const link = await db
-      .getRepository(LinkUserGroup)
-      .findOne({ where: { user: { id: dave.id } }, relations: ['user_group'] });
+    const link = await db.getRepository(LinkUserGroup).findOne({
+      where: { user: { id: dave.id } },
+      relations: { user_group: true },
+    });
 
     const members = await http()
       .get(`/link-user-group/users/${link.user_group.id}`)

@@ -148,7 +148,7 @@ describe('ProjectService', () => {
 
     expect(repo.find).toHaveBeenCalledWith({
       where: { ownerId: 7 },
-      relations: ['linkGroupProjectsIds'],
+      relations: { linkGroupProjectsIds: true },
     });
     expect(result).toBe(list);
   });

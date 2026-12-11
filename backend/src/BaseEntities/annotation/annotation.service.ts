@@ -215,7 +215,7 @@ export class AnnotationService
   /** Splits every page not yet stored as rows. Idempotent. */
   async migrateLegacyPages(projectId?: number): Promise<number> {
     const pending = await this.pages.find({
-      select: ['id', 'projectId', 'annotationPageId'],
+      select: { id: true, projectId: true, annotationPageId: true },
       where: {
         migratedToRows: false,
         ...(projectId !== undefined ? { projectId } : {}),

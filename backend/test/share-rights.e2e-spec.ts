@@ -76,7 +76,7 @@ describeDb('sharing rights (e2e, real DB)', () => {
     req.set('Authorization', `Bearer ${tokens[name]}`);
 
   const rowsFor = (entity: any, where: Record<string, any>) =>
-    db.getRepository(entity).find({ where, relations: ['user_group'] });
+    db.getRepository(entity).find({ where, relations: { user_group: true } });
 
   beforeAll(async () => {
     process.env.JWT_SECRET = SECRET;
