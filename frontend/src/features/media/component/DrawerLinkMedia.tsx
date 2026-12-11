@@ -1,3 +1,4 @@
+import { useSideBarDrawerProps } from '../../../components/elements/RightSideBar/useSideBarInset.ts';
 import {
   AppBar,
   Button,
@@ -29,6 +30,7 @@ export const DrawerLinkMedia = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { t } = useTranslation();
+  const sideBarDrawerProps = useSideBarDrawerProps();
 
   const handleNameChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -66,6 +68,7 @@ export const DrawerLinkMedia = ({
     <>
       <div>
         <Drawer
+          {...sideBarDrawerProps}
           sx={{ zIndex: 9999 }}
           anchor="bottom"
           open={modalCreateMediaIsOpen}

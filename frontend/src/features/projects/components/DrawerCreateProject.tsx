@@ -1,3 +1,4 @@
+import { useSideBarDrawerProps } from '../../../components/elements/RightSideBar/useSideBarInset.ts';
 import {
   AppBar,
   Button,
@@ -28,6 +29,7 @@ export const DrawerCreateProject = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { t } = useTranslation();
+  const sideBarDrawerProps = useSideBarDrawerProps();
 
   const handleNameChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -57,6 +59,7 @@ export const DrawerCreateProject = ({
     <>
       <div>
         <Drawer
+          {...sideBarDrawerProps}
           anchor="bottom"
           open={modalCreateProjectIsOpen}
           onClose={toggleModalProjectCreation}
