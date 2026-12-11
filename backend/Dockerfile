@@ -1,6 +1,6 @@
 # Base image pinned to an exact version: rebuilds get the same Node and
 # Alpine. Bump it on purpose (Dependabot opens the PRs).
-FROM node:26.13.1-alpine3.24 AS base
+FROM node:26.14.0-alpine3.24 AS base
 WORKDIR /app
 
 # All dependencies, dev tools included (Nest CLI, TypeScript, ts-node).
