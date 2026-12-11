@@ -1004,6 +1004,8 @@
     "linkManifest": "Link a manifest by URL",
     "copyLink": "Copy link",
     "preview": "Preview",
+    "thumbnailHint": "Click: copy the link. Double-click: preview",
+    "manifestPreviewFailed": "This manifest could not be previewed.",
     "openManifest": "Open the manifest",
     "useInAnnotation": "Use in an annotation (copy its link; you can also drag the tile)",
     "copiedForAnnotation": "Link copied: paste it in the annotation editor",
