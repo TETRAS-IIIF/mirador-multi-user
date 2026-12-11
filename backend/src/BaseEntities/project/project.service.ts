@@ -127,7 +127,7 @@ export class ProjectService {
     try {
       return await this.projectRepository.find({
         where: { ownerId: userId },
-        relations: ['linkGroupProjectsIds'],
+        relations: { linkGroupProjectsIds: true },
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);

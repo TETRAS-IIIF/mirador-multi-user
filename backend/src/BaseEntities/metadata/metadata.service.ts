@@ -132,7 +132,7 @@ export class MetadataService {
     try {
       const metadatas = await this.metadataRepository.find({
         where: { objectType: objectType, objectId: objectId },
-        relations: ['metadataFormat'],
+        relations: { metadataFormat: true },
       });
       return metadatas.map((item) => ({
         metadata: item.metadata,

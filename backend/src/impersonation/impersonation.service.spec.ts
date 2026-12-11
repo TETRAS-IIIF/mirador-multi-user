@@ -229,7 +229,7 @@ describe('ImpersonationService', () => {
       expect(limit).toBeLessThanOrEqual(after);
       expect(mockRepo.findOne).toHaveBeenCalledWith({
         where: { token: 'uuid-token' },
-        relations: ['user', 'adminUser'],
+        relations: { user: true, adminUser: true },
       });
       expect(result).toEqual(imp);
     });

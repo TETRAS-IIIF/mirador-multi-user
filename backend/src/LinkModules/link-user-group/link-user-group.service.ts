@@ -445,7 +445,7 @@ export class LinkUserGroupService {
           user_group: { type: UserGroupTypes.MULTI_USER, id: groupId },
           user: { id: userId },
         },
-        relations: ['user', 'user_group'],
+        relations: { user: true, user_group: true },
       });
 
       if (linkGroup.user_group.ownerId === userId) {
@@ -507,7 +507,7 @@ export class LinkUserGroupService {
     try {
       const usersInGroup = await this.linkUserGroupRepository.find({
         where: { user_group: { id: groupId } },
-        relations: ['user', 'user_group'],
+        relations: { user: true, user_group: true },
       });
 
       return await Promise.all(
@@ -532,7 +532,7 @@ export class LinkUserGroupService {
     try {
       const allUserGroups = await this.linkUserGroupRepository.find({
         where: { user: { id: userId } },
-        relations: ['user_group'],
+        relations: { user_group: true },
       });
 
       const groupsToReturn = [];
@@ -669,7 +669,7 @@ export class LinkUserGroupService {
         user_group: { id: groupId },
         user: { id: userId },
       },
-      relations: ['user', 'user_group'],
+      relations: { user: true, user_group: true },
     });
 
     if (linkEntities.length === 0) {

@@ -187,7 +187,7 @@ describeDb('impersonation (e2e, real DB)', () => {
       expect(profile.body.mail).toBe('alice@example.org');
 
       const rows = await impersonations().find({
-        relations: ['user', 'adminUser'],
+        relations: { user: true, adminUser: true },
       });
       const row = rows.find((r) => r.user.id === alice.id);
       expect(row.adminUser.id).toBe(admin.id);

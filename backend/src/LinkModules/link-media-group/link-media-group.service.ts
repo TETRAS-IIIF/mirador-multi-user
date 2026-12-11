@@ -394,7 +394,7 @@ export class LinkMediaGroupService
     try {
       const request = await this.linkMediaGroupRepository.find({
         where: { user_group: { id } },
-        relations: ['user_group'],
+        relations: { user_group: true },
       });
       return liveLinks(request).map((linkGroup: LinkMediaGroup) => ({
         ...linkGroup,
@@ -415,7 +415,7 @@ export class LinkMediaGroupService
     try {
       const request = await this.linkMediaGroupRepository.find({
         where: { media: { id: mediaId } },
-        relations: ['user_group', 'media'],
+        relations: { user_group: true, media: true },
       });
       return liveLinks(request).map((linkGroup: LinkMediaGroup) => linkGroup);
     } catch (error) {
@@ -435,7 +435,7 @@ export class LinkMediaGroupService
       return liveLinks(
         await this.linkMediaGroupRepository.find({
           where: { user_group: { id: userGroupId } },
-          relations: ['media'],
+          relations: { media: true },
         }),
       );
     } catch (error) {
@@ -542,7 +542,7 @@ export class LinkMediaGroupService
           user_group: { id: group.id },
           media: { id: mediaId },
         },
-        relations: ['media', 'user_group'],
+        relations: { media: true, user_group: true },
         withDeleted,
       });
 

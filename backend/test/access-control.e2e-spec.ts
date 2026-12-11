@@ -376,7 +376,7 @@ describeDb('access control (e2e, real DB)', () => {
       expect(res.body.ownerId).toBe(users.outsider.id);
       const links = await db.getRepository(LinkUserGroup).find({
         where: { user_group: { id: res.body.id } },
-        relations: ['user'],
+        relations: { user: true },
       });
       expect(links.map((l) => [l.user.id, l.rights])).toEqual([
         [users.outsider.id, 'admin'],
@@ -401,7 +401,7 @@ describeDb('access control (e2e, real DB)', () => {
       expect(created.idCreator).toBe(users.outsider.id);
       const links = await db.getRepository(LinkManifestGroup).find({
         where: { manifest: { id: created.id } },
-        relations: ['user_group'],
+        relations: { user_group: true },
       });
       expect(links.map((l) => l.user_group.id)).toEqual([personal.outsider.id]);
     });
@@ -418,7 +418,7 @@ describeDb('access control (e2e, real DB)', () => {
         const created = await db.getRepository(Media).findOneBy({ title });
         const links = await db.getRepository(LinkMediaGroup).find({
           where: { media: { id: created.id } },
-          relations: ['user_group'],
+          relations: { user_group: true },
         });
         return { created, groups: links.map((l) => l.user_group.id) };
       };
