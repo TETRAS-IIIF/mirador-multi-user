@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { generators, Issuer } from 'openid-client';
+import { calculatePKCECodeChallenge } from 'openid-client';
 import { AuthService } from './auth.service';
 import { UsersService } from '../BaseEntities/users/users.service';
 import { EmailServerService } from '../utils/email/email.service';
@@ -114,7 +114,7 @@ describe('AuthService (OIDC login)', () => {
       expect(p.get('nonce')).toBe(checks.nonce);
       expect(p.get('code_challenge_method')).toBe('S256');
       expect(p.get('code_challenge')).toBe(
-        generators.codeChallenge(checks.code_verifier),
+        await calculatePKCECodeChallenge(checks.code_verifier),
       );
       expect(checks.redirect_uri).toBe(CALLBACK);
     });
@@ -155,19 +155,17 @@ describe('AuthService (OIDC login)', () => {
     });
 
     it('discovers the provider once, and retries after a failed discovery', async () => {
-      const discover = jest.spyOn(Issuer, 'discover');
-      discover.mockRejectedValueOnce(new Error('provider down'));
-      await expect(service.buildOidcLoginRequest()).rejects.toThrow(
-        'provider down',
-      );
+      op.discoveryDown = true;
+      await expect(service.buildOidcLoginRequest()).rejects.toThrow();
+      op.discoveryDown = false;
       const checks = await startLogin();
       await service.exchangeOidcCode(
         { code: 'c', state: checks.state },
         checks,
       );
       await service.buildOidcLoginRequest();
-      expect(discover).toHaveBeenCalledTimes(2);
-      expect(op.discoveryCalls).toBe(1);
+      // The failed one and the one that is kept.
+      expect(op.discoveryCalls).toBe(2);
     });
   });
 
@@ -193,6 +191,56 @@ describe('AuthService (OIDC login)', () => {
           oidcCreation: true,
         }),
       );
+    });
+
+    const basic = `Basic ${Buffer.from('mmu:client%2Dsecret').toString('base64')}`;
+    it.each([
+      ['Basic when nothing is announced', undefined, basic, null],
+      [
+        'Basic when both are announced',
+        ['client_secret_post', 'client_secret_basic'],
+        basic,
+        null,
+      ],
+      [
+        'POST when Basic is not announced',
+        ['client_secret_post'],
+        undefined,
+        'client-secret',
+      ],
+    ])(
+      'authenticates the client with %s',
+      async (_label, methods, authorization, secret) => {
+        op.tokenAuthMethods = methods;
+        const checks = await startLogin();
+        await service.exchangeOidcCode(
+          { code: 'c', state: checks.state },
+          checks,
+        );
+        expect(op.tokenAuthorizations).toEqual([authorization]);
+        expect(op.tokenRequests[0].get('client_secret')).toBe(secret);
+      },
+    );
+
+    it('accepts an OIDC_ISSUER with a trailing slash', async () => {
+      process.env.OIDC_ISSUER = `${op.issuer}/`;
+      const checks = await startLogin();
+      await expect(
+        service.exchangeOidcCode(
+          { code: 'c', state: checks.state, iss: op.issuer },
+          checks,
+        ),
+      ).resolves.toBe('mmu-jwt');
+    });
+
+    it('refuses a userinfo answer about another user', async () => {
+      const checks = await startLogin();
+      op.idTokenClaims = { sub: 'user-2' };
+      const error = await service
+        .exchangeOidcCode({ code: 'c', state: checks.state }, checks)
+        .catch((e) => e);
+      expect(error.getResponse().error).toBe('login_required');
+      expect(jwt.sign).not.toHaveBeenCalled();
     });
 
     it('accepts a callback without iss (the discovered issuer is used)', async () => {

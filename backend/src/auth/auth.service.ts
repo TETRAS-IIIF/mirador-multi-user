@@ -22,13 +22,22 @@ import { assertPasswordPolicy } from './password-policy';
 import { Language } from '../utils/email/utils';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
 import {
-  BaseClient,
-  errors,
-  generators,
-  Issuer,
-  TokenSet,
-  UserinfoResponse,
+  authorizationCodeGrant,
+  AuthorizationResponseError,
+  buildAuthorizationUrl,
+  calculatePKCECodeChallenge,
+  ClientError,
+  Configuration,
+  fetchUserInfo,
+  IDToken,
+  randomNonce,
+  randomPKCECodeVerifier,
+  randomState,
+  ResponseBodyError,
+  UserInfoResponse,
+  WWWAuthenticateChallengeError,
 } from 'openid-client';
+import { discoverOidcClient } from './oidc-client';
 import { OIDC_LOGIN_REQUIRED, OidcLoginChecks } from './oidc-login-cookie';
 import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
@@ -70,7 +79,10 @@ function dummyPasswordHash(): Promise<string> {
 @Injectable()
 export class AuthService {
   private readonly logger = new CustomLogger();
-  private issuerCache: { url: string; issuer: Promise<Issuer> } | null = null;
+  private oidcClientCache: {
+    url: string;
+    client: Promise<Configuration>;
+  } | null = null;
 
   constructor(
     private readonly usersService: UsersService,
@@ -331,26 +343,18 @@ export class AuthService {
    * Discovers the provider once per issuer URL. A failed discovery is not
    * cached, so the next login tries again.
    */
-  private discoverIssuer(): Promise<Issuer> {
+  private oidcClient(): Promise<Configuration> {
     const url = process.env.OIDC_ISSUER;
-    if (this.issuerCache?.url !== url) {
-      const issuer = Issuer.discover(url).catch((error) => {
-        if (this.issuerCache?.issuer === issuer) this.issuerCache = null;
+    if (this.oidcClientCache?.url !== url) {
+      const client = discoverOidcClient(url).catch((error) => {
+        if (this.oidcClientCache?.client === client) {
+          this.oidcClientCache = null;
+        }
         throw error;
       });
-      this.issuerCache = { url, issuer };
+      this.oidcClientCache = { url, client };
     }
-    return this.issuerCache.issuer;
-  }
-
-  private async oidcClient(redirectUri: string): Promise<BaseClient> {
-    const issuer = await this.discoverIssuer();
-    return new issuer.Client({
-      client_id: process.env.OIDC_CLIENT_ID,
-      client_secret: process.env.OIDC_CLIENT_SECRET,
-      redirect_uris: [redirectUri],
-      response_types: ['code'],
-    });
+    return this.oidcClientCache.client;
   }
 
   /**
@@ -372,23 +376,23 @@ export class AuthService {
     if (!redirect_uri || !allowed.includes(redirect_uri)) {
       throw new BadRequestException('redirect_uri is not allowed');
     }
-    const client = await this.oidcClient(redirect_uri);
+    const client = await this.oidcClient();
     const checks: OidcLoginChecks = {
-      state: generators.state(),
-      nonce: generators.nonce(),
-      code_verifier: generators.codeVerifier(),
+      state: randomState(),
+      nonce: randomNonce(),
+      code_verifier: randomPKCECodeVerifier(),
       redirect_uri,
     };
-    const url = client.authorizationUrl({
+    const url = buildAuthorizationUrl(client, {
       scope: OIDC_LOGIN_SCOPE,
       redirect_uri,
       response_type: 'code',
       state: checks.state,
       nonce: checks.nonce,
-      code_challenge: generators.codeChallenge(checks.code_verifier),
+      code_challenge: await calculatePKCECodeChallenge(checks.code_verifier),
       code_challenge_method: 'S256',
     });
-    return { url, checks };
+    return { url: url.href, checks };
   }
 
   /**
@@ -436,33 +440,42 @@ export class AuthService {
     }
 
     try {
-      const client = await this.oidcClient(checks.redirect_uri);
+      const client = await this.oidcClient();
 
-      let tokenSet: TokenSet;
-      let userinfo: UserinfoResponse;
+      let idTokenClaims: IDToken;
+      let userinfo: UserInfoResponse;
       try {
-        tokenSet = await client.callback(
-          checks.redirect_uri,
-          {
-            code,
-            state: typeof state === 'string' ? state : undefined,
-            // Keycloak sends `iss` (RFC 9207) and advertises it, and then
-            // openid-client requires it. Fall back to the discovered issuer
-            // when the callback page did not forward it.
-            iss: typeof iss === 'string' ? iss : client.issuer.metadata.issuer,
-          },
-          {
-            state: checks.state,
-            nonce: checks.nonce,
-            code_verifier: checks.code_verifier,
-            response_type: 'code',
-          },
+        // The response as the provider sent it to the callback page.
+        const callbackUrl = new URL(checks.redirect_uri);
+        callbackUrl.searchParams.set('code', code);
+        if (typeof state === 'string') {
+          callbackUrl.searchParams.set('state', state);
+        }
+        // Keycloak sends `iss` (RFC 9207) and advertises it, and then
+        // openid-client requires it. Fall back to the discovered issuer
+        // when the callback page did not forward it.
+        callbackUrl.searchParams.set(
+          'iss',
+          typeof iss === 'string' ? iss : client.serverMetadata().issuer,
         );
-        userinfo = await client.userinfo(tokenSet.access_token);
+        const tokens = await authorizationCodeGrant(client, callbackUrl, {
+          expectedState: checks.state,
+          expectedNonce: checks.nonce,
+          pkceCodeVerifier: checks.code_verifier,
+          idTokenExpected: true,
+        });
+        idTokenClaims = tokens.claims()!;
+        userinfo = await fetchUserInfo(
+          client,
+          tokens.access_token,
+          idTokenClaims.sub,
+        );
       } catch (error) {
         if (
-          error instanceof errors.RPError ||
-          error instanceof errors.OPError
+          error instanceof ClientError ||
+          error instanceof AuthorizationResponseError ||
+          error instanceof ResponseBodyError ||
+          error instanceof WWWAuthenticateChallengeError
         ) {
           this.logger.warn(`OIDC code exchange refused: ${error.message}`);
           throw oidcLoginRequired(
@@ -475,9 +488,8 @@ export class AuthService {
       if (typeof userinfo.email !== 'string' || !userinfo.email) {
         throw new UnauthorizedException('The identity provider sent no email');
       }
-      const idTokenClaims = tokenSet.id_token ? tokenSet.claims() : undefined;
       const emailVerified =
-        (userinfo.email_verified ?? idTokenClaims?.email_verified) === true;
+        (userinfo.email_verified ?? idTokenClaims.email_verified) === true;
 
       let user = await this.usersService.findOneByMail(userinfo.email);
       if (user && !emailVerified && !(await this.isOidcCreatedAccount(user))) {
