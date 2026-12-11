@@ -24,18 +24,22 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
-import SwapVertIcon from '@mui/icons-material/SwapVert';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined';
 import ViewColumnOutlinedIcon from '@mui/icons-material/ViewColumnOutlined';
 import { useTranslation } from 'react-i18next';
 import {
   barWidth,
-  clampSplit,
+  growOf,
   hidePanel,
   isShown,
+  MAX_SPLIT,
   MAX_WIDTH,
+  MIN_SPLIT,
   MIN_WIDTH,
   movePanel,
   type PanelId,
@@ -43,10 +47,11 @@ import {
   setSplit,
   showPanel,
   slotOf,
-  type SlotIndex,
+  splitOf,
   toggleFold,
   togglePanel,
   toggleSideBySide,
+  unfoldedPanels,
 } from './sideBarLayout.ts';
 import {
   initSideBar,
@@ -84,9 +89,9 @@ interface RightSideBarProps {
 
 /**
  * The right side bar, IDE style: a strip on the right edge with a button
- * per panel, and up to two panels in two slots, stacked (top and bottom)
- * or side by side, with a draggable divider. Each panel folds to its
- * header; dragging a header to the other slot moves the panel there.
+ * per panel, and the panels shown, as many as wanted, stacked or side by
+ * side, with a draggable divider between them. Each panel folds to its
+ * header; dragging a header onto another panel moves the panel there.
  * Panels are never remounted once shown: a hidden or moved panel keeps its
  * state (the assistant's conversation goes on). Any panel can also move to
  * a browser window of its own, and comes back to the bar when
@@ -100,13 +105,13 @@ export function RightSideBar({ panels }: RightSideBarProps) {
   const [ready, setReady] = useState(false);
   const [mounted, setMounted] = useState<PanelId[]>([]);
   const [dragging, setDragging] = useState<PanelId | null>(null);
-  const slotsRef = useRef<HTMLDivElement | null>(null);
   /** Panels moved to a window of their own. */
   const [windows, setWindows] = useState<Record<PanelId, PanelWindow>>({});
   const windowsRef = useRef(windows);
   windowsRef.current = windows;
   /** Per panel: the element its content is rendered in, and its place in the bar. */
   const contents = useRef(new Map<PanelId, HTMLDivElement>());
+  const frames = useRef(new Map<PanelId, HTMLElement>());
   const outlets = useRef(new Map<PanelId, HTMLElement>());
   const contentOf = (id: PanelId) => {
     let element = contents.current.get(id);
@@ -157,7 +162,7 @@ export function RightSideBar({ panels }: RightSideBarProps) {
   // A panel asked to show while it has its window: its window comes forward.
   useEffect(() => {
     for (const id of layout.slots) {
-      if (id === null || !windows[id]) continue;
+      if (!windows[id]) continue;
       updateSideBar((current) => hidePanel(current, id));
       windows[id].win.focus();
     }
@@ -208,34 +213,35 @@ export function RightSideBar({ panels }: RightSideBarProps) {
   }, [layout, panels, mounted]);
 
   const { open, slots, sideBySide } = layout;
-  const both = open && slots[0] !== null && slots[1] !== null;
-  const isFolded = (id: PanelId | null) =>
-    id !== null && layout.folded.includes(id);
-  const showDivider = both && !isFolded(slots[0]) && !isFolded(slots[1]);
+  const several = open && slots.length > 1;
+  const isFolded = (id: PanelId) => layout.folded.includes(id);
+  // A divider between each unfolded panel and the next unfolded one.
+  const unfolded = open ? unfoldedPanels(layout) : [];
+  const dividers = unfolded
+    .slice(1)
+    .map((second, index) => ({ first: unfolded[index], second }));
   const width = barWidth(layout);
 
-  /** Flex of a slot along the bar's axis. */
-  const slotFlex = (slot: SlotIndex) => {
-    const id = slots[slot];
-    if (isFolded(id)) return '0 0 auto';
-    if (!showDivider) return '1 1 0';
-    const share = slot === 0 ? layout.split : 1 - layout.split;
-    return `${share} 1 0`;
-  };
-
-  // The divider: dragged with the pointer, or moved with the arrow keys.
-  const onDividerPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+  // A divider: dragged with the pointer, or moved with the arrow keys.
+  const onDividerPointerDown = (
+    event: PointerEvent<HTMLDivElement>,
+    first: PanelId,
+    second: PanelId,
+  ) => {
+    const before = frames.current.get(first)?.getBoundingClientRect();
+    const after = frames.current.get(second)?.getBoundingClientRect();
+    if (!before || !after) return;
     event.preventDefault();
     const target = event.currentTarget;
     target.setPointerCapture?.(event.pointerId);
+    const start = sideBySide ? event.clientX : event.clientY;
+    const size = sideBySide ? before.width : before.height;
+    const total = size + (sideBySide ? after.width : after.height);
     const move = (moveEvent: globalThis.PointerEvent) => {
-      const rect = slotsRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const ratio = sideBySide
-        ? (moveEvent.clientX - rect.left) / rect.width
-        : (moveEvent.clientY - rect.top) / rect.height;
-      if (Number.isFinite(ratio))
-        updateSideBar((current) => setSplit(current, ratio));
+      const position = sideBySide ? moveEvent.clientX : moveEvent.clientY;
+      const split = (size + position - start) / total;
+      if (Number.isFinite(split))
+        updateSideBar((current) => setSplit(current, first, second, split));
     };
     const up = () => {
       target.removeEventListener('pointermove', move);
@@ -246,18 +252,23 @@ export function RightSideBar({ panels }: RightSideBarProps) {
     target.addEventListener('pointerup', up);
     target.addEventListener('pointercancel', up);
   };
-  const onDividerKey = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onDividerKey = (
+    event: KeyboardEvent<HTMLDivElement>,
+    first: PanelId,
+    second: PanelId,
+  ) => {
     const less = sideBySide ? 'ArrowLeft' : 'ArrowUp';
     const more = sideBySide ? 'ArrowRight' : 'ArrowDown';
+    const now = splitOf(layout, first, second);
     let split: number | null = null;
-    if (event.key === less) split = layout.split - SPLIT_STEP;
-    else if (event.key === more) split = layout.split + SPLIT_STEP;
+    if (event.key === less) split = now - SPLIT_STEP;
+    else if (event.key === more) split = now + SPLIT_STEP;
     else if (event.key === 'Home') split = 0;
     else if (event.key === 'End') split = 1;
     if (split === null) return;
     event.preventDefault();
-    const next = clampSplit(split);
-    updateSideBar((current) => setSplit(current, next));
+    const next = split;
+    updateSideBar((current) => setSplit(current, first, second, next));
   };
 
   // The bar's left edge: resizes the bar.
@@ -292,7 +303,7 @@ export function RightSideBar({ panels }: RightSideBarProps) {
     updateSideBar((current) => setBarWidth(current, value));
   };
 
-  const dropOn = (slot: SlotIndex) => ({
+  const dropOn = (slot: number) => ({
     onDragOver: (event: DragEvent) => {
       if (dragging === null || slots[slot] === dragging) return;
       event.preventDefault();
@@ -307,8 +318,8 @@ export function RightSideBar({ panels }: RightSideBarProps) {
     },
   });
 
-  const emptySlot: SlotIndex | null =
-    open && slots[0] !== null && slots[1] === null ? 1 : null;
+  const titleOf = (id: PanelId) =>
+    panels.find((panel) => panel.id === id)?.title ?? id;
 
   return (
     <Box
@@ -349,7 +360,6 @@ export function RightSideBar({ panels }: RightSideBarProps) {
         />
       )}
       <Box
-        ref={slotsRef}
         data-testid="side-bar-slots"
         sx={{
           display: open && ready ? 'flex' : 'none',
@@ -369,28 +379,43 @@ export function RightSideBar({ panels }: RightSideBarProps) {
             const slot = slotOf(layout, panel.id);
             const shown = open && slot !== null;
             const folded = isFolded(panel.id);
-            const other: SlotIndex = slot === 1 ? 0 : 1;
-            const moveLabel = t(
-              sideBySide
-                ? other === 0
-                  ? 'sideBar.moveLeft'
-                  : 'sideBar.moveRight'
-                : other === 0
-                  ? 'sideBar.moveUp'
-                  : 'sideBar.moveDown',
-              { title: panel.title },
-            );
+            const moves =
+              several && slot !== null
+                ? [
+                    {
+                      to: slot - 1,
+                      label: sideBySide ? 'sideBar.moveLeft' : 'sideBar.moveUp',
+                      Icon: sideBySide ? ArrowBackIcon : ArrowUpwardIcon,
+                    },
+                    {
+                      to: slot + 1,
+                      label: sideBySide
+                        ? 'sideBar.moveRight'
+                        : 'sideBar.moveDown',
+                      Icon: sideBySide ? ArrowForwardIcon : ArrowDownwardIcon,
+                    },
+                  ].filter(({ to }) => to >= 0 && to < slots.length)
+                : [];
             const vertical = sideBySide && folded;
             return (
               <Box
                 key={panel.id}
+                ref={(node: HTMLElement | null) => {
+                  if (node) frames.current.set(panel.id, node);
+                  else frames.current.delete(panel.id);
+                }}
                 data-testid={`side-panel-${panel.id}`}
                 data-slot={slot ?? ''}
                 data-folded={folded}
                 {...(slot !== null ? dropOn(slot) : {})}
                 sx={{
-                  order: slot === 1 ? 2 : 0,
-                  flex: slot === null ? undefined : slotFlex(slot),
+                  // Dividers take the odd places, between the panels.
+                  order: slot === null ? undefined : 2 * slot,
+                  flex: !shown
+                    ? undefined
+                    : folded
+                      ? '0 0 auto'
+                      : `${growOf(layout, panel.id)} 1 0`,
                   display: shown ? 'flex' : 'none',
                   flexDirection: vertical ? 'row' : 'column',
                   minHeight: 0,
@@ -471,25 +496,24 @@ export function RightSideBar({ panels }: RightSideBarProps) {
                   >
                     {panel.title}
                   </Typography>
-                  {both && (
-                    <Tooltip title={moveLabel}>
+                  {moves.map(({ to, label, Icon }) => (
+                    <Tooltip
+                      key={label}
+                      title={t(label, { title: panel.title })}
+                    >
                       <IconButton
                         size="small"
-                        aria-label={moveLabel}
+                        aria-label={t(label, { title: panel.title })}
                         onClick={() =>
                           updateSideBar((current) =>
-                            movePanel(current, panel.id, other),
+                            movePanel(current, panel.id, to),
                           )
                         }
                       >
-                        {sideBySide ? (
-                          <SwapHorizIcon fontSize="small" />
-                        ) : (
-                          <SwapVertIcon fontSize="small" />
-                        )}
+                        <Icon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                  )}
+                  ))}
                   <Tooltip title={t('sideBar.popOut', { title: panel.title })}>
                     <IconButton
                       size="small"
@@ -530,20 +554,26 @@ export function RightSideBar({ panels }: RightSideBarProps) {
               </Box>
             );
           })}
-        {showDivider && (
+        {dividers.map(({ first, second }) => (
           <Box
+            key={`${first}/${second}`}
             role="separator"
             aria-orientation={sideBySide ? 'vertical' : 'horizontal'}
-            aria-label={t('sideBar.divider')}
-            aria-valuenow={Math.round(layout.split * 100)}
-            aria-valuemin={15}
-            aria-valuemax={85}
+            aria-label={t('sideBar.divider', {
+              first: titleOf(first),
+              second: titleOf(second),
+            })}
+            aria-valuenow={Math.round(splitOf(layout, first, second) * 100)}
+            aria-valuemin={MIN_SPLIT * 100}
+            aria-valuemax={MAX_SPLIT * 100}
             tabIndex={0}
             data-testid="side-bar-divider"
-            onPointerDown={onDividerPointerDown}
-            onKeyDown={onDividerKey}
+            onPointerDown={(event) =>
+              onDividerPointerDown(event, first, second)
+            }
+            onKeyDown={(event) => onDividerKey(event, first, second)}
             sx={{
-              order: 1,
+              order: 2 * slots.indexOf(second) - 1,
               flex: `0 0 ${DIVIDER}px`,
               cursor: sideBySide ? 'col-resize' : 'row-resize',
               bgcolor: 'divider',
@@ -551,27 +581,7 @@ export function RightSideBar({ panels }: RightSideBarProps) {
               '&:hover, &:focus-visible': { bgcolor: 'primary.light' },
             }}
           />
-        )}
-        {dragging !== null && emptySlot !== null && (
-          <Box
-            data-testid="side-bar-drop-zone"
-            {...dropOn(emptySlot)}
-            sx={{
-              order: 2,
-              flex: '0 0 72px',
-              m: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px dashed',
-              borderColor: 'primary.main',
-              borderRadius: 1,
-              color: 'text.secondary',
-            }}
-          >
-            <Typography variant="caption">{t('sideBar.dropHere')}</Typography>
-          </Box>
-        )}
+        ))}
       </Box>
       <Stack
         data-testid="side-bar-strip"
@@ -624,7 +634,7 @@ export function RightSideBar({ panels }: RightSideBarProps) {
           );
         })}
         <Box sx={{ flex: 1 }} />
-        {both && (
+        {several && (
           <Tooltip
             title={t(sideBySide ? 'sideBar.stacked' : 'sideBar.sideBySide')}
             placement="left"

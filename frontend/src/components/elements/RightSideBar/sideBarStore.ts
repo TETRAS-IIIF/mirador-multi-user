@@ -46,7 +46,7 @@ function readStored(): unknown {
     if (stored) return renameOldPanels(JSON.parse(stored));
     // The assistant dock was open: the bar opens on the assistant.
     if (window.localStorage.getItem(OLD_DOCK_KEY) === 'true')
-      return { open: true, slots: ['assistant', null] };
+      return { open: true, slots: ['assistant'] };
   } catch {
     // Blocked storage or a broken value: the default layout.
   }
@@ -78,12 +78,7 @@ export function updateSideBar(
 ) {
   const next = change(layout);
   if (next === layout) return;
-  layout = normalizeLayout(
-    next,
-    available.length
-      ? available
-      : next.slots.filter((id): id is PanelId => id !== null),
-  );
+  layout = normalizeLayout(next, available.length ? available : next.slots);
   store(layout);
   notify();
 }

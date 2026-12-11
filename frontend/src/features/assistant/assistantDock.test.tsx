@@ -175,7 +175,7 @@ describe('AssistantDock', () => {
     expect(screen.getByTestId('assistant-panel')).toBeVisible();
     expect(
       JSON.parse(window.localStorage.getItem('mmu.sideBar.layout')!),
-    ).toMatchObject({ open: true, slots: ['assistant', null] });
+    ).toMatchObject({ open: true, slots: ['assistant'] });
 
     // Another page: the same conversation, told the new page.
     rerender(dock(undefined, 'groups'));
