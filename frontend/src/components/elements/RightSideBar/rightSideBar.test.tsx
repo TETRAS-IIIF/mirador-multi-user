@@ -2,12 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useEffect } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { RightSideBar, type SideBarPanel } from './RightSideBar.tsx';
-import {
-  getSideBarLayout,
-  LAYOUT_KEY,
-  resetSideBar,
-  showSidePanel,
-} from './sideBarStore.ts';
+import { LAYOUT_KEY, resetSideBar, showSidePanel } from './sideBarStore.ts';
 
 // Some test environments (CI) have no localStorage: use an in-memory one.
 const memoryStorage = (() => {
@@ -165,15 +160,45 @@ describe('RightSideBar', () => {
     expect(frame('assistant')).toHaveAttribute('data-slot', '1');
   });
 
-  it('moves the only panel to the empty slot by dragging it to the drop zone', () => {
-    render(bar());
-    fireEvent.click(screen.getByRole('button', { name: 'Show assistant' }));
-    fireEvent.dragStart(screen.getByTestId('side-panel-header-assistant'));
-    const zone = screen.getByTestId('side-bar-drop-zone');
-    fireEvent.dragOver(zone);
-    fireEvent.drop(zone);
-    expect(getSideBarLayout().slots).toEqual([null, 'assistant']);
-    expect(screen.queryByTestId('side-bar-drop-zone')).toBeNull();
+  it('stacks three panels, each with its dividers and move buttons', () => {
+    render(
+      <RightSideBar
+        panels={[panel('assistant'), panel('media'), panel('manifests')]}
+      />,
+    );
+    for (const id of ['assistant', 'media', 'manifests'])
+      fireEvent.click(screen.getByRole('button', { name: `Show ${id}` }));
+    for (const id of ['assistant', 'media', 'manifests'])
+      expect(screen.getByTestId(`content-${id}`)).toBeVisible();
+    expect(screen.getAllByTestId('side-bar-divider')).toHaveLength(2);
+
+    // The second divider moves between media and manifests only.
+    const [first, second] = screen.getAllByTestId('side-bar-divider');
+    fireEvent.keyDown(second, { key: 'ArrowDown' });
+    expect(second).toHaveAttribute('aria-valuenow', '55');
+    expect(first).not.toHaveAttribute('aria-valuenow', '55');
+    expect(stored().sizes.assistant).toBeUndefined();
+
+    // Up only for the last one, down only for the first one.
+    const buttons = (id: string) =>
+      within(screen.getByTestId(`side-panel-header-${id}`));
+    expect(
+      buttons('assistant').queryByRole('button', { name: 'sideBar.moveUp' }),
+    ).toBeNull();
+    expect(
+      buttons('manifests').queryByRole('button', { name: 'sideBar.moveDown' }),
+    ).toBeNull();
+    fireEvent.click(
+      buttons('manifests').getByRole('button', { name: 'sideBar.moveUp' }),
+    );
+    expect(stored().slots).toEqual(['assistant', 'manifests', 'media']);
+
+    // The middle one folded: one divider, between the other two.
+    fireEvent.click(
+      buttons('manifests').getByRole('button', { name: 'sideBar.fold' }),
+    );
+    expect(screen.getAllByTestId('side-bar-divider')).toHaveLength(1);
+    expect(mounts).toEqual({ assistant: 1, media: 1, manifests: 1 });
   });
 
   it('puts the panels side by side and back', () => {
@@ -202,7 +227,7 @@ describe('RightSideBar', () => {
     expect(divider).toHaveAttribute('aria-valuenow', '45');
     fireEvent.keyDown(divider, { key: 'End' });
     expect(divider).toHaveAttribute('aria-valuenow', '85');
-    expect(stored().split).toBe(0.85);
+    expect(stored().sizes.assistant).toBeCloseTo(1.7);
   });
 
   it('resizes the bar from its edge with the keyboard', () => {

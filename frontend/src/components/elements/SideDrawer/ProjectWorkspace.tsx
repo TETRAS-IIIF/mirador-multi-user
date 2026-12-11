@@ -32,9 +32,9 @@ export function ProjectWorkspace({
     : navigator.language.split('-')[0];
 
   return (
-    <Box sx={{ flexGrow: 1, padding: 2 }}>
+    <Box sx={{ flexGrow: 1, padding: 2, paddingRight: 0.5 }}>
       <Box sx={{ display: 'flex', height: '100%', position: 'relative' }}>
-        <Grid sx={{ paddingRight: 5, flexGrow: 1, minWidth: 0 }}>
+        <Grid sx={{ flexGrow: 1, minWidth: 0 }}>
           <MiradorViewer
             language={language}
             miradorState={miradorState!}
