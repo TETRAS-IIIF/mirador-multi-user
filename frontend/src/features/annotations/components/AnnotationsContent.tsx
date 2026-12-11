@@ -58,6 +58,9 @@ import {
   toContent,
 } from '../annotationUtils.ts';
 
+/** The list keeps at least this height (px), however low the window is. */
+const LIST_MIN_HEIGHT = 240;
+
 interface AnnotationsContentProps {
   userProjects: Project[];
   setSelectedProjectId: (id: number) => void;
@@ -350,22 +353,19 @@ export function AnnotationsContent({
     <Box
       sx={{
         width: '100%',
-        flexGrow: 1,
+        // Only the list scrolls: the tabs and filters stay above it, the
+        // pagination below. On a very low window the page scrolls too.
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
         minWidth: 0,
         p: 2,
         boxSizing: 'border-box',
         overflowX: 'hidden',
+        overflowY: 'auto',
       }}
     >
-      <Box
-        sx={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-          bgcolor: 'background.default',
-          pb: 1,
-        }}
-      >
+      <Box data-testid="annotations-header" sx={{ flexShrink: 0, pb: 1 }}>
         <Tabs
           value={search.tab}
           onChange={(_, value: AnnotationsTab) => showTab(value)}
@@ -411,20 +411,22 @@ export function AnnotationsContent({
       </Box>
 
       {runsOpen && (
-        <AssistantRunsView
-          userProjects={userProjects}
-          onChanged={refresh}
-          onReview={(run) =>
-            showTab('review', {
-              filters: {
-                ...search.filters,
-                batchIds: [String(run.id)],
-                projectIds: [],
-              },
-              sort: { column: 'date', direction: 'asc' },
-            })
-          }
-        />
+        <Box sx={{ flex: 1, minHeight: LIST_MIN_HEIGHT, overflowY: 'auto' }}>
+          <AssistantRunsView
+            userProjects={userProjects}
+            onChanged={refresh}
+            onReview={(run) =>
+              showTab('review', {
+                filters: {
+                  ...search.filters,
+                  batchIds: [String(run.id)],
+                  projectIds: [],
+                },
+                sort: { column: 'date', direction: 'asc' },
+              })
+            }
+          />
+        </Box>
       )}
       {!runsOpen && reviewing && (
         <AnnotationsReviewQueue
@@ -490,8 +492,22 @@ export function AnnotationsContent({
             }}
           />
 
-          <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              gap: 2,
+              flex: 1,
+              minHeight: LIST_MIN_HEIGHT,
+            }}
+          >
+            <Box
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
               <AnnotationTable
                 annotations={annotations}
                 total={search.total}
@@ -519,6 +535,7 @@ export function AnnotationsContent({
                   setRejecting({ annos: [anno], fromPanel: false, bulk: false })
                 }
                 actionsDisabled={draftActions.busy}
+                paginationEndSpace={!focused}
                 emptyState={
                   <AnnotationsEmptyState
                     dense
@@ -612,7 +629,9 @@ export function AnnotationsContent({
         open={speedDialOpen}
         onOpen={() => setSpeedDialOpen(true)}
         onClose={() => setSpeedDialOpen(false)}
-        sx={{ position: 'fixed', bottom: 32, right: 32, zIndex: 1300 }}
+        // In line with the pagination, which leaves it room on the right.
+        FabProps={{ size: 'medium' }}
+        sx={{ position: 'fixed', bottom: 18, right: 28, zIndex: 1300 }}
       >
         {speedDialActions.map((action) => (
           <SpeedDialAction
