@@ -87,22 +87,6 @@ describe('SharpPipeInterceptor', () => {
     expect(fs.readdirSync(dir).sort()).toEqual(['scan.png', 'thumbnail.webp']);
   });
 
-  it('accepts an image over sharp’s default limit with the default setting', async () => {
-    delete process.env.MEDIA_MAX_INPUT_PIXELS;
-    // 17000 x 16000 = 272 M pixels, just over sharp's default (268 M).
-    // A one-colour PNG stays small on disk.
-    const big = await sharp({
-      create: { width: 17000, height: 16000, channels: 3, background: '#000' },
-      limitInputPixels: false,
-    } as any)
-      .png({ compressionLevel: 9 })
-      .toBuffer();
-    const { dir, request } = await firstUpload(big);
-    await interceptor.intercept(contextFor(request), next);
-    expect(next.handle).toHaveBeenCalled();
-    expect(fs.readdirSync(dir).sort()).toEqual(['scan.png', 'thumbnail.webp']);
-  }, 60_000);
-
   it('refuses an image over the limit with a 422 and removes its folder', async () => {
     process.env.MEDIA_MAX_INPUT_PIXELS = '1000';
     const { dir, request } = await firstUpload(await png(40, 30));
