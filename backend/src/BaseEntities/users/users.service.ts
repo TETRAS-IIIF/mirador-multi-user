@@ -152,7 +152,7 @@ export class UsersService {
       try {
         await this.emailService.sendConfirmationEmail({
           to: changes.mail,
-          subject: 'Confirm your new email address',
+          purpose: 'emailChange',
           userName: changes.name ?? user.name,
           language: user.preferredLanguage,
         });

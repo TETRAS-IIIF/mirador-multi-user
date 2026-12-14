@@ -98,14 +98,7 @@ export function redactUrl(url: string): string {
   return `${path}?${redacted.toString()}`;
 }
 
-export function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+export { escapeHtml } from '../escape-html';
 
 /**
  * Groups errors that differ only by ids: same method, same route shape

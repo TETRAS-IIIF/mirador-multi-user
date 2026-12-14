@@ -94,14 +94,36 @@ describe('EmailServerService (nodemailer JSON transport)', () => {
   });
 
   it.each([
-    [Language.ENGLISH, 'Welcome to <strong>MMU Test</strong>, Alice!'],
-    [Language.FRENCH, 'Alice'],
-  ])(
-    'renders the %s confirmation mail with the name and link',
-    async (language, expected) => {
+    [
+      Language.ENGLISH,
+      'signUp',
+      'Confirm your account',
+      'Welcome to MMU Test!',
+    ],
+    [
+      Language.FRENCH,
+      'signUp',
+      'Confirmez votre compte',
+      'Bienvenue sur MMU Test !',
+    ],
+    [
+      Language.ENGLISH,
+      'emailChange',
+      'Confirm your new email address',
+      'The email address of your MMU Test account was changed',
+    ],
+    [
+      Language.FRENCH,
+      'emailChange',
+      'Confirmez votre nouvelle adresse e-mail',
+      'L&#39;adresse e-mail de votre compte MMU Test a été changée',
+    ],
+  ] as const)(
+    'renders the %s %s confirmation mail with its subject, name and link',
+    async (language, purpose, subject, expected) => {
       const url = await service.sendConfirmationEmail({
         to: 'alice@example.org',
-        subject: 'Confirm your email',
+        purpose,
         userName: 'Alice',
         language,
       });
@@ -110,16 +132,45 @@ describe('EmailServerService (nodemailer JSON transport)', () => {
         /^https:\/\/mmu\.example\.org\/token\/[\w-]+\.[\w-]+\.[\w-]+$/,
       );
       expect(sent).toHaveLength(1);
-      expect(sent[0].subject).toBe('[MMU Test] Confirm your email');
+      expect(sent[0].subject).toBe(`[MMU Test] ${subject}`);
       expect(sent[0].to[0].address).toBe('alice@example.org');
       expect(sent[0].html).toContain(expected);
+      expect(sent[0].html).toContain('Alice');
       expect(sent[0].html).toContain(`href="${url}"`);
       expect(sent[0].html).toContain(`lang="${language}"`);
-      expect(sent[0].text).toBe(
-        `Welcome to MMU Test. To confirm the email address, click here: ${url}`,
-      );
+      expect(sent[0].html).toContain('35 minutes');
+      expect(sent[0].text).toContain(url);
+      expect(sent[0].text).toContain('35 minutes');
+      expect(sent[0].text).not.toContain('<');
+      // Only the sign-up mail welcomes the user and mentions the terms.
+      expect(/Welcome|Bienvenue/.test(sent[0].html)).toBe(purpose === 'signUp');
     },
   );
+
+  it('escapes the user name in the confirmation mail', async () => {
+    await service.sendConfirmationEmail({
+      to: 'alice@example.org',
+      purpose: 'signUp',
+      userName: '<b>Eve</b>',
+      language: Language.ENGLISH,
+    });
+
+    expect(sent[0].html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
+    expect(sent[0].html).not.toContain('<b>Eve</b>');
+    expect(sent[0].text).toContain('Hello <b>Eve</b>,');
+  });
+
+  it('falls back to English for an unknown language', async () => {
+    await service.sendConfirmationEmail({
+      to: 'alice@example.org',
+      purpose: 'signUp',
+      userName: 'Alice',
+      language: 'de',
+    });
+
+    expect(sent[0].subject).toBe('[MMU Test] Confirm your account');
+    expect(sent[0].html).toContain('lang="en"');
+  });
 
   it('sends no confirmation mail when SMTP is not configured', async () => {
     process.env.SMTP_DOMAIN = '';
@@ -127,7 +178,7 @@ describe('EmailServerService (nodemailer JSON transport)', () => {
     await expect(
       service.sendConfirmationEmail({
         to: 'alice@example.org',
-        subject: 'Confirm your email',
+        purpose: 'signUp',
         userName: 'Alice',
         language: Language.ENGLISH,
       }),
@@ -135,9 +186,12 @@ describe('EmailServerService (nodemailer JSON transport)', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it.each([Language.ENGLISH, Language.FRENCH])(
+  it.each([
+    [Language.ENGLISH, 'Reset your password', 'Hello Bob,'],
+    [Language.FRENCH, 'Réinitialisation de votre mot de passe', 'Bonjour Bob,'],
+  ])(
     'renders the %s reset password mail with the link',
-    async (language) => {
+    async (language, subject, greeting) => {
       await service.sendResetPasswordLink({
         to: 'bob@example.org',
         userName: 'Bob',
@@ -147,11 +201,14 @@ describe('EmailServerService (nodemailer JSON transport)', () => {
 
       const url = 'https://mmu.example.org/reset-password/reset-token';
       expect(sent).toHaveLength(1);
-      expect(sent[0].subject).toBe('[MMU Test] Reset password');
+      expect(sent[0].subject).toBe(`[MMU Test] ${subject}`);
       expect(sent[0].to[0].address).toBe('bob@example.org');
-      expect(sent[0].html).toContain('Bob');
+      expect(sent[0].html).toContain(greeting);
       expect(sent[0].html).toContain(url);
-      expect(sent[0].text).toContain(url);
+      expect(sent[0].html).toContain('15 minutes');
+      expect(sent[0].text.startsWith(`${greeting}\n`)).toBe(true);
+      expect(sent[0].text).toContain(`\n${url}\n`);
+      expect(sent[0].text).not.toContain('\\n');
     },
   );
 

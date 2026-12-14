@@ -6,13 +6,13 @@ import {
 import { MailService } from './IMailService';
 import { CustomLogger } from '../Logger/CustomLogger.service';
 import { ConfirmationEmailDto } from './Dto/ConfirmationEmailDto';
-import { confirmationEmailTemplateEnglish } from './templates/confirmationMail/English';
 import { JwtService } from '@nestjs/jwt';
-import { resetPasswordEnglish } from './templates/resetPassword/ResetPasswordEnglish';
 import { ResetPasswordEmailDto } from './Dto/resetPasswordEmailDto';
-import { confirmationEmailTemplateFrench } from './templates/confirmationMail/French';
-import { Language } from './utils';
-import { resetPasswordFrench } from './templates/resetPassword/French';
+import {
+  CONFIRMATION_LINK_MINUTES,
+  RESET_PASSWORD_LINK_MINUTES,
+} from './utils';
+import { confirmationMail, resetPasswordMail } from './templates/userMails';
 import {
   ErrorNotificationThrottle,
   errorSignature,
@@ -36,36 +36,6 @@ export class EmailServerService implements MailService {
     private readonly mailTransport: MailTransportService,
     private readonly jwtService: JwtService,
   ) {}
-
-  private _confirmMailTemplate(
-    url: string,
-    name: string,
-    language: string,
-  ): string {
-    switch (language) {
-      case Language.ENGLISH:
-        return confirmationEmailTemplateEnglish({ url, name });
-      case Language.FRENCH:
-        return confirmationEmailTemplateFrench({ url, name });
-      default:
-        throw new Error(`Unsupported language: ${language}`);
-    }
-  }
-
-  private _passwordResetTemplate(
-    url: string,
-    name: string,
-    language: Language,
-  ): string {
-    switch (language) {
-      case Language.ENGLISH:
-        return resetPasswordEnglish({ url, name });
-      case Language.FRENCH:
-        return resetPasswordFrench({ url, name });
-      default:
-        throw new Error(`Unsupported language: ${language}`);
-    }
-  }
 
   async sendTestMail() {
     try {
@@ -102,33 +72,6 @@ If you're seeing this, then your mail service is working properly ✅
     }
   }
 
-  //UNCOMMENT FOR TESTS
-  async sendMailSandBox() // email: CreateEmailServerDto
-  : Promise<void> {
-    //   // Generate the template directly using the data
-    //   const renderedTemplate = this._bodyTemplate();
-    //
-    //   // Send the email with the rendered HTML
-    //   await this._processSendEmail(
-    //     email.to,
-    //     email.subject,
-    //     email.text,
-    //     renderedTemplate,
-    //   );
-    // }
-    //
-    // /**
-    //  * Generate the HTML email body from the given data using a template.
-    //  *
-    //  * @param {Object} data - The data object to be passed to the template.
-    //  * @return {string} The rendered HTML template.
-    //  */
-    // _bodyTemplate(): string {
-    //   // Use the template function to generate the HTML content
-    //   return accountCreationTemplate({
-    //     userName: 'Antoine',
-    //   });
-  }
   async sendInternalServerErrorNotification(details: {
     message: string;
     url: string;
@@ -243,23 +186,24 @@ If you're seeing this, then your mail service is working properly ✅
         { email: email.to },
         {
           secret: process.env.JWT_EMAIL_VERIFICATION_TOKEN_SECRET,
-          expiresIn: '2100s',
+          expiresIn: `${CONFIRMATION_LINK_MINUTES * 60}s`,
         },
       );
 
       const url = `${process.env.FRONTEND_URL}/token/${token}`;
 
-      const renderedTemplate = this._confirmMailTemplate(
+      const mail = confirmationMail({
+        purpose: email.purpose,
         url,
-        email.userName,
-        email.language,
-      );
-      const plainText = `Welcome to ${process.env.INSTANCE_NAME}. To confirm the email address, click here: ${url}`;
+        name: email.userName,
+        language: email.language,
+        minutes: CONFIRMATION_LINK_MINUTES,
+      });
       await this.sendMail({
         to: email.to,
-        subject: email.subject,
-        text: plainText,
-        body: renderedTemplate,
+        subject: mail.subject,
+        text: mail.text,
+        body: mail.html,
       });
 
       return url;
@@ -300,18 +244,18 @@ If you're seeing this, then your mail service is working properly ✅
   async sendResetPasswordLink(email: ResetPasswordEmailDto): Promise<void> {
     const url = `${process.env.FRONTEND_URL}/reset-password/${email.token}`;
 
-    const renderedTemplate = this._passwordResetTemplate(
+    const mail = resetPasswordMail({
       url,
-      email.userName,
-      email.language,
-    );
-    const plainText = `Hi, \\nTo reset your password, click here: ${url}`;
+      name: email.userName,
+      language: email.language,
+      minutes: RESET_PASSWORD_LINK_MINUTES,
+    });
 
     return await this.sendMail({
       to: email.to,
-      subject: 'Reset password',
-      text: plainText,
-      body: renderedTemplate,
+      subject: mail.subject,
+      text: mail.text,
+      body: mail.html,
     });
   }
 }

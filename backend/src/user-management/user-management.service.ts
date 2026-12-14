@@ -20,6 +20,7 @@ import { discoverOidcClient } from '../auth/oidc-client';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import { EmailServerService } from '../utils/email/email.service';
+import { adminUserNotification } from '../utils/email/templates/adminNotification';
 
 @Injectable()
 export class UserManagementService {
@@ -77,23 +78,9 @@ export class UserManagementService {
         SettingKeys.BUSINESS_ALERT_ACTIVATED,
       );
       if (BUSINESS_ALERT_ACTIVATED == 'true') {
-        const currentDate = new Date();
-        const formattedDate = currentDate.toLocaleString();
         await this.emailService.sendMail({
-          subject: `Deleted User at ${formattedDate}`,
           to: process.env.ADMIN_MAIL,
-          text: `A user has been deleted: ${user.name} (${user.mail}) at ${formattedDate}`,
-          body: `
-      <p>A new user has been created.</p>
-      <ul>
-     
-        <li><strong>Name:</strong> ${user.name}</li>
-        <li><strong>Email:</strong> ${user.mail}</li>
-        <li><strong>User ID:</strong> ${user.id}</li>
-        <li><strong>Date:</strong> ${formattedDate}</li>
-        
-      </ul>
-    `,
+          ...adminUserNotification('deleted', user),
         });
       }
       return deletedUser;
