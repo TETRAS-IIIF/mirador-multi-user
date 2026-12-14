@@ -131,6 +131,14 @@ describe('MetadataService', () => {
     expect(writer.write).not.toHaveBeenCalled();
   });
 
+  it('duplicates nothing, without failing, when the object has no metadata', async () => {
+    repo.find.mockResolvedValue([]);
+    await expect(
+      service.duplicateMetadata(ObjectTypes.PROJECT, 7, 8),
+    ).resolves.toBeNull();
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
