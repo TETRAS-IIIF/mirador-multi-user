@@ -1,3 +1,4 @@
+import { useSideBarDrawerProps } from '../../../components/elements/RightSideBar/useSideBarInset.ts';
 import { AppBar, Button, Drawer, Grid, Paper, TextField, Toolbar, Typography, } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreSharp';
 import { ChangeEvent, FormEvent, useCallback, useRef, useState } from 'react';
@@ -53,9 +54,11 @@ export const DrawerLinkManifest = ({
   };
 
   const { t } = useTranslation();
+  const sideBarDrawerProps = useSideBarDrawerProps();
 
   return (
     <Drawer
+      {...sideBarDrawerProps}
       anchor="bottom"
       open={modalCreateManifestIsOpen}
       onClose={handleToggleModalGroupCreation}

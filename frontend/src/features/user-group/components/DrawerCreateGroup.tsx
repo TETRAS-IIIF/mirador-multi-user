@@ -1,3 +1,4 @@
+import { useSideBarDrawerProps } from '../../../components/elements/RightSideBar/useSideBarInset.ts';
 import {
   AppBar,
   Button,
@@ -31,6 +32,7 @@ export const DrawerCreateGroup = ({
 }: IDrawerCreateGroupProps) => {
   const [userGroupName, setUserGroupName] = useState<string>('');
   const { t } = useTranslation();
+  const sideBarDrawerProps = useSideBarDrawerProps();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleNameChange = useCallback(
@@ -69,6 +71,7 @@ export const DrawerCreateGroup = ({
   return (
     <div>
       <Drawer
+        {...sideBarDrawerProps}
         anchor="bottom"
         open={modalCreateGroup}
         onClose={handleToggleModalGroupCreation}
