@@ -7,7 +7,6 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import sharp from 'sharp';
 import { promises as fsp } from 'fs';
 import { resolve, sep } from 'path';
 import { UPLOAD_FOLDER } from '../constants';
@@ -18,6 +17,7 @@ import {
   uploadedFileUrl,
 } from '../upload-urls';
 import { imageFileSize, imageTypeFromName, validSize } from '../uploaded-image';
+import { readImage } from '../image-input';
 import {
   computeCanvasSize,
   fetchYouTubeMeta,
@@ -230,7 +230,7 @@ async function imageSize(
       `The size of ${media.value} is unknown: wait for its preview to load in the form, then create again.`,
     );
   }
-  const { width, height } = await sharp(
+  const { width, height } = await readImage(
     await readUploadedFile(filePath),
   ).metadata();
   return { width, height, contentType: fromName };

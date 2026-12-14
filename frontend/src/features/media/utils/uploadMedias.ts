@@ -2,9 +2,18 @@ import {
   isFileSizeOverLimit,
   isValidFileForUpload,
 } from '../../../utils/utils.ts';
-import { MediaUploadError } from '../api/createMedia.ts';
+import {
+  IMAGE_TOO_LARGE,
+  IMAGE_UNREADABLE,
+  MediaUploadError,
+} from '../api/createMedia.ts';
 
-export type UploadRejectionReason = 'unsupported' | 'tooLarge' | 'server';
+export type UploadRejectionReason =
+  | 'unsupported'
+  | 'tooLarge'
+  | 'imageTooLarge'
+  | 'unreadableImage'
+  | 'server';
 
 export type UploadRejection = {
   name: string;
@@ -50,13 +59,38 @@ export const splitFilesForUpload = (
   return { accepted, rejected };
 };
 
-const reasonFromError = (error: unknown): UploadRejectionReason => {
-  if (error instanceof MediaUploadError) {
-    if (error.status === 413) return 'tooLarge';
-    if (error.status === 415) return 'unsupported';
-  }
+/** Why the backend refused a file, from its status and error code. */
+export const rejectionReason = (
+  status: number,
+  code?: string,
+): UploadRejectionReason => {
+  if (status === 413) return 'tooLarge';
+  if (status === 415) return 'unsupported';
+  if (status === 422 && code === IMAGE_TOO_LARGE) return 'imageTooLarge';
+  if (status === 422 && code === IMAGE_UNREADABLE) return 'unreadableImage';
   return 'server';
 };
+
+/** Translation key of the message for a failed re-upload (replace a file). */
+export const reuploadErrorKey = (status: number, code?: string): string => {
+  switch (rejectionReason(status, code)) {
+    case 'unsupported':
+      return 'unmatchingExtensionError';
+    case 'tooLarge':
+      return 'mediaTooLarge';
+    case 'imageTooLarge':
+      return 'imageTooLargeError';
+    case 'unreadableImage':
+      return 'unreadableImageError';
+    default:
+      return 'uploadFailed';
+  }
+};
+
+const reasonFromError = (error: unknown): UploadRejectionReason =>
+  error instanceof MediaUploadError
+    ? rejectionReason(error.status, error.code)
+    : 'server';
 
 /**
  * Uploads files one after the other. A failed file does not stop the others:

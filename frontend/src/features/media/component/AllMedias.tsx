@@ -68,6 +68,7 @@ import { MetadataTable } from '../../metadata/components/MetadataTable.tsx';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import CancelIcon from '@mui/icons-material/Cancel';
 import { reuploadMedia } from '../api/reuploadMedia.ts';
+import { reuploadErrorKey } from '../utils/uploadMedias.ts';
 import { updateMedia } from '../api/updateMedia.ts';
 import { useUploadMedias } from '../hooks/useUploadMedias.tsx';
 import { MediaDropZone } from './MediaDropZone.tsx';
@@ -370,7 +371,7 @@ export const AllMedias = ({
       const result = await reuploadMedia(file, itemId, itemName);
 
       if (!result.ok) {
-        toast.error(t('unmatchingExtensionError'));
+        toast.error(t(reuploadErrorKey(result.status, result.code)));
         return;
       }
 

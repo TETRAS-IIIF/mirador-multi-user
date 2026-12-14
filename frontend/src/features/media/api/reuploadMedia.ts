@@ -1,10 +1,16 @@
 import storage from '../../../utils/storage.ts';
+import { uploadErrorCode } from './createMedia.ts';
+
+/** Result of a re-upload; `code` is the backend's error code, if any. */
+export type ReuploadResult =
+  | { ok: true }
+  | { ok: false; status: number; code?: string };
 
 export const reuploadMedia = async (
   file: File,
   mediaId: number,
   fileName: string,
-) => {
+): Promise<ReuploadResult> => {
   const prevExt = fileName.split('.').pop()?.toLowerCase();
 
   const newExt = file.name.split('.').pop()?.toLowerCase();
@@ -38,6 +44,7 @@ export const reuploadMedia = async (
       return {
         ok: false,
         status: response.status,
+        code: await uploadErrorCode(response),
       };
     }
 

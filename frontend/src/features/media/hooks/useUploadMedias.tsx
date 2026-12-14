@@ -62,6 +62,10 @@ export const useUploadMedias = ({
           return Number.isFinite(maxSizeMb) && maxSizeMb > 0
             ? t('fileTooLarge', { maxSize: maxSizeMb })
             : t('mediaTooLarge');
+        case 'imageTooLarge':
+          return t('uploadReasonImageTooLarge');
+        case 'unreadableImage':
+          return t('uploadReasonUnreadableImage');
         default:
           return t('uploadReasonServer');
       }
