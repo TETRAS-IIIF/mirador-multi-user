@@ -93,8 +93,11 @@ describeDb('project duplication (e2e, real DB)', () => {
       .sort((a: any, b: any) => a.id.localeCompare(b.id));
   };
 
-  const duplicate = (name: string, projectId: number) =>
-    as(name, http().post(`/link-group-project/project/duplicate/${projectId}`));
+  const duplicate = (name: string, projectId: number, query = '') =>
+    as(
+      name,
+      http().post(`/link-group-project/project/duplicate/${projectId}${query}`),
+    );
 
   beforeAll(async () => {
     process.env.JWT_SECRET = SECRET;
@@ -315,6 +318,41 @@ describeDb('project duplication (e2e, real DB)', () => {
     const copy = await items(copyId, PAGE);
     expect(copy.map((i: any) => i.id)).toEqual(['a1', 'a2']);
     expect(copy[0].body[0].value).toBe('changed in the copy');
+  });
+
+  it('leaves the annotations out with copyAnnotations=false', async () => {
+    const { project } = await seedProject();
+    const before = await items(project.id, PAGE);
+
+    const res = await duplicate(
+      'owner',
+      project.id,
+      '?copyAnnotations=false',
+    ).expect(201);
+    const copyId = res.body.project.id;
+
+    expect(await items(copyId, PAGE)).toEqual([]);
+    expect(await items(copyId, PAGE2)).toEqual([]);
+    expect(
+      await db
+        .getRepository(Annotation)
+        .count({ where: { projectId: copyId }, withDeleted: true }),
+    ).toBe(0);
+    // The original keeps its annotations.
+    expect(await items(project.id, PAGE)).toEqual(before);
+  });
+
+  it('copies the annotations for any other copyAnnotations value', async () => {
+    const { project } = await seedProject();
+    const before = await items(project.id, PAGE);
+
+    const res = await duplicate(
+      'owner',
+      project.id,
+      '?copyAnnotations=true&copyAnnotations=false',
+    ).expect(201);
+
+    expect(await items(res.body.project.id, PAGE)).toEqual(before);
   });
 
   it('copies a project without annotations', async () => {

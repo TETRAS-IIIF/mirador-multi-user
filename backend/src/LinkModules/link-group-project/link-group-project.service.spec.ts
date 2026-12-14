@@ -459,6 +459,23 @@ describe('LinkGroupProjectService', () => {
       expect(service.deleteProject).not.toHaveBeenCalled();
     });
 
+    it('leaves the annotations out when asked to', async () => {
+      const result = await service.duplicateProject(7, 4, {
+        copyAnnotations: false,
+      });
+
+      expect(result).toBe(duplicated);
+      expect(metadataService.duplicateMetadata).toHaveBeenCalledWith(
+        expect.anything(),
+        7,
+        8,
+      );
+      expect(
+        annotationPageService.copyProjectAnnotations,
+      ).not.toHaveBeenCalled();
+      expect(service.deleteProject).not.toHaveBeenCalled();
+    });
+
     it('removes the new project when the annotations cannot be copied', async () => {
       annotationPageService.copyProjectAnnotations.mockRejectedValue(
         new Error('db down'),
