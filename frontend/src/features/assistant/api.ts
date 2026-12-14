@@ -143,6 +143,11 @@ export type AssistantEvent =
       costUsd: number;
     }
   | { type: 'error'; code: string; message: string }
+  /** Web pages the answer cited, once at the end of the run. */
+  | {
+      type: 'citations';
+      citations: { url: string; title?: string | null }[];
+    }
   | { type: 'done'; stopReason: string };
 
 const headers = (json = true): Record<string, string> => ({

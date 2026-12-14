@@ -47,6 +47,7 @@ export interface AnnotationSearchFilters {
   status: AnnotationStatus | '';
   origin: AnnotationOrigin | '';
   uncertain: boolean;
+  hasSources: boolean;
   confidence: ConfidenceChoice;
   dateFrom: Dayjs | null;
   dateTo: Dayjs | null;
@@ -62,6 +63,7 @@ export const EMPTY_FILTERS: AnnotationSearchFilters = {
   status: '',
   origin: '',
   uncertain: false,
+  hasSources: false,
   confidence: '',
   dateFrom: null,
   dateTo: null,
@@ -95,6 +97,7 @@ export const toTableAnnotation = (
     editedByHuman: row.editedByHuman,
     hasOriginal: Boolean(row.hasOriginal),
     uncertain: row.uncertain,
+    hasSources: row.hasSources ?? false,
     confidence: row.confidence ?? null,
     createdById: row.createdById,
     acceptedById: row.acceptedById,
@@ -119,6 +122,7 @@ export const toSearchParams = (
   status: filters.status || undefined,
   origin: filters.origin || undefined,
   uncertain: filters.uncertain || undefined,
+  hasSources: filters.hasSources || undefined,
   confidence: CONFIDENCE_LEVELS[filters.confidence],
   // Whole local days.
   dateFrom: filters.dateFrom?.startOf('day').toISOString(),
@@ -140,6 +144,7 @@ export const countActiveFilters = (filters: AnnotationSearchFilters) =>
     filters.status !== '',
     filters.origin !== '',
     filters.uncertain,
+    filters.hasSources,
     filters.confidence !== '',
     filters.dateFrom !== null,
     filters.dateTo !== null,

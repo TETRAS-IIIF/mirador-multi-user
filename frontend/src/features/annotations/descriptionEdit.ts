@@ -8,8 +8,8 @@ import { htmlToText, textToHtml } from '../assistant/draftEdit';
 
 type Body = Record<string, any>;
 
-/** Bodies that are not the description: tags and the assistant's note. */
-const NOT_DESCRIPTION = ['tagging', 'assessing'];
+/** Bodies that are not the description: tags, the assistant's note, sources. */
+const NOT_DESCRIPTION = ['tagging', 'assessing', 'linking'];
 
 const FORMATS = [undefined, 'text/html', 'text/plain'];
 

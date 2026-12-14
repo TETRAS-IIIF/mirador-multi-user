@@ -1083,6 +1083,105 @@ describeDb('annotation rows (e2e, real DB)', () => {
         expect(await confidenceOf('d1')).toBeNull();
       });
     });
+
+    describe('web sources (linking bodies)', () => {
+      const source = (url: string, label?: string) => ({
+        id: url,
+        type: 'Text',
+        format: 'text/html',
+        purpose: 'linking',
+        ...(label ? { label } : {}),
+      });
+      const sourced = (id: string) =>
+        rich(id, {
+          text: 'Paris',
+          extra: [
+            { purpose: 'assessing', value: 'Uncertain: the date' },
+            source('https://www.wikidata.org/wiki/Q90', 'Paris - Wikidata'),
+            source('https://example.org/notes'),
+          ],
+        });
+      const hasSourcesOf = async (id: string) =>
+        Number(
+          (
+            await db.query(
+              'SELECT hasSources FROM annotation WHERE annotationId = ?',
+              [id],
+            )
+          )[0]?.hasSources,
+        );
+
+      it('accepts an assistant draft with source bodies (no value) and keeps them', async () => {
+        const res = await as(
+          EDITOR,
+          http()
+            .post('/annotation')
+            .send({
+              projectId: PROJECT,
+              annotationPageId: PAGE,
+              content: sourced('s1'),
+              model: 'claude-opus-5-5',
+            }),
+          true,
+        ).expect(201);
+        expect(res.body.status).toBe('draft');
+        expect(await hasSourcesOf('s1')).toBe(1);
+        const draft = (await search(EDITOR, 'status=draft&hasSources=true'))
+          .items[0];
+        expect(draft.id).toBe('s1');
+        expect(draft.hasSources).toBe(true);
+        expect(
+          draft.content.body.filter((b: any) => b.purpose === 'linking'),
+        ).toEqual([
+          source('https://www.wikidata.org/wiki/Q90', 'Paris - Wikidata'),
+          source('https://example.org/notes'),
+        ]);
+        // URLs are not indexed as search text.
+        expect((await search(EDITOR, 'q=wikidata')).total).toBe(0);
+        // Accepting keeps the sources.
+        await as(EDITOR, http().post(`/annotation/${PROJECT}/s1/accept`))
+          .send({})
+          .expect(201);
+        const published = (await search(EDITOR, 'hasSources=true')).items;
+        expect(published.map((i: any) => [i.id, i.status])).toEqual([
+          ['s1', 'published'],
+        ]);
+        expect(
+          published[0].content.body.filter((b: any) => b.purpose === 'linking'),
+        ).toHaveLength(2);
+      });
+
+      it('filters on it, follows the content and leaves rights unchanged', async () => {
+        await publish(sourced('s2'));
+        expect(ids(await search(EDITOR, 'hasSources=true'))).toEqual(['s2']);
+        expect(ids(await search(READER, 'hasSources=true'))).toEqual(['s2']);
+        expect((await search(OUTSIDER, 'hasSources=true')).total).toBe(0);
+        await http().get('/annotation/search?hasSources=true').expect(401);
+        // Not a web link: no source.
+        await as(
+          EDITOR,
+          http()
+            .patch(`/annotation/${PROJECT}/s2`)
+            .send({
+              content: rich('s2', {
+                extra: [source('javascript:alert(1)')],
+              }),
+            }),
+        ).expect(200);
+        expect(await hasSourcesOf('s2')).toBe(0);
+        expect((await search(EDITOR, 'hasSources=true')).total).toBe(0);
+      });
+
+      it('fills it for older rows on refresh', async () => {
+        await publish(sourced('s3'));
+        await db.query(
+          'UPDATE annotation SET hasSources = 0, searchFieldsVersion = 1',
+        );
+        await service.refreshSearchFields();
+        expect(await hasSourcesOf('s3')).toBe(1);
+        expect(await hasSourcesOf('p1')).toBe(0);
+      });
+    });
   });
 
   describe("the assistant's version, kept when a person edits", () => {

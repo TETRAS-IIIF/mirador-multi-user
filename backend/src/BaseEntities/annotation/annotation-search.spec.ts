@@ -96,6 +96,51 @@ describe('deriveSearchFields', () => {
   });
 });
 
+describe('hasSources', () => {
+  const link = (id: unknown) => ({
+    id,
+    type: 'Text',
+    format: 'text/html',
+    purpose: 'linking',
+  });
+
+  it('is true for a linking body with an http(s) id', () => {
+    expect(
+      deriveSearchFields({ body: [{ value: 'x' }, link('https://a.org/p')] })
+        .hasSources,
+    ).toBe(true);
+    expect(deriveSearchFields({ body: link('http://a.org') }).hasSources).toBe(
+      true,
+    );
+  });
+
+  it('is false without one, or for other URLs and purposes', () => {
+    expect(deriveSearchFields({ body: [{ value: 'x' }] }).hasSources).toBe(
+      false,
+    );
+    expect(deriveSearchFields({ body: link('javascript:x') }).hasSources).toBe(
+      false,
+    );
+    expect(deriveSearchFields({ body: link(3) }).hasSources).toBe(false);
+    expect(
+      deriveSearchFields({
+        body: { id: 'https://a.org', purpose: 'commenting' },
+      }).hasSources,
+    ).toBe(false);
+    expect(deriveSearchFields(null).hasSources).toBe(false);
+  });
+
+  it('does not index source URLs as search text', () => {
+    const f = deriveSearchFields({
+      body: [
+        { value: 'Paris' },
+        { ...link('https://wikidata.org'), label: 'W' },
+      ],
+    });
+    expect(f.searchText).toBe('Paris');
+  });
+});
+
 describe('search helpers', () => {
   it('strips scripts and tags and decodes entities', () => {
     expect(htmlToText('<script>x()</script><p>a&#233;&nbsp;b</p>')).toBe(
@@ -114,6 +159,11 @@ describe('search helpers', () => {
 });
 
 describe('parseSearchQuery', () => {
+  it('reads hasSources', () => {
+    expect(parseSearchQuery({ hasSources: 'true' }).hasSources).toBe(true);
+    expect(parseSearchQuery({}).hasSources).toBeFalsy();
+  });
+
   it('has defaults', () => {
     expect(parseSearchQuery({})).toMatchObject({ page: 0, pageSize: 50 });
   });

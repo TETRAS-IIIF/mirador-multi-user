@@ -248,12 +248,13 @@ export class AnnotationService
       for (const row of rows) {
         const f = deriveSearchFields(row.content);
         await this.dataSource.query(
-          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `confidence` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
+          'UPDATE `annotation` SET `searchText` = ?, `creatorName` = ?, `tags` = ?, `uncertain` = ?, `hasSources` = ?, `confidence` = ?, `annotatedAt` = ?, `searchFieldsVersion` = ?, `updatedAt` = `updatedAt` WHERE `id` = ?',
           [
             f.searchText,
             f.creatorName,
             JSON.stringify(f.tags),
             f.uncertain ? 1 : 0,
+            f.hasSources ? 1 : 0,
             f.confidence,
             f.annotatedAt,
             f.searchFieldsVersion,
@@ -1461,6 +1462,7 @@ export class AnnotationService
       );
     }
     if (dto.uncertain) qb.andWhere('a.uncertain = 1');
+    if (dto.hasSources) qb.andWhere('a.hasSources = 1');
     if (dto.confidence?.length) {
       const levels = dto.confidence.filter((c) => c !== 'unknown');
       const unknown = dto.confidence.includes('unknown');
@@ -1628,6 +1630,7 @@ export class AnnotationService
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       uncertain: row.uncertain ?? false,
+      hasSources: row.hasSources ?? false,
       confidence: row.confidence ?? null,
       content: toClientAnnotation(row),
     };

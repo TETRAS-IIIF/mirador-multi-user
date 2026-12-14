@@ -108,6 +108,12 @@
       "saveAndAccept": "Enregistrer et accepter",
       "savedAndAccepted": "Enregistrée et acceptée"
     },
+    "sources": {
+      "title": "Sources",
+      "filter": "Avec sources web",
+      "tooltip": "Sources web :",
+      "icon": "Cite des sources web"
+    },
     "panel": {
       "title": "Détails de l'annotation",
       "position": "{{index}} / {{total}}",
@@ -655,6 +661,7 @@
   "zoomIn": "Zoom avant",
   "zoomOut": "Zoom arrière",
   "assistant": {
+    "citationsTitle": "Sources",
     "title": "Assistant",
     "open": "Ouvrir l'assistant",
     "close": "Fermer",

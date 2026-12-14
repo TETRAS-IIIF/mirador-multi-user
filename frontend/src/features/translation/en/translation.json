@@ -116,6 +116,12 @@
       "saveAndAccept": "Save and accept",
       "savedAndAccepted": "Saved and accepted"
     },
+    "sources": {
+      "title": "Sources",
+      "filter": "With web sources",
+      "tooltip": "Web sources:",
+      "icon": "Cites web sources"
+    },
     "panel": {
       "title": "Annotation details",
       "position": "{{index}} / {{total}}",
@@ -656,6 +662,7 @@
   "zoomIn": "Zoom In",
   "zoomOut": "Zoom Out",
   "assistant": {
+    "citationsTitle": "Sources",
     "title": "Assistant",
     "open": "Open the assistant",
     "close": "Close",

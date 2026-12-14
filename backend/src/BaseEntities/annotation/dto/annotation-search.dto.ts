@@ -34,6 +34,8 @@ export interface AnnotationSearchDto {
   canvases?: string[];
   q?: string;
   uncertain?: boolean;
+  /** Only annotations that cite web pages. */
+  hasSources?: boolean;
   confidence?: ConfidenceFilter[];
   editedByHuman?: boolean;
   dateFrom?: Date;
@@ -113,6 +115,7 @@ export function parseSearchQuery(
     dto.q = query.q.trim().slice(0, 200);
   }
   dto.uncertain = isTrue(query.uncertain);
+  dto.hasSources = isTrue(query.hasSources);
   const confidence = list(
     typeof query.confidence === 'string'
       ? query.confidence.split(',')
