@@ -292,8 +292,11 @@ export const AllProjects = ({
     }
   };
 
-  const handleDuplicateProject = async (projectId: number) => {
-    await duplicateProject(projectId);
+  const handleDuplicateProject = async (
+    projectId: number,
+    copyAnnotations?: boolean,
+  ) => {
+    await duplicateProject(projectId, copyAnnotations);
     setOpenModalProjectId(null);
   };
 
