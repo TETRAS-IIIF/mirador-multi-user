@@ -19,7 +19,7 @@ import { ImpersonateDto } from '../impersonation/dto/impersonateDto';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { allowedOidcRedirectUris, defaultOidcRedirectUri } from './utils';
 import { assertPasswordPolicy } from './password-policy';
-import { Language } from '../utils/email/utils';
+import { Language, RESET_PASSWORD_LINK_MINUTES } from '../utils/email/utils';
 import { LinkUserGroupService } from '../LinkModules/link-user-group/link-user-group.service';
 import {
   authorizationCodeGrant,
@@ -43,6 +43,7 @@ import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
+import { adminUserNotification } from '../utils/email/templates/adminNotification';
 
 /** Authorization response parameters forwarded by the frontend callback page. */
 export interface OidcCallbackParams {
@@ -157,21 +158,9 @@ export class AuthService {
         SettingKeys.BUSINESS_ALERT_ACTIVATED,
       );
       if (BUSINESS_ALERT_ACTIVATED == 'true') {
-        const currentDate = new Date();
-        const formattedDate = currentDate.toLocaleString();
         await this.emailService.sendMail({
-          subject: `New user logged at ${formattedDate}`,
           to: process.env.ADMIN_MAIL,
-          text: `A new user has logged in : ${user.name} (${user.mail}) at ${formattedDate}`,
-          body: `
-      <p>A new user has been created.</p>
-      <ul>
-        <li><strong>Name:</strong> ${user.name}</li>
-        <li><strong>Email:</strong> ${user.mail}</li>
-        <li><strong>User ID:</strong> ${user.id}</li>
-        <li><strong>Date:</strong> ${formattedDate}</li>
-      </ul>
-    `,
+          ...adminUserNotification('login', user),
         });
       }
       return {
@@ -220,7 +209,7 @@ export class AuthService {
 
     const token = this.jwtService.sign(payload, {
       secret: process.env.JWT_EMAIL_VERIFICATION_TOKEN_SECRET,
-      expiresIn: `900s`,
+      expiresIn: `${RESET_PASSWORD_LINK_MINUTES * 60}s`,
     });
     await this.usersService.updateUser(user.id, { resetToken: token });
 
@@ -521,22 +510,9 @@ export class AuthService {
       );
 
       if (BUSINESS_ALERT_ACTIVATED == 'true') {
-        const currentDate = new Date();
-        const formattedDate = currentDate.toLocaleString();
         await this.emailService.sendMail({
-          subject: `New user logged in OIDC at ${formattedDate}`,
           to: process.env.ADMIN_MAIL,
-          text: `A new user has logged in with oidc provider: ${user.name} (${user.mail}) at ${formattedDate}`,
-          body: `
-      <p>A new user has been created.</p>
-      <ul>
-        <li><strong>Name:</strong> ${user.name}</li>
-        <li><strong>Email:</strong> ${user.mail}</li>
-        <li><strong>User ID:</strong> ${user.id}</li>
-        <li><strong>Date:</strong> ${formattedDate}</li>
-        
-      </ul>
-    `,
+          ...adminUserNotification('oidcLogin', user),
         });
       }
 

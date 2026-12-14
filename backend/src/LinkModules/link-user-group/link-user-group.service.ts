@@ -31,6 +31,7 @@ import { Language } from '../../utils/email/utils';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { assertPasswordPolicy } from '../../auth/password-policy';
+import { adminUserNotification } from '../../utils/email/templates/adminNotification';
 
 /** Fields a new account is created from; everything else is server-set. */
 export interface NewUser {
@@ -192,21 +193,9 @@ export class LinkUserGroupService {
       );
 
       if (BUSINESS_ALERT_ACTIVATED == 'true') {
-        const currentDate = new Date();
-        const formattedDate = currentDate.toLocaleString();
         await this.emailService.sendMail({
-          subject: `New user created at ${formattedDate}`,
           to: process.env.ADMIN_MAIL,
-          text: `A new user has been created: ${savedUser.name} (${savedUser.mail}), at ${formattedDate}`,
-          body: `
-      <p>A new user has been created.</p>
-      <ul>
-        <li><strong>Name:</strong> ${savedUser.name}</li>
-        <li><strong>Email:</strong> ${savedUser.mail}</li>
-        <li><strong>User ID:</strong> ${savedUser.id}</li>
-        <li><strong>Date:</strong> ${formattedDate}</li>
-      </ul>
-    `,
+          ...adminUserNotification('created', savedUser),
         });
       }
       return savedUser;
@@ -234,7 +223,7 @@ export class LinkUserGroupService {
       }
       return await this.emailService.sendConfirmationEmail({
         to: user.mail,
-        subject: 'Account creation',
+        purpose: 'signUp',
         userName: user.name,
         language: language,
       });
@@ -274,7 +263,7 @@ export class LinkUserGroupService {
     }
     await this.emailService.sendConfirmationEmail({
       to: user.mail,
-      subject: 'Account creation',
+      purpose: 'signUp',
       userName: user.name,
       language,
     });
