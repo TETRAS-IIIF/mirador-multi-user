@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Checks an MMU environment file without printing any value: only key names.
-# Usage: scripts/check-env.sh [file]   (default: .env)
+# Usage: scripts/check-env.sh [file] [sample]   (default: .env, and the sample
+# matching its COMPOSE_FILE: .env.prod.sample with prod.yml, else .env.dev.sample)
 # Exit code: 1 when something required is missing or still a placeholder.
+# Keys of the sample missing from the file, and keys no sample knows, are
+# warnings: most settings have a default (see ENVIRONMENT.md).
 set -uo pipefail
 
 file="${1:-.env}"
+sample="${2:-}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
 if [[ ! -f "$file" ]]; then
   echo "No $file: create it with 'just new-instance'." >&2
   exit 1
@@ -74,6 +79,27 @@ elif same_value DB_ROOT_PASSWORD DB_PASS; then
 fi
 has SMTP_DOMAIN || warning "SMTP_DOMAIN is empty: no e-mail will be sent (sign-up confirmation, password reset)"
 has ASSISTANT_URL || warning "ASSISTANT_URL is empty: the AI assistant is hidden"
+
+# Key names of the file and of the samples (commented lines don't count).
+keys() { grep -hoE '^[A-Za-z_][A-Za-z0-9_]*=' "$@" 2>/dev/null | sed 's/=$//' | sort -u; }
+if [[ -z "$sample" ]]; then
+  if grep -qE '^COMPOSE_FILE=.*prod\.yml' "$file"; then
+    sample="$root/.env.prod.sample"
+  else
+    sample="$root/.env.dev.sample"
+  fi
+fi
+if [[ ! -f "$sample" ]]; then
+  warning "No sample $sample to compare with"
+else
+  echo "Comparing with $(basename "$sample")"
+  while read -r key; do
+    [[ -n "$key" ]] && warning "$key is in $(basename "$sample") but not in $file: its default applies (see ENVIRONMENT.md)"
+  done < <(comm -23 <(keys "$sample") <(keys "$file"))
+  while read -r key; do
+    [[ -n "$key" ]] && warning "$key is in no sample: a typo, or a setting MMU no longer reads"
+  done < <(comm -13 <(keys "$root/.env.prod.sample" "$root/.env.dev.sample" "$sample") <(keys "$file"))
+fi
 
 if ((problems > 0)); then
   echo "$problems problem(s) to fix in $file."

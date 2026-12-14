@@ -87,7 +87,7 @@ Now you can access (all ports can be customized in the .env file) :
 
 1. `git clone git@github.com:TETRAS-IIIF/mirador-multi-user.git`
 2. `cd mirador-multi-user`
-3. `just new-instance`: asks for the domain, the instance name, the administrator and SMTP settings, derives the host and router names, generates the secrets, and writes `.env` (readable by its owner only). `just check-env` checks it again at any time, printing key names only.
+3. `just new-instance`: asks for the domain, the instance name, the administrator and SMTP settings, derives the host and router names, generates the secrets, and writes `.env` (readable by its owner only). `just check-env` checks it again at any time, printing key names only. It also compares it with the sample matching its `COMPOSE_FILE` (`.env.prod.sample` with `prod.yml`, else `.env.dev.sample`; `just check-env .env <sample>` to choose): keys added to the sample since, and keys no sample knows (typos, removed settings), are listed as warnings. Run it after an update.
 4. Optional settings (OpenID Connect, YouTube, upload limits…) are in `.env` with their defaults; see [ENVIRONMENT.md](ENVIRONMENT.md).
 
 
