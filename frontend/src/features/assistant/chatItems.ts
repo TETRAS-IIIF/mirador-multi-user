@@ -1,4 +1,5 @@
 import type { AssistantEvent, FieldChange } from './api.ts';
+import { type AnnotationSource, webUrl } from '../annotations/sources.ts';
 
 /** A draft the assistant wrote, with the project it was asked in. */
 export type DraftEvent = Extract<AssistantEvent, { type: 'draft' }> & {
@@ -39,7 +40,9 @@ export type Item =
       kind: 'publish_plan';
       plan: Extract<AssistantEvent, { type: 'publish_plan' }>;
     }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string }
+  /** Web pages the answer above cited. */
+  | { kind: 'citations'; citations: AnnotationSource[] };
 
 export type StepItem = Extract<Item, { kind: 'step' }>;
 
@@ -50,6 +53,41 @@ export function withTextDelta(items: Item[], delta: string): Item[] {
     return [...items.slice(0, -1), { ...last, text: last.text + delta }];
   }
   return [...items, { kind: 'assistant', text: delta }];
+}
+
+/**
+ * Puts the web pages an answer cited right under that answer: the last text
+ * of the current run (after its `run` item), else at the end. Only http(s)
+ * URLs, each once; nothing is added when none is left.
+ */
+export function withCitations(items: Item[], citations: unknown): Item[] {
+  const seen = new Set<string>();
+  const list: AnnotationSource[] = [];
+  for (const c of Array.isArray(citations) ? citations : []) {
+    const url = webUrl((c as { url?: unknown } | null)?.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const title = (c as { title?: unknown }).title;
+    list.push({
+      url,
+      title: typeof title === 'string' && title.trim() ? title.trim() : null,
+    });
+  }
+  if (list.length === 0) return items;
+  const item: Item = { kind: 'citations', citations: list };
+  let start = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (items[i].kind === 'run') {
+      start = i;
+      break;
+    }
+  }
+  for (let i = items.length - 1; i >= start; i--) {
+    if (items[i].kind === 'assistant') {
+      return [...items.slice(0, i + 1), item, ...items.slice(i + 1)];
+    }
+  }
+  return [...items, item];
 }
 
 /** Adds a step, or updates it in place when it is already listed. */

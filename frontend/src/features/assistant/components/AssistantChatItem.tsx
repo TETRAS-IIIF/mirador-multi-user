@@ -11,6 +11,7 @@ import { DraftCard } from './DraftCard.tsx';
 import { ManifestProposalCard } from './ManifestProposalCard.tsx';
 import { MessageWithMentions } from './MessageWithMentions.tsx';
 import { PublishPlanCard } from './PublishPlanCard.tsx';
+import { SourceLinks } from '../../annotations/components/SourceLinks.tsx';
 
 interface AssistantChatItemProps {
   item: Item;
@@ -164,6 +165,14 @@ export function AssistantChatItem({
       );
     case 'error':
       return <Alert severity="error">{item.message}</Alert>;
+    case 'citations':
+      return (
+        <SourceLinks
+          title={t('assistant.citationsTitle')}
+          sources={item.citations}
+          testId="assistant-citations"
+        />
+      );
     default:
       return null;
   }

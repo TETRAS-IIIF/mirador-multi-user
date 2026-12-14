@@ -20,6 +20,7 @@ import {
 import {
   type Item,
   REVISE_DRAFT_STEP,
+  withCitations,
   withRefreshedDrafts,
   withStep,
   withTextDelta,
@@ -222,6 +223,9 @@ export function useAssistantChat({
         break;
       case 'suggestions':
         setSuggestions(event.actions);
+        break;
+      case 'citations':
+        setItems((prev) => withCitations(prev, event.citations));
         break;
       case 'usage':
         setCostUsd(event.costUsd);
