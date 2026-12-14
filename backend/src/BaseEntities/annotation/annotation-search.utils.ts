@@ -4,7 +4,7 @@
  */
 
 /** Bump when the derivation changes: rows below it are refreshed at startup. */
-export const SEARCH_FIELDS_VERSION = 1;
+export const SEARCH_FIELDS_VERSION = 2;
 
 const MAX_TEXT = 60000;
 const MAX_TAGS = 100;
@@ -18,12 +18,18 @@ export interface SearchFields {
   creatorName: string | null;
   tags: string[];
   uncertain: boolean;
+  hasSources: boolean;
   confidence: Confidence | null;
   annotatedAt: Date | null;
   searchFieldsVersion: number;
 }
 
-type Body = { purpose?: unknown; value?: unknown; type?: unknown };
+type Body = {
+  purpose?: unknown;
+  value?: unknown;
+  type?: unknown;
+  id?: unknown;
+};
 
 const bodiesOf = (content: any): Body[] => {
   const body = content?.body;
@@ -122,6 +128,18 @@ export const isUncertain = (content: any): boolean =>
   );
 
 /**
+ * True when the annotation cites at least one web page: a `linking` body
+ * whose `id` is an http(s) URL (the assistant's sources).
+ */
+export const hasSourcesOf = (content: any): boolean =>
+  bodiesOf(content).some(
+    (b) =>
+      b.purpose === 'linking' &&
+      typeof b.id === 'string' &&
+      /^https?:\/\/\S+$/i.test(b.id.trim()),
+  );
+
+/**
  * The assistant's `confidence` (low, medium or high) at the top level of
  * the content; null when absent or unknown (older drafts, human annotations).
  */
@@ -154,6 +172,7 @@ export function deriveSearchFields(content: any): SearchFields {
     creatorName,
     tags,
     uncertain: isUncertain(content),
+    hasSources: hasSourcesOf(content),
     confidence: confidenceOf(content),
     annotatedAt: annotatedAtOf(content),
     searchFieldsVersion: SEARCH_FIELDS_VERSION,

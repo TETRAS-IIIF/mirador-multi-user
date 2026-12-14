@@ -151,6 +151,10 @@ export class Annotation {
   @Column({ default: false })
   uncertain: boolean;
 
+  /** It cites web pages (`linking` bodies with an http(s) `id`). */
+  @Column({ default: false })
+  hasSources: boolean;
+
   /**
    * How sure the assistant was (`confidence` in the content): the review
    * queue shows "Check carefully" (low, medium) first. Null: not rated.
