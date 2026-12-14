@@ -31,10 +31,10 @@ default:
 new-instance:
     @scripts/new-instance.sh
 
-# Check .env without printing values: missing keys, sample placeholders, short secrets
+# Check .env without printing values: missing keys, sample placeholders, short secrets, keys missing from the sample (or unknown)
 [group('deploy')]
-check-env file=".env":
-    @scripts/check-env.sh {{ file }}
+check-env file=".env" sample="":
+    @scripts/check-env.sh {{ file }} {{ sample }}
 
 # Check a deployed instance from outside with curl (URLs from the env file). SMOKE_MAIL/SMOKE_PASSWORD: log in too
 [group('deploy')]
