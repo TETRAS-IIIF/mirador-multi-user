@@ -367,7 +367,11 @@ describe('LinkGroupProjectController', () => {
     const result = { id: 99 } as any;
     mockLinkGroupProjectService.duplicateProject.mockResolvedValue(result);
 
-    const resp = await controller.duplicateProject(projectId, request);
+    const resp = await controller.duplicateProject(
+      projectId,
+      undefined,
+      request,
+    );
 
     expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
       ActionType.UPDATE,
@@ -378,9 +382,33 @@ describe('LinkGroupProjectController', () => {
     expect(mockLinkGroupProjectService.duplicateProject).toHaveBeenCalledWith(
       projectId,
       42,
+      { copyAnnotations: true },
     );
     expect(resp).toBe(result);
   });
+
+  it.each([
+    ['false', false],
+    ['FALSE', false],
+    ['true', true],
+    ['', true],
+    [['false', 'false'], true],
+  ])(
+    'duplicateProject reads copyAnnotations=%p as %p',
+    async (param, expected) => {
+      const request = {
+        metadata: { action: ActionType.UPDATE },
+        user: { sub: 42 },
+      };
+      mockLinkGroupProjectService.duplicateProject.mockResolvedValue({});
+
+      await controller.duplicateProject(13, param, request);
+
+      expect(
+        mockLinkGroupProjectService.duplicateProject,
+      ).toHaveBeenLastCalledWith(13, 42, { copyAnnotations: expected });
+    },
+  );
 
   it('generateSnapshot should set creatorId and call service via checkPolicies', async () => {
     const dto: any = { projectId: 14 };

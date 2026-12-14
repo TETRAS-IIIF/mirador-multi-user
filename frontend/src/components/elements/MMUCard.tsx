@@ -37,7 +37,7 @@ interface IMMUCardProps<T, X> {
   ) => Promise<void | boolean>;
   listOfItem?: ListItem[];
   deleteItem?: (itemId: number) => void;
-  duplicateItem?: (itemId: number) => void;
+  duplicateItem?: (itemId: number, copyAnnotations?: boolean) => void;
   getOptionLabel?: (option: any, searchInput: string) => string;
   AddAccessListItemFunction?: (itemId: number) => Promise<void>;
   item: T;

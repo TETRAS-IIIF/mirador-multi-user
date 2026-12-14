@@ -138,6 +138,7 @@ export class LinkGroupProjectService {
   async duplicateProject(
     projectId: number,
     userId: number,
+    { copyAnnotations = true }: { copyAnnotations?: boolean } = {},
   ): Promise<LinkGroupProject> {
     try {
       const originalProject = await this.linkGroupProjectRepository.findOne({
@@ -165,12 +166,31 @@ export class LinkGroupProjectService {
         ownerId: userId,
         ...dataToDuplicate,
       });
+      const newProjectId = duplicatedProject.project.id;
 
-      await this.metadataService.duplicateMetadata(
-        ObjectTypes.PROJECT,
-        originalProject.project.id,
-        duplicatedProject.project.id,
-      );
+      try {
+        await this.metadataService.duplicateMetadata(
+          ObjectTypes.PROJECT,
+          originalProject.project.id,
+          newProjectId,
+        );
+        // Last, and in one transaction: on failure nothing of it is left.
+        if (copyAnnotations) {
+          await this.annotationPageService.copyProjectAnnotations(
+            originalProject.project.id,
+            newProjectId,
+          );
+        }
+      } catch (error) {
+        // No half copy: a duplicate without its annotations looks complete.
+        await this.deleteProject(newProjectId).catch((cleanupError) =>
+          this.logger.error(
+            `Duplicate project ${newProjectId} not removed after a failed copy: ${cleanupError.message}`,
+            cleanupError.stack,
+          ),
+        );
+        throw error;
+      }
 
       return duplicatedProject;
     } catch (error) {

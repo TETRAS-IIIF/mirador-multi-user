@@ -160,6 +160,8 @@ export class MetadataService {
         objectType,
         objectToDuplicateId,
       );
+      // Nothing filled in yet: nothing to copy.
+      if (metadataToDuplicate.length === 0) return null;
 
       const metadata = this.metadataRepository.create({
         objectType: objectType,

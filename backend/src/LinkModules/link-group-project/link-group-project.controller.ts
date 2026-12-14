@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   SetMetadata,
   ForbiddenException,
@@ -33,6 +34,7 @@ import {
   ApiBody,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { LinkGroupProject } from './entities/link-group-project.entity';
 import { LockProjectDto } from './dto/lockProjectDto';
@@ -291,13 +293,26 @@ export class LinkGroupProjectController {
     type: LinkGroupProject,
     isArray: true,
   })
+  @ApiQuery({
+    name: 'copyAnnotations',
+    required: false,
+    description:
+      'Copy the annotations into the duplicate (default). `false` creates the duplicate without annotations.',
+  })
   @SetMetadata('action', ActionType.UPDATE)
   @UseGuards(AuthGuard)
   @Post('/project/duplicate/:projectId')
   async duplicateProject(
     @Param('projectId') projectId: number,
+    @Query('copyAnnotations') copyAnnotationsParam: unknown,
     @Req() request,
   ) {
+    // Only the exact string "false" turns the copy off; anything else
+    // (missing, repeated, other values) keeps the default.
+    const copyAnnotations = !(
+      typeof copyAnnotationsParam === 'string' &&
+      copyAnnotationsParam.toLowerCase() === 'false'
+    );
     return await this.linkGroupProjectService.checkPolicies(
       request.metadata.action,
       request.user.sub,
@@ -306,6 +321,7 @@ export class LinkGroupProjectController {
         return this.linkGroupProjectService.duplicateProject(
           projectId,
           request.user.sub,
+          { copyAnnotations },
         );
       },
     );

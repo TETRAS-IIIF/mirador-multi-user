@@ -310,6 +310,7 @@
   "annotation": "Annotations",
   "api_url": "URL de l'API",
   "areYouSureDuplicate": "Êtes-vous sûr de vouloir dupliquer",
+  "duplicateWithAnnotations": "Copier les annotations",
   "backend_log_lvl": "Niveau de log du backend",
   "BUSINESS_ALERT_ACTIVATED": "Email pour les alertes métier",
   "business_alert_activated": "Email pour les alertes métier",

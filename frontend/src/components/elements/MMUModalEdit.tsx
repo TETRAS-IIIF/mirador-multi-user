@@ -1,6 +1,8 @@
 import {
   Badge,
   Button,
+  Checkbox,
+  FormControlLabel,
   Grid,
   SelectChangeEvent,
   Tab,
@@ -90,7 +92,7 @@ interface ModalItemProps<T> {
   HandleOpenModalEdit: () => void;
   deleteItem?: (itemId: number) => void;
   description: string;
-  duplicateItem?: (itemId: number) => void;
+  duplicateItem?: (itemId: number, copyAnnotations?: boolean) => void;
   fetchData: () => Promise<void>;
   getOptionLabel?: (option: { title: string }, searchInput: string) => string;
   handleAddAccessListItem: () => void;
@@ -230,6 +232,7 @@ export const MMUModalEdit = <
   );
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
   const [openDuplicateModal, setOpenDuplicateModal] = useState(false);
+  const [duplicateAnnotations, setDuplicateAnnotations] = useState(true);
   const [openReplaceModal, setOpenReplaceModal] = useState(false);
   const [metadataFormData, setMetadataFormData] = useState<MetadataArray>();
   const [selectedMetadataData, setSelectedMetadataData] =
@@ -457,6 +460,8 @@ export const MMUModalEdit = <
   };
 
   const handleDuplicateModal = () => {
+    // Each duplication starts with the annotations copied.
+    setDuplicateAnnotations(true);
     setOpenDuplicateModal(!openDuplicateModal);
   };
 
@@ -534,7 +539,10 @@ export const MMUModalEdit = <
 
   const confirmDuplicate = (itemId: number) => {
     if (duplicateItem) {
-      duplicateItem(itemId);
+      duplicateItem(
+        itemId,
+        objectTypes === OBJECT_TYPES.PROJECT ? duplicateAnnotations : undefined,
+      );
       setOpenDuplicateModal(!openDuplicateModal);
     }
   };
@@ -1380,6 +1388,19 @@ export const MMUModalEdit = <
             <Typography>
               {t('areYouSureDuplicate')} <b>{itemLabel}</b> ?
             </Typography>
+            {objectTypes === OBJECT_TYPES.PROJECT && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={duplicateAnnotations}
+                    onChange={(event) =>
+                      setDuplicateAnnotations(event.target.checked)
+                    }
+                  />
+                }
+                label={t('duplicateWithAnnotations')}
+              />
+            )}
             <Button onClick={() => confirmDuplicate(item.id)}>
               {t('yes')}
             </Button>
