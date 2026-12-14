@@ -35,9 +35,7 @@ describe('LinkGroupProjectService', () => {
   let linkUserGroupService: jest.Mocked<LinkUserGroupService>;
 
   let snapshotService: jest.Mocked<SnapshotService>;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let annotationPageService: jest.Mocked<AnnotationPageService>;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let metadataService: jest.Mocked<MetadataService>;
 
   beforeEach(async () => {
@@ -82,6 +80,7 @@ describe('LinkGroupProjectService', () => {
       jest.Mocked<AnnotationPageService>
     > = {
       findAllProjectAnnotation: jest.fn(),
+      copyProjectAnnotations: jest.fn(),
     };
 
     const metadataServiceMock: Partial<jest.Mocked<MetadataService>> = {
@@ -410,5 +409,86 @@ describe('LinkGroupProjectService', () => {
         expect(snapshotService.deleteSnapshot).toHaveBeenCalledWith(5);
       },
     );
+  });
+
+  describe('duplicateProject', () => {
+    const original = {
+      id: 1,
+      rights: GroupProjectRights.ADMIN,
+      project: {
+        id: 7,
+        title: 'Original',
+        ownerId: 3,
+        userWorkspace: { windows: {} },
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+      user_group: { id: 2 },
+    } as unknown as LinkGroupProject;
+    const duplicated = {
+      id: 9,
+      project: { id: 8 },
+    } as unknown as LinkGroupProject;
+
+    beforeEach(() => {
+      repo.findOne.mockResolvedValue(original);
+      jest.spyOn(service, 'createProject').mockResolvedValue(duplicated);
+      jest.spyOn(service, 'deleteProject').mockResolvedValue(undefined as any);
+    });
+
+    it('copies the project, its metadata and its annotations', async () => {
+      const result = await service.duplicateProject(7, 4);
+
+      expect(result).toBe(duplicated);
+      expect(service.createProject).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ownerId: 4,
+          title: 'Original',
+          userWorkspace: { windows: {} },
+        }),
+      );
+      expect(metadataService.duplicateMetadata).toHaveBeenCalledWith(
+        expect.anything(),
+        7,
+        8,
+      );
+      expect(annotationPageService.copyProjectAnnotations).toHaveBeenCalledWith(
+        7,
+        8,
+      );
+      expect(service.deleteProject).not.toHaveBeenCalled();
+    });
+
+    it('removes the new project when the annotations cannot be copied', async () => {
+      annotationPageService.copyProjectAnnotations.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await expect(service.duplicateProject(7, 4)).rejects.toThrow(
+        InternalServerErrorException,
+      );
+      expect(service.deleteProject).toHaveBeenCalledWith(8);
+    });
+
+    it('removes the new project when the metadata cannot be copied', async () => {
+      metadataService.duplicateMetadata.mockRejectedValue(new Error('nope'));
+
+      await expect(service.duplicateProject(7, 4)).rejects.toThrow(
+        InternalServerErrorException,
+      );
+      expect(service.deleteProject).toHaveBeenCalledWith(8);
+      expect(
+        annotationPageService.copyProjectAnnotations,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('creates nothing when the project does not exist', async () => {
+      repo.findOne.mockResolvedValue(null);
+
+      await expect(service.duplicateProject(7, 4)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(service.createProject).not.toHaveBeenCalled();
+    });
   });
 });

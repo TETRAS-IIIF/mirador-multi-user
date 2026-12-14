@@ -103,6 +103,17 @@ export function trashDays(raw = process.env.ANNOTATION_TRASH_DAYS): number {
 /** How often deleted annotations older than the trash delay are purged. */
 const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
+/** Rows per INSERT when copying a project's annotations. */
+const COPY_CHUNK = 100;
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
+}
+
 const emptyPage = (annotationPageId: string) => ({
   id: annotationPageId,
   type: 'AnnotationPage',
@@ -527,6 +538,115 @@ export class AnnotationService
     return this.dataSource.transaction(async (m) => {
       await m.delete(Annotation, { projectId, annotationPageId });
       return m.delete(AnnotationPage, { projectId, annotationPageId });
+    });
+  }
+
+  // ─── Project duplication ──────────────────────────────────────────────────
+
+  /**
+   * Copies the annotations of `fromProjectId` into `toProjectId` (a project
+   * just created as its duplicate), in one transaction: either everything is
+   * copied or nothing is.
+   *
+   * - Every annotation page, and every live annotation (published and drafts)
+   *   with the same `annotationId`: ids are unique per project only, and the
+   *   workspace and the content refer to them.
+   * - Review state and authorship are kept (status, origin, model, creator,
+   *   acceptance, human edits, original AI content, dates): the copy shows
+   *   the same history. `version` restarts at 1.
+   * - Batches that live annotations belong to are copied too, with new ids:
+   *   accepting or reverting a batch acts on every row with its id, so the
+   *   two projects must not share one. A batch still running in the source
+   *   is `done` in the copy: nothing will write to it.
+   * - Deleted (trashed) annotations and rejection records are not copied:
+   *   they belong to the review history of the source project.
+   */
+  async copyProjectAnnotations(fromProjectId: number, toProjectId: number) {
+    await this.ensureProjectMigrated(fromProjectId);
+    return this.dataSource.transaction(async (m) => {
+      const pages = await m.find(AnnotationPage, {
+        where: { projectId: fromProjectId },
+        order: { id: 'ASC' },
+      });
+      const rows = await m.find(Annotation, {
+        where: { projectId: fromProjectId },
+        order: { id: 'ASC' },
+      });
+
+      const batchIds = [
+        ...new Set(
+          rows.map((r) => r.batchId).filter((id): id is number => id != null),
+        ),
+      ];
+      const newBatchId = new Map<number, number>();
+      if (batchIds.length) {
+        const batches = await m.find(AnnotationBatch, {
+          where: { id: In(batchIds), projectId: fromProjectId },
+          order: { id: 'ASC' },
+        });
+        for (const batch of batches) {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { id, projectId, ...fields } = batch;
+          const copy = await m.save(
+            m.create(AnnotationBatch, {
+              ...fields,
+              projectId: toProjectId,
+              status:
+                batch.status === AnnotationBatchStatus.RUNNING
+                  ? AnnotationBatchStatus.DONE
+                  : batch.status,
+            }),
+          );
+          newBatchId.set(id, copy.id);
+        }
+      }
+
+      for (const chunk of chunks(pages, COPY_CHUNK)) {
+        await m.insert(
+          AnnotationPage,
+          chunk.map((page) => ({
+            projectId: toProjectId,
+            annotationPageId: page.annotationPageId,
+            content: page.content,
+            migratedToRows: page.migratedToRows,
+          })),
+        );
+      }
+
+      for (const chunk of chunks(rows, COPY_CHUNK)) {
+        await m.insert(
+          Annotation,
+          chunk.map((row) => ({
+            annotationId: row.annotationId,
+            projectId: toProjectId,
+            annotationPageId: row.annotationPageId,
+            content: row.content,
+            status: row.status,
+            origin: row.origin,
+            batchId:
+              row.batchId == null
+                ? null
+                : (newBatchId.get(row.batchId) ?? null),
+            createdById: row.createdById,
+            acceptedById: row.acceptedById,
+            acceptedByName: row.acceptedByName,
+            acceptedAt: row.acceptedAt,
+            editedByHuman: row.editedByHuman,
+            originalContent: row.originalContent,
+            model: row.model,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+            // A plain insert skips the entity hooks.
+            ...deriveSearchFields(row.content),
+          })),
+        );
+      }
+
+      return {
+        pages: pages.length,
+        annotations: rows.length,
+        batches: newBatchId.size,
+      };
     });
   }
 

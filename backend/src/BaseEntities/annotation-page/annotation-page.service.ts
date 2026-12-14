@@ -36,6 +36,14 @@ export class AnnotationPageService {
     );
   }
 
+  /** Project duplication: copies pages and annotations, see AnnotationService. */
+  async copyProjectAnnotations(fromProjectId: number, toProjectId: number) {
+    return this.annotationService.copyProjectAnnotations(
+      Number(fromProjectId),
+      Number(toProjectId),
+    );
+  }
+
   async deleteAnnotationPage(annotationPageId: string, projectId: number) {
     return this.annotationService.deletePage(
       Number(projectId),
