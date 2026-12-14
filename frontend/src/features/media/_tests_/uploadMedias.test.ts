@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   isHiddenFile,
+  reuploadErrorKey,
   splitFilesForUpload,
   uploadFilesSequentially,
 } from '../utils/uploadMedias.ts';
@@ -110,6 +111,10 @@ describe('uploadFilesSequentially', () => {
     const upload = vi.fn(async (file: File) => {
       if (file.name === 'big.jpg') throw new MediaUploadError(413);
       if (file.name === 'bad.bin') throw new MediaUploadError(415);
+      if (file.name === 'huge.png')
+        throw new MediaUploadError(422, 'IMAGE_TOO_LARGE');
+      if (file.name === 'broken.png')
+        throw new MediaUploadError(422, 'IMAGE_UNREADABLE');
       if (file.name === 'boom.jpg') throw new Error('network');
     });
     const progress = vi.fn();
@@ -119,22 +124,40 @@ describe('uploadFilesSequentially', () => {
         makeFile('big.jpg'),
         makeFile('ok.jpg'),
         makeFile('bad.bin'),
+        makeFile('huge.png'),
+        makeFile('broken.png'),
         makeFile('boom.jpg'),
       ],
       upload,
       progress,
     );
 
-    expect(upload).toHaveBeenCalledTimes(4);
+    expect(upload).toHaveBeenCalledTimes(6);
     expect(summary).toEqual({
       uploaded: 1,
       rejected: [
         { name: 'big.jpg', reason: 'tooLarge' },
         { name: 'bad.bin', reason: 'unsupported' },
+        { name: 'huge.png', reason: 'imageTooLarge' },
+        { name: 'broken.png', reason: 'unreadableImage' },
         { name: 'boom.jpg', reason: 'server' },
       ],
       results: [undefined],
     });
-    expect(progress).toHaveBeenLastCalledWith(4, 4);
+    expect(progress).toHaveBeenLastCalledWith(6, 6);
+  });
+});
+
+describe('reuploadErrorKey', () => {
+  it.each([
+    [415, undefined, 'unmatchingExtensionError'],
+    [413, undefined, 'mediaTooLarge'],
+    [422, 'IMAGE_TOO_LARGE', 'imageTooLargeError'],
+    [422, 'IMAGE_UNREADABLE', 'unreadableImageError'],
+    [422, undefined, 'uploadFailed'],
+    [500, undefined, 'uploadFailed'],
+    [0, undefined, 'uploadFailed'],
+  ])('maps %i %s to %s', (status, code, key) => {
+    expect(reuploadErrorKey(status, code)).toBe(key);
   });
 });
