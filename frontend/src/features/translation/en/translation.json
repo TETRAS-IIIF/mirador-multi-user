@@ -543,7 +543,7 @@
   "replace": "Replace",
   "replaceObjectTooltip": "Replace this {{object}} by a new one",
   "replaceTooltip": "Upload a media to replace this one",
-  "replaceWarning": "The replacement is a definitive action and can be undone. The previous media will no longer be accessible. All elements using this media will now point to the new media.",
+  "replaceWarning": "The replacement is a definitive action and cannot be undone. The previous media will no longer be accessible. All elements using this media will now point to the new media.",
   "resendConfirmationLink": "Resend Confirmation Link",
   "resendError": "An error occurred while sending your confirmation link email",
   "reset-password": "Reset Password",
