@@ -542,7 +542,7 @@
   "replace": "Remplacer",
   "replaceObjectTooltip": "Remplacer ce {{object}} par un nouveau",
   "replaceTooltip": "Téléversez un média pour remplacer celui-ci",
-  "replaceWarning": "Le remplacement est une action définitive et ne peut pas être annulée. Les elements liés utiliserons le nouveau média téléversé.",
+  "replaceWarning": "Le remplacement est une action définitive et ne peut pas être annulé. Les éléments liés utiliseront le nouveau média téléversé.",
   "resendConfirmationLink": "Renvoyer le lien de confirmation",
   "resendError": "Une erreur a eu lieu durant l'envoie de votre email de confirmation",
   "reset-password": "Réinitialiser le mot de passe",
