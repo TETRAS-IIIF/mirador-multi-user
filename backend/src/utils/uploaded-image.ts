@@ -5,7 +5,7 @@
  * Used when creating manifests and when adding image services to the
  * manifests created before (manifest-image-services script).
  **********************************************************/
-import sharp from 'sharp';
+import { readImage } from './image-input';
 import { promises as fsp } from 'fs';
 
 const IMAGE_TYPES: Record<string, string> = {
@@ -68,7 +68,7 @@ export async function imageFileSize(
 ): Promise<{ width: number; height: number } | null> {
   const { width, height, orientation } = /\.bmp$/i.test(absolute)
     ? await bmpSize(absolute)
-    : await sharp(absolute).metadata();
+    : await readImage(absolute).metadata();
   if (!validSize(width) || !validSize(height)) return null;
   // Orientations 5 to 8 turn the image by a quarter.
   return orientation >= 5

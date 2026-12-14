@@ -7,91 +7,83 @@ import {
 import sharp from 'sharp';
 import { Observable } from 'rxjs';
 import * as fs from 'fs';
-import { createWriteStream } from 'fs';
-import { join } from 'path';
-import { generateRandomHash } from '../hashGenerator';
-import { THUMBNAIL_FILE_SUFFIX } from '../constants';
+import * as path from 'path';
 import { THUMBNAIL_FILE_NAME, uploadDir } from '../upload-urls';
 import { isImage } from '../checkTypes/isImage';
 import { mediaTypes } from '../../enum/mediaTypes';
 import { isHtmlFile, postTreatmentOfHtmlFile } from './htmlFileTreatment';
+import { imageProcessingException, readImage } from '../image-input';
+import { CustomLogger } from '../Logger/CustomLogger.service';
 
+/**
+ * After an upload or a re-upload: writes the thumbnail of an image next to
+ * it, and post-treats HTML files. An image sharp cannot process (over the
+ * MEDIA_MAX_INPUT_PIXELS limit, or unreadable) is refused with a 422 and
+ * removed, so no file or folder is left behind.
+ */
 @Injectable()
 export class SharpPipeInterceptor implements NestInterceptor {
+  private readonly logger = new CustomLogger();
+
   async intercept(
     context: ExecutionContext,
     next: CallHandler,
   ): Promise<Observable<any>> {
     const request = context.switchToHttp().getRequest();
-    const file = request.file;
-    const isThisAnImage = isImage(request.file);
-    if (isThisAnImage) {
-      if (file) {
-        request.fileType = mediaTypes.IMAGE;
-        const filePath = file.path;
-        return sharp(filePath)
+    const file: Express.Multer.File | undefined = request.file;
+
+    if (file && isImage(file)) {
+      request.fileType = mediaTypes.IMAGE;
+      try {
+        const buffer = await readImage(file.path)
           .resize(200, 200)
           .webp({ effort: 3 })
-          .toBuffer()
-          .then((buffer) => {
-            const processedFilePath = `${file.destination}/${THUMBNAIL_FILE_NAME}`;
-            return sharp(buffer).toFile(processedFilePath);
-          })
-          .then(() => next.handle());
-      }
-      // Handle base64-encoded file in request.body
-      else if (request.body.file) {
-        const base64File = request.body.file;
-        const matches = base64File.match(/^data:(.+);base64,(.+)$/);
-
-        if (!matches) {
-          throw new Error('Invalid file format');
-        }
-
-        const mimeType = matches[1];
-        const fileExtension = mimeType.split('/')[1];
-        const fileBuffer = Buffer.from(matches[2], 'base64');
-
-        const hash = generateRandomHash();
-        const uploadPath = uploadDir(hash);
-
-        fs.mkdirSync(uploadPath, { recursive: true });
-
-        const fileName =
-          request.body.fileName || `uploaded_file.${fileExtension}`;
-        const processedFilePath = join(
-          uploadPath,
-          `${fileName}${THUMBNAIL_FILE_SUFFIX}`,
+          .toBuffer();
+        await sharp(buffer).toFile(
+          `${file.destination}/${THUMBNAIL_FILE_NAME}`,
         );
-        request.generatedHash = hash;
-        return sharp(fileBuffer)
-          .resize(200, 200)
-          .webp({ effort: 3 })
-          .toBuffer()
-          .then((buffer) => {
-            return new Promise((resolve, reject) => {
-              const writeStream = createWriteStream(processedFilePath);
-              writeStream.write(buffer);
-              writeStream.end();
-              writeStream.on('finish', () => {
-                request.processedFilePath = processedFilePath;
-                resolve(next.handle());
-              });
-              writeStream.on('error', reject);
-            });
-          });
+      } catch (error) {
+        const exception = await imageProcessingException(error, file.path);
+        this.logger.warn(
+          `Image upload refused (${file.originalname}): ${(error as Error)?.message}`,
+        );
+        await discardUpload(request, file);
+        throw exception;
       }
-    } else {
-      request.fileType = mediaTypes.OTHER;
+      return next.handle();
     }
 
+    request.fileType = mediaTypes.OTHER;
     if (file && isHtmlFile(file)) {
-      const filepath = file?.path;
+      const filepath = file.path;
       const htmlContent = fs.readFileSync(filepath, 'utf-8');
       const updatedContent = postTreatmentOfHtmlFile(htmlContent);
 
       fs.writeFileSync(filepath, updatedContent, 'utf-8');
     }
     return next.handle();
+  }
+}
+
+/**
+ * Removes a refused upload: the new media's own folder for a first upload,
+ * only the temporary file for a re-upload (the media's folder and its
+ * current file stay).
+ */
+async function discardUpload(request: any, file: Express.Multer.File) {
+  const hash: string | undefined = request.generatedHash;
+  const ownFolder =
+    !request.reuploadTarget &&
+    typeof hash === 'string' &&
+    hash !== '' &&
+    path.resolve(file.destination) === path.resolve(uploadDir(hash));
+  try {
+    if (ownFolder) {
+      await fs.promises.rm(file.destination, { recursive: true, force: true });
+    } else {
+      await fs.promises.rm(file.path, { force: true });
+    }
+  } catch {
+    // Already gone.
   }
 }

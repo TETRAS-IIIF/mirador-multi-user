@@ -182,6 +182,43 @@ describe('media upload (e2e)', () => {
     expect(fs.readdirSync(dir).sort()).toEqual(['page.png', 'thumbnail.webp']);
   });
 
+  describe('image pixel limit (MEDIA_MAX_INPUT_PIXELS)', () => {
+    const previous = process.env.MEDIA_MAX_INPUT_PIXELS;
+    afterEach(() => {
+      if (previous === undefined) delete process.env.MEDIA_MAX_INPUT_PIXELS;
+      else process.env.MEDIA_MAX_INPUT_PIXELS = previous;
+    });
+    const png = (width: number, height: number) =>
+      sharp({ create: { width, height, channels: 3, background: '#0c0' } })
+        .png()
+        .toBuffer();
+
+    it('refuses an image over the limit with a 422, a message, and no folder or media', async () => {
+      process.env.MEDIA_MAX_INPUT_PIXELS = '1000';
+      const before = folders().length;
+      const count = created.length;
+      const res = await upload(await png(50, 40), 'scan.png', 'image/png');
+      expect(res.status).toBe(422);
+      expect(res.body.error).toBe('IMAGE_TOO_LARGE');
+      expect(res.body.message).toContain('50 x 40 pixels');
+      expect(folders()).toHaveLength(before);
+      expect(created).toHaveLength(count);
+    });
+
+    it('accepts an image within the limit', async () => {
+      process.env.MEDIA_MAX_INPUT_PIXELS = '2000';
+      await upload(await png(50, 40), 'scan.png', 'image/png').expect(201);
+    });
+
+    it('refuses a file that is not a readable image with a 422', async () => {
+      const before = folders().length;
+      const res = await upload('not a png', 'broken.png', 'image/png');
+      expect(res.status).toBe(422);
+      expect(res.body.error).toBe('IMAGE_UNREADABLE');
+      expect(folders()).toHaveLength(before);
+    });
+  });
+
   it('accepts HTML and still runs the HTML post-treatment', async () => {
     const res = await upload(
       '<html><head></head><body><h1>Title</h1></body></html>',

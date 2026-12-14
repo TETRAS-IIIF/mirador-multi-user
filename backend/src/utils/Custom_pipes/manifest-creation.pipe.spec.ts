@@ -201,7 +201,9 @@ describe('MediaInterceptor', () => {
     expect(utils.isImage).toHaveBeenLastCalledWith('http://caddy/h/a.jpg', {
       trustedHost: 'caddy',
     });
-    expect(sharp).toHaveBeenCalledWith(Buffer.from('image'));
+    expect(sharp).toHaveBeenCalledWith(Buffer.from('image'), {
+      limitInputPixels: 1_000_000_000,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(manifest.items[0].items[0].items[0].body.id).toBe(
       'http://localhost:9000/h/a.jpg',

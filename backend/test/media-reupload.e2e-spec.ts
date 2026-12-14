@@ -352,4 +352,49 @@ describeDb('media reupload (e2e, real DB)', () => {
       'thumbnail.webp',
     ]);
   });
+
+  it('refuses an image over the pixel limit (422) and keeps the current file and thumbnail', async () => {
+    const previous = process.env.MEDIA_MAX_INPUT_PIXELS;
+    process.env.MEDIA_MAX_INPUT_PIXELS = '1000';
+    try {
+      await db.getRepository(Media).update(ownerMedia.id, {
+        path: 'image.png',
+        mediaTypes: mediaTypes.IMAGE,
+      });
+      const current = Buffer.from('current image');
+      const thumbnail = Buffer.from('current thumbnail');
+      fs.writeFileSync(path.join(upload(HASH), 'image.png'), current);
+      fs.writeFileSync(path.join(upload(HASH), 'thumbnail.webp'), thumbnail);
+      const png = await sharp({
+        create: { width: 50, height: 40, channels: 3, background: '#00f' },
+      })
+        .png()
+        .toBuffer();
+      const res = await as(
+        OWNER,
+        http()
+          .post('/link-media-group/media/reupload')
+          .field('mediaId', String(ownerMedia.id))
+          .attach('file', png, {
+            filename: 'image.png',
+            contentType: 'image/png',
+          }),
+      ).expect(422);
+      expect(res.body.error).toBe('IMAGE_TOO_LARGE');
+      expect(fs.readFileSync(path.join(upload(HASH), 'image.png'))).toEqual(
+        current,
+      );
+      expect(
+        fs.readFileSync(path.join(upload(HASH), 'thumbnail.webp')),
+      ).toEqual(thumbnail);
+      expect(filesIn(upload(HASH))).toEqual([
+        'image.png',
+        'notes.txt',
+        'thumbnail.webp',
+      ]);
+    } finally {
+      if (previous === undefined) delete process.env.MEDIA_MAX_INPUT_PIXELS;
+      else process.env.MEDIA_MAX_INPUT_PIXELS = previous;
+    }
+  });
 });

@@ -10,7 +10,6 @@ import { Observable } from 'rxjs';
 import { join } from 'path';
 import * as fs from 'fs';
 import { createWriteStream } from 'fs';
-import sharp from 'sharp';
 import { safeFetch } from '../safe-fetch/safe-fetch';
 import { generateRandomHash } from '../hashGenerator';
 import { UPLOAD_FOLDER } from '../constants';
@@ -29,6 +28,7 @@ import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { CustomLogger } from '../Logger/CustomLogger.service';
 import { THUMBNAIL_FILE_NAME } from '../upload-urls';
+import { imageProcessingException, readImage } from '../image-input';
 
 @Injectable()
 export class MediaLinkInterceptor implements NestInterceptor {
@@ -38,7 +38,7 @@ export class MediaLinkInterceptor implements NestInterceptor {
 
   async processImage(buffer: Buffer, uploadPath: string): Promise<void> {
     const processedFilePath = join(uploadPath, THUMBNAIL_FILE_NAME);
-    const sharpBuffer = await sharp(buffer)
+    const sharpBuffer = await readImage(buffer)
       .resize(200, 200)
       .webp({ effort: 3 })
       .toBuffer();
@@ -145,7 +145,14 @@ export class MediaLinkInterceptor implements NestInterceptor {
     const uploadPath = join(UPLOAD_FOLDER, hash);
     fs.mkdirSync(uploadPath, { recursive: true });
 
-    await this.processImage(thumbnailBuffer, uploadPath);
+    try {
+      await this.processImage(thumbnailBuffer, uploadPath);
+    } catch (error) {
+      const exception = await imageProcessingException(error, thumbnailBuffer);
+      this.logger.warn(`Media link thumbnail refused: ${error?.message}`);
+      fs.rmSync(uploadPath, { recursive: true, force: true });
+      throw exception;
+    }
 
     request.generatedHash = hash;
     request.processedFilePath = join(uploadPath, THUMBNAIL_FILE_NAME);
