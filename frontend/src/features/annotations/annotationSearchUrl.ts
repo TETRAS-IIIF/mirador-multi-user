@@ -115,6 +115,7 @@ export const parseAnnotationSearch = (
         tab === 'review' ? 'draft' : status === 'published' ? 'published' : '',
       origin: origin === 'human' || origin === 'ai' ? origin : '',
       uncertain: params.get('uncertain') === '1',
+      hasSources: params.get('sources') === '1',
       confidence:
         confidence && CONFIDENCE_CHOICES.includes(confidence) ? confidence : '',
       dateFrom: parseDay(params.get('from')),
@@ -147,6 +148,7 @@ export const annotationSearchToParams = (
   }
   if (filters.origin) params.set('origin', filters.origin);
   if (filters.uncertain) params.set('uncertain', '1');
+  if (filters.hasSources) params.set('sources', '1');
   if (filters.confidence) params.set('confidence', filters.confidence);
   if (filters.dateFrom) params.set('from', filters.dateFrom.format(DAY));
   if (filters.dateTo) params.set('to', filters.dateTo.format(DAY));
@@ -186,6 +188,7 @@ const EMPTY_URL_FILTERS: AnnotationSearchFilters = {
   status: '',
   origin: '',
   uncertain: false,
+  hasSources: false,
   confidence: '',
   dateFrom: null,
   dateTo: null,

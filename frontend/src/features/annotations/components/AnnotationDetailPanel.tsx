@@ -17,6 +17,8 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import { useTranslation } from 'react-i18next';
 import { uncertainty } from '../../assistant/uncertainty';
+import { sources } from '../sources';
+import { SourceLinks } from './SourceLinks';
 import { Project } from '../../projects/types/types';
 import {
   formatAnnotationDate,
@@ -105,6 +107,7 @@ export const AnnotationDetailPanel = ({
   const { t } = useTranslation();
   const draft = anno.mmu?.status === 'draft';
   const note = uncertainty(anno as unknown as Record<string, unknown>);
+  const cited = sources(anno as unknown as Record<string, unknown>);
   const provenance = provenanceLabel(
     anno.mmu,
     anno as unknown as Record<string, unknown>,
@@ -301,6 +304,16 @@ export const AnnotationDetailPanel = ({
           <AnnotationBodyTags body={anno.body} searchQuery={searchQuery} />
         )}
       </Box>
+
+      {cited.length > 0 && (
+        <Box sx={{ mt: 1.5 }}>
+          <SourceLinks
+            title={t('annotations.sources.title')}
+            sources={cited}
+            testId="panel-sources"
+          />
+        </Box>
+      )}
 
       {anno.mmu?.hasOriginal && (
         <Box sx={{ mt: 1.5 }}>

@@ -51,7 +51,12 @@ export const AnnotationBodyContent = ({
   if (!body) return <>N/A</>;
 
   const bodyArray = Array.isArray(body) ? body : [body];
-  const contentItems = bodyArray.filter((b: any) => b?.purpose !== 'tagging');
+  // Tags and web sources (`linking` bodies without text) are shown apart.
+  const contentItems = bodyArray.filter(
+    (b: any) =>
+      b?.purpose !== 'tagging' &&
+      !(b?.purpose === 'linking' && typeof b?.value !== 'string'),
+  );
 
   if (contentItems.length === 0) return <>N/A</>;
 

@@ -162,6 +162,13 @@ export const AnnotationFilters = ({
         onDelete: () => onChange({ uncertain: false }),
       });
     }
+    if (filters.hasSources) {
+      list.push({
+        key: 'hasSources',
+        label: t('annotations.sources.filter'),
+        onDelete: () => onChange({ hasSources: false }),
+      });
+    }
     many(
       'projectIds',
       'annotations.filterChips.project',
@@ -351,6 +358,15 @@ export const AnnotationFilters = ({
                 />
               }
               label={t('annotations.uncertainOnly')}
+            />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={filters.hasSources}
+                  onChange={(e) => onChange({ hasSources: e.target.checked })}
+                />
+              }
+              label={t('annotations.sources.filter')}
             />
           </Box>
 

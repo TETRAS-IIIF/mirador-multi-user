@@ -243,6 +243,8 @@ export type AnnotationSearchParams = {
   canvases?: string[];
   q?: string;
   uncertain?: boolean;
+  /** Only annotations that cite web pages. */
+  hasSources?: boolean;
   confidence?: ConfidenceFilter[];
   editedByHuman?: boolean;
   /** ISO dates, inclusive. */
@@ -256,6 +258,8 @@ export type AnnotationSearchParams = {
 
 export type AnnotationSearchRow = AnnotationRow & {
   uncertain: boolean;
+  /** It cites web pages (`linking` bodies); absent from older backends. */
+  hasSources?: boolean;
   /** How sure the assistant was; null: not rated. */
   confidence?: 'low' | 'medium' | 'high' | null;
   /** A person changed this AI annotation: its original is kept. */
@@ -334,6 +338,7 @@ export const searchQueryString = (params: AnnotationSearchParams) => {
     }
   }
   if (params.uncertain) search.set('uncertain', 'true');
+  if (params.hasSources) search.set('hasSources', 'true');
   if (params.editedByHuman) search.set('editedByHuman', 'true');
   return search.toString();
 };
