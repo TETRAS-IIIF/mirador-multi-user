@@ -14,6 +14,7 @@ import { mediaTypes } from '../../enum/mediaTypes';
 import { isHtmlFile, postTreatmentOfHtmlFile } from './htmlFileTreatment';
 import { imageProcessingException, readImage } from '../image-input';
 import { CustomLogger } from '../Logger/CustomLogger.service';
+import { inUploadFolder } from '../upload-folder';
 
 /**
  * After an upload or a re-upload: writes the thumbnail of an image next to
@@ -55,7 +56,9 @@ export class SharpPipeInterceptor implements NestInterceptor {
 
     request.fileType = mediaTypes.OTHER;
     if (file && isHtmlFile(file)) {
-      const filepath = file.path;
+      // Multer builds the path from the client's file name: stay inside
+      // the upload folder.
+      const filepath = inUploadFolder(file.path);
       const htmlContent = fs.readFileSync(filepath, 'utf-8');
       const updatedContent = postTreatmentOfHtmlFile(htmlContent);
 
@@ -78,12 +81,16 @@ async function discardUpload(request: any, file: Express.Multer.File) {
     hash !== '' &&
     path.resolve(file.destination) === path.resolve(uploadDir(hash));
   try {
+    // Never remove anything outside the upload folder (the file path comes
+    // from the client's file name).
     if (ownFolder) {
-      await fs.promises.rm(file.destination, { recursive: true, force: true });
+      const folder = inUploadFolder(file.destination);
+      await fs.promises.rm(folder, { recursive: true, force: true });
     } else {
-      await fs.promises.rm(file.path, { force: true });
+      const filePath = inUploadFolder(file.path);
+      await fs.promises.rm(filePath, { force: true });
     }
   } catch {
-    // Already gone.
+    // Already gone, or outside the upload folder: leave it.
   }
 }

@@ -115,7 +115,9 @@ describe('SharpPipeInterceptor', () => {
 
   it('on a refused re-upload, removes only the temporary file', async () => {
     process.env.MEDIA_MAX_INPUT_PIXELS = '1000';
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-reupload-'));
+    // The media's folder, inside the upload folder as in production.
+    const dir = uploadDir(`r${Math.random().toString(16).slice(2)}`);
+    fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'scan.png'), 'current');
     fs.writeFileSync(path.join(dir, 'thumbnail.webp'), 'current thumbnail');
     const temp = path.join(dir, '.reupload-x');
@@ -139,6 +141,28 @@ describe('SharpPipeInterceptor', () => {
       'current thumbnail',
     );
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('never removes a file outside the upload folder', async () => {
+    process.env.MEDIA_MAX_INPUT_PIXELS = '1000';
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'mmu-outside-'));
+    const file = path.join(outside, 'scan.png');
+    fs.writeFileSync(file, await png(40, 30));
+    const request = {
+      body: {},
+      file: {
+        originalname: 'scan.png',
+        mimetype: 'image/png',
+        destination: outside,
+        path: file,
+      },
+    };
+    const error: any = await errorOf(
+      interceptor.intercept(contextFor(request), next),
+    );
+    expect(error.getStatus()).toBe(422);
+    expect(fs.existsSync(file)).toBe(true);
+    fs.rmSync(outside, { recursive: true, force: true });
   });
 
   it('marks other files as OTHER without touching them', async () => {
