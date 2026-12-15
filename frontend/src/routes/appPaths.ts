@@ -26,7 +26,13 @@ export interface AppRoute {
 }
 
 /** The tabs of the settings page, in display order; the first is the default. */
-export const SETTINGS_TABS = ['profile', 'security', 'api', 'account'] as const;
+export const SETTINGS_TABS = [
+  'profile',
+  'security',
+  'plan',
+  'api',
+  'account',
+] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 const isSettingsTab = (value: string): value is SettingsTab =>

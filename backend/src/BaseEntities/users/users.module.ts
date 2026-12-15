@@ -7,6 +7,8 @@ import { UserGroup } from '../user-group/entities/user-group.entity';
 import { LinkUserGroup } from '../../LinkModules/link-user-group/entities/link-user-group.entity';
 import { UserGroupModule } from '../user-group/user-group.module';
 import { EmailServerService } from '../../utils/email/email.service';
+import { UserUsageController } from './user-usage.controller';
+import { UserUsageService } from './user-usage.service';
 
 @Module({
   exports: [UsersService],
@@ -14,7 +16,7 @@ import { EmailServerService } from '../../utils/email/email.service';
     TypeOrmModule.forFeature([User, UserGroup, LinkUserGroup]),
     forwardRef(() => UserGroupModule),
   ],
-  controllers: [UsersController],
-  providers: [UsersService, EmailServerService],
+  controllers: [UsersController, UserUsageController],
+  providers: [UsersService, EmailServerService, UserUsageService],
 })
 export class UsersModule {}

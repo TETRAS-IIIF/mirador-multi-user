@@ -11,11 +11,13 @@ import {
 import { ProfileSection } from './ProfileSection.tsx';
 import { SecuritySection } from './SecuritySection.tsx';
 import { ApiTokenSection } from './ApiTokenSection.tsx';
+import { PlanSection } from './PlanSection.tsx';
 import { AccountSection } from './AccountSection.tsx';
 
 const TAB_LABEL: Record<SettingsTab, string> = {
   profile: 'userSettings.tabProfile',
   security: 'userSettings.tabSecurity',
+  plan: 'userSettings.tabPlan',
   api: 'userSettings.tabApi',
   account: 'userSettings.tabAccount',
 };
@@ -61,6 +63,7 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
       >
         {tab === 'profile' && <ProfileSection user={user} />}
         {tab === 'security' && <SecuritySection user={user} />}
+        {tab === 'plan' && <PlanSection />}
         {tab === 'api' && <ApiTokenSection />}
         {tab === 'account' && <AccountSection user={user} />}
       </Box>
