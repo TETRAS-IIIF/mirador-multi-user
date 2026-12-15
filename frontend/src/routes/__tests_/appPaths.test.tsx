@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
-import { parseAppPath, pathOfMenu } from '../appPaths';
+import {
+  parseAppPath,
+  pathOfMenu,
+  SETTINGS_TABS,
+  settingsTabPath,
+} from '../appPaths';
 import { protectedRoutes } from '../protectedRoutes';
 import { MENU_ELEMENT } from '../../utils/utils';
 
@@ -27,7 +32,19 @@ describe('appPaths', () => {
     });
   });
 
+  it('reads the settings tab', () => {
+    expect(parseAppPath('/app/settings/security')).toEqual({
+      content: MENU_ELEMENT.SETTING,
+      settingsTab: 'security',
+    });
+    for (const tab of SETTINGS_TABS) {
+      expect(parseAppPath(settingsTabPath(tab))?.settingsTab).toBe(tab);
+    }
+  });
+
   it.each([
+    '/app/settings/unknown',
+    '/app/settings/1',
     '/app',
     '/app/unknown',
     '/app/projects/abc',
