@@ -142,10 +142,7 @@ export class AuthService {
         user.mail,
         user._isAdmin,
       );
-      await this.usersService.updateUser(user.id, {
-        lastConnectedAt: new Date(),
-        loginCounter: user.loginCounter + 1,
-      });
+      await this.usersService.recordLogin(user.id);
       const payload = {
         sub: user.id,
         user: user.name,
@@ -505,6 +502,7 @@ export class AuthService {
           oidcCreation: true,
         });
       }
+      await this.usersService.recordLogin(user.id);
       const BUSINESS_ALERT_ACTIVATED = await this.settingsService.get(
         SettingKeys.BUSINESS_ALERT_ACTIVATED,
       );

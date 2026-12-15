@@ -27,6 +27,7 @@ describe('AuthService', () => {
     findOneByMailWithSecrets: jest.fn(),
     findOne: jest.fn(),
     updateUser: jest.fn(),
+    recordLogin: jest.fn(),
   } as any;
 
   const jwtServiceMock = {
@@ -119,10 +120,7 @@ describe('AuthService', () => {
       expect(usersServiceMock.findOneByMailWithSecrets).toHaveBeenCalledWith(
         'test@example.com',
       );
-      expect(usersServiceMock.updateUser).toHaveBeenCalledWith('1', {
-        lastConnectedAt: expect.any(Date),
-        loginCounter: 6,
-      });
+      expect(usersServiceMock.recordLogin).toHaveBeenCalledWith('1');
       expect(jwtServiceMock.signAsync).toHaveBeenCalledWith({
         sub: '1',
         user: 'Test User',
@@ -156,6 +154,7 @@ describe('AuthService', () => {
       await expect(
         service.signIn('test@example.com', 'wrongpassword', undefined),
       ).rejects.toThrow('Unauthorized');
+      expect(usersServiceMock.recordLogin).not.toHaveBeenCalled();
     });
 
     it('exchanges an impersonation token through the single-use impersonation flow', async () => {
@@ -517,7 +516,7 @@ describe('AuthService', () => {
           status: 403,
           response: expect.objectContaining({ code: 'SUBSCRIPTION_REQUIRED' }),
         });
-        expect(usersServiceMock.updateUser).not.toHaveBeenCalled();
+        expect(usersServiceMock.recordLogin).not.toHaveBeenCalled();
         expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
       });
 
