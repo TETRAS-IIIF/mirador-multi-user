@@ -14,7 +14,9 @@ dump_path := "dumps"
 # Credentials are read inside the db container from the MARIADB_* variables docker compose
 # set from .env (single-quoted so the host shell never parses the password).
 mariadb := "sh -c 'exec mariadb -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\" \"$MARIADB_DATABASE\"'"
-mariadb_dump := "sh -c 'exec mariadb-dump --databases \"$MARIADB_DATABASE\" -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\"'"
+# --single-transaction: a consistent copy without locking the tables (all InnoDB),
+# so the app keeps saving while a backup runs.
+mariadb_dump := "sh -c 'exec mariadb-dump --single-transaction --databases \"$MARIADB_DATABASE\" -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\"'"
 # TypeORM CLI in the backend container: the TypeScript sources with ts-node in
 # dev, the compiled data source in the production image (no sources, no ts-node).
 typeorm := "sh -c 'if [ -d src ]; then exec npm run --silent typeorm -- -d ./src/config/dataSource.ts \"$@\"; else exec node node_modules/typeorm/cli.js -d dist/config/dataSource.js \"$@\"; fi' typeorm"
