@@ -56,6 +56,14 @@ describe('UsersService', () => {
     email = module.get(EmailServerService);
   });
 
+  it('recordLogin sets the login date and increments the count in SQL', async () => {
+    await service.recordLogin(4);
+    const [id, fields] = (repo.update as jest.Mock).mock.calls[0];
+    expect(id).toBe(4);
+    expect(fields.lastConnectedAt).toBeInstanceOf(Date);
+    expect(fields.loginCounter()).toBe('loginCounter + 1');
+  });
+
   it('findOne calls repository with id', async () => {
     const user = { id: 1, mail: 'a@b.c' } as User;
     repo.findOne.mockResolvedValue(user);

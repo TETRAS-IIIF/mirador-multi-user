@@ -14,6 +14,13 @@ const SEGMENT_OF_MENU: Record<string, string> = {
   [MENU_ELEMENT.ADMIN]: 'admin',
 };
 
+/** The tabs of the admin page, by their URL segment: `/app/admin/:tab`. */
+export const ADMIN_TABS = ['users', 'usage', 'settings', 'system'] as const;
+export type AdminTab = (typeof ADMIN_TABS)[number];
+
+const isAdminTab = (value: string): value is AdminTab =>
+  (ADMIN_TABS as readonly string[]).includes(value);
+
 export interface AppRoute {
   /** The menu section shown (`MENU_ELEMENT`). */
   content: string;
@@ -23,6 +30,8 @@ export interface AppRoute {
   manifestId?: number;
   /** The settings tab shown: `/app/settings/:tab`. */
   settingsTab?: SettingsTab;
+  /** The admin page tab: `/app/admin/:tab` (none: the default tab). */
+  adminTab?: AdminTab;
 }
 
 /** The tabs of the settings page, in display order; the first is the default. */
@@ -51,6 +60,8 @@ export const manifestPath = (manifestId: number): string =>
 /** The URL of a settings tab. */
 export const settingsTabPath = (tab: SettingsTab): string =>
   `${pathOfMenu(MENU_ELEMENT.SETTING)}/${tab}`;
+export const adminPath = (tab: AdminTab): string =>
+  `${pathOfMenu(MENU_ELEMENT.ADMIN)}/${tab}`;
 
 const parseId = (value: string): number | undefined =>
   /^[1-9]\d*$/.test(value) ? Number(value) : undefined;
@@ -69,6 +80,9 @@ export const parseAppPath = (pathname: string): AppRoute | null => {
   );
   if (!content) return null;
   if (segments.length === 2) return { content };
+  if (content === MENU_ELEMENT.ADMIN) {
+    return isAdminTab(segments[2]) ? { content, adminTab: segments[2] } : null;
+  }
 
   if (content === MENU_ELEMENT.SETTING) {
     return isSettingsTab(segments[2])
