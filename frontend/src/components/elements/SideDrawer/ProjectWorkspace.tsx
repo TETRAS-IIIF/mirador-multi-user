@@ -2,6 +2,7 @@ import { Box, Grid } from '@mui/material';
 import MiradorViewer from '../../../features/mirador/Mirador';
 import { User } from '../../../features/auth/types/types.ts';
 import { ITEM_RIGHTS } from '../../../utils/mmu_types.ts';
+import { ProjectLinkBanner } from '../../../features/link-check/components/ProjectLinkBanner.tsx';
 
 interface ProjectWorkspaceProps {
   HandleSetIsRunning: () => void;
@@ -42,6 +43,7 @@ export function ProjectWorkspace({
         paddingRight: 0.5,
       }}
     >
+      <ProjectLinkBanner viewer={viewer} />
       <Box
         sx={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}
       >

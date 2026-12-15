@@ -1566,7 +1566,8 @@
     "exportButton": "Export my data",
     "exporting": "Preparing the archive… this can take a while with many media.",
     "exportFailed": "Your data could not be exported.",
-    "exportAlreadyRunning": "An export of your data is already being prepared."
+    "exportAlreadyRunning": "An export of your data is already being prepared.",
+    "tabNotifications": "Notifications"
   },
   "Audio": "Audio",
   "list": {
@@ -1715,5 +1716,64 @@
   "moderation_col_project": "Project",
   "moderation_col_listed": "Listed",
   "moderation_col_reports": "Open reports",
-  "moderation_col_updated": "Updated"
+  "moderation_col_updated": "Updated",
+  "admin_tab_links": "Links",
+  "linkCheck": {
+    "badgeBroken": "Broken link",
+    "badgeBlocked": "Blocked by the browser",
+    "brokenSince": "Broken since {{date}}",
+    "lastChecked": "Last checked {{date}}",
+    "checkAgain": "Check again",
+    "checking": "Checking…",
+    "checkFailed": "The check could not be run. Try again later.",
+    "worksAgain": "It works again.",
+    "corsAdvice": "The server answers but does not allow MMU to load the resource. Ask its owner to allow MMU's address, or import a copy of the resource.",
+    "problem": {
+      "unreachable": "The server does not answer.",
+      "gone": "The server no longer serves this resource (HTTP {{status}}).",
+      "forbidden": "The server refuses access (HTTP {{status}}).",
+      "httpError": "The server answers with an error (HTTP {{status}}).",
+      "invalid": "The server answers, but not with the expected content.",
+      "cors": "The server answers but does not allow {{origin}} to load it (CORS).",
+      "mixedContent": "The address starts with http://: the browser blocks it on a secure (https://) page.",
+      "mediaUnavailable_one": "{{count}} media used in this manifest is no longer available.",
+      "mediaUnavailable_other": "{{count}} media used in this manifest are no longer available.",
+      "none": "No problem found."
+    },
+    "status": {
+      "ok": "OK",
+      "suspect": "Suspect",
+      "broken": "Broken"
+    },
+    "banner": {
+      "title_one": "A manifest of this project could not be loaded",
+      "title_other": "{{count}} manifests of this project could not be loaded",
+      "unknown": "it could not be checked.",
+      "serverOk": "MMU can reach it: the problem may be temporary or come from your network."
+    },
+    "settings": {
+      "title": "Broken links",
+      "description": "MMU checks the manifests and media you added by link every day. When one stops working, you get an email, then another when it works again.",
+      "mails": "Email me when a link breaks",
+      "failed": "Your notification settings could not be loaded.",
+      "saveFailed": "Your choice could not be saved."
+    },
+    "admin": {
+      "description": "Linked manifests and media that failed their last checks. A suspect link failed once and may be temporary; a broken one failed several daily checks in a row, and its owner was told.",
+      "status": "Status",
+      "notOk": "Suspect or broken",
+      "runNow": "Check all links now",
+      "running": "Check running…",
+      "runFailed": "The check could not be started.",
+      "loadFailed": "The link checks could not be loaded.",
+      "empty": "No suspect or broken link.",
+      "item": "Item",
+      "reason": "Reason",
+      "since": "Broken since",
+      "lastChecked": "Last check",
+      "owner": "Owner (user id)",
+      "manifest": "Manifest",
+      "media": "Media"
+    }
+  }
 }

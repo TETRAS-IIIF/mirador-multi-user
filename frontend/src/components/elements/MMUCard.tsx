@@ -5,6 +5,7 @@ import { pageColumn } from './pageColumn.ts';
 import { Dispatch, ReactNode, SetStateAction, useCallback, useState, } from 'react';
 import { MMUModalEdit } from './MMUModalEdit.tsx';
 import { ITEM_RIGHTS, MEDIA_TYPES, OBJECT_ORIGIN, OBJECT_TYPES, } from '../../utils/mmu_types.ts';
+import { LinkCheckBadge } from '../../features/link-check/components/LinkCheckBadge.tsx';
 import dayjs, { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ModalConfirmDelete } from '../../features/projects/components/ModalConfirmDelete.tsx';
@@ -286,6 +287,15 @@ const MMUCard = <
             }}
           >
             <MMUCardIcon item={item} objectTypes={objectTypes} />
+            {(objectTypes === OBJECT_TYPES.MANIFEST ||
+              objectTypes === OBJECT_TYPES.MEDIA) && (
+              <LinkCheckBadge
+                resource={
+                  objectTypes === OBJECT_TYPES.MANIFEST ? 'manifest' : 'media'
+                }
+                id={item.id}
+              />
+            )}
           </Grid>
 
           <Grid size={{ sm: 4 }} sx={{ minWidth: 0 }}>

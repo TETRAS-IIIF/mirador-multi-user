@@ -6,6 +6,7 @@ import { getAllUsers } from '../api/getAllUsers.ts';
 import { AdminSettingsTab, AdminSystemTab } from './AdminSettings.tsx';
 import { AdminUsersTab } from './AdminUsersTab.tsx';
 import { ModerationTab } from '../../moderation/components/ModerationTab.tsx';
+import { LinkCheckAdminTab } from '../../link-check/components/LinkCheckAdminTab.tsx';
 import { isAssistantEnabled } from '../../assistant/api.ts';
 import { AssistantUsageDashboard } from '../../assistant/components/AssistantUsageDashboard.tsx';
 import {
@@ -68,6 +69,7 @@ export const AdminPanel = () => {
       >
         {tab === 'users' && <AdminUsersTab />}
         {tab === 'moderation' && <ModerationTab />}
+        {tab === 'links' && <LinkCheckAdminTab />}
         {tab === 'usage' && <AssistantUsageDashboard users={allUsers} />}
         {tab === 'settings' && <AdminSettingsTab />}
         {tab === 'system' && <AdminSystemTab />}

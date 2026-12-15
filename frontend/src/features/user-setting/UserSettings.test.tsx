@@ -128,8 +128,8 @@ describe('UserSettings', () => {
     renderAt('/app/settings/security');
     expect(screen.getAllByLabelText(/password/i).length).toBeGreaterThan(0);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(5);
-    fireEvent.click(tabs[4]);
+    expect(tabs).toHaveLength(6);
+    fireEvent.click(tabs[5]);
     expect(screen.getByTestId('url')).toHaveTextContent(
       '/app/settings/account',
     );

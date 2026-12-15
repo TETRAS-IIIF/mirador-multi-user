@@ -15,6 +15,9 @@ const testQueryClient = new QueryClient({
   },
 });
 
+/** Forgets every cached query (the client is shared by all tests). */
+export const clearTestQueries = () => testQueryClient.clear();
+
 export function renderWithProviders(ui: ReactElement) {
   return render(
     <QueryClientProvider client={testQueryClient}>
