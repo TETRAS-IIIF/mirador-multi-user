@@ -248,3 +248,114 @@ test('Snapshots tab with publishing off: delete only', async ({
 
   backend.expectNone();
 });
+
+for (const width of [1280, 360]) {
+  test(`Snapshots tab: update a snapshot from its project (${width}px)`, async ({
+    page,
+    context,
+  }) => {
+    const backend = await mockLogin(context, page, {
+      withTermsValidated: true,
+    });
+    await mockAppRoutes(context);
+    await mockSettings(context, {
+      ALLOW_PUBLISH: 'true',
+      EXPLORE_ENABLED: 'true',
+    });
+    await mockProjectDialog(context);
+    await context.route(`${BACKEND_URL}/explore/snapshots/*/card`, (route) => {
+      const id = Number(route.request().url().split('/').at(-2));
+      return route.fulfill({ status: 200, json: card(id) });
+    });
+    const sent: unknown[] = [];
+    let status = 200;
+    await context.route(
+      `${BACKEND_URL}/link-group-project/snapshot/republish`,
+      (route) => {
+        sent.push(route.request().postDataJSON());
+        return status === 200
+          ? route.fulfill({ status, json: snapshots[1] })
+          : route.fulfill({ status, json: { statusCode: status } });
+      },
+    );
+
+    await openSnapshotsTab(page, width);
+    await page.getByRole('button', { name: `Details of ${long}` }).click();
+    const update = page.getByRole('button', { name: 'Update from project' });
+    await expect(
+      page.getByTestId('snapshot-details-actions').getByRole('button'),
+    ).toHaveText(['Update from project', 'Rename']);
+    await expect.poll(() => horizontalScrollers(page)).toEqual([]);
+    await expect.poll(() => outsideDialog(page)).toEqual([]);
+
+    // Asks first; Cancel sends nothing.
+    await update.click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Update this snapshot from the project?',
+    });
+    await expect(dialog).toContainText('The link and embed code stay the same');
+    await expect.poll(() => horizontalScrollers(page)).toEqual([]);
+    await dialog.getByRole('button', { name: /cancel/i }).click();
+    await expect(dialog).toBeHidden();
+    expect(sent).toEqual([]);
+
+    // Confirmed: the route gets the snapshot and project ids.
+    await update.click();
+    await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect(
+      page.getByText('Snapshot updated from the project'),
+    ).toBeVisible();
+    expect(sent).toEqual([{ snapshotId: 2, projectId: project.id }]);
+    await expect(page.getByTestId('snapshot-details')).toBeVisible();
+
+    // An admin took it down meanwhile.
+    status = 409;
+    await update.click();
+    await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect(
+      page.getByText(
+        "This snapshot was taken down by an admin and can't be updated.",
+      ),
+    ).toBeVisible();
+
+    backend.expectNone();
+  });
+}
+
+test('Snapshots tab: a taken-down snapshot cannot be updated', async ({
+  page,
+  context,
+}) => {
+  const backend = await mockLogin(context, page, { withTermsValidated: true });
+  await mockAppRoutes(context);
+  await mockSettings(context, { ALLOW_PUBLISH: 'true' });
+  await mockProjectDialog(context);
+  // Registered after mockProjectDialog: the last matching route answers.
+  await context.route(
+    `${BACKEND_URL}/link-group-project/user/projects/${mockUser.id}`,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        json: [
+          {
+            ...project,
+            snapshots: [{ ...snapshots[0], moderation: 'taken_down' }],
+          },
+        ],
+      }),
+  );
+  await context.route(`${BACKEND_URL}/explore/snapshots/*/card`, (route) =>
+    route.fulfill({ status: 200, json: card(1) }),
+  );
+  await openSnapshotsTab(page);
+  await page.getByRole('button', { name: 'Details of New snapshot' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Update from project' }),
+  ).toBeDisabled();
+  await expect(page.getByTestId('snapshot-republish-disabled')).toHaveAttribute(
+    'aria-label',
+    "This snapshot was taken down by an admin and can't be updated.",
+  );
+
+  backend.expectNone();
+});

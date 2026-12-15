@@ -6,6 +6,7 @@ import { SnapshotFactory } from './SnapshotFactory';
 import { generateSnapshot } from '../../features/projects/api/snapshot/generateProjectSnapShot.ts';
 import { deleteSnapshot } from '../../features/projects/api/snapshot/deleteSnapshot.ts';
 import { updateSnapshot } from '../../features/projects/api/snapshot/updateSnapshot.ts';
+import { republishSnapshot } from '../../features/projects/api/snapshot/republishSnapshot.ts';
 import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 import { HttpError } from '../../utils/errorMessage.ts';
 import { toastError } from '../../utils/toastError.tsx';
@@ -29,6 +30,9 @@ vi.mock('../../features/projects/api/snapshot/deleteSnapshot.ts', () => ({
 }));
 vi.mock('../../features/projects/api/snapshot/updateSnapshot.ts', () => ({
   updateSnapshot: vi.fn(),
+}));
+vi.mock('../../features/projects/api/snapshot/republishSnapshot.ts', () => ({
+  republishSnapshot: vi.fn(),
 }));
 vi.mock('../../utils/customHooks/usePublishSettings.ts', () => ({
   usePublishSettings: vi.fn(),
@@ -92,6 +96,7 @@ describe('Snapshots tab', () => {
     vi.mocked(generateSnapshot).mockReset();
     vi.mocked(deleteSnapshot).mockReset();
     vi.mocked(updateSnapshot).mockReset();
+    vi.mocked(republishSnapshot).mockReset();
     vi.mocked(toastError).mockClear();
     vi.mocked(toast.error).mockClear();
     vi.mocked(toast.success).mockClear();
@@ -479,6 +484,135 @@ describe('Snapshots tab', () => {
         ),
       );
       expect(toastError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('update from project', () => {
+    const openDetails = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+    const updateButton = () =>
+      screen.getByRole('button', { name: 'Update from project' });
+    const confirm = () =>
+      fireEvent.click(
+        within(screen.getByTestId('republish-snapshot-dialog')).getByRole(
+          'button',
+          { name: 'Update' },
+        ),
+      );
+
+    it('sits in the details header, before Rename', () => {
+      renderTab([snap(1)]);
+      openDetails();
+      const actions = screen.getByTestId('snapshot-details-actions');
+      const labels = within(actions)
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+      expect(labels).toEqual(['Update from project', 'Rename']);
+      expect((updateButton() as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('is not offered when publishing is off', () => {
+      renderTab([snap(1)], { publishAllowed: false });
+      expect(
+        screen.queryByRole('button', { name: 'Update from project' }),
+      ).toBeNull();
+      expect(screen.queryByTestId('snapshot-republish')).toBeNull();
+    });
+
+    it('is disabled for a taken-down snapshot, saying why', () => {
+      renderTab([snap(1, { moderation: 'taken_down' })]);
+      openDetails();
+      expect(
+        (screen.getByTestId('snapshot-republish') as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+      expect(
+        screen
+          .getByTestId('snapshot-republish-disabled')
+          .getAttribute('aria-label'),
+      ).toBe("This snapshot was taken down by an admin and can't be updated.");
+    });
+
+    it('asks first; Cancel changes nothing', async () => {
+      renderTab([snap(1)]);
+      openDetails();
+      fireEvent.click(updateButton());
+      const dialog = screen.getByTestId('republish-snapshot-dialog');
+      expect(
+        within(dialog).getByText(/The link and embed code stay the same/),
+      ).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
+      await waitFor(() =>
+        expect(screen.queryByTestId('republish-snapshot-dialog')).toBeNull(),
+      );
+      expect(republishSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('updates the snapshot, says so and reloads the list', async () => {
+      vi.mocked(republishSnapshot).mockResolvedValue(snap(1));
+      const fetchItems = renderTab([snap(1)]);
+      openDetails();
+      fireEvent.click(updateButton());
+      confirm();
+      await waitFor(() =>
+        expect(republishSnapshot).toHaveBeenCalledWith({
+          snapshotId: 1,
+          projectId: 7,
+        }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          'Snapshot updated from the project',
+        ),
+      );
+      expect(fetchItems).toHaveBeenCalled();
+      // Still on the details of the same snapshot.
+      expect(screen.getByTestId('snapshot-details')).toBeTruthy();
+    });
+
+    it.each([
+      [400, /Unable to create snapshot/],
+      [413, /too large/],
+      [409, /taken down by an admin and can't be updated/],
+      [403, /don't have the rights on this project, or publishing is disabled/],
+    ])('explains a %i without a Retry', async (status, message) => {
+      vi.mocked(republishSnapshot).mockRejectedValue(new HttpError(status));
+      const fetchItems = renderTab([snap(1)]);
+      openDetails();
+      fireEvent.click(updateButton());
+      confirm();
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          expect.stringMatching(message),
+        ),
+      );
+      expect(toastError).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+      await waitFor(() => expect(fetchItems).toHaveBeenCalled());
+    });
+
+    it('offers Retry for other errors', async () => {
+      const error = new HttpError(500);
+      vi.mocked(republishSnapshot).mockRejectedValue(error);
+      renderTab([snap(1)]);
+      openDetails();
+      fireEvent.click(updateButton());
+      confirm();
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          expect.any(Function),
+          expect.objectContaining({
+            what: 'The snapshot could not be updated from the project.',
+            error,
+          }),
+        ),
+      );
+      const { retry } = vi.mocked(toastError).mock.calls[0][1];
+      vi.mocked(republishSnapshot).mockResolvedValue(snap(1));
+      await retry!();
+      expect(republishSnapshot).toHaveBeenCalledTimes(2);
     });
   });
 });

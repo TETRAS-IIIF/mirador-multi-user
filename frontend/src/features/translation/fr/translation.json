@@ -1742,6 +1742,14 @@
     "deleteHelpNoExplore": "Le lien et le code d'intégration cessent de fonctionner.",
     "deleteConfirmTitle": "Supprimer cet aperçu ?",
     "deleteConfirmText": "Son lien et son code d'intégration cessent de fonctionner, et il quitte Explorer. Le projet lui-même n'est pas modifié.",
-    "deleteConfirm": "Supprimer"
+    "deleteConfirm": "Supprimer",
+    "republish": "Mettre à jour depuis le projet",
+    "republishTitle": "Mettre à jour cet aperçu depuis le projet ?",
+    "republishText": "Remplacer le contenu de cet aperçu par le projet tel qu'il est maintenant ? Le lien et le code d'intégration restent les mêmes ; les visiteurs voient la nouvelle version.",
+    "republishConfirm": "Mettre à jour",
+    "republished": "Aperçu mis à jour depuis le projet",
+    "republishFailed": "L'aperçu n'a pas pu être mis à jour depuis le projet.",
+    "republishTakenDown": "Cet aperçu a été retiré par un administrateur et ne peut pas être mis à jour.",
+    "republishForbidden": "Vous ne pouvez pas mettre à jour cet aperçu : vous n'avez pas les droits sur ce projet, ou la publication est désactivée sur cette instance."
   }
 }
