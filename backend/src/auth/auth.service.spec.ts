@@ -91,7 +91,7 @@ describe('AuthService', () => {
   });
 
   describe('findProfile', () => {
-    it('returns whether the email is confirmed', async () => {
+    it('returns whether the email is confirmed and the creation date', async () => {
       usersServiceMock.findOne.mockResolvedValue({
         id: 4,
         mail: 'oidc@example.org',
@@ -99,12 +99,17 @@ describe('AuthService', () => {
         _isAdmin: false,
         isEmailConfirmed: true,
         termsValidatedAt: null,
+        createdAt: new Date('2025-03-04T00:00:00Z'),
         password: 'secret-hash',
       });
 
       const profile = await service.findProfile(4);
 
-      expect(profile).toMatchObject({ id: 4, isEmailConfirmed: true });
+      expect(profile).toMatchObject({
+        id: 4,
+        isEmailConfirmed: true,
+        createdAt: new Date('2025-03-04T00:00:00Z'),
+      });
       expect(profile).not.toHaveProperty('password');
     });
 
