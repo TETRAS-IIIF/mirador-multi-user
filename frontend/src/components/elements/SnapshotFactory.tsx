@@ -1,14 +1,5 @@
-import {
-  Alert,
-  Button,
-  Grid,
-  List,
-  ListItem,
-  ListItemText,
-  Typography,
-} from '@mui/material';
-import dayjs from 'dayjs';
-import { ShareLink } from './shareLink.tsx';
+import { useState } from 'react';
+import { Alert, Stack, Typography } from '@mui/material';
 import { Snapshot } from '../../features/projects/types/types.ts';
 import { useTranslation } from 'react-i18next';
 import { generateSnapshot } from '../../features/projects/api/snapshot/generateProjectSnapShot.ts';
@@ -18,12 +9,29 @@ import toast from 'react-hot-toast';
 import { errorStatus } from '../../utils/errorMessage.ts';
 import { toastError } from '../../utils/toastError.tsx';
 import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
+import {
+  PublishSnapshotButton,
+  SnapshotCards,
+} from '../../features/projects/components/snapshots/SnapshotCards.tsx';
+import { SnapshotDetails } from '../../features/projects/components/snapshots/SnapshotDetails.tsx';
+import {
+  DeleteSnapshotDialog,
+  RenameSnapshotDialog,
+} from '../../features/projects/components/snapshots/SnapshotDialogs.tsx';
+import {
+  copyText,
+  snapshotUrl,
+} from '../../features/projects/components/snapshots/snapshotUtils.ts';
 
 interface ISnapshotFactoryProps<T> {
   item: T;
   fetchItems: () => void;
 }
 
+/**
+ * The Snapshots tab of the project dialog: the list of cards, or one
+ * snapshot's details in its place. Holds the calls to the backend.
+ */
 export const SnapshotFactory = <
   T extends {
     id: number;
@@ -35,8 +43,18 @@ export const SnapshotFactory = <
   item,
   fetchItems,
 }: ISnapshotFactoryProps<T>) => {
-  const { t, i18n } = useTranslation();
-  const { publishAllowed } = usePublishSettings();
+  const { t } = useTranslation();
+  const { publishAllowed, exploreEnabled } = usePublishSettings();
+  const snapshots = item.snapshots ?? [];
+  const [opened, setOpened] = useState<{ id: number; focus?: 'embed' } | null>(
+    null,
+  );
+  const [renaming, setRenaming] = useState<Snapshot | null>(null);
+  const [deleting, setDeleting] = useState<Snapshot | null>(null);
+  // Publishing off: no details to show (no link, no embed code).
+  const openedSnapshot = publishAllowed
+    ? snapshots.find((s) => s.id === opened?.id)
+    : undefined;
 
   const handleCreateSnapshot = async () => {
     try {
@@ -62,115 +80,127 @@ export const SnapshotFactory = <
     fetchItems();
   };
 
-  const handleDeleteSnapshot = async (
-    snapshotId: number,
-    projectId: number,
-  ) => {
+  const handleDeleteSnapshot = async (snapshotId: number) => {
     try {
-      await deleteSnapshot({ snapshotId: snapshotId, projectId: projectId });
+      await deleteSnapshot({ snapshotId, projectId: item.id });
+      setOpened((current) => (current?.id === snapshotId ? null : current));
     } catch (error) {
       toastError(t, {
         what: t('snapshotDeleteFailed'),
         error,
-        retry: () => handleDeleteSnapshot(snapshotId, projectId),
+        retry: () => handleDeleteSnapshot(snapshotId),
       });
     }
     fetchItems();
   };
 
-  const UpdateSnapshot = async (
+  /** Resolves to true once renamed. */
+  const handleRenameSnapshot = async (
     title: string,
-    projectId: number,
     snapshotId: number,
-  ) => {
+  ): Promise<boolean> => {
     try {
       await updateSnapshot({
-        title: title,
-        snapshotId: snapshotId,
-        projectId: projectId,
+        title,
+        snapshotId,
+        projectId: item.id,
       });
       toast.success(t('snapshotUpdated'));
     } catch (error) {
+      // The rename dialog stays open with the new title: reloading the list
+      // would not lose it, but there is nothing new to show.
       toastError(t, {
         what: t('snapshotRenameFailed'),
         error,
         inputKept: true,
-        retry: () => UpdateSnapshot(title, projectId, snapshotId),
       });
-      return;
+      return false;
     }
     fetchItems();
+    return true;
   };
+
+  const dialogs = (
+    <>
+      <RenameSnapshotDialog
+        title={renaming?.title ?? null}
+        onCancel={() => setRenaming(null)}
+        onRename={async (title) => {
+          if (!renaming) return false;
+          const done = await handleRenameSnapshot(title, renaming.id);
+          if (done) setRenaming(null);
+          return done;
+        }}
+      />
+      <DeleteSnapshotDialog
+        title={deleting?.title ?? null}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          setDeleting(null);
+          void handleDeleteSnapshot(deleting.id);
+        }}
+      />
+    </>
+  );
+
+  if (openedSnapshot) {
+    return (
+      <>
+        <SnapshotDetails
+          snapshot={openedSnapshot}
+          exploreEnabled={exploreEnabled}
+          focus={opened?.focus}
+          onBack={() => setOpened(null)}
+          onRename={() => setRenaming(openedSnapshot)}
+          onDelete={() => setDeleting(openedSnapshot)}
+        />
+        {dialogs}
+      </>
+    );
+  }
+
   return (
-    <Grid
-      container
-      spacing={1}
-      sx={{
-        alignItems: 'center',
-        flexDirection: 'column',
-        padding: 0,
-        margin: 0,
-      }}
-    >
-      <Grid
-        container
-        sx={{
-          width: '100%',
-          padding: 0,
-          margin: 0,
-        }}
+    <Stack spacing={2} sx={{ width: '100%', minWidth: 0 }}>
+      <Stack
+        direction="row"
         spacing={1}
-      >
-        <Grid>
-          <Typography variant="h5">{t('snapshot')}</Typography>
-        </Grid>
-      </Grid>
-      <Grid
+        useFlexGap
         sx={{
-          width: '100%',
-          margin: 0,
-          padding: 0,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
         }}
       >
-        {publishAllowed ? (
-          <ShareLink
-            handleCreateSnapshot={handleCreateSnapshot}
-            handleDeleteSnapshot={handleDeleteSnapshot!}
-            itemId={item.id}
-            snapShots={item.snapshots ? item.snapshots : []}
-            updateSnapshot={UpdateSnapshot!}
-          />
-        ) : (
-          // Publishing is off: no new snapshot, no link or embed code to
-          // share; existing snapshots can still be deleted.
-          <>
-            <Alert severity="info">{t('publishing_disabled_snapshots')}</Alert>
-            <List>
-              {(item.snapshots ?? []).map((snapshot) => (
-                <ListItem
-                  key={snapshot.id}
-                  secondaryAction={
-                    <Button
-                      color="error"
-                      variant="contained"
-                      onClick={() => handleDeleteSnapshot(snapshot.id, item.id)}
-                    >
-                      {t('delete')}
-                    </Button>
-                  }
-                >
-                  <ListItemText
-                    primary={snapshot.title}
-                    secondary={dayjs(snapshot.updated_at)
-                      .locale(i18n.language)
-                      .format('LLLL')}
-                  />
-                </ListItem>
-              ))}
-            </List>
-          </>
+        <Typography variant="h5" component="h2">
+          {t('snapshots')}
+        </Typography>
+        {publishAllowed && snapshots.length > 0 && (
+          <PublishSnapshotButton onCreate={handleCreateSnapshot} />
         )}
-      </Grid>
-    </Grid>
+      </Stack>
+      {!publishAllowed && (
+        // Publishing is off: no new snapshot, no link or embed code to
+        // share; existing snapshots can still be deleted.
+        <Alert severity="info">{t('publishing_disabled_snapshots')}</Alert>
+      )}
+      <SnapshotCards
+        snapshots={snapshots}
+        publishAllowed={publishAllowed}
+        exploreEnabled={exploreEnabled}
+        onCreate={handleCreateSnapshot}
+        onOpen={(snapshot, focus) => setOpened({ id: snapshot.id, focus })}
+        onCopyLink={(snapshot) =>
+          copyText(
+            snapshotUrl(snapshot.hash),
+            t('toastSuccessSnapshot'),
+            t('snapshotTab.copyFailed'),
+          )
+        }
+        onRename={setRenaming}
+        onDelete={setDeleting}
+      />
+      {dialogs}
+    </Stack>
   );
 };
