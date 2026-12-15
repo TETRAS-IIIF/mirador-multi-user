@@ -22,11 +22,15 @@ import toast from 'react-hot-toast';
 interface RowData {
   value: ReactNode;
   align?: 'right' | 'left' | 'center';
+  /** What the column sorts by, when not the shown value (dates). */
+  sortValue?: string | number;
 }
 
 interface RowProps {
   id: number;
   data: RowData[];
+  /** The account's mail or terms of use still need validating. */
+  canValidate: boolean;
 }
 
 interface Column {
@@ -85,12 +89,14 @@ export function AdminCollapsibleTable({
     if (!sortKey) return filteredRows;
 
     return [...filteredRows].sort((a, b) => {
-      const aValue = a.data.find(
-        (_cell, index) => columns[index]?.sortKey === sortKey,
-      )?.value;
-      const bValue = b.data.find(
-        (_cell, index) => columns[index]?.sortKey === sortKey,
-      )?.value;
+      const sortValueOf = (row: RowProps) => {
+        const cell = row.data.find(
+          (_cell, index) => columns[index]?.sortKey === sortKey,
+        );
+        return cell?.sortValue ?? cell?.value;
+      };
+      const aValue = sortValueOf(a);
+      const bValue = sortValueOf(b);
 
       if (typeof aValue === 'string' && typeof bValue === 'string') {
         return sortDirection === 'asc'
@@ -201,6 +207,7 @@ export function AdminCollapsibleTable({
                 key={row.id}
                 row={row}
                 setConfirmDeleteUserModal={setConfirmDeleteUserModal}
+                onUserChanged={fetchUsers}
               />
             ))}
           </TableBody>

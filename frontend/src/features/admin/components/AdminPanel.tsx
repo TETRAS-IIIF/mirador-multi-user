@@ -1,145 +1,80 @@
-import { Button, Grid, Typography } from '@mui/material';
+import { Box, Tab, Tabs } from '@mui/material';
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getAllUsers } from '../api/getAllUsers.ts';
 import { User } from '../../auth/types/types.ts';
-import { useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { MMUModal } from '../../../components/elements/modal.tsx';
-import { CreateUserForm } from './CreateUserForm.tsx';
-import { AdminCollapsibleTable } from './adminCollapsibleTable.tsx';
-import { AdminSettings } from './AdminSettings.tsx';
+import { AdminSettingsTab, AdminSystemTab } from './AdminSettings.tsx';
+import { AdminUsersTab } from './AdminUsersTab.tsx';
 import { isAssistantEnabled } from '../../assistant/api.ts';
 import { AssistantUsageDashboard } from '../../assistant/components/AssistantUsageDashboard.tsx';
+import {
+  ADMIN_TABS,
+  AdminTab,
+  adminPath,
+  currentAppRoute,
+} from '../../../routes/appPaths.ts';
 
+const DEFAULT_TAB: AdminTab = 'users';
+
+/**
+ * The admin page, one tab per section. The tab is in the URL
+ * (`/app/admin/:tab`), so it can be bookmarked and Back returns to it.
+ */
 export const AdminPanel = () => {
   const [users, setUsers] = useState<User[]>([]);
-  const [openAddUserModal, setopenAddUserModal] = useState(false);
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  const fetchUsers = async () => {
-    const users = await getAllUsers();
-    setUsers(users);
-  };
-
-  const columns = [
-    { label: 'ID', align: 'left' as const, sortKey: 'id' },
-    { label: t('mail'), align: 'left' as const, sortKey: 'mail' },
-    { label: t('name'), align: 'left' as const, sortKey: 'name' },
-    { label: t('admin'), align: 'left' as const, sortKey: '_isAdmin' },
-    {
-      label: t('emailConfirmed'),
-      align: 'left' as const,
-      sortKey: 'isEmailConfirmed',
-    },
-    {
-      label: t('terms_validated_at'),
-      align: 'left' as const,
-      sortKey: 'terms_validated_at',
-    },
-    { label: t('createdAt'), align: 'left' as const, sortKey: 'createdAt' },
-    {
-      label: t('last_connected_at'),
-      align: 'left' as const,
-      sortKey: 'last_connected_at',
-    },
-    {
-      label: t('login_count'),
-      align: 'left' as const,
-      sortKey: 'login_count',
-    },
-    {
-      label: t('admin_project_count'),
-      align: 'right' as const,
-      sortKey: 'projectCount',
-    },
-    {
-      label: t('admin_manifest_count'),
-      align: 'right' as const,
-      sortKey: 'manifestCount',
-    },
-    {
-      label: t('admin_media_count'),
-      align: 'right' as const,
-      sortKey: 'mediaCount',
-    },
-  ];
-  useEffect(() => {
-    fetchUsers();
+  const fetchUsers = useCallback(async () => {
+    setUsers(await getAllUsers());
   }, []);
 
-  const rows = useMemo(() => {
-    return users.map((user) => ({
-      id: user.id,
-      data: [
-        { value: String(user.id), align: 'left' as const },
-        { value: user.mail, align: 'left' as const },
-        { value: user.name, align: 'left' as const },
-        { value: user._isAdmin ? 'Yes' : 'No', align: 'left' as const },
-        {
-          value: user.isEmailConfirmed ? 'Yes' : 'No',
-          align: 'left' as const,
-        },
-        {
-          value: user.termsValidatedAt
-            ? new Date(user.termsValidatedAt).toLocaleDateString('fr-FR')
-            : '-',
-          align: 'left' as const,
-        },
-        {
-          value: new Date(user.createdAt).toLocaleString(),
-          align: 'left' as const,
-        },
-        { value: new Date(user.lastConnectedAt).toLocaleString() },
-        { value: user.loginCounter, align: 'left' as const },
-        { value: user.projectCount ?? 0, align: 'right' as const },
-        { value: user.manifestCount ?? 0, align: 'right' as const },
-        { value: user.mediaCount ?? 0, align: 'right' as const },
-      ],
-    }));
-  }, [users]);
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  // The usage tab only shows the assistant's usage for now.
+  const tabs = ADMIN_TABS.filter(
+    (tab) => tab !== 'usage' || isAssistantEnabled(),
+  );
+  const requested = currentAppRoute(location.pathname).adminTab;
+  const tab = requested && tabs.includes(requested) ? requested : DEFAULT_TAB;
 
   return (
-    <Grid>
-      <Grid sx={{ margin: 1 }}>
-        <AdminSettings />
-      </Grid>
-      {isAssistantEnabled() && <AssistantUsageDashboard users={users} />}
-      <Grid container sx={{ flexDirection: 'column' }} spacing={1}>
-        <Grid container>
-          <Grid
-            container
-            spacing={1}
-            sx={{ flexDirection: 'column', margin: 1 }}
-          >
-            <Grid>
-              <Typography variant="h6" gutterBottom>
-                {t('users')}
-              </Typography>
-            </Grid>
-            <Grid>
-              <Button
-                variant="contained"
-                onClick={() => setopenAddUserModal(!openAddUserModal)}
-              >
-                {t('admin_create_user')}
-              </Button>
-            </Grid>
-          </Grid>
-        </Grid>
-        <Grid sx={{ margin: 1 }}>
-          <AdminCollapsibleTable
-            columns={columns}
-            rows={rows}
-            fetchUsers={fetchUsers}
-          />
-        </Grid>
-      </Grid>
-      <MMUModal
-        openModal={openAddUserModal}
-        setOpenModal={setopenAddUserModal}
-        width={500}
+    <Box sx={{ margin: 1 }}>
+      <Tabs
+        value={tab}
+        onChange={(_event, next: AdminTab) => navigate(adminPath(next))}
+        variant="scrollable"
+        allowScrollButtonsMobile
+        aria-label={t('admin_tabs')}
+        sx={{ borderBottom: 1, borderColor: 'divider' }}
       >
-        <CreateUserForm setopenAddUserModal={setopenAddUserModal} />
-      </MMUModal>
-    </Grid>
+        {tabs.map((id) => (
+          <Tab
+            key={id}
+            value={id}
+            label={t(`admin_tab_${id}`)}
+            id={`admin-tab-${id}`}
+            aria-controls={`admin-tabpanel-${id}`}
+          />
+        ))}
+      </Tabs>
+      <Box
+        role="tabpanel"
+        id={`admin-tabpanel-${tab}`}
+        aria-labelledby={`admin-tab-${tab}`}
+        sx={{ paddingTop: 2 }}
+      >
+        {tab === 'users' && (
+          <AdminUsersTab users={users} fetchUsers={fetchUsers} />
+        )}
+        {tab === 'usage' && <AssistantUsageDashboard users={users} />}
+        {tab === 'settings' && <AdminSettingsTab />}
+        {tab === 'system' && <AdminSystemTab />}
+      </Box>
+    </Box>
   );
 };
