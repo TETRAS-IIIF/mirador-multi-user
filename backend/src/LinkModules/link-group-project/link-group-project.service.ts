@@ -532,6 +532,16 @@ export class LinkGroupProjectService {
         number,
         Project & { rights: string; share?: string }
       > = new Map();
+      const ownerGroups = new Map<number, Promise<UserGroup | null>>();
+      const ownerGroupOf = (ownerId: number) => {
+        if (!ownerGroups.has(ownerId)) {
+          ownerGroups.set(
+            ownerId,
+            this.groupService.findUserPersonalGroup(ownerId),
+          );
+        }
+        return ownerGroups.get(ownerId);
+      };
 
       for (const usersGroup of usersGroups) {
         const groupProjects = await this.findAllGroupProjectByUserGroupId(
@@ -542,10 +552,9 @@ export class LinkGroupProjectService {
           const currentRights = ITEM_RIGHTS_PRIORITY[groupProject.rights] || 0;
 
           const existingProject = projectsMap.get(projectId);
-          const personalOwnerGroup =
-            await this.groupService.findUserPersonalGroup(
-              groupProject.project.ownerId,
-            );
+          const personalOwnerGroup = await ownerGroupOf(
+            groupProject.project.ownerId,
+          );
           if (personalOwnerGroup !== null) {
             const projectData = {
               ...groupProject.project,

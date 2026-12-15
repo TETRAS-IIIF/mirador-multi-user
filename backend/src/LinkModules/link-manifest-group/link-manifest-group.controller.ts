@@ -11,6 +11,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   SetMetadata,
   UploadedFile,
@@ -64,6 +65,9 @@ import {
 } from '../../utils/iiif-validation/manifest-validation-mode';
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
+import { ListQueryDto } from '../../utils/paged-list/list-query.dto';
+import { pageList } from '../../utils/paged-list/paged-list';
+
 @ApiBearerAuth()
 @ApiTokenAccess()
 @Controller('link-manifest-group')
@@ -82,9 +86,12 @@ export class LinkManifestGroupController {
   })
   @UseGuards(AuthGuard)
   @Get('/manifests')
-  async getManifestByUserId(@Req() request) {
-    return this.linkManifestGroupService.findAllManifestByUserId(
-      request.user.sub,
+  async getManifestByUserId(@Req() request, @Query() query?: ListQueryDto) {
+    return pageList(
+      await this.linkManifestGroupService.findAllManifestByUserId(
+        request.user.sub,
+      ),
+      query,
     );
   }
 

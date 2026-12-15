@@ -417,6 +417,16 @@ export class LinkManifestGroupService {
         number,
         Manifest & { rights: string; share?: string }
       > = new Map();
+      const ownerGroups = new Map<number, Promise<UserGroup | null>>();
+      const ownerGroupOf = (ownerId: number) => {
+        if (!ownerGroups.has(ownerId)) {
+          ownerGroups.set(
+            ownerId,
+            this.groupService.findUserPersonalGroup(ownerId),
+          );
+        }
+        return ownerGroups.get(ownerId);
+      };
 
       for (const userGroup of userGroups) {
         const groupManifests = await this.findAllGroupManifestByUserGroupId(
@@ -427,10 +437,9 @@ export class LinkManifestGroupService {
           const currentRights = ITEM_RIGHTS_PRIORITY[groupManifest.rights] || 0;
 
           const existingManifest = manifestsMap.get(manifest.id);
-          const personalOwnerGroup =
-            await this.groupService.findUserPersonalGroup(
-              groupManifest.manifest.idCreator,
-            );
+          const personalOwnerGroup = await ownerGroupOf(
+            groupManifest.manifest.idCreator,
+          );
 
           const manifestData = {
             ...manifest,

@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   SetMetadata,
   UploadedFile,
@@ -45,6 +46,9 @@ import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.ent
 import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
 import { parseUploadTags } from '../../BaseEntities/media/utils/mediaTags';
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
+
+import { ListQueryDto } from '../../utils/paged-list/list-query.dto';
+import { pageList } from '../../utils/paged-list/paged-list';
 
 @ApiBearerAuth()
 @ApiTokenAccess()
@@ -205,8 +209,11 @@ export class LinkMediaGroupController {
   })
   @UseGuards(AuthGuard)
   @Get('/medias')
-  async getUserMedias(@Req() request) {
-    return this.linkMediaGroupService.getAllMediasForUser(request.user.sub);
+  async getUserMedias(@Req() request, @Query() query?: ListQueryDto) {
+    return pageList(
+      await this.linkMediaGroupService.getAllMediasForUser(request.user.sub),
+      query,
+    );
   }
 
   @ApiOperation({ summary: 'Get all group that can access a specific media' })
