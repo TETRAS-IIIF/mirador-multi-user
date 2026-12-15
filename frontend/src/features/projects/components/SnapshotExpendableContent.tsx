@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { IFrameGenerator } from './IFrameGenerator.tsx';
 import { RowProps } from '../types/types.ts';
 import { useState } from 'react';
+import { SnapshotCardEditor } from '../../explore/components/SnapshotCardEditor.tsx';
 
 interface ISnapshotExpendableContent {
   data: RowProps;
@@ -111,6 +112,9 @@ export const SnapshotExpendableContent = ({
           <IFrameGenerator snapshotUrl={snapshotUrl} />
         </Grid>
       </Grid>
+      {data.snapshotId !== undefined && (
+        <SnapshotCardEditor snapshotId={data.snapshotId} />
+      )}
     </Grid>
   );
 };

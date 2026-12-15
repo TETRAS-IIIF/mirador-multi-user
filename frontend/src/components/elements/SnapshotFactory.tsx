@@ -48,6 +48,9 @@ export const SnapshotFactory = <
       if (errorStatus(error) === 400) {
         // The project has no saved workspace yet.
         toast.error(t('Error_generate_snapshot'));
+      } else if (errorStatus(error) === 413) {
+        // Over SNAPSHOT_MAX_SIZE_MB: retrying would fail the same way.
+        toast.error(t('snapshotPublic_tooLarge'));
       } else {
         toastError(t, {
           what: t('snapshotCreateFailed'),

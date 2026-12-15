@@ -92,4 +92,6 @@ export type Snapshot = {
   createdAt: Date;
   updated_at: Date;
   project: Project;
+  /** Listed in Explore by its owner. */
+  listed?: boolean;
 };

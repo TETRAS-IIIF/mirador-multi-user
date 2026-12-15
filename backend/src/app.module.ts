@@ -38,6 +38,7 @@ import { ApiTokenModule } from './api-token/api-token.module';
 import { LoginHistoryModule } from './login-history/login-history.module';
 import { DataExportModule } from './data-export/data-export.module';
 import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
+import { ExploreModule } from './explore/explore.module';
 
 @Module({
   imports: [
@@ -83,6 +84,7 @@ import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
     LoginHistoryModule,
     DataExportModule,
     IiifImageAuthModule,
+    ExploreModule,
   ],
   controllers: [AppController],
   providers: [

@@ -6,6 +6,7 @@ import { MailConfirmation } from '../features/auth/components/MailConfirmation.t
 import { Terms } from '../features/miscellaneous/Terms.tsx';
 import { Impersonate } from '../features/admin/components/Impersonate.tsx';
 import { HOME_PATH } from './appPaths.ts';
+import { ExplorePage } from '../features/explore/ExplorePage.tsx';
 
 export const protectedRoutes = [
   // The old address of the whole app, kept for bookmarks and links.
@@ -22,6 +23,10 @@ export const protectedRoutes = [
   {
     path: '/mirador/*',
     element: <MiradorPublicExposed />,
+  },
+  {
+    path: '/explore',
+    element: <ExplorePage />,
   },
   {
     path: '/manifest/*',
