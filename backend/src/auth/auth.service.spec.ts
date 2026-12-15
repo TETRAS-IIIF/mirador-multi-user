@@ -90,6 +90,42 @@ describe('AuthService', () => {
     expect(service).toBeDefined();
   });
 
+  describe('findProfile', () => {
+    it('returns whether the email is confirmed and the creation date', async () => {
+      usersServiceMock.findOne.mockResolvedValue({
+        id: 4,
+        mail: 'oidc@example.org',
+        name: 'oidc',
+        _isAdmin: false,
+        isEmailConfirmed: true,
+        termsValidatedAt: null,
+        createdAt: new Date('2025-03-04T00:00:00Z'),
+        password: 'secret-hash',
+      });
+
+      const profile = await service.findProfile(4);
+
+      expect(profile).toMatchObject({
+        id: 4,
+        isEmailConfirmed: true,
+        createdAt: new Date('2025-03-04T00:00:00Z'),
+      });
+      expect(profile).not.toHaveProperty('password');
+    });
+
+    it('reports an unconfirmed email as false', async () => {
+      usersServiceMock.findOne.mockResolvedValue({
+        id: 5,
+        mail: 'new@example.org',
+        isEmailConfirmed: false,
+      });
+
+      const profile = await service.findProfile(5);
+
+      expect(profile.isEmailConfirmed).toBe(false);
+    });
+  });
+
   describe('signIn', () => {
     it('should return an access token for valid credentials', async () => {
       const mockUser = {

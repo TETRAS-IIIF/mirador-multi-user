@@ -302,6 +302,9 @@ export class AuthService {
         _isAdmin: user._isAdmin,
         preferredLanguage: user.preferredLanguage,
         termsValidatedAt: user.termsValidatedAt,
+        // Shown on the settings page (alert, "member since").
+        isEmailConfirmed: Boolean(user.isEmailConfirmed),
+        createdAt: user.createdAt,
       };
     } catch (error) {
       if (error instanceof UnauthorizedException) {
