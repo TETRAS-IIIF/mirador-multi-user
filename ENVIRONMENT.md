@@ -198,6 +198,26 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 
 ---
 
+### Broken link check (optional)
+
+Once a day the backend checks every manifest and media added by link (origin `link`), and the manifests created in MMU that use a linked media. A link that fails `LINK_CHECK_BROKEN_AFTER` daily runs in a row is marked broken: users who can read the item see a warning, and its creator gets one mail (a digest of all their newly broken links), then another when it works again. Admins see every suspect and broken link, with the details, in the admin page.
+
+What a check tells apart: the server does not answer (`unreachable`), it answers with an error (`http_error`, with the HTTP status), it answers something else than a IIIF manifest or a file of the right type (`invalid`), it serves the manifest but its CORS headers don't allow MMU's origin (`cors_blocked`, the browser refuses it), or the manifest is `http://` while MMU is `https://` (`mixed_content`). The CORS and mixed content checks use the origin of `FRONTEND_URL`; without it they are skipped. YouTube videos are checked through YouTube's oEmbed endpoint, PeerTube videos through their instance's API. Requests go through the same protections as media and manifest links (`URL_FETCH_ALLOWED_HOSTS`).
+
+The check runs in the backend process: with several backend replicas, enable it on one only.
+
+| Key | Description | Default |
+|---|---|---|
+| `LINK_CHECK_ENABLED` | `true` runs the daily check. Off by default: nothing is fetched, no row is written and no mail is sent. Users can still ask for a check of one item. | `false` |
+| `LINK_CHECK_CRON` | When the check runs (cron expression, server time). An invalid expression turns the check off and logs an error. | `0 3 * * *` |
+| `LINK_CHECK_RETRIES` | Attempts per URL in a run, for errors that may be temporary (timeouts, network errors, 429, 5xx), 30 s then 2 min apart. A 404 or a wrong content is final at once. 1 to 10. | `3` |
+| `LINK_CHECK_CONCURRENCY` | Hosts checked at the same time. The URLs of one host are checked one after the other, and once three in a row are unreachable the others of that host get the same result without being fetched. 1 to 50. | `5` |
+| `LINK_CHECK_BROKEN_AFTER` | Daily runs failed in a row before a link counts as broken and its owner is told. Before that it is "suspect", shown to admins only. 1 to 30. | `2` |
+| `LINK_CHECK_TIMEOUT_MS` | Timeout of one request, in ms. 1000 to 120000. | `15000` |
+| `LINK_CHECK_MAILS` | `false`: no mail at all (warnings in the UI only). Each user can also turn them off in their settings. Mails need the SMTP configuration. | `true` |
+
+---
+
 ### Authentication modes
 
 You can enable one or both authentication methods.
