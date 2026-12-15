@@ -28,9 +28,18 @@ export interface AppRoute {
   projectId?: number;
   /** The manifest whose edit window is open: `/app/manifests/:manifestId`. */
   manifestId?: number;
+  /** The settings tab shown: `/app/settings/:tab`. */
+  settingsTab?: SettingsTab;
   /** The admin page tab: `/app/admin/:tab` (none: the default tab). */
   adminTab?: AdminTab;
 }
+
+/** The tabs of the settings page, in display order; the first is the default. */
+export const SETTINGS_TABS = ['profile', 'security', 'api', 'account'] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+const isSettingsTab = (value: string): value is SettingsTab =>
+  (SETTINGS_TABS as readonly string[]).includes(value);
 
 /** The URL of a menu section. */
 export const pathOfMenu = (content: string): string =>
@@ -42,6 +51,9 @@ export const projectPath = (projectId: number): string =>
 export const manifestPath = (manifestId: number): string =>
   `${pathOfMenu(MENU_ELEMENT.MANIFEST)}/${manifestId}`;
 
+/** The URL of a settings tab. */
+export const settingsTabPath = (tab: SettingsTab): string =>
+  `${pathOfMenu(MENU_ELEMENT.SETTING)}/${tab}`;
 export const adminPath = (tab: AdminTab): string =>
   `${pathOfMenu(MENU_ELEMENT.ADMIN)}/${tab}`;
 
@@ -66,6 +78,11 @@ export const parseAppPath = (pathname: string): AppRoute | null => {
     return isAdminTab(segments[2]) ? { content, adminTab: segments[2] } : null;
   }
 
+  if (content === MENU_ELEMENT.SETTING) {
+    return isSettingsTab(segments[2])
+      ? { content, settingsTab: segments[2] }
+      : null;
+  }
   const id = parseId(segments[2]);
   if (id === undefined) return null;
   if (content === MENU_ELEMENT.PROJECTS) return { content, projectId: id };

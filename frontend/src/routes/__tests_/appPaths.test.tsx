@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
-import { ADMIN_TABS, adminPath, parseAppPath, pathOfMenu } from '../appPaths';
+import {
+  ADMIN_TABS,
+  adminPath,
+  parseAppPath,
+  pathOfMenu,
+  SETTINGS_TABS,
+  settingsTabPath,
+} from '../appPaths';
 import { protectedRoutes } from '../protectedRoutes';
 import { MENU_ELEMENT } from '../../utils/utils';
 
@@ -27,6 +34,16 @@ describe('appPaths', () => {
     });
   });
 
+  it('reads the settings tab', () => {
+    expect(parseAppPath('/app/settings/security')).toEqual({
+      content: MENU_ELEMENT.SETTING,
+      settingsTab: 'security',
+    });
+    for (const tab of SETTINGS_TABS) {
+      expect(parseAppPath(settingsTabPath(tab))?.settingsTab).toBe(tab);
+    }
+  });
+
   it('reads the admin tab', () => {
     for (const tab of ADMIN_TABS) {
       expect(parseAppPath(adminPath(tab))).toEqual({
@@ -37,6 +54,8 @@ describe('appPaths', () => {
   });
 
   it.each([
+    '/app/settings/unknown',
+    '/app/settings/1',
     '/app/admin/unknown',
     '/app/admin/3',
     '/app/admin/users/extra',
