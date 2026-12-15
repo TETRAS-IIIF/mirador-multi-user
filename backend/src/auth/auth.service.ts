@@ -302,6 +302,8 @@ export class AuthService {
         _isAdmin: user._isAdmin,
         preferredLanguage: user.preferredLanguage,
         termsValidatedAt: user.termsValidatedAt,
+        // The settings page warns when this is false.
+        isEmailConfirmed: Boolean(user.isEmailConfirmed),
       };
     } catch (error) {
       if (error instanceof UnauthorizedException) {
