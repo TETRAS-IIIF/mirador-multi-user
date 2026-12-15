@@ -40,8 +40,9 @@ describe('impersonation errors', () => {
         <Toaster />
         <AdminExpandableContent
           id={3}
-          data={Array.from({ length: 6 }, () => ({ value: 'No' }))}
+          canValidate
           setConfirmDeleteUserModal={vi.fn()}
+          onUserChanged={vi.fn()}
         />
       </>,
     );
@@ -51,6 +52,40 @@ describe('impersonation errors', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'retry' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('reloads the users list once a user is validated', async () => {
+    fetchMock.mockResolvedValue(answer(200));
+    const onUserChanged = vi.fn();
+    render(
+      <>
+        <Toaster />
+        <AdminExpandableContent
+          id={3}
+          canValidate
+          setConfirmDeleteUserModal={vi.fn()}
+          onUserChanged={onUserChanged}
+        />
+      </>,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'validate_user' }),
+    );
+    await waitFor(() => expect(onUserChanged).toHaveBeenCalledTimes(1));
+  });
+
+  it('cannot validate a user already validated', () => {
+    render(
+      <AdminExpandableContent
+        id={3}
+        canValidate={false}
+        setConfirmDeleteUserModal={vi.fn()}
+        onUserChanged={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'validate_user' }),
+    ).toBeDisabled();
   });
 
   it('says the link failed, without Retry, when the token is refused', async () => {
@@ -63,7 +98,9 @@ describe('impersonation errors', () => {
         <Impersonate />
       </>,
     );
-    expect(await screen.findByText('impersonateLinkFailed')).toBeInTheDocument();
+    expect(
+      await screen.findByText('impersonateLinkFailed'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'retry' })).toBeNull();
     expect(navigate).toHaveBeenCalledWith('/');
     expect(sessionStorage.getItem('impersonation_processing')).toBeNull();

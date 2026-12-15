@@ -31,6 +31,7 @@ describe('AuthService (OIDC login)', () => {
   let settings: Record<string, string | undefined>;
   const users = {
     findOneByMail: jest.fn(),
+    recordLogin: jest.fn(),
   };
   const linkUserGroup = { createUser: jest.fn() };
   const jwt = { sign: jest.fn() };
@@ -59,6 +60,7 @@ describe('AuthService (OIDC login)', () => {
       [SettingKeys.BUSINESS_ALERT_ACTIVATED]: 'false',
     };
     users.findOneByMail.mockReset().mockResolvedValue(null);
+    users.recordLogin.mockReset().mockResolvedValue(undefined);
     linkUserGroup.createUser.mockReset().mockResolvedValue({
       id: 7,
       mail: 'jane@example.org',
@@ -191,6 +193,8 @@ describe('AuthService (OIDC login)', () => {
           oidcCreation: true,
         }),
       );
+      // The login is counted on the new account (admin page, #800).
+      expect(users.recordLogin).toHaveBeenCalledWith(7);
     });
 
     const basic = `Basic ${Buffer.from('mmu:client%2Dsecret').toString('base64')}`;
@@ -500,6 +504,7 @@ describe('AuthService (OIDC login)', () => {
         service.exchangeOidcCode({ code: 'c', state: checks.state }, checks),
       ).rejects.toMatchObject({ status: 403 });
       expect(linkUserGroup.createUser).not.toHaveBeenCalled();
+      expect(users.recordLogin).not.toHaveBeenCalled();
       expect(email.sendInternalServerErrorNotification).not.toHaveBeenCalled();
     });
   });

@@ -11,16 +11,19 @@ interface RowData {
 interface RowProps {
   id: number;
   data: RowData[];
+  canValidate: boolean;
 }
 
 interface SingleRowProps {
   row: RowProps;
   setConfirmDeleteUserModal: (userId: number) => void;
+  onUserChanged: () => void;
 }
 
 export function RowAdminPanel({
   row,
   setConfirmDeleteUserModal,
+  onUserChanged,
 }: SingleRowProps) {
   const [open, setOpen] = React.useState(false);
 
@@ -47,8 +50,9 @@ export function RowAdminPanel({
           <Collapse in={open} timeout="auto" unmountOnExit>
             <AdminExpandableContent
               id={row.id}
-              data={row.data}
+              canValidate={row.canValidate}
               setConfirmDeleteUserModal={setConfirmDeleteUserModal}
+              onUserChanged={onUserChanged}
             />
           </Collapse>
         </TableCell>

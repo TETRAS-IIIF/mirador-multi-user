@@ -4,7 +4,7 @@ import { mockAppRoutes } from '../helpers/routes';
 import { mockUserWithTerms } from '../helpers/data';
 
 /**
- * Admin panel, "Assistant usage" section, with MMU and the assistant mocked.
+ * Admin panel, "Usage" tab, with MMU and the assistant mocked.
  * Needs the frontend served with VITE_ASSISTANT_URL set (default below).
  */
 const BACKEND = process.env.VITE_BACKEND_URL || 'http://localhost:3000';
@@ -144,6 +144,8 @@ test('an admin sees the assistant usage in the admin panel', async ({
   await page.setViewportSize({ width: 1400, height: 1000 });
   await page.goto('/app/projects');
   await page.getByRole('button', { name: /^admin$/i }).click();
+  await page.getByRole('tab', { name: /^usage$/i }).click();
+  await expect(page).toHaveURL(/\/app\/admin\/usage$/);
 
   const dashboard = page.getByTestId('assistant-usage-dashboard');
   await expect(dashboard).toBeVisible();
