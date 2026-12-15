@@ -5,8 +5,6 @@ import { User } from '../auth/types/types.ts';
 import { deleteAccount } from '../auth/api/deleteAccount.ts';
 import { toastError } from '../../utils/toastError.tsx';
 import { MMUModal } from '../../components/elements/modal.tsx';
-import { useAdminSettings } from '../../utils/customHooks/useAdminSettings.ts';
-import { getSettingValue, SettingKeys } from '../../utils/utils.ts';
 import { SettingsCard } from './SettingsCard.tsx';
 
 const DeleteAccountDialog = ({
@@ -72,36 +70,15 @@ interface AccountSectionProps {
   user: User;
 }
 
-/** Subscription link, terms, and account deletion. */
+/** Account dates, terms, and account deletion. */
 export const AccountSection = ({ user }: AccountSectionProps) => {
   const { t, i18n } = useTranslation();
   const [openDelete, setOpenDelete] = useState(false);
-  const { data: settings } = useAdminSettings();
-  const oidc =
-    getSettingValue(SettingKeys.OPENID_CONNECTION, settings) === 'true';
-  const dashboardUrl = import.meta.env.VITE_EXTERNAL_DASHBOARD_URL;
   const formatDate = (date: Date | string) =>
     new Date(date).toLocaleDateString(i18n.language);
 
   return (
     <Stack spacing={3}>
-      {oidc && dashboardUrl && (
-        <SettingsCard
-          title={t('subscription_dashboard')}
-          description={t('userSettings.subscriptionDescription')}
-        >
-          <Stack direction="row">
-            <Button
-              variant="contained"
-              href={dashboardUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('subscription_dashboard')}
-            </Button>
-          </Stack>
-        </SettingsCard>
-      )}
       <SettingsCard title={t('userSettings.accountInfoTitle')}>
         <Typography variant="body2">
           {t('userSettings.memberSince', { date: formatDate(user.createdAt) })}

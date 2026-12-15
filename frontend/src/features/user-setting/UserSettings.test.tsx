@@ -30,6 +30,9 @@ const apiTokens = vi.hoisted(() => ({
 }));
 vi.mock('./api/apiTokens', () => apiTokens);
 
+const usage = vi.hoisted(() => ({ getMyUsage: vi.fn() }));
+vi.mock('./api/usage', () => usage);
+
 const user: User = {
   access_token: '',
   id: 7,
@@ -76,6 +79,20 @@ describe('UserSettings', () => {
       apiToken: { id: 4 },
     });
     apiTokens.revokeApiToken.mockResolvedValue(undefined);
+    usage.getMyUsage.mockResolvedValue({
+      projects: 4,
+      manifests: 2,
+      media: 7,
+      mediaInTrash: 1,
+      storageBytes: 1_500_000,
+      limits: {
+        projects: null,
+        manifests: null,
+        media: null,
+        storageBytes: null,
+      },
+      computedAt: '2026-12-15T10:00:00Z',
+    });
   });
 
   it('opens the profile tab by default, with the user name and email', () => {
@@ -88,8 +105,8 @@ describe('UserSettings', () => {
     renderAt('/app/settings/security');
     expect(screen.getAllByLabelText(/password/i).length).toBeGreaterThan(0);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(4);
-    fireEvent.click(tabs[3]);
+    expect(tabs).toHaveLength(5);
+    fireEvent.click(tabs[4]);
     expect(screen.getByTestId('url')).toHaveTextContent(
       '/app/settings/account',
     );
@@ -140,6 +157,40 @@ describe('UserSettings', () => {
     );
     expect(await screen.findByTestId('new-api-token')).toHaveValue(
       'mmu_pat_secret',
+    );
+  });
+
+  it('shows what the user owns and the storage used', async () => {
+    renderAt('/app/settings/plan');
+    const figures = await screen.findByTestId('usage-figures');
+    expect(figures).toHaveTextContent('4');
+    expect(figures).toHaveTextContent('7');
+    expect(figures).toHaveTextContent('1.5 MB');
+    // No limit: no progress bar.
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('shows a bar per limit when the plan sets one', async () => {
+    usage.getMyUsage.mockResolvedValue({
+      projects: 4,
+      manifests: 2,
+      media: 7,
+      mediaInTrash: 0,
+      storageBytes: 1_500_000,
+      limits: {
+        projects: 10,
+        manifests: null,
+        media: null,
+        storageBytes: 2_000_000,
+      },
+      computedAt: '2026-12-15T10:00:00Z',
+    });
+    renderAt('/app/settings/plan');
+    // The list may first show the cached figures of another test.
+    expect(await screen.findAllByRole('progressbar')).toHaveLength(2);
+    expect(screen.getByTestId('usage-figures')).toHaveTextContent('4 / 10');
+    expect(screen.getByTestId('usage-figures')).toHaveTextContent(
+      '1.5 MB / 2 MB',
     );
   });
 

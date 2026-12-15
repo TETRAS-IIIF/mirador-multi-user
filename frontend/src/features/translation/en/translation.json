@@ -1527,6 +1527,20 @@
     "revokeAll": "Revoke all tokens",
     "revokeAllConfirm": "Revoke every API token? Scripts using them will stop working at once.",
     "revokeFailed": "The token could not be revoked.",
-    "createTokenFailed": "The token could not be created."
+    "createTokenFailed": "The token could not be created.",
+    "tabPlan": "Plan & usage",
+    "planTitle": "Your plan",
+    "planUnlimited": "No limits apply to your account on this instance.",
+    "planLimited": "Your plan sets the limits shown below.",
+    "usageTitle": "Usage",
+    "usageDescription": "What you own and the disk space its files take. Updated every few minutes.",
+    "usageFailed": "Your usage could not be loaded.",
+    "usageProjects": "Projects",
+    "usageManifests": "Manifests",
+    "usageMedia": "Media",
+    "usageStorage": "Storage used",
+    "usageTrash_one": "Includes {{count}} media in the trash, which still takes space until it is purged.",
+    "usageTrash_other": "Includes {{count}} media in the trash, which still take space until they are purged.",
+    "assistantUsageTitle": "Assistant"
   }
 }

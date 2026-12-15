@@ -1527,6 +1527,20 @@
     "revokeAll": "Révoquer tous les jetons",
     "revokeAllConfirm": "Révoquer tous les jetons API ? Les scripts qui les utilisent cesseront aussitôt de fonctionner.",
     "revokeFailed": "Le jeton n'a pas pu être révoqué.",
-    "createTokenFailed": "Le jeton n'a pas pu être créé."
+    "createTokenFailed": "Le jeton n'a pas pu être créé.",
+    "tabPlan": "Offre et utilisation",
+    "planTitle": "Votre offre",
+    "planUnlimited": "Aucune limite ne s'applique à votre compte sur cette instance.",
+    "planLimited": "Votre offre fixe les limites indiquées ci-dessous.",
+    "usageTitle": "Utilisation",
+    "usageDescription": "Ce que vous possédez et l'espace disque de ses fichiers. Mis à jour toutes les quelques minutes.",
+    "usageFailed": "Votre utilisation n'a pas pu être chargée.",
+    "usageProjects": "Projets",
+    "usageManifests": "Manifestes",
+    "usageMedia": "Médias",
+    "usageStorage": "Stockage utilisé",
+    "usageTrash_one": "Dont {{count}} média dans la corbeille, qui occupe de l'espace jusqu'à sa purge.",
+    "usageTrash_other": "Dont {{count}} médias dans la corbeille, qui occupent de l'espace jusqu'à leur purge.",
+    "assistantUsageTitle": "Assistant"
   }
 }
