@@ -17,6 +17,11 @@ export const requiredSettings = {
   OPENID_CONNECTION: process.env.OPENID_CONNECTION,
   TEST_FEATURES: 'false',
   DISABLE_PROJECT_LOCK: 'false',
+  // Publishing projects as snapshots; Explore needs it (see PublishPolicyService).
+  ALLOW_PUBLISH: process.env.ALLOW_PUBLISH ? process.env.ALLOW_PUBLISH : 'true',
+  EXPLORE_ENABLED: process.env.EXPLORE_ENABLED
+    ? process.env.EXPLORE_ENABLED
+    : 'false',
 };
 
 /** "on" when the image server checks image tokens, else "off". */
@@ -51,8 +56,10 @@ export const unMutableSettings = new Map<string, string | undefined>([
  */
 export const publicMutableSettingKeys: readonly string[] = [
   'ALLOW_NEW_USER',
+  'ALLOW_PUBLISH',
   'CLASSIC_AUTHENTICATION',
   'DISABLE_PROJECT_LOCK',
+  'EXPLORE_ENABLED',
   'MAX_UPLOAD_SIZE',
   'OPENID_CONNECTION',
 ];
@@ -61,6 +68,7 @@ export const publicUnMutableSettingKeys: readonly string[] = ['INSTANCE_NAME'];
 export enum SettingKeys {
   ALLOW_NEW_USER = 'ALLOW_NEW_USER',
   ALLOW_PEERTUBE_MEDIA = 'ALLOW_PEERTUBE_MEDIA',
+  ALLOW_PUBLISH = 'ALLOW_PUBLISH',
   ALLOW_YOUTUBE_MEDIA = 'ALLOW_YOUTUBE_MEDIA',
   API_URL = 'API_URL',
   BACKEND_LOG_LVL = 'BACKEND_LOG_LVL',
@@ -77,6 +85,7 @@ export enum SettingKeys {
   SWAGGER_URL = 'SWAGGER_URL',
   TEST_FEATURES = 'TEST_FEATURES',
   DISABLE_PROJECT_LOCK = 'DISABLE_PROJECT_LOCK',
+  EXPLORE_ENABLED = 'EXPLORE_ENABLED',
 }
 
 export const parseHumanSizeToMB = (humanSize: string): number => {

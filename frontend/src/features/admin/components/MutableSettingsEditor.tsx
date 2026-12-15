@@ -6,6 +6,7 @@ import { fetchBackendAPIConnected } from '../../../utils/fetchBackendAPI.ts';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import { SettingKeys } from '../../../utils/utils.ts';
 
 interface IMutableSettingsEditorProps {
   settings: Setting[];
@@ -58,6 +59,14 @@ export const MutableSettingsEditor = ({
     );
   };
 
+  // Explore needs publishing: its switch is greyed out while publishing is off.
+  const publish = editableSettings.find(
+    ({ key }) => key === SettingKeys.ALLOW_PUBLISH,
+  )?.value;
+  const publishOff = publish !== undefined && publish !== 'true';
+  const isDisabled = (setting: Setting) =>
+    setting.key === SettingKeys.EXPLORE_ENABLED && publishOff;
+
   return (
     <Grid container sx={{ flexDirection: 'column', p: 3 }}>
       <Grid>
@@ -68,7 +77,12 @@ export const MutableSettingsEditor = ({
       <Grid container sx={{ flexDirection: 'column' }} spacing={2}>
         {editableSettings.map((setting) => (
           <Grid key={setting.id}>
-            <RenderInput setting={setting} handleChange={handleChange} />
+            <RenderInput
+              setting={setting}
+              handleChange={handleChange}
+              disabled={isDisabled(setting)}
+              disabledReason={t('explore_enabled_needs_publish')}
+            />
           </Grid>
         ))}
       </Grid>

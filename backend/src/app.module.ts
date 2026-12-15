@@ -27,6 +27,7 @@ import { AnnotationPageModule } from './BaseEntities/annotation-page/annotation-
 import { AnnotationModule } from './BaseEntities/annotation/annotation.module';
 import { SnapshotModule } from './BaseEntities/snapshot/snapshot.module';
 import { SettingsModule } from './BaseEntities/setting/setting.module';
+import { PublishPolicyModule } from './publish-policy/publish-policy.module';
 import { DatabaseModule } from './BaseEntities/database/database.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -74,6 +75,7 @@ import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
     AnnotationModule,
     SnapshotModule,
     SettingsModule,
+    PublishPolicyModule,
     DatabaseModule,
     SubscriptionCheckModule,
     TokenVersionModule,

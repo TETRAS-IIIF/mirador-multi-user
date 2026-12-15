@@ -49,3 +49,47 @@ describe('unMutableSettings: IIIF image server', () => {
     expect(values).not.toContain('internal-secret-value');
   });
 });
+
+/** The publishing switches: env vars give only the first value. */
+describe('requiredSettings: publishing and Explore', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  const load = (env: Record<string, string | undefined>) => {
+    process.env = { ...saved };
+    for (const [key, value] of Object.entries(env))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    let settings: Record<string, string | undefined> = {};
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      settings = require('./utils.setting').requiredSettings;
+    });
+    return settings;
+  };
+
+  it("keeps today's behaviour by default: publishing on, Explore off", () => {
+    const settings = load({
+      ALLOW_PUBLISH: undefined,
+      EXPLORE_ENABLED: undefined,
+    });
+    expect(settings.ALLOW_PUBLISH).toBe('true');
+    expect(settings.EXPLORE_ENABLED).toBe('false');
+  });
+
+  it('takes the first values from the environment', () => {
+    const settings = load({ ALLOW_PUBLISH: 'false', EXPLORE_ENABLED: 'true' });
+    expect(settings.ALLOW_PUBLISH).toBe('false');
+    expect(settings.EXPLORE_ENABLED).toBe('true');
+  });
+
+  it('lets anyone read both switches', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { publicMutableSettingKeys } = require('./utils.setting');
+    expect(publicMutableSettingKeys).toEqual(
+      expect.arrayContaining(['ALLOW_PUBLISH', 'EXPLORE_ENABLED']),
+    );
+  });
+});

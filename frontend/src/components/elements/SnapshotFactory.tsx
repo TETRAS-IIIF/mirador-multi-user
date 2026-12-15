@@ -1,4 +1,13 @@
-import { Grid, Typography } from '@mui/material';
+import {
+  Alert,
+  Button,
+  Grid,
+  List,
+  ListItem,
+  ListItemText,
+  Typography,
+} from '@mui/material';
+import dayjs from 'dayjs';
 import { ShareLink } from './shareLink.tsx';
 import { Snapshot } from '../../features/projects/types/types.ts';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +17,7 @@ import { updateSnapshot } from '../../features/projects/api/snapshot/updateSnaps
 import toast from 'react-hot-toast';
 import { errorStatus } from '../../utils/errorMessage.ts';
 import { toastError } from '../../utils/toastError.tsx';
+import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 
 interface ISnapshotFactoryProps<T> {
   item: T;
@@ -25,7 +35,8 @@ export const SnapshotFactory = <
   item,
   fetchItems,
 }: ISnapshotFactoryProps<T>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { publishAllowed } = usePublishSettings();
 
   const handleCreateSnapshot = async () => {
     try {
@@ -118,13 +129,44 @@ export const SnapshotFactory = <
           padding: 0,
         }}
       >
-        <ShareLink
-          handleCreateSnapshot={handleCreateSnapshot}
-          handleDeleteSnapshot={handleDeleteSnapshot!}
-          itemId={item.id}
-          snapShots={item.snapshots ? item.snapshots : []}
-          updateSnapshot={UpdateSnapshot!}
-        />
+        {publishAllowed ? (
+          <ShareLink
+            handleCreateSnapshot={handleCreateSnapshot}
+            handleDeleteSnapshot={handleDeleteSnapshot!}
+            itemId={item.id}
+            snapShots={item.snapshots ? item.snapshots : []}
+            updateSnapshot={UpdateSnapshot!}
+          />
+        ) : (
+          // Publishing is off: no new snapshot, no link or embed code to
+          // share; existing snapshots can still be deleted.
+          <>
+            <Alert severity="info">{t('publishing_disabled_snapshots')}</Alert>
+            <List>
+              {(item.snapshots ?? []).map((snapshot) => (
+                <ListItem
+                  key={snapshot.id}
+                  secondaryAction={
+                    <Button
+                      color="error"
+                      variant="contained"
+                      onClick={() => handleDeleteSnapshot(snapshot.id, item.id)}
+                    >
+                      {t('delete')}
+                    </Button>
+                  }
+                >
+                  <ListItemText
+                    primary={snapshot.title}
+                    secondary={dayjs(snapshot.updated_at)
+                      .locale(i18n.language)
+                      .format('LLLL')}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          </>
+        )}
       </Grid>
     </Grid>
   );

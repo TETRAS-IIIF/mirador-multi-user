@@ -30,6 +30,7 @@ import { LinkMediaGroupService } from '../src/LinkModules/link-media-group/link-
 import { LinkMetadataFormatGroupController } from '../src/LinkModules/link-metadata-format-group/link-metadata-format-group.controller';
 import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata-format-group/link-metadata-format-group.service';
 import { SettingsController } from '../src/BaseEntities/setting/setting.controller';
+import { PublishPolicyService } from '../src/publish-policy/publish-policy.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { AnnotationPageController } from '../src/BaseEntities/annotation-page/annotation-page.controller';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
@@ -214,6 +215,10 @@ describe('global validation whitelist (e2e)', () => {
         { provide: LinkMediaGroupService, useValue: medias },
         { provide: LinkMetadataFormatGroupService, useValue: metadataFormats },
         { provide: SettingsService, useValue: settings },
+        {
+          provide: PublishPolicyService,
+          useValue: { assertCanPublish: async () => undefined },
+        },
         { provide: AnnotationPageService, useValue: annotationPages },
         { provide: MetadataService, useValue: metadata },
         { provide: MetadataAccessService, useValue: metadataAccess },

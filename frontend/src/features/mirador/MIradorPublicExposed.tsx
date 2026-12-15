@@ -4,12 +4,15 @@ import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import './style/mirador.css';
-import { Grid } from '@mui/material';
+import { Grid, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import Mirador from 'mirador';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
 import { fileServerPathUrl } from '../../utils/mediaUrls.ts';
+import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 
-export const MiradorPublicExposed = () => {
+/** The published workspace, read from the file server. */
+const PublicSnapshotViewer = () => {
   const viewerRef = useRef<HTMLDivElement | null>(null);
   const [viewer, setViewer] = useState<any>(undefined);
 
@@ -51,7 +54,7 @@ export const MiradorPublicExposed = () => {
     };
 
     fetchAndSetupMirador();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the viewer is created by this effect; adding it would re-create it
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the viewer is created by this effect; adding it would re-create it
   }, []);
 
   return (
@@ -59,4 +62,29 @@ export const MiradorPublicExposed = () => {
       <div ref={viewerRef} id="mirador"></div>
     </Grid>
   );
+};
+
+/**
+ * Public page of a published snapshot (`/mirador/<hash>/workspace.json`).
+ * When the instance has turned publishing off, it says so instead of loading
+ * the workspace.
+ */
+export const MiradorPublicExposed = () => {
+  const { t } = useTranslation();
+  const { publishAllowed, isLoading } = usePublishSettings();
+
+  if (isLoading) return null;
+  if (!publishAllowed) {
+    return (
+      <Grid
+        container
+        sx={{ justifyContent: 'center', alignItems: 'center', p: 4 }}
+      >
+        <Typography variant="h6" component="p" role="status">
+          {t('publishing_disabled')}
+        </Typography>
+      </Grid>
+    );
+  }
+  return <PublicSnapshotViewer />;
 };

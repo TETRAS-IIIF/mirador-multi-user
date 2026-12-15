@@ -6,6 +6,7 @@ import { GroupProjectRights } from '../../enum/rights';
 import { ActionType } from '../../enum/actions';
 import { AuthGuard } from '../../auth/auth.guard';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
+import { PublishPolicyService } from '../../publish-policy/publish-policy.service';
 
 const mockLinkGroupProjectService = {
   findAllGroupProjectByUserGroupId: jest.fn(),
@@ -34,6 +35,10 @@ const mockLinkUserGroupService = {
   getHighestRightForGroup: jest.fn(),
 } as any;
 
+const mockPublishPolicy = {
+  assertCanPublish: jest.fn(),
+};
+
 const mockAuthGuard = {
   canActivate: jest.fn(() => true),
 };
@@ -53,6 +58,7 @@ describe('LinkGroupProjectController', () => {
           provide: LinkUserGroupService,
           useValue: mockLinkUserGroupService,
         },
+        { provide: PublishPolicyService, useValue: mockPublishPolicy },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -492,6 +498,47 @@ describe('LinkGroupProjectController', () => {
       projectId,
     );
     expect(resp).toBe(result);
+  });
+
+  describe('when publishing is refused', () => {
+    const request = {
+      metadata: { action: ActionType.UPDATE },
+      user: { sub: 42 },
+    };
+    beforeEach(() => {
+      mockPublishPolicy.assertCanPublish.mockRejectedValue(
+        new ForbiddenException('Publishing is disabled on this instance'),
+      );
+    });
+
+    it('generateSnapshot answers 403 and creates nothing', async () => {
+      await expect(
+        controller.generateSnapshot({ projectId: 14 } as any, request),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockPublishPolicy.assertCanPublish).toHaveBeenCalledWith(42, 14);
+      expect(
+        mockLinkGroupProjectService.generateProjectSnapshot,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('updateSnapshot answers 403 and changes nothing', async () => {
+      await expect(
+        controller.updateSnapshot(
+          { title: 'x', snapshotId: 5, projectId: 15 },
+          request,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockPublishPolicy.assertCanPublish).toHaveBeenCalledWith(42, 15);
+      expect(mockLinkGroupProjectService.updateSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('deleteSnapshot still works', async () => {
+      mockLinkGroupProjectService.deleteSnapshot.mockResolvedValue('deleted');
+      await expect(controller.deleteSnapshot(5, 16, request)).resolves.toBe(
+        'deleted',
+      );
+      expect(mockPublishPolicy.assertCanPublish).not.toHaveBeenCalled();
+    });
   });
 
   it('isLocked should call service with projectId and user.sub', async () => {

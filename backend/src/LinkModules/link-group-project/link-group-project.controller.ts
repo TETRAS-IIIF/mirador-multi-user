@@ -40,6 +40,7 @@ import { LinkGroupProject } from './entities/link-group-project.entity';
 import { LockProjectDto } from './dto/lockProjectDto';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
+import { PublishPolicyService } from '../../publish-policy/publish-policy.service';
 
 @ApiBearerAuth()
 @ApiTokenAccess()
@@ -48,6 +49,7 @@ export class LinkGroupProjectController {
   constructor(
     private readonly linkGroupProjectService: LinkGroupProjectService,
     private readonly linkUserGroupService: LinkUserGroupService,
+    private readonly publishPolicy: PublishPolicyService,
   ) {}
 
   @ApiOperation({
@@ -343,6 +345,10 @@ export class LinkGroupProjectController {
       request.user.sub,
       createSnapshotDto.projectId,
       async () => {
+        await this.publishPolicy.assertCanPublish(
+          request.user.sub,
+          createSnapshotDto.projectId,
+        );
         return await this.linkGroupProjectService.generateProjectSnapshot(
           createSnapshotDto,
           request.user.sub,
@@ -361,6 +367,10 @@ export class LinkGroupProjectController {
       request.user.sub,
       updateSnapshotDto.projectId,
       async () => {
+        await this.publishPolicy.assertCanPublish(
+          request.user.sub,
+          updateSnapshotDto.projectId,
+        );
         return await this.linkGroupProjectService.updateSnapshot(
           updateSnapshotDto.title,
           updateSnapshotDto.snapshotId,
