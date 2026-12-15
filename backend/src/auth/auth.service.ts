@@ -1,3 +1,4 @@
+import { ErrorCode } from '../utils/error.code';
 import {
   BadRequestException,
   ForbiddenException,
@@ -77,6 +78,16 @@ function dummyPasswordHash(): Promise<string> {
   return dummyHash;
 }
 
+/** A suspended account may not log in (403, code ACCOUNT_SUSPENDED). */
+const assertNotSuspended = (user: { suspendedAt?: Date | null }) => {
+  if (user.suspendedAt) {
+    throw new ForbiddenException({
+      message: 'This account is suspended',
+      code: ErrorCode.ACCOUNT_SUSPENDED,
+    });
+  }
+};
+
 @Injectable()
 export class AuthService {
   private readonly logger = new CustomLogger();
@@ -138,6 +149,8 @@ export class AuthService {
       if (classicAuthentication !== 'true' && !user._isAdmin) {
         throw new ForbiddenException('Password login is disabled');
       }
+      // After the password check: a wrong password says nothing about it.
+      assertNotSuspended(user);
       const subscriptionClaims = await this.subscriptionCheck.checkLogin(
         user.mail,
         user._isAdmin,
@@ -486,6 +499,7 @@ export class AuthService {
           'Your email address is not verified by the identity provider',
         );
       }
+      if (user) assertNotSuspended(user);
       const subscriptionClaims = await this.subscriptionCheck.checkLogin(
         userinfo.email,
         Boolean(user?._isAdmin),

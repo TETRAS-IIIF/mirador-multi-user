@@ -12,6 +12,7 @@ import { UserManagementController } from './user-management.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LinkUserGroup } from '../LinkModules/link-user-group/entities/link-user-group.entity';
 import { EmailServerService } from '../utils/email/email.service';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { EmailServerService } from '../utils/email/email.service';
     MediaModule,
     LinkMediaGroupModule,
     UserGroupModule,
+    AuthModule,
   ],
   providers: [UserManagementService, EmailServerService],
   exports: [UserManagementService],
