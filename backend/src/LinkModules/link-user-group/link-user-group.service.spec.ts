@@ -45,6 +45,7 @@ describe('LinkUserGroupService', () => {
       findOneByMail: jest.fn(),
       create: jest.fn(),
       findAllUsers: jest.fn(),
+      findAllUsersWithContentCounts: jest.fn(),
       updateUser: jest.fn(),
       updatePreferredLanguage: jest.fn(),
     };

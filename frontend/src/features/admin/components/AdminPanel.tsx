@@ -46,6 +46,21 @@ export const AdminPanel = () => {
       align: 'left' as const,
       sortKey: 'login_count',
     },
+    {
+      label: t('admin_project_count'),
+      align: 'right' as const,
+      sortKey: 'projectCount',
+    },
+    {
+      label: t('admin_manifest_count'),
+      align: 'right' as const,
+      sortKey: 'manifestCount',
+    },
+    {
+      label: t('admin_media_count'),
+      align: 'right' as const,
+      sortKey: 'mediaCount',
+    },
   ];
   useEffect(() => {
     fetchUsers();
@@ -75,6 +90,9 @@ export const AdminPanel = () => {
         },
         { value: new Date(user.lastConnectedAt).toLocaleString() },
         { value: user.loginCounter, align: 'left' as const },
+        { value: user.projectCount ?? 0, align: 'right' as const },
+        { value: user.manifestCount ?? 0, align: 'right' as const },
+        { value: user.mediaCount ?? 0, align: 'right' as const },
       ],
     }));
   }, [users]);
