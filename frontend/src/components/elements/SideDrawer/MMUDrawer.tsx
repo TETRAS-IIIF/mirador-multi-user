@@ -24,6 +24,7 @@ import { User } from '../../../features/auth/types/types.ts';
 import { MENU_ELEMENT } from '../../../utils/utils.ts';
 import { SaveStatusDisplay } from '../../../features/projects/hooks/useProjectSaveStatus.ts';
 import { openShortcutHelp } from '../../../features/commandPalette/helpBridge.ts';
+import { usePublishSettings } from '../../../utils/customHooks/usePublishSettings.ts';
 import {
   formatShortcut,
   SHORTCUTS,
@@ -94,6 +95,7 @@ export function MMUDrawer({
   const [isSideDrawerExpanded, setIsSideDrawerExpanded] = useState(true);
 
   const { t } = useTranslation();
+  const { publishAllowed } = usePublishSettings();
 
   const handleDrawerClose = () => {
     setIsSideDrawerExpanded(false);
@@ -127,12 +129,16 @@ export function MMUDrawer({
             lastSavedAt={lastSavedAt}
           />
           <Divider />
-          <DrawerGenerateSnapshot
-            open={isSideDrawerExpanded}
-            projectSelected={projectSelected}
-            handleGenerateSnapshot={handleGenerateSnapshot}
-          />
-          <Divider />
+          {publishAllowed && (
+            <>
+              <DrawerGenerateSnapshot
+                open={isSideDrawerExpanded}
+                projectSelected={projectSelected}
+                handleGenerateSnapshot={handleGenerateSnapshot}
+              />
+              <Divider />
+            </>
+          )}
         </>
       )}
       <List>

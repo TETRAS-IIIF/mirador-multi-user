@@ -12,9 +12,17 @@ import { SettingKeys } from '../../../utils/utils.ts';
 interface IRenderInputProps {
   setting: Setting;
   handleChange: (settingId: number, newValue: string) => void;
+  /** Greyed out, with `disabledReason` as its tooltip. */
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
-export const RenderInput = ({ setting, handleChange }: IRenderInputProps) => {
+export const RenderInput = ({
+  setting,
+  handleChange,
+  disabled = false,
+  disabledReason,
+}: IRenderInputProps) => {
   const isBoolean = setting.value === 'true' || setting.value === 'false';
   const { t } = useTranslation();
 
@@ -24,7 +32,10 @@ export const RenderInput = ({ setting, handleChange }: IRenderInputProps) => {
 
   const tKey = keyMap[setting.key] || setting.key.toLowerCase();
   const label = t(tKey, { defaultValue: setting.key });
-  const tooltip = t(`${tKey}_tooltip`, { defaultValue: '' });
+  const tooltip =
+    disabled && disabledReason
+      ? disabledReason
+      : t(`${tKey}_tooltip`, { defaultValue: '' });
 
   if (setting.key === SettingKeys.MAX_UPLOAD_SIZE) {
     return (
@@ -36,10 +47,10 @@ export const RenderInput = ({ setting, handleChange }: IRenderInputProps) => {
           onChange={(e) => handleChange(setting.id, e.target.value)}
           slotProps={{
             input: {
-            endAdornment: (
-              <InputAdornment position="end">{t('mb')}</InputAdornment>
-            ),
-          },
+              endAdornment: (
+                <InputAdornment position="end">{t('mb')}</InputAdornment>
+              ),
+            },
             htmlInput: { min: 1 },
           }}
         />
@@ -49,17 +60,21 @@ export const RenderInput = ({ setting, handleChange }: IRenderInputProps) => {
   if (isBoolean) {
     return (
       <Tooltip title={tooltip} placement="top" arrow>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={setting.value === 'true'}
-              onChange={(e) =>
-                handleChange(setting.id, e.target.checked.toString())
-              }
-            />
-          }
-          label={label}
-        />
+        {/* A span keeps the tooltip working on a disabled control. */}
+        <span>
+          <FormControlLabel
+            disabled={disabled}
+            control={
+              <Switch
+                checked={setting.value === 'true'}
+                onChange={(e) =>
+                  handleChange(setting.id, e.target.checked.toString())
+                }
+              />
+            }
+            label={label}
+          />
+        </span>
       </Tooltip>
     );
   }
