@@ -83,17 +83,10 @@ test('the admin page opens on the users tab, with what each user owns', async ({
     newcomerRow.getByRole('cell', { name: '-', exact: true }),
   ).toHaveCount(2);
 
-  // A user still to validate can be validated, an admin already done can't.
-  const validate = page.getByRole('button', {
-    name: /validate terms of use and mail/i,
-  });
-  await newcomerRow.getByRole('button', { name: /expand row/i }).click();
-  await expect(validate).toBeEnabled();
-  await newcomerRow.getByRole('button', { name: /expand row/i }).click();
-  // Wait for the row to finish closing: it unmounts at the end.
-  await expect(validate).toHaveCount(0);
-  await adminRow.getByRole('button', { name: /expand row/i }).click();
-  await expect(validate).toBeDisabled();
+  // Each mail leads to the user's page (adminUserDetail.e2e.ts).
+  await expect(
+    newcomerRow.getByRole('link', { name: newcomer.mail }),
+  ).toHaveAttribute('href', '/app/admin/users/42');
 });
 
 test('each tab has its own URL, and Back returns to the previous tab', async ({

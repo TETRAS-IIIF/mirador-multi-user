@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
 import {
   ADMIN_TABS,
   adminPath,
+  adminUserPath,
   parseAppPath,
   pathOfMenu,
   SETTINGS_TABS,
@@ -53,9 +54,22 @@ describe('appPaths', () => {
     }
   });
 
+  it('reads the user of the admin detail page', () => {
+    expect(parseAppPath(adminUserPath(42))).toEqual({
+      content: MENU_ELEMENT.ADMIN,
+      adminTab: 'users',
+      adminUserId: 42,
+    });
+  });
+
   it.each([
     '/app/settings/unknown',
     '/app/settings/1',
+    '/app/admin/users/0',
+    '/app/admin/users/abc',
+    '/app/admin/settings/3',
+    '/app/admin/users/3/extra',
+    '/app/projects/1/2',
     '/app/admin/unknown',
     '/app/admin/3',
     '/app/admin/users/extra',
