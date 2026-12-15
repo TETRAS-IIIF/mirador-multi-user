@@ -414,6 +414,33 @@ describeDb('link check (e2e, real DB)', () => {
     );
   });
 
+  it('POST /link-check/manifest/check-url: by URL, readable only', async () => {
+    const url = '/link-check/manifest/check-url';
+    await http().post(url).send({ url: MANIFEST_URL }).expect(401);
+    await as('outsider', http().post(url).send({ url: MANIFEST_URL })).expect(
+      404,
+    );
+    await as(
+      'reader',
+      http().post(url).send({ url: 'https://elsewhere.example.org/m' }),
+    ).expect(404);
+    await as(
+      'reader',
+      http()
+        .post(url)
+        .send({ url: ['x'] }),
+    ).expect(400);
+    const res = await as(
+      'reader',
+      http().post(url).send({ url: MANIFEST_URL }),
+    ).expect(200);
+    expect(res.body).toMatchObject({
+      manifestId: linkedManifest.id,
+      title: 'Linked codex',
+      problem: 'cors_blocked',
+    });
+  });
+
   it('the link works again: ok, "works again" mail', async () => {
     remote[MANIFEST_URL] = () =>
       answer(

@@ -20,6 +20,7 @@ import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { LinkCheckService } from './link-check.service';
 import { LinkResource } from './link-check.types';
 import { LinkCheckPreferencesDto } from './dto/link-check-preferences.dto';
+import { CheckUrlDto } from './dto/check-url.dto';
 
 /**
  * Broken link detection of linked manifests and media. Login sessions only:
@@ -60,6 +61,17 @@ export class LinkCheckController {
       id,
       Number(request.user.sub),
     );
+  }
+
+  @ApiOperation({
+    summary:
+      'Check the linked manifest you can read at this URL, now (Mirador could not load it)',
+  })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('manifest/check-url')
+  checkManifestUrl(@Body() body: CheckUrlDto, @Req() request) {
+    return this.linkCheck.checkManifestUrl(body.url, Number(request.user.sub));
   }
 
   @ApiOperation({ summary: 'Check the link of a media you can read, now' })

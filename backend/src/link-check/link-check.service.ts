@@ -544,6 +544,42 @@ export class LinkCheckService {
   }
 
   /**
+   * Checks the linked manifest at `url` that the user can read (Mirador
+   * failed to load it): says whether it is down or refused by CORS.
+   * 404 when the user can read no linked manifest with that URL.
+   */
+  async checkManifestUrl(
+    url: string,
+    userId: number,
+    config: LinkCheckConfig = linkCheckConfig(),
+  ): Promise<LinkCheckSummary & { manifestId: number; title: string }> {
+    const candidates = await this.manifests.find({
+      where: { origin: manifestOrigin.LINK, url },
+      select: { id: true, title: true },
+      order: { id: 'ASC' },
+      take: 20,
+    });
+    for (const manifest of candidates) {
+      try {
+        await this.assertCanRead(LinkResource.MANIFEST, manifest.id, userId);
+      } catch (error) {
+        if (error instanceof ForbiddenException) continue;
+        throw error;
+      }
+      const summary = await this.checkNow(
+        LinkResource.MANIFEST,
+        manifest.id,
+        userId,
+        config,
+      );
+      return { ...summary, manifestId: manifest.id, title: manifest.title };
+    }
+    throw new NotFoundException(
+      'No linked manifest you can read has this URL.',
+    );
+  }
+
+  /**
    * Broken links among the manifests and media the user can read, by id.
    * Suspect links stay hidden from users (they may be temporary).
    */
