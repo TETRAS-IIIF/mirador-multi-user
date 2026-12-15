@@ -1567,5 +1567,7 @@
     "exporting": "Preparing the archive… this can take a while with many media.",
     "exportFailed": "Your data could not be exported.",
     "exportAlreadyRunning": "An export of your data is already being prepared."
-  }
+  },
+  "snapshotPublic_notFound": "This snapshot doesn't exist or is no longer available.",
+  "snapshotPublic_loadFailed": "The snapshot could not be loaded. Please try again later."
 }

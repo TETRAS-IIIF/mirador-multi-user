@@ -1567,5 +1567,7 @@
     "exporting": "Préparation de l'archive… cela peut prendre du temps avec beaucoup de médias.",
     "exportFailed": "Vos données n'ont pas pu être exportées.",
     "exportAlreadyRunning": "Un export de vos données est déjà en préparation."
-  }
+  },
+  "snapshotPublic_notFound": "Cet aperçu n'existe pas ou n'est plus disponible.",
+  "snapshotPublic_loadFailed": "L'aperçu n'a pas pu être chargé. Réessayez plus tard."
 }
