@@ -34,6 +34,7 @@ import { throttlerOptions } from './config/throttle';
 import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
 import { TokenVersionModule } from './token-version/token-version.module';
 import { ApiTokenModule } from './api-token/api-token.module';
+import { LoginHistoryModule } from './login-history/login-history.module';
 import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 
 @Module({
@@ -76,6 +77,7 @@ import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
     SubscriptionCheckModule,
     TokenVersionModule,
     ApiTokenModule,
+    LoginHistoryModule,
     IiifImageAuthModule,
   ],
   controllers: [AppController],

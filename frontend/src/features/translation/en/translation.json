@@ -1526,6 +1526,18 @@
     "usageStorage": "Storage used",
     "usageTrash_one": "Includes {{count}} media in the trash, which still takes space until it is purged.",
     "usageTrash_other": "Includes {{count}} media in the trash, which still take space until they are purged.",
-    "assistantUsageTitle": "Assistant"
+    "assistantUsageTitle": "Assistant",
+    "loginsTitle": "Recent logins",
+    "loginsDescription": "Your latest logins on this account. If you do not recognise one, change your password and log out of all devices.",
+    "loginsFailed": "Your recent logins could not be loaded.",
+    "noLogins": "No login recorded yet.",
+    "loginDate": "Date",
+    "loginDevice": "Device",
+    "loginMethod": "Method",
+    "loginNetwork": "Network",
+    "methodPassword": "Password",
+    "methodOidc": "Single sign-on",
+    "unknownDevice": "Unknown device",
+    "browserOnSystem": "{{browser}} on {{system}}"
   }
 }

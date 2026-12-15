@@ -750,7 +750,13 @@ describe('global validation whitelist (e2e)', () => {
         .post('/auth/login')
         .send({ mail: 'a@example.org', password: 'p', isImpersonate: 'tok' })
         .expect(200);
-      expect(auth.signIn).toHaveBeenCalledWith('a@example.org', 'p', 'tok');
+      expect(auth.signIn).toHaveBeenCalledWith(
+        'a@example.org',
+        'p',
+        'tok',
+        // Where the login came from, for the login history.
+        expect.objectContaining({ ip: expect.any(String) }),
+      );
     });
   });
 });

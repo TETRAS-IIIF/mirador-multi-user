@@ -33,6 +33,9 @@ vi.mock('./api/apiTokens', () => apiTokens);
 const usage = vi.hoisted(() => ({ getMyUsage: vi.fn() }));
 vi.mock('./api/usage', () => usage);
 
+const logins = vi.hoisted(() => ({ getMyLogins: vi.fn() }));
+vi.mock('./api/logins', () => logins);
+
 const user: User = {
   access_token: '',
   id: 7,
@@ -79,6 +82,23 @@ describe('UserSettings', () => {
       apiToken: { id: 4 },
     });
     apiTokens.revokeApiToken.mockResolvedValue(undefined);
+    logins.getMyLogins.mockResolvedValue([
+      {
+        id: 2,
+        createdAt: '2026-12-14T09:30:00Z',
+        method: 'oidc',
+        network: '203.0.113.0',
+        userAgent:
+          'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      },
+      {
+        id: 1,
+        createdAt: '2026-12-01T18:00:00Z',
+        method: 'password',
+        network: null,
+        userAgent: 'curl/8.5.0',
+      },
+    ]);
     usage.getMyUsage.mockResolvedValue({
       projects: 4,
       manifests: 2,
@@ -192,6 +212,16 @@ describe('UserSettings', () => {
     expect(screen.getByTestId('usage-figures')).toHaveTextContent(
       '1.5 MB / 2 MB',
     );
+  });
+
+  it('lists the recent logins on the security tab', async () => {
+    renderAt('/app/settings/security');
+    const table = await screen.findByRole('table');
+    const rows = table.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('203.0.113.0');
+    expect(rows[0].textContent).toMatch(/Firefox/);
+    expect(rows[1]).toHaveTextContent('—');
   });
 
   it('deletes the account only once the email is typed', async () => {

@@ -24,6 +24,8 @@ import { ImpersonationService } from '../src/impersonation/impersonation.service
 import { FakeOidcProvider } from './fake-oidc-provider';
 import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 import { TokenVersionService } from '../src/token-version/token-version.service';
+import { LoginHistoryModule } from '../src/login-history/login-history.module';
+import { LoginEvent } from '../src/login-history/entities/login-event.entity';
 
 /**
  * Password login (`POST /auth/login`) and OIDC code exchange
@@ -112,6 +114,7 @@ describeDb('login (e2e, real DB)', () => {
           dropSchema: true,
         }),
         TypeOrmModule.forFeature([User, UserGroup, LinkUserGroup]),
+        LoginHistoryModule,
       ],
       controllers: [AuthController],
       providers: [
@@ -332,6 +335,12 @@ describeDb('login (e2e, real DB)', () => {
       const user = await users().findOneBy({ mail: 'counted@example.org' });
       expect(user.loginCounter).toBe(2);
       expect(user.lastConnectedAt).toBeInstanceOf(Date);
+      // Login history: method, browser, and the network, not the address.
+      const events = await db
+        .getRepository(LoginEvent)
+        .findBy({ userId: user.id });
+      expect(events).toHaveLength(2);
+      expect(events[0]).toMatchObject({ method: 'oidc' });
     });
   });
 
@@ -359,11 +368,27 @@ describeDb('login (e2e, real DB)', () => {
         'wrong-one',
         'carol-password',
       ]) {
-        await login({ mail: 'carol@example.org', password });
+        await login({ mail: 'carol@example.org', password }).set(
+          'User-Agent',
+          'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+        );
       }
       const user = await users().findOneBy({ mail: 'carol@example.org' });
       expect(user.loginCounter).toBe(2);
       expect(user.lastConnectedAt).toBeInstanceOf(Date);
+      // Login history: refused logins are not recorded either.
+      const events = await db
+        .getRepository(LoginEvent)
+        .findBy({ userId: user.id });
+      expect(events).toHaveLength(2);
+      for (const event of events) {
+        expect(event).toMatchObject({
+          method: 'password',
+          userAgent: expect.stringContaining('Firefox/140.0'),
+        });
+        // 127.0.0.1 (or ::ffff:127.0.0.1) stored as its /24 network.
+        expect(['127.0.0.0', '0:0:0::']).toContain(event.network);
+      }
     });
 
     it('refuses an empty password on an account created by OIDC', async () => {
