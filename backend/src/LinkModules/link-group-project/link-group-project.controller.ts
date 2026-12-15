@@ -30,15 +30,22 @@ import {
 } from '../../utils/project-rights';
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiPayloadTooLargeResponse,
   ApiQuery,
 } from '@nestjs/swagger';
 import { LinkGroupProject } from './entities/link-group-project.entity';
 import { LockProjectDto } from './dto/lockProjectDto';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
+import { RepublishSnapshotDto } from '../../BaseEntities/snapshot/dto/republish-snapshot.dto';
+import { Snapshot } from '../../BaseEntities/snapshot/entities/snapshot.entity';
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 import { PublishPolicyService } from '../../publish-policy/publish-policy.service';
 
@@ -385,6 +392,50 @@ export class LinkGroupProjectController {
           updateSnapshotDto.title,
           updateSnapshotDto.snapshotId,
           updateSnapshotDto.projectId,
+        );
+      },
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Update a snapshot from its project',
+    description:
+      'Replaces the snapshot content with the project as it is now. The link (hash), title, Explore card, thumbnail, listing and moderation stay.',
+  })
+  @ApiBody({ type: RepublishSnapshotDto })
+  @ApiOkResponse({
+    description: 'The updated snapshot, without its content',
+    type: Snapshot,
+  })
+  @ApiBadRequestResponse({ description: 'The project has no workspace' })
+  @ApiForbiddenResponse({
+    description: 'No update right on the project, or publishing is disabled',
+  })
+  @ApiNotFoundResponse({ description: 'The snapshot is not in this project' })
+  @ApiConflictResponse({
+    description: 'The snapshot was taken down by an administrator',
+  })
+  @ApiPayloadTooLargeResponse({
+    description: 'The workspace is over SNAPSHOT_MAX_SIZE_MB',
+  })
+  @SetMetadata('action', ActionType.UPDATE)
+  @UseGuards(AuthGuard)
+  @Post('/snapshot/republish')
+  @HttpCode(200)
+  async republishSnapshot(
+    @Body() republishSnapshotDto: RepublishSnapshotDto,
+    @Req() request,
+  ) {
+    const { snapshotId, projectId } = republishSnapshotDto;
+    return await this.linkGroupProjectService.checkPolicies(
+      request.metadata.action,
+      request.user.sub,
+      projectId,
+      async () => {
+        await this.publishPolicy.assertCanPublish(request.user.sub, projectId);
+        return await this.linkGroupProjectService.republishSnapshot(
+          snapshotId,
+          projectId,
         );
       },
     );

@@ -3,11 +3,18 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SnapshotService } from './snapshot.service';
 import { Snapshot } from './entities/snapshot.entity';
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  ConflictException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { SnapshotContent } from './entities/snapshot-content.entity';
+import { SnapshotModeration } from './entities/snapshot-moderation.enum';
 
 describe('SnapshotService', () => {
   let service: SnapshotService;
   let repo: jest.Mocked<Repository<Snapshot>>;
+  let manager: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     const repoMock: Partial<jest.Mocked<Repository<Snapshot>>> = {
@@ -16,6 +23,15 @@ describe('SnapshotService', () => {
       update: jest.fn(),
       delete: jest.fn(),
       find: jest.fn(),
+    };
+    manager = {
+      findOne: jest.fn(),
+      exists: jest.fn(),
+      update: jest.fn(),
+      insert: jest.fn(),
+    };
+    (repoMock as any).manager = {
+      transaction: jest.fn(async (work) => work(manager)),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -103,5 +119,73 @@ describe('SnapshotService', () => {
       where: { project: { id: 9 } },
     });
     expect(result).toBe(snaps);
+  });
+
+  describe('replaceContent()', () => {
+    const text = '{"workspace":{}}';
+    const updated = { id: 4, hash: 'abc' } as Snapshot;
+
+    beforeEach(() => {
+      manager.findOne
+        .mockResolvedValueOnce({ id: 4, moderation: SnapshotModeration.OK })
+        .mockResolvedValueOnce(updated);
+    });
+
+    it('updates the content row, keeps the thumbnail, moves updated_at', async () => {
+      manager.exists.mockResolvedValue(true);
+      await expect(service.replaceContent(4, text)).resolves.toBe(updated);
+      expect(manager.findOne.mock.calls[0][1].lock).toEqual({
+        mode: 'pessimistic_write',
+      });
+      expect(manager.update).toHaveBeenCalledWith(
+        SnapshotContent,
+        { snapshotId: 4 },
+        { workspace: text, size: Buffer.byteLength(text, 'utf8') },
+      );
+      expect(manager.insert).not.toHaveBeenCalled();
+      const [entity, id, values] = manager.update.mock.calls[1];
+      expect(entity).toBe(Snapshot);
+      expect(id).toBe(4);
+      expect(Object.keys(values)).toEqual(['updated_at']);
+      expect(values.updated_at()).toBe('CURRENT_TIMESTAMP(6)');
+    });
+
+    it('creates the content row of a snapshot that only had a file', async () => {
+      manager.exists.mockResolvedValue(false);
+      await service.replaceContent(4, text);
+      expect(manager.insert).toHaveBeenCalledWith(SnapshotContent, {
+        snapshotId: 4,
+        workspace: text,
+        size: Buffer.byteLength(text, 'utf8'),
+      });
+    });
+
+    it('refuses a snapshot taken down meanwhile (409)', async () => {
+      manager.findOne.mockReset();
+      manager.findOne.mockResolvedValueOnce({
+        id: 4,
+        moderation: SnapshotModeration.TAKEN_DOWN,
+      });
+      await expect(service.replaceContent(4, text)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(manager.update).not.toHaveBeenCalled();
+      expect(manager.insert).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for a snapshot deleted meanwhile', async () => {
+      manager.findOne.mockReset();
+      manager.findOne.mockResolvedValueOnce(null);
+      await expect(service.replaceContent(4, text)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('wraps database errors in a 500', async () => {
+      manager.exists.mockRejectedValue(new Error('db down'));
+      await expect(service.replaceContent(4, text)).rejects.toBeInstanceOf(
+        InternalServerErrorException,
+      );
+    });
   });
 });

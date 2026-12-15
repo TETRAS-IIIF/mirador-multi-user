@@ -29,7 +29,10 @@ import { Project } from '../../BaseEntities/project/entities/project.entity';
 import { UpdateAccessToProjectDto } from './dto/updateAccessToProjectDto';
 import { ActionType } from '../../enum/actions';
 import { UserGroupTypes } from '../../enum/user-group-types';
-import { SnapshotService } from '../../BaseEntities/snapshot/snapshot.service';
+import {
+  assertNotTakenDown,
+  SnapshotService,
+} from '../../BaseEntities/snapshot/snapshot.service';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
 import { uploadDir } from '../../utils/upload-urls';
 import * as fs from 'node:fs/promises';
@@ -713,6 +716,38 @@ export class LinkGroupProjectService {
     }
   }
 
+  /**
+   * The snapshot workspace of a project as it is now, as the JSON text that is
+   * stored and served (the backend never parses it again, spec
+   * root_repo_claude#37 §5). 400 when the project has no workspace, 413 over
+   * the size limit.
+   */
+  private async snapshotWorkspaceText(project: Project): Promise<string> {
+    const projectAnnotationPages =
+      await this.annotationPageService.findAllProjectAnnotation(project.id);
+
+    const snapshotWorkspace = constructSnapshotWorkspace(
+      projectAnnotationPages,
+      project.userWorkspace,
+    );
+    if (!snapshotWorkspace) {
+      throw new BadRequestException(
+        'No workspace found for snapshot. Please ensure the project has valid workspace data.',
+      );
+    }
+
+    const workspaceText = JSON.stringify({
+      generated_at: Date.now(),
+      workspace: snapshotWorkspace,
+    });
+    const size = Buffer.byteLength(workspaceText, 'utf8');
+    const maxSize = snapshotMaxBytes();
+    if (size > maxSize) {
+      throw snapshotTooLarge(size, maxSize);
+    }
+    return workspaceText;
+  }
+
   async generateProjectSnapshot(
     createSnapshotDto: CreateSnapshotDto,
     creatorId: number,
@@ -722,31 +757,7 @@ export class LinkGroupProjectService {
         createSnapshotDto.projectId,
       );
       const creator = await this.groupService.findUserPersonalGroup(creatorId);
-
-      const projectAnnotationPages =
-        await this.annotationPageService.findAllProjectAnnotation(project.id);
-
-      const snapshotWorkspace = constructSnapshotWorkspace(
-        projectAnnotationPages,
-        project.userWorkspace,
-      );
-      if (!snapshotWorkspace) {
-        throw new BadRequestException(
-          'No workspace found for snapshot. Please ensure the project has valid workspace data.',
-        );
-      }
-
-      // Stored and served as this exact text: the backend never parses it
-      // again (spec root_repo_claude#37 §5).
-      const workspaceText = JSON.stringify({
-        generated_at: Date.now(),
-        workspace: snapshotWorkspace,
-      });
-      const size = Buffer.byteLength(workspaceText, 'utf8');
-      const maxSize = snapshotMaxBytes();
-      if (size > maxSize) {
-        throw snapshotTooLarge(size, maxSize);
-      }
+      const workspaceText = await this.snapshotWorkspaceText(project);
 
       return await this.snapshotService.createSnapshotWithContent(
         {
@@ -769,6 +780,40 @@ export class LinkGroupProjectService {
       this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
         'An unexpected error occurred while creating snapshot. Please try again later.',
+      );
+    }
+  }
+
+  /**
+   * Replaces a snapshot's content with the project as it is now. The hash
+   * (so the public link), title, Explore card, listing, moderation and
+   * thumbnail stay; `updated_at` moves, so ETags and caches change.
+   * 404 when the snapshot is not in this project, 409 when an administrator
+   * took it down, 400 without workspace, 413 over the size limit.
+   */
+  async republishSnapshot(snapshotId: number, projectId: number) {
+    const snapshot = await this.projectSnapshot(snapshotId, projectId);
+    // Checked again under a row lock when the content is written.
+    assertNotTakenDown(snapshot);
+    try {
+      const project = await this.projectService.findOne(Number(projectId));
+      const workspaceText = await this.snapshotWorkspaceText(project);
+      return await this.snapshotService.replaceContent(
+        snapshot.id,
+        workspaceText,
+      );
+    } catch (error) {
+      if (error.name === 'EntityNotFoundError') {
+        throw new NotFoundException(
+          'Project not found. Please verify the project exists.',
+        );
+      }
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      this.logger.error(error.message, error.stack);
+      throw new InternalServerErrorException(
+        'An unexpected error occurred while updating snapshot. Please try again later.',
       );
     }
   }
