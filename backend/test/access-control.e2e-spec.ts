@@ -48,6 +48,7 @@ import { ProjectService } from '../src/BaseEntities/project/project.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { EmailServerService } from '../src/utils/email/email.service';
 import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata-format-group/link-metadata-format-group.service';
+import { PublishPolicyService } from '../src/publish-policy/publish-policy.service';
 import { SnapshotService } from '../src/BaseEntities/snapshot/snapshot.service';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
 import { MetadataService } from '../src/BaseEntities/metadata/metadata.service';
@@ -166,6 +167,7 @@ describeDb('access control (e2e, real DB)', () => {
         ProjectService,
         { provide: SettingsService, useValue: { get: async () => null } },
         ...[
+          PublishPolicyService,
           EmailServerService,
           LinkMetadataFormatGroupService,
           SnapshotService,

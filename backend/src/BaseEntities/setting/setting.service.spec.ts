@@ -63,6 +63,8 @@ describe('SettingsService', () => {
       { id: 3, key: 'MAX_UPLOAD_SIZE', value: '10' },
       { id: 4, key: 'BUSINESS_ALERT_ACTIVATED', value: 'false' },
       { id: 5, key: 'TEST_FEATURES', value: 'false' },
+      { id: 6, key: 'ALLOW_PUBLISH', value: 'true' },
+      { id: 7, key: 'EXPLORE_ENABLED', value: 'false' },
     ] as Setting[]);
 
     const result = await service.getPublic();
@@ -71,6 +73,8 @@ describe('SettingsService', () => {
       'ALLOW_NEW_USER',
       'CLASSIC_AUTHENTICATION',
       'MAX_UPLOAD_SIZE',
+      'ALLOW_PUBLISH',
+      'EXPLORE_ENABLED',
     ]);
     expect(result.unMutableSettings.map(([key]) => key)).toEqual([
       'INSTANCE_NAME',

@@ -21,6 +21,7 @@ import { ProjectService } from '../src/BaseEntities/project/project.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { EmailServerService } from '../src/utils/email/email.service';
 import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata-format-group/link-metadata-format-group.service';
+import { PublishPolicyService } from '../src/publish-policy/publish-policy.service';
 import { SnapshotService } from '../src/BaseEntities/snapshot/snapshot.service';
 import { MetadataService } from '../src/BaseEntities/metadata/metadata.service';
 import { ManifestMetadataWriter } from '../src/BaseEntities/metadata/manifest-metadata-writer.service';
@@ -153,6 +154,7 @@ describeDb('project duplication (e2e, real DB)', () => {
         AnnotationService,
         AnnotationPageService,
         ...[
+          PublishPolicyService,
           SettingsService,
           EmailServerService,
           LinkMetadataFormatGroupService,
