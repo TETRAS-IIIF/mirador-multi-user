@@ -165,6 +165,11 @@ manifests-image-services *args:
 manifests-write-metadata *args:
     {{ compose }} exec -T {{ backend_service }} npm run --silent manifests:write-metadata -- {{ args }}
 
+# Copy snapshots still stored as files (upload/<hash>/workspace.json) into the database. Dry run unless --apply; --delete-files later; see docs/SNAPSHOTS.md
+[group('deploy')]
+snapshots-move-to-db *args:
+    {{ compose }} exec -T {{ backend_service }} npm run --silent snapshots:move-to-db -- {{ args }}
+
 # Back up the database and the upload folder with rotation (see docs/BACKUP.md)
 [group('deploy')]
 backup:

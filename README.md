@@ -102,6 +102,7 @@ Migrations are committed in `backend/src/migrations` and run when the backend st
 - Changing an entity: `just migration create <name>`, review the generated file, commit it with the change. CI fails when the entities and the migrations disagree.
 - `just migration check` shows what differs between the database and the code; the backend also logs a warning at startup when they differ.
 - **Existing instance, once, when upgrading to this version** (it had its own uncommitted migrations): after `just up --build -d`, run `just migration check`. If it lists changes, make a dump (`just mysql_dump`), then `just migration sync`: it shows the SQL, warns about anything dropped, and applies it after confirmation.
+- **Published snapshots** are stored in the database. Snapshots published earlier are files: they keep working, and `just snapshots-move-to-db` moves them (dry run first, see [docs/SNAPSHOTS.md](docs/SNAPSHOTS.md)).
 
 ### Check that the instance works
 

@@ -1602,5 +1602,7 @@
       "manifests": "manifestes",
       "medias": "médias"
     }
-  }
+  },
+  "snapshotPublic_notFound": "Cet aperçu n'existe pas ou n'est plus disponible.",
+  "snapshotPublic_loadFailed": "L'aperçu n'a pas pu être chargé. Réessayez plus tard."
 }
