@@ -53,7 +53,7 @@ describe('UserSettings', () => {
     settings.classic = 'true';
     settings.oidc = 'false';
     deleteAccount.mockReset();
-    localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it('opens the profile tab by default, with the user name and email', () => {
@@ -94,12 +94,15 @@ describe('UserSettings', () => {
   });
 
   it('masks the API token until asked, and reads the current one', () => {
-    storage.setToken('first-token');
+    // localStorage differs between Node versions: spy on the store instead.
+    const getToken = vi
+      .spyOn(storage, 'getToken')
+      .mockReturnValue('first-token');
     const { unmount } = renderAt('/app/settings/api');
     expect(screen.queryByDisplayValue('first-token')).not.toBeInTheDocument();
     unmount();
     // A password change stores a new token: the tab shows that one.
-    storage.setToken('second-token');
+    getToken.mockReturnValue('second-token');
     renderAt('/app/settings/api');
     fireEvent.click(screen.getAllByRole('button')[0]);
     expect(screen.getByDisplayValue('second-token')).toBeInTheDocument();
