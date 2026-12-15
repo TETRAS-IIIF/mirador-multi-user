@@ -25,6 +25,7 @@ import { TokenVersionService } from '../src/token-version/token-version.service'
 import { ModerationController } from '../src/moderation/moderation.controller';
 import { SnapshotReportController } from '../src/moderation/snapshot-report.controller';
 import { ModerationService } from '../src/moderation/moderation.service';
+import { SnapshotPublicService } from '../src/BaseEntities/snapshot/snapshot-public.service';
 
 // The real first values, minus those that come only from env vars this test
 // does not set (a setting cannot be stored without a value).
@@ -115,6 +116,7 @@ describeDb('snapshot moderation (e2e, real DB)', () => {
           },
         },
         ModerationService,
+        SnapshotPublicService,
         SettingsService,
         PublishPolicyService,
         {

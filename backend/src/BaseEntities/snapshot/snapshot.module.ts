@@ -19,6 +19,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
   ],
   providers: [SnapshotService, SnapshotPublicService],
   controllers: [SnapshotPublicController],
-  exports: [SnapshotService],
+  exports: [SnapshotService, SnapshotPublicService],
 })
 export class SnapshotModule {}

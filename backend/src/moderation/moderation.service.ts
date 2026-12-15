@@ -8,8 +8,7 @@ import {
   SnapshotReportReason,
 } from '../BaseEntities/snapshot/entities/snapshot-report.entity';
 import { SnapshotModeration } from '../BaseEntities/snapshot/entities/snapshot-moderation.enum';
-import { PublishPolicyService } from '../publish-policy/publish-policy.service';
-import { SNAPSHOT_HASH } from '../LinkModules/link-group-project/link-group-project.service';
+import { SnapshotPublicService } from '../BaseEntities/snapshot/snapshot-public.service';
 import { truncateIp } from '../login-history/client-address';
 import {
   ModerationReportsQuery,
@@ -17,7 +16,6 @@ import {
 } from './moderation.query';
 
 /** Longest hash looked up: generated hashes are much shorter. */
-const MAX_HASH_LENGTH = 128;
 
 export interface ModerationSnapshotRow {
   id: number;
@@ -74,31 +72,21 @@ export class ModerationService {
     private readonly snapshots: Repository<Snapshot>,
     @InjectRepository(SnapshotReport)
     private readonly reports: Repository<SnapshotReport>,
-    private readonly publishPolicy: PublishPolicyService,
+    private readonly snapshotPublic: SnapshotPublicService,
   ) {}
 
   /**
    * The id of the snapshot a public link serves, or null: publishing on,
    * well-formed hash, existing row, not taken down. Same rule as
-   * `GET /snapshots/:hash`.
+   * `GET /snapshots/:hash`, which this delegates to.
    */
   async findServableSnapshotId(hash: unknown): Promise<number | null> {
-    if (
-      typeof hash !== 'string' ||
-      hash.length > MAX_HASH_LENGTH ||
-      !SNAPSHOT_HASH.test(hash)
-    ) {
-      return null;
+    try {
+      return (await this.snapshotPublic.servableSnapshot(hash)).id;
+    } catch (error) {
+      if (error instanceof NotFoundException) return null;
+      throw error;
     }
-    if (!(await this.publishPolicy.isPublishAllowed())) return null;
-    const snapshot = await this.snapshots.findOne({
-      where: { hash },
-      select: { id: true, moderation: true },
-    });
-    if (!snapshot || snapshot.moderation === SnapshotModeration.TAKEN_DOWN) {
-      return null;
-    }
-    return snapshot.id;
   }
 
   /**
