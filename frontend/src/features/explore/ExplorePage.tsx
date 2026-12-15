@@ -25,6 +25,7 @@ import dayjs from 'dayjs';
 import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 import { LoadingSpinner } from '../../components/elements/loadingSpinner.tsx';
 import { backendUrl, ExploreCard, fetchExplore } from './api/exploreApi.ts';
+import { ReportSnapshotButton } from '../moderation/components/ReportSnapshotButton.tsx';
 
 const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
 
@@ -131,6 +132,9 @@ const ExploreCardItem = ({
             </>
           )}
         </Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
+          <ReportSnapshotButton hash={card.hash} compact />
+        </Box>
       </Box>
     </Card>
   );

@@ -39,6 +39,7 @@ import { LoginHistoryModule } from './login-history/login-history.module';
 import { DataExportModule } from './data-export/data-export.module';
 import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 import { ExploreModule } from './explore/explore.module';
+import { ModerationModule } from './moderation/moderation.module';
 
 @Module({
   imports: [
@@ -85,6 +86,7 @@ import { ExploreModule } from './explore/explore.module';
     DataExportModule,
     IiifImageAuthModule,
     ExploreModule,
+    ModerationModule,
   ],
   controllers: [AppController],
   providers: [
