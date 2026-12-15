@@ -558,6 +558,18 @@ export const SideDrawer = ({
         setShowSignOutModal={setShowSignOutModal}
         user={user}
         handleGenerateSnapshot={handleGenerateSnapshot}
+        renderSearch={(compact) => (
+          <TopBarSearch
+            user={user}
+            projects={userProjects}
+            manifests={manifests}
+            medias={medias}
+            projectOpen={Boolean(selectedProjectId)}
+            projectId={selectedProjectId}
+            goTo={goTo}
+            compact={compact}
+          />
+        )}
       />
       {/*
         The page column. Its transform makes elements fixed inside it (the
@@ -581,29 +593,6 @@ export const SideDrawer = ({
           flexDirection: 'column',
         }}
       >
-        <Box
-          component="header"
-          sx={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            px: 2,
-            py: 0.75,
-            borderBottom: 1,
-            borderColor: 'divider',
-            flexShrink: 0,
-          }}
-        >
-          <TopBarSearch
-            user={user}
-            projects={userProjects}
-            manifests={manifests}
-            medias={medias}
-            projectOpen={Boolean(selectedProjectId)}
-            projectId={selectedProjectId}
-            goTo={goTo}
-          />
-        </Box>
         <ShortcutHint
           userId={user.id}
           workspaceOpen={
@@ -621,6 +610,9 @@ export const SideDrawer = ({
             overflowY: 'auto',
             flex: 1,
             minHeight: 0,
+            // A column, so an open workspace can take exactly its height.
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
           <Content
