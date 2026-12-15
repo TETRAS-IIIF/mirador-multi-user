@@ -6,6 +6,8 @@ import { deleteAccount } from '../auth/api/deleteAccount.ts';
 import { toastError } from '../../utils/toastError.tsx';
 import { MMUModal } from '../../components/elements/modal.tsx';
 import { SettingsCard } from './SettingsCard.tsx';
+import { downloadMyData } from './api/exportData.ts';
+import { HttpError } from '../../utils/errorMessage.ts';
 
 const DeleteAccountDialog = ({
   user,
@@ -74,6 +76,26 @@ interface AccountSectionProps {
 export const AccountSection = ({ user }: AccountSectionProps) => {
   const { t, i18n } = useTranslation();
   const [openDelete, setOpenDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await downloadMyData();
+    } catch (error) {
+      toastError(t, {
+        what: t(
+          error instanceof HttpError && error.status === 429
+            ? 'userSettings.exportAlreadyRunning'
+            : 'userSettings.exportFailed',
+        ),
+        error,
+        retry: handleExport,
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
   const formatDate = (date: Date | string) =>
     new Date(date).toLocaleDateString(i18n.language);
 
@@ -90,6 +112,25 @@ export const AccountSection = ({ user }: AccountSectionProps) => {
             })}
           </Typography>
         )}
+      </SettingsCard>
+      <SettingsCard
+        title={t('userSettings.exportTitle')}
+        description={t('userSettings.exportDescription')}
+      >
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+          <Button
+            variant="outlined"
+            onClick={handleExport}
+            disabled={exporting}
+          >
+            {t('userSettings.exportButton')}
+          </Button>
+          {exporting && (
+            <Typography variant="body2" color="text.secondary">
+              {t('userSettings.exporting')}
+            </Typography>
+          )}
+        </Stack>
       </SettingsCard>
       <SettingsCard
         title={t('userSettings.dangerZone')}

@@ -4,6 +4,8 @@ import { ApiTokenController } from './api-token.controller';
 import { AuthController } from '../auth/auth.controller';
 import { UsersController } from '../BaseEntities/users/users.controller';
 import { UserUsageController } from '../BaseEntities/users/user-usage.controller';
+import { LoginHistoryController } from '../login-history/login-history.controller';
+import { DataExportController } from '../data-export/data-export.controller';
 import { UserManagementController } from '../user-management/user-management.controller';
 import { SettingsController } from '../BaseEntities/setting/setting.controller';
 import { ImpersonationController } from '../impersonation/impersonation.controller';
@@ -35,6 +37,8 @@ describe('routes opened to personal access tokens', () => {
     ApiTokenController,
     UsersController,
     UserUsageController,
+    LoginHistoryController,
+    DataExportController,
     UserManagementController,
     SettingsController,
     ImpersonationController,

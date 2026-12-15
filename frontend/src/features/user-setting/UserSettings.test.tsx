@@ -36,6 +36,9 @@ vi.mock('./api/usage', () => usage);
 const logins = vi.hoisted(() => ({ getMyLogins: vi.fn() }));
 vi.mock('./api/logins', () => logins);
 
+const exportData = vi.hoisted(() => ({ downloadMyData: vi.fn() }));
+vi.mock('./api/exportData', () => exportData);
+
 const user: User = {
   access_token: '',
   id: 7,
@@ -222,6 +225,25 @@ describe('UserSettings', () => {
     expect(rows[0]).toHaveTextContent('203.0.113.0');
     expect(rows[0].textContent).toMatch(/Firefox/);
     expect(rows[1]).toHaveTextContent('—');
+  });
+
+  it('exports the data from the account tab', async () => {
+    let finish: () => void = () => undefined;
+    exportData.downloadMyData.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderAt('/app/settings/account');
+    const button = screen.getByRole('button', {
+      name: /userSettings.exportButton|Export my data/,
+    });
+    fireEvent.click(button);
+    expect(exportData.downloadMyData).toHaveBeenCalledTimes(1);
+    // One export at a time.
+    await waitFor(() => expect(button).toBeDisabled());
+    finish();
+    await waitFor(() => expect(button).toBeEnabled());
   });
 
   it('deletes the account only once the email is typed', async () => {

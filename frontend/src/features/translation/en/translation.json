@@ -1538,6 +1538,12 @@
     "methodPassword": "Password",
     "methodOidc": "Single sign-on",
     "unknownDevice": "Unknown device",
-    "browserOnSystem": "{{browser}} on {{system}}"
+    "browserOnSystem": "{{browser}} on {{system}}",
+    "exportTitle": "Your data",
+    "exportDescription": "Download a zip of everything you own: your account, your projects with their workspaces and annotations, your manifests and media with their files, and your metadata. Content shared with you by others is not included.",
+    "exportButton": "Export my data",
+    "exporting": "Preparing the archive… this can take a while with many media.",
+    "exportFailed": "Your data could not be exported.",
+    "exportAlreadyRunning": "An export of your data is already being prepared."
   }
 }
