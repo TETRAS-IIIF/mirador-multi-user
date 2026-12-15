@@ -36,6 +36,7 @@ import {
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
 import { uploadDir } from '../../utils/upload-urls';
 import * as fs from 'node:fs/promises';
+import { format } from 'node:util';
 import { generateRandomHash } from '../../utils/hashGenerator';
 import { AnnotationPageService } from '../../BaseEntities/annotation-page/annotation-page.service';
 import { constructSnapshotWorkspace } from './utils/snapshot.utils';
@@ -785,6 +786,33 @@ export class LinkGroupProjectService {
   }
 
   /**
+   * Removes the folder a snapshot was written to before snapshots moved to
+   * the database, once its content is in the database (after the commit): the
+   * old file would be stale. Nothing happens when there is no folder. A
+   * failure only logs a warning: the database row is what is served, and
+   * `snapshots-move-to-db --restore-files --apply` rewrites files from it.
+   */
+  private async removeLegacySnapshotFolder(snapshot: {
+    id: number;
+    hash: string;
+  }) {
+    // Only a plain hash names a snapshot folder: never let an empty or odd
+    // value turn into a recursive delete of the upload folder itself.
+    if (!SNAPSHOT_HASH.test(snapshot.hash ?? '')) return;
+    try {
+      await fs.rm(uploadDir(snapshot.hash), { recursive: true, force: true });
+    } catch (fsError) {
+      this.logger.warn(
+        format(
+          'Snapshot %s updated, but its old folder could not be removed: %s',
+          snapshot.id,
+          fsError?.message,
+        ),
+      );
+    }
+  }
+
+  /**
    * Replaces a snapshot's content with the project as it is now. The hash
    * (so the public link), title, Explore card, listing, moderation and
    * thumbnail stay; `updated_at` moves, so ETags and caches change.
@@ -798,10 +826,12 @@ export class LinkGroupProjectService {
     try {
       const project = await this.projectService.findOne(Number(projectId));
       const workspaceText = await this.snapshotWorkspaceText(project);
-      return await this.snapshotService.replaceContent(
+      const updated = await this.snapshotService.replaceContent(
         snapshot.id,
         workspaceText,
       );
+      await this.removeLegacySnapshotFolder(snapshot);
+      return updated;
     } catch (error) {
       if (error.name === 'EntityNotFoundError') {
         throw new NotFoundException(

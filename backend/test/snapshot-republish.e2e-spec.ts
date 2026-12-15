@@ -413,7 +413,7 @@ describeDb('snapshot update from project (e2e, real DB)', () => {
     await republish(snapshot.id, project.id).expect(400);
   });
 
-  it('a snapshot published as a file gets a content row; its file is left in place', async () => {
+  it('a snapshot published as a file gets a content row; its old folder is removed', async () => {
     const hash = 'd'.repeat(40);
     const file = path.join(UPLOAD_FOLDER, hash, 'workspace.json');
     const oldText = JSON.stringify({ generated_at: 1, workspace: {} });
@@ -439,6 +439,6 @@ describeDb('snapshot update from project (e2e, real DB)', () => {
     ]);
     const res = await http().get(`/snapshots/${hash}`).expect(200);
     expect(res.text).toBe(stored!.workspace);
-    expect(fs.readFileSync(file, 'utf8')).toBe(oldText);
+    expect(fs.existsSync(path.dirname(file))).toBe(false);
   });
 });

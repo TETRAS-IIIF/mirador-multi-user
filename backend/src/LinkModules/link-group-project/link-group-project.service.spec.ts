@@ -454,6 +454,53 @@ describe('LinkGroupProjectService', () => {
       expect(snapshotService.updateSnapshot).not.toHaveBeenCalled();
     });
 
+    it('removes the old snapshot folder after the content is stored', async () => {
+      await service.republishSnapshot(5, 7);
+      expect(fsPromises.rm).toHaveBeenCalledWith(
+        expect.stringMatching(new RegExp(`/${snapshot.hash}$`)),
+        { recursive: true, force: true },
+      );
+      expect(
+        snapshotService.replaceContent.mock.invocationCallOrder[0],
+      ).toBeLessThan((fsPromises.rm as jest.Mock).mock.invocationCallOrder[0]);
+    });
+
+    it('only warns when the old folder cannot be removed', async () => {
+      (fsPromises.rm as jest.Mock).mockRejectedValueOnce(new Error('EACCES'));
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await expect(service.republishSnapshot(5, 7)).resolves.toBe(snapshot);
+        expect(warn).toHaveBeenCalledWith(
+          'Snapshot 5 updated, but its old folder could not be removed: EACCES',
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it.each(['', '..', 'a/b', undefined])(
+      'never removes a folder for a snapshot hash like %p',
+      async (hash) => {
+        snapshotService.findOneInProject.mockResolvedValue({
+          ...snapshot,
+          hash,
+        });
+        await service.republishSnapshot(5, 7);
+        expect(snapshotService.replaceContent).toHaveBeenCalled();
+        expect(fsPromises.rm).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps the old folder when the content could not be stored', async () => {
+      snapshotService.replaceContent.mockRejectedValue(new Error('db down'));
+      await expect(service.republishSnapshot(5, 7)).rejects.toBeInstanceOf(
+        InternalServerErrorException,
+      );
+      expect(fsPromises.rm).not.toHaveBeenCalled();
+    });
+
     it("answers 404 for another project's snapshot", async () => {
       snapshotService.findOneInProject.mockResolvedValue(null);
       await expect(service.republishSnapshot(5, 99)).rejects.toBeInstanceOf(
