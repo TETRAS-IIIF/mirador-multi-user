@@ -9,21 +9,28 @@ import { BACKEND_URL, mockSettings } from '../helpers/settings';
  * keyboard, each row saved on its own with the metadata API. Every backend
  * call is mocked.
  */
-const date = new Date('2024-01-01T00:00:00Z').toISOString();
-const manifestRow = (id: number, title: string, origin: string) => ({
-  id,
-  title,
-  description: '',
-  hash: `hash${id}`,
-  path: `${title}.json`,
-  idCreator: mockUser.id,
-  origin,
-  metadata: {},
-  rights: 'admin',
-  created_at: date,
-  updated_at: date,
-  personalOwnerGroupId: 1,
-});
+const DAY = 86_400_000;
+/**
+ * A manifest updated `age` days before 2024-01-01: the list shows the newest
+ * first, so the rows come in the order they are given.
+ */
+const manifestRow = (id: number, title: string, origin: string, age = 0) => {
+  const date = new Date(Date.UTC(2024, 0, 1) - age * DAY).toISOString();
+  return {
+    id,
+    title,
+    description: '',
+    hash: `hash${id}`,
+    path: `${title}.json`,
+    idCreator: mockUser.id,
+    origin,
+    metadata: {},
+    rights: 'admin',
+    created_at: date,
+    updated_at: date,
+    personalOwnerGroupId: 1,
+  };
+};
 
 test('edits metadata in the table and saves each row', async ({
   context,
@@ -41,7 +48,7 @@ test('edits metadata in the table and saves each row', async ({
     route.fulfill(
       json([
         manifestRow(61, 'Codex A', 'create'),
-        manifestRow(62, 'Codex B', 'link'),
+        manifestRow(62, 'Codex B', 'link', 1),
       ]),
     ),
   );
@@ -136,9 +143,14 @@ test('pages through every manifest and asks before leaving unsaved rows', async 
     contentType: 'application/json',
     body: JSON.stringify(body),
   });
-  // More manifests than a page of cards (10).
+  // More manifests than a page of cards (20).
   const manifests = Array.from({ length: 30 }, (_, i) =>
-    manifestRow(100 + i, `Codex ${String(i + 1).padStart(2, '0')}`, 'create'),
+    manifestRow(
+      100 + i,
+      `Codex ${String(i + 1).padStart(2, '0')}`,
+      'create',
+      i,
+    ),
   );
   await context.route(`${BACKEND_URL}/link-manifest-group/manifests`, (route) =>
     route.fulfill(json(manifests)),
