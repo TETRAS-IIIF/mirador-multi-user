@@ -78,6 +78,8 @@ describe('ExplorePage', () => {
     expect(screen.getAllByRole('link', { name: 'Rights' })).toHaveLength(1);
     expect(screen.getByText('2 published projects')).toBeTruthy();
     expect(screen.getByText('Tag: maps')).toBeTruthy();
+    // Each card can be reported (moderation).
+    expect(screen.getAllByRole('button', { name: 'Report' })).toHaveLength(2);
   });
 
   it('searches, filters by a tag and pages', async () => {
