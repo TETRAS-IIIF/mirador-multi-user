@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SnapshotService } from './snapshot.service';
+import { SnapshotPublicService } from './snapshot-public.service';
+import { SnapshotPublicController } from './snapshot-public.controller';
 import { Snapshot } from './entities/snapshot.entity';
 import { SnapshotContent } from './entities/snapshot-content.entity';
 import { SnapshotReport } from './entities/snapshot-report.entity';
@@ -15,8 +17,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
       Project,
     ]),
   ],
-  providers: [SnapshotService],
-  controllers: [],
+  providers: [SnapshotService, SnapshotPublicService],
+  controllers: [SnapshotPublicController],
   exports: [SnapshotService],
 })
 export class SnapshotModule {}
