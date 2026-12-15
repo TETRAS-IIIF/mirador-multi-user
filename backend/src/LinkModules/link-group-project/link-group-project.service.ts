@@ -41,7 +41,7 @@ import {
   snapshotTooLarge,
 } from '../../BaseEntities/snapshot/snapshot-size';
 
-/** Snapshot hashes (generateRandomHash output), also legacy folder names. */
+/** Snapshot folder names: generateRandomHash output. */
 export const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
