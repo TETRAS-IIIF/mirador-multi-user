@@ -1621,5 +1621,6 @@
   "explore_need_terms": "cocher la case ci-dessus",
   "explore_listingFailed": "La visibilité dans Explorer n'a pas pu être changée.",
   "snapshotPublic_notFound": "Cet aperçu n'existe pas ou n'est plus disponible.",
-  "snapshotPublic_loadFailed": "L'aperçu n'a pas pu être chargé. Réessayez plus tard."
+  "snapshotPublic_loadFailed": "L'aperçu n'a pas pu être chargé. Réessayez plus tard.",
+  "snapshotPublic_tooLarge": "Cet aperçu est trop volumineux pour être publié. Retirez des fenêtres ou des annotations du projet, ou demandez à votre administrateur d'augmenter la limite."
 }
