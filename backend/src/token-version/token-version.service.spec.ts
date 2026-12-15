@@ -56,6 +56,13 @@ describe('TokenVersionService', () => {
     );
   });
 
+  it('refuses a suspended user with 401, even with a current token', async () => {
+    repo.findOne.mockResolvedValue({ ...row(0), suspendedAt: new Date() });
+    await expect(service.checkToken({ sub: 1, tv: 0 })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
   it('caches the lookup and drops it on revoke', async () => {
     repo.findOne.mockResolvedValue(row(0));
     await service.checkToken({ sub: 1, tv: 0 });

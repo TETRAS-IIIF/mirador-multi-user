@@ -66,6 +66,13 @@ export class User {
   @Column({ nullable: true })
   termsValidatedAt: Date;
 
+  /**
+   * Set by an admin: the account can't log in and its tokens are refused,
+   * its data is kept. Null for an active account.
+   */
+  @Column({ type: 'datetime', nullable: true })
+  suspendedAt: Date | null;
+
   /** Raised to revoke every login token issued so far (`tv` claim). */
   @Column({ type: 'int', default: 0 })
   tokenVersion: number;
