@@ -4,12 +4,14 @@ import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import './style/mirador.css';
-import { Grid, Typography } from '@mui/material';
+import { Box, Grid, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import Mirador from 'mirador';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
 import { fileServerPathUrl } from '../../utils/mediaUrls.ts';
 import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
+import { ReportSnapshotButton } from '../moderation/components/ReportSnapshotButton.tsx';
+import { snapshotHashFromPath } from '../moderation/api/moderation.ts';
 
 /** The published workspace, read from the file server. */
 const PublicSnapshotViewer = () => {
@@ -86,5 +88,15 @@ export const MiradorPublicExposed = () => {
       </Grid>
     );
   }
-  return <PublicSnapshotViewer />;
+  const hash = snapshotHashFromPath(window.location.pathname);
+  return (
+    <>
+      <PublicSnapshotViewer />
+      {hash && (
+        <Box sx={{ position: 'fixed', left: 8, bottom: 8, zIndex: 1300 }}>
+          <ReportSnapshotButton hash={hash} />
+        </Box>
+      )}
+    </>
+  );
 };

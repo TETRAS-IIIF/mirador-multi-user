@@ -53,6 +53,21 @@ describe('MiradorPublicExposed', () => {
     await vi.waitFor(() => expect(getMiradorViewer).toHaveBeenCalled());
   });
 
+  it('offers to report the snapshot on its public page', () => {
+    vi.mocked(usePublishSettings).mockReturnValue({
+      publishAllowed: true,
+      exploreEnabled: false,
+      isLoading: false,
+    });
+    window.history.pushState({}, '', '/mirador/abc123/workspace.json');
+    try {
+      renderWithProviders(<MiradorPublicExposed />);
+      expect(screen.getByRole('button', { name: 'Report' })).toBeTruthy();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('waits for the settings before loading anything', () => {
     vi.mocked(usePublishSettings).mockReturnValue({
       publishAllowed: true,

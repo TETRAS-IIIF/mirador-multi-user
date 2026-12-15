@@ -15,7 +15,13 @@ const SEGMENT_OF_MENU: Record<string, string> = {
 };
 
 /** The tabs of the admin page, by their URL segment: `/app/admin/:tab`. */
-export const ADMIN_TABS = ['users', 'usage', 'settings', 'system'] as const;
+export const ADMIN_TABS = [
+  'users',
+  'moderation',
+  'usage',
+  'settings',
+  'system',
+] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 const isAdminTab = (value: string): value is AdminTab =>
