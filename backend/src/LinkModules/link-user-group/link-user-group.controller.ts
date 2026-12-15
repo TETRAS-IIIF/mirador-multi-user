@@ -46,8 +46,13 @@ import {
   NEUTRAL_EMAIL_ANSWER,
   ResendConfirmationLinkDto,
 } from '../../auth/dto/email-request.dto';
+import {
+  ApiTokenAccess,
+  NoApiToken,
+} from '../../api-token/api-token.decorators';
 
 @ApiBearerAuth()
+@ApiTokenAccess()
 @Controller('link-user-group')
 export class LinkUserGroupController {
   constructor(
@@ -413,6 +418,7 @@ export class LinkUserGroupController {
   @ApiOperation({ summary: 'Get all users' })
   @SetMetadata('action', ActionType.ADMIN)
   @Get('/users')
+  @NoApiToken()
   @UseGuards(AuthGuard)
   async getAllUsers(@Req() request) {
     const userPersonalGroup =
@@ -430,6 +436,7 @@ export class LinkUserGroupController {
   @ApiOperation({ summary: 'update user preferred language' })
   @SetMetadata('action', ActionType.UPDATE)
   @Patch('/updateLanguage/:userId')
+  @NoApiToken()
   @UseGuards(AuthGuard)
   async updateUserLanguage(
     @Param('userId') userId: number,
@@ -468,6 +475,7 @@ export class LinkUserGroupController {
   @UseGuards(AuthGuard)
   @HttpCode(201)
   @Patch('/validate-user/:userId')
+  @NoApiToken()
   async validateUserAccount(@Param('userId') userId: number, @Req() request) {
     return this.linkUserGroupService.validateUser(userId, request.user.sub);
   }

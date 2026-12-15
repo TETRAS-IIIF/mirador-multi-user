@@ -29,6 +29,7 @@ import {
   ForgotPasswordDto,
   NEUTRAL_EMAIL_ANSWER,
 } from './dto/email-request.dto';
+import { ApiTokenAccess } from '../api-token/api-token.decorators';
 
 @ApiBearerAuth()
 @Controller('auth')
@@ -52,6 +53,7 @@ export class AuthController {
 
   @ApiOperation({ summary: 'get your profile' })
   @UseGuards(AuthGuard)
+  @ApiTokenAccess()
   @Get('profile')
   getProfile(@Request() req) {
     return this.authService.findProfile(req.user.sub);

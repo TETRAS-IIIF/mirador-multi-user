@@ -27,11 +27,13 @@ import {
   CreateAnnotationBatchDto,
   UpdateAnnotationBatchDto,
 } from './dto/annotation-batch.dto';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 const isTrue = (value: unknown) =>
   value === true || value === 'true' || value === '1';
 
 /** Assistant jobs. Every route needs editor or admin rights on the project. */
+@ApiTokenAccess()
 @Controller('annotation-batch')
 @UseGuards(AuthGuard)
 export class AnnotationBatchController {

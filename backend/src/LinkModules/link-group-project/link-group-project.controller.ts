@@ -39,8 +39,10 @@ import {
 import { LinkGroupProject } from './entities/link-group-project.entity';
 import { LockProjectDto } from './dto/lockProjectDto';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 @ApiBearerAuth()
+@ApiTokenAccess()
 @Controller('link-group-project')
 export class LinkGroupProjectController {
   constructor(

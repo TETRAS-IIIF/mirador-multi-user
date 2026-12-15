@@ -4,8 +4,10 @@ import { AuthGuard } from '../../auth/auth.guard';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { LinkUserGroupService } from '../../LinkModules/link-user-group/link-user-group.service';
 import { assertGroupRight } from '../../utils/group-rights';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 @ApiBearerAuth()
+@ApiTokenAccess()
 @Controller('media')
 export class MediaController {
   constructor(
