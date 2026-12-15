@@ -38,6 +38,7 @@ import { ApiTokenModule } from './api-token/api-token.module';
 import { LoginHistoryModule } from './login-history/login-history.module';
 import { DataExportModule } from './data-export/data-export.module';
 import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
+import { ExploreModule } from './explore/explore.module';
 import { ModerationModule } from './moderation/moderation.module';
 
 @Module({
@@ -84,6 +85,7 @@ import { ModerationModule } from './moderation/moderation.module';
     LoginHistoryModule,
     DataExportModule,
     IiifImageAuthModule,
+    ExploreModule,
     ModerationModule,
   ],
   controllers: [AppController],

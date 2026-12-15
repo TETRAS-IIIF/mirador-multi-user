@@ -16,6 +16,7 @@ import { User } from '../src/BaseEntities/users/entities/user.entity';
 import { UserGroup } from '../src/BaseEntities/user-group/entities/user-group.entity';
 import { Project } from '../src/BaseEntities/project/entities/project.entity';
 import { Snapshot } from '../src/BaseEntities/snapshot/entities/snapshot.entity';
+import { SnapshotContent } from '../src/BaseEntities/snapshot/entities/snapshot-content.entity';
 import { Setting } from '../src/BaseEntities/setting/Entities/setting.entity';
 import { Metadata } from '../src/BaseEntities/metadata/entities/metadata.entity';
 import { Annotation } from '../src/BaseEntities/annotation/entities/annotation.entity';
@@ -260,12 +261,14 @@ describeDb('publish switch (e2e, real DB)', () => {
     await setPublish('true');
   });
 
-  it('switch on: creates a snapshot and its file', async () => {
+  it('switch on: creates a snapshot and its content', async () => {
     const res = await createSnapshot().expect(201);
     expect(res.body.hash).toMatch(/^[A-Za-z0-9]+$/);
     expect(
-      fs.existsSync(path.join(UPLOAD_FOLDER, res.body.hash, 'workspace.json')),
-    ).toBe(true);
+      await db
+        .getRepository(SnapshotContent)
+        .findOneBy({ snapshotId: res.body.id }),
+    ).not.toBeNull();
   });
 
   it('switch off: create and update answer 403, delete still works', async () => {

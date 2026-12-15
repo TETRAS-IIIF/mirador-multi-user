@@ -8,27 +8,52 @@ import { Box, Grid, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import Mirador from 'mirador';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
-import { fileServerPathUrl } from '../../utils/mediaUrls.ts';
 import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 import { ReportSnapshotButton } from '../moderation/components/ReportSnapshotButton.tsx';
 import { snapshotHashFromPath } from '../moderation/api/moderation.ts';
 
-/** The published workspace, read from the file server. */
+/**
+ * Hash of the snapshot in a public page path,
+ * `/mirador/<hash>/workspace.json` (the path shared links have always had).
+ */
+const snapshotHashFromPath = (pathname: string): string | undefined => {
+  const match = pathname.match(/\/mirador\/([^/?#]+)/);
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return undefined;
+  }
+};
+
+/** The backend route serving a published snapshot's workspace. */
+const snapshotWorkspaceUrl = (hash: string): string =>
+  `${import.meta.env.VITE_BACKEND_URL}/snapshots/${encodeURIComponent(hash)}`;
+
+type LoadError = 'notFound' | 'failed';
+
+/** The published workspace, served by the backend. */
 const PublicSnapshotViewer = () => {
+  const { t } = useTranslation();
   const viewerRef = useRef<HTMLDivElement | null>(null);
   const [viewer, setViewer] = useState<any>(undefined);
+  const [error, setError] = useState<LoadError | undefined>(undefined);
 
   useEffect(() => {
     const fetchAndSetupMirador = async () => {
-      const url = window.location.href;
-      let updatedUrl = '';
-      const miradorIndex = url.indexOf('/mirador/');
-      if (miradorIndex !== -1) {
-        const newPath = url.substring(miradorIndex + 8);
-        updatedUrl = fileServerPathUrl(newPath);
+      const hash = snapshotHashFromPath(window.location.pathname);
+      if (!hash) {
+        setError('notFound');
+        return;
       }
       try {
-        const response = await fetch(updatedUrl, { method: 'GET' });
+        const response = await fetch(snapshotWorkspaceUrl(hash), {
+          method: 'GET',
+        });
+        if (!response.ok) {
+          setError(response.status === 404 ? 'notFound' : 'failed');
+          return;
+        }
         const miradorWorkspace = await response.json();
         if (viewerRef.current) {
           let loadingMiradorViewer;
@@ -52,12 +77,30 @@ const PublicSnapshotViewer = () => {
         }
       } catch (error) {
         console.error('Error fetching mirador workspace:', error);
+        setError('failed');
       }
     };
 
     fetchAndSetupMirador();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the viewer is created by this effect; adding it would re-create it
   }, []);
+
+  if (error) {
+    return (
+      <Grid
+        container
+        sx={{ justifyContent: 'center', alignItems: 'center', p: 4 }}
+      >
+        <Typography variant="h6" component="p" role="status">
+          {t(
+            error === 'notFound'
+              ? 'snapshotPublic_notFound'
+              : 'snapshotPublic_loadFailed',
+          )}
+        </Typography>
+      </Grid>
+    );
+  }
 
   return (
     <Grid>

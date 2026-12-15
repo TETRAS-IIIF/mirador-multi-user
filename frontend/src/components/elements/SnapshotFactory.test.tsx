@@ -84,6 +84,14 @@ describe('SnapshotFactory errors', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  it('says the snapshot is too large, without a Retry that would fail again', async () => {
+    vi.mocked(generateSnapshot).mockRejectedValue(new HttpError(413));
+    renderFactory();
+    await handlers.handleCreateSnapshot();
+    expect(toast.error).toHaveBeenCalledWith('snapshotPublic_tooLarge');
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it('keeps the new title when the rename fails', async () => {
     vi.mocked(updateSnapshot).mockRejectedValue(new HttpError(403));
     const fetchItems = renderFactory();
