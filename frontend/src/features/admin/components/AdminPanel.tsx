@@ -1,9 +1,8 @@
 import { Box, Tab, Tabs } from '@mui/material';
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getAllUsers } from '../api/getAllUsers.ts';
-import { User } from '../../auth/types/types.ts';
 import { AdminSettingsTab, AdminSystemTab } from './AdminSettings.tsx';
 import { AdminUsersTab } from './AdminUsersTab.tsx';
 import { isAssistantEnabled } from '../../assistant/api.ts';
@@ -22,18 +21,9 @@ const DEFAULT_TAB: AdminTab = 'users';
  * (`/app/admin/:tab`), so it can be bookmarked and Back returns to it.
  */
 export const AdminPanel = () => {
-  const [users, setUsers] = useState<User[]>([]);
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-
-  const fetchUsers = useCallback(async () => {
-    setUsers(await getAllUsers());
-  }, []);
-
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
 
   // The usage tab only shows the assistant's usage for now.
   const tabs = ADMIN_TABS.filter(
@@ -41,6 +31,13 @@ export const AdminPanel = () => {
   );
   const requested = currentAppRoute(location.pathname).adminTab;
   const tab = requested && tabs.includes(requested) ? requested : DEFAULT_TAB;
+
+  // Names of every user, for the assistant usage: only on that tab.
+  const { data: allUsers = [] } = useQuery({
+    queryKey: ['admin-all-users'],
+    queryFn: getAllUsers,
+    enabled: tab === 'usage',
+  });
 
   return (
     <Box sx={{ margin: 1 }}>
@@ -68,10 +65,8 @@ export const AdminPanel = () => {
         aria-labelledby={`admin-tab-${tab}`}
         sx={{ paddingTop: 2 }}
       >
-        {tab === 'users' && (
-          <AdminUsersTab users={users} fetchUsers={fetchUsers} />
-        )}
-        {tab === 'usage' && <AssistantUsageDashboard users={users} />}
+        {tab === 'users' && <AdminUsersTab />}
+        {tab === 'usage' && <AssistantUsageDashboard users={allUsers} />}
         {tab === 'settings' && <AdminSettingsTab />}
         {tab === 'system' && <AdminSystemTab />}
       </Box>
