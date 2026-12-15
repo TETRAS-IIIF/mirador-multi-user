@@ -1,4 +1,4 @@
-import { Box, Button, Grid, IconButton, styled, Tooltip } from '@mui/material';
+import { Box, Button, Grid, styled, Tooltip } from '@mui/material';
 import {
   ChangeEvent,
   ReactNode,
@@ -14,7 +14,6 @@ import { Manifest, ManifestCanvases } from '../types/types.ts';
 import { uploadManifest } from '../api/uploadManifest.ts';
 import { registerManifestCreation } from '../../library/libraryBridge.ts';
 import MMUCard from '../../../components/elements/MMUCard.tsx';
-import { SearchBar } from '../../../components/elements/SearchBar.tsx';
 import { ModalButton } from '../../../components/elements/ModalButton.tsx';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import toast from 'react-hot-toast';
@@ -47,17 +46,11 @@ import {
   pathOfMenu,
 } from '../../../routes/appPaths.ts';
 import { MENU_ELEMENT } from '../../../utils/utils.ts';
-import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
 import { readLinkedManifest } from '../utils/readLinkedManifest.ts';
-import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { removeManifestFromList } from '../api/removeManifestFromList.ts';
-import {
-  TITLE,
-  UPDATED_AT,
-  useCurrentPageData,
-} from '../../../utils/customHooks/filterHook.ts';
+import { useListView } from '../../../utils/customHooks/useListView.ts';
+import { ListToolbar } from '../../../components/elements/ListToolbar.tsx';
 import { removeManifestToGroup } from '../api/removeManifestToGroup.ts';
 import { useAdminSettings } from '../../../utils/customHooks/useAdminSettings.ts';
 import {
@@ -144,24 +137,25 @@ export const AllManifests = ({
     currentAppRoute(location.pathname).manifestId ?? null;
   const setOpenModalManifestId = useCallback(
     (manifestId: number | null, options?: { replace?: boolean }) =>
+      // The list's search, filters and page stay in the URL.
       navigate(
-        manifestId === null
-          ? pathOfMenu(MENU_ELEMENT.MANIFEST)
-          : manifestPath(manifestId),
+        {
+          pathname:
+            manifestId === null
+              ? pathOfMenu(MENU_ELEMENT.MANIFEST)
+              : manifestPath(manifestId),
+          search: window.location.search,
+        },
         options,
       ),
     [navigate],
   );
   const [modalLinkManifestIsOpen, setModalLinkManifestIsOpen] = useState(false);
-  const [manifestFilter, setManifestFilter] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
   // Metadata of the listed manifests in a table instead of cards.
   const [tableView, setTableView] = useState(false);
   const [userGroupSearch, setUserGroupSearch] = useState<LinkUserGroup[]>([]);
   const [userToAdd, setUserToAdd] = useState<LinkUserGroup | null>(null);
   const [groupList, setGroupList] = useState<ProjectGroup[]>([]);
-  const [sortField, setSortField] = useState<keyof Manifest>(UPDATED_AT);
-  const [sortOrder, setSortOrder] = useState('asc');
   const { mutateAsync, isPending } = useLinkManifest();
   const { data: settings } = useAdminSettings();
   const [MAX_UPLOAD_SIZE] = useState<number | undefined>(
@@ -195,31 +189,12 @@ export const AllManifests = ({
     if (getManifestForm()?.page === page) setManifestForm(null);
   };
 
-  const itemsPerPage = 10;
-
-  const toggleSortOrder = () => {
-    setSortOrder((prevOrder) => (prevOrder === 'asc' ? 'desc' : 'asc'));
-  };
-
-  const { currentPageData, totalPages } = useCurrentPageData({
-    currentPage,
-    sortField,
-    sortOrder,
-    items: manifests,
-    itemsPerPage,
-    filter: manifestFilter,
-  });
-
-  // Every manifest the list shows, in its order: to find the page of the one
-  // in the URL.
-  const { currentPageData: listedManifests } = useCurrentPageData({
-    currentPage: 1,
-    sortField,
-    sortOrder,
-    items: manifests,
-    itemsPerPage: Number.MAX_SAFE_INTEGER,
-    filter: manifestFilter,
-  });
+  const listView = useListView('manifests', manifests);
+  const currentPageData = listView.pageItems;
+  // Every manifest the list shows, in its order: the metadata table, and the
+  // page of the one in the URL.
+  const listedManifests = listView.allItems;
+  const pageSize = listView.state.size;
 
   // A manifest URL shows the page where its card is, or tells it is gone.
   useEffect(() => {
@@ -232,7 +207,9 @@ export const AllManifests = ({
     const index = listedManifests.findIndex(
       ({ id }) => id === openModalManifestId,
     );
-    if (index >= 0) setCurrentPage(Math.floor(index / itemsPerPage) + 1);
+    if (index >= 0) {
+      listView.setPage(Math.floor(index / pageSize) + 1, { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the URL or the list changes, not on sorting
   }, [openModalManifestId, manifests]);
 
@@ -631,17 +608,6 @@ export const AllManifests = ({
     }
   };
 
-  const handleManifestFilter = (filter: string | null) => {
-    setManifestFilter(filter);
-    setCurrentPage(1);
-  };
-
-  // The search bar keeps its own text: a new key empties it.
-  const [searchKey, setSearchKey] = useState(0);
-  const clearManifestFilter = () => {
-    handleManifestFilter(null);
-    setSearchKey((key) => key + 1);
-  };
 
   return (
     <>
@@ -666,20 +632,13 @@ export const AllManifests = ({
             }}
           >
             {!createManifestIsOpen && (
-              <Grid
-                container
-                spacing={2}
-                sx={{ justifyContent: 'flex-end', alignItems: 'center' }}
-              >
-                <Grid>
-                  <SearchBar
-                    key={searchKey}
-                    label={t('filterManifest')}
-                    setFilter={handleManifestFilter}
-                  />
-                </Grid>
-                {manifests.length > 0 && !tableView && (
-                  <Grid>
+              <ListToolbar
+                view={listView}
+                searchLabel={t('filterManifest')}
+                itemsLabel={t('list.items.manifests')}
+                actions={
+                  manifests.length > 0 &&
+                  !tableView && (
                     <Tooltip
                       describeChild
                       title={t('metadataTable.openTooltip')}
@@ -691,29 +650,9 @@ export const AllManifests = ({
                         {t('metadataTable.open')}
                       </Button>
                     </Tooltip>
-                  </Grid>
-                )}
-                <Grid>
-                  <SortItemSelector<Manifest>
-                    sortField={sortField}
-                    setSortField={setSortField}
-                    fields={[TITLE, UPDATED_AT]}
-                  />
-                </Grid>
-                <Grid>
-                  <Tooltip
-                    title={t(sortOrder === 'asc' ? 'sortAsc' : 'sortDesc')}
-                  >
-                    <IconButton onClick={toggleSortOrder}>
-                      {sortOrder === 'asc' ? (
-                        <ArrowDropUpIcon />
-                      ) : (
-                        <ArrowDropDownIcon />
-                      )}
-                    </IconButton>
-                  </Tooltip>
-                </Grid>
-              </Grid>
+                  )
+                }
+              />
             )}
             <Grid container spacing={2}>
               {!createManifestIsOpen && (
@@ -869,7 +808,7 @@ export const AllManifests = ({
               >
                 <ManifestsEmptyState
                   filtered
-                  onClearFilters={clearManifestFilter}
+                  onClearFilters={listView.clearFilters}
                 />
               </Grid>
             ))}
@@ -917,9 +856,12 @@ export const AllManifests = ({
           {/* The table pages through the whole list itself. */}
           {!createManifestIsOpen && !tableView && (
             <PaginationControls
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
+              currentPage={listView.page}
+              totalPages={listView.totalPages}
+              onPageChange={listView.setPage}
+              total={listView.total}
+              pageSize={pageSize}
+              onPageSizeChange={listView.setPageSize}
             />
           )}
         </Grid>

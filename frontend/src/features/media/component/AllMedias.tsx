@@ -5,7 +5,6 @@ import {
   Checkbox,
   Chip,
   Grid,
-  IconButton,
   Tab,
   Tabs,
   Tooltip,
@@ -14,7 +13,6 @@ import {
   Dispatch,
   ReactNode,
   SetStateAction,
-  SyntheticEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -26,7 +24,7 @@ import { Media } from '../types/types.ts';
 import toast from 'react-hot-toast';
 import { toastError } from '../../../utils/toastError.tsx';
 import { errorStatus } from '../../../utils/errorMessage.ts';
-import { SearchBar } from '../../../components/elements/SearchBar.tsx';
+import { ListToolbar } from '../../../components/elements/ListToolbar.tsx';
 import { MediaEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { lookingForUserGroups } from '../../user-group/api/lookingForUserGroups.ts';
 import { addMediaToGroup } from '../api/AddMediaToGroup.ts';
@@ -43,24 +41,16 @@ import { PaginationControls } from '../../../components/elements/Pagination.tsx'
 import { a11yProps } from '../../../components/elements/SideBar/allyProps.tsx';
 import { MediaCard } from './MediaCard.tsx';
 import { useTranslation } from 'react-i18next';
-import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
-import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeMediaFromList } from '../api/removeManifestFromList.ts';
 import { MediaFooter } from '../../../../customAssets/MediaFooter.tsx';
-import {
-  sortItem,
-  TITLE,
-  UPDATED_AT,
-  useCurrentPageData,
-} from '../../../utils/customHooks/filterHook.ts';
+import { useListView } from '../../../utils/customHooks/useListView.ts';
+import { compareListItems } from '../../../utils/listView.ts';
 import { useCreateMediaLink } from '../hooks/useCreateMediaLink.ts';
 import { getAccessToMedia } from '../api/getAccessToMedia.ts';
 import { VisuallyHiddenInput } from './VisuallyHiddenInput.tsx';
 import {
   ITEM_RIGHTS,
   MEDIA_TYPES,
-  MEDIA_TYPES_TABS,
   USER_GROUP_TYPES,
 } from '../../../utils/mmu_types.ts';
 import { OBJECT_TYPES } from '../../../utils/mmu_types.ts';
@@ -120,11 +110,7 @@ export const AllMedias = ({
   const [userGroupsSearch, setUserGroupSearch] = useState<LinkUserGroup[]>([]);
   const [userToAdd, setUserToAdd] = useState<LinkUserGroup | null>(null);
   const [groupList, setGroupList] = useState<ProjectGroup[]>([]);
-  const [mediaFilter, setMediaFilter] = useState<string | null>(null);
   const [modalLinkMediaIsOpen, setModalLinkMediaIsOpen] = useState(false);
-  const [mediaTabShown, setMediaTabShown] = useState(MEDIA_TYPES_TABS.ALL);
-  const [sortField, setSortField] = useState<keyof Media>(UPDATED_AT);
-  const [sortOrder, setSortOrder] = useState('desc');
   const { mutateAsync, isPending } = useCreateMediaLink();
   const [thumbRefreshKey, setThumbRefreshKey] = useState(0);
 
@@ -135,42 +121,12 @@ export const AllMedias = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when the listed values change; the functions it calls are recreated on every render
   }, []);
 
-  const handleChangeTab = (_event: SyntheticEvent, newValue: number) => {
-    setMediaTabShown(newValue);
-    setCurrentPage(1);
-  };
+  const listView = useListView('medias', medias);
+  const { pageItems: currentPageData, allItems: allPagesData } = listView;
+  // The type tabs: "" for all types, else one media type (`?type=video`).
+  const mediaTab =
+    listView.state.types.length === 1 ? listView.state.types[0] : '';
 
-  const toggleSortOrder = () => {
-    setSortOrder((prevOrder) => (prevOrder === 'asc' ? 'desc' : 'asc'));
-  };
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
-
-  const customFilterFunction = useCallback(
-    (items: Media[]) => {
-      return items.filter((media) => {
-        if (mediaTabShown === MEDIA_TYPES_TABS.VIDEO) {
-          return media.mediaTypes === MEDIA_TYPES.VIDEO;
-        } else if (mediaTabShown === MEDIA_TYPES_TABS.IMAGE) {
-          return media.mediaTypes === MEDIA_TYPES.IMAGE;
-        } else if (mediaTabShown === MEDIA_TYPES_TABS.OTHER) {
-          return media.mediaTypes === MEDIA_TYPES.OTHER;
-        }
-        return true;
-      });
-    },
-    [mediaTabShown],
-  );
-
-  const { currentPageData, totalPages, allPagesData } = useCurrentPageData({
-    currentPage,
-    sortField,
-    sortOrder,
-    items: medias,
-    itemsPerPage,
-    filter: mediaFilter,
-    customFilterFunction,
-  });
 
   const {
     uploadFiles,
@@ -415,10 +371,12 @@ export const AllMedias = ({
   /** Selected media, in the order of the list (current sort). */
   const selectedMedias = useMemo(
     () =>
-      (sortItem(sortField, medias, sortOrder) as Media[]).filter((media) =>
-        selectedIds.has(media.id),
-      ),
-    [medias, selectedIds, sortField, sortOrder],
+      [...medias]
+        .sort((a, b) =>
+          compareListItems(a, b, listView.state.sort, listView.state.dir),
+        )
+        .filter((media) => selectedIds.has(media.id)),
+    [medias, selectedIds, listView.state.sort, listView.state.dir],
   );
   const pageAllSelected =
     currentPageData.length > 0 &&
@@ -649,17 +607,6 @@ export const AllMedias = ({
     requestManifestCreation(canvasMedias);
   };
 
-  const handleMediaFilter = (filter: string | null) => {
-    setMediaFilter(filter);
-    setCurrentPage(1);
-  };
-
-  // The search bar keeps its own text: a new key empties it.
-  const [searchKey, setSearchKey] = useState(0);
-  const clearMediaFilter = () => {
-    handleMediaFilter(null);
-    setSearchKey((key) => key + 1);
-  };
 
   return (
     <Box sx={{ padding: 2 }}>
@@ -685,14 +632,33 @@ export const AllMedias = ({
             <Grid>
               <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                 <Tabs
-                  value={mediaTabShown}
-                  onChange={handleChangeTab}
+                  value={mediaTab}
+                  onChange={(_event, value: string) =>
+                    listView.setTypes(value ? [value] : [])
+                  }
                   aria-label="basic tabs"
                 >
-                  <Tab label={t('All')} {...a11yProps(0)} />
-                  <Tab label={t('Videos')} {...a11yProps(1)} />
-                  <Tab label={t('Images')} {...a11yProps(2)} />
-                  <Tab label={t('other')} {...a11yProps(3)} />
+                  <Tab value="" label={t('All')} {...a11yProps(0)} />
+                  <Tab
+                    value={MEDIA_TYPES.VIDEO}
+                    label={t('Videos')}
+                    {...a11yProps(1)}
+                  />
+                  <Tab
+                    value={MEDIA_TYPES.IMAGE}
+                    label={t('Images')}
+                    {...a11yProps(2)}
+                  />
+                  <Tab
+                    value={MEDIA_TYPES.AUDIO}
+                    label={t('Audio')}
+                    {...a11yProps(3)}
+                  />
+                  <Tab
+                    value={MEDIA_TYPES.OTHER}
+                    label={t('other')}
+                    {...a11yProps(4)}
+                  />
                 </Tabs>
               </Box>
             </Grid>
@@ -700,56 +666,28 @@ export const AllMedias = ({
               <VisuallyHiddenInput {...fileInputProps} />
               <VisuallyHiddenInput {...folderInputProps} />
             </Grid>
-            <Grid
-              container
-              spacing={2}
-              sx={{
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                width: 'auto',
-                paddingTop: 1,
-                paddingBottom: 1,
-              }}
-            >
-              <Grid>
-                <SearchBar
-                  key={searchKey}
-                  setFilter={handleMediaFilter}
-                  label={t('filterMedia')}
-                />
-              </Grid>
-              {medias.length > 0 && !tableView && (
-                <Grid>
-                  <Tooltip describeChild title={t('metadataTable.openTooltip')}>
-                    <Button
-                      startIcon={<TableChartIcon />}
-                      onClick={() => setTableView(true)}
+            <Grid size={12} sx={{ paddingTop: 1 }}>
+              <ListToolbar
+                view={listView}
+                searchLabel={t('filterMedia')}
+                itemsLabel={t('list.items.medias')}
+                actions={
+                  medias.length > 0 &&
+                  !tableView && (
+                    <Tooltip
+                      describeChild
+                      title={t('metadataTable.openTooltip')}
                     >
-                      {t('metadataTable.open')}
-                    </Button>
-                  </Tooltip>
-                </Grid>
-              )}
-              <Grid>
-                <SortItemSelector<Media>
-                  sortField={sortField}
-                  setSortField={setSortField}
-                  fields={[TITLE, UPDATED_AT]}
-                />
-              </Grid>
-              <Grid>
-                <Tooltip
-                  title={t(sortOrder === 'asc' ? 'sortAsc' : 'sortDesc')}
-                >
-                  <IconButton onClick={toggleSortOrder}>
-                    {sortOrder === 'asc' ? (
-                      <ArrowDropUpIcon />
-                    ) : (
-                      <ArrowDropDownIcon />
-                    )}
-                  </IconButton>
-                </Tooltip>
-              </Grid>
+                      <Button
+                        startIcon={<TableChartIcon />}
+                        onClick={() => setTableView(true)}
+                      >
+                        {t('metadataTable.open')}
+                      </Button>
+                    </Tooltip>
+                  )
+                }
+              />
             </Grid>
           </Grid>
           {!medias.length && (
@@ -923,16 +861,19 @@ export const AllMedias = ({
                   >
                     <MediaEmptyState
                       filtered
-                      onClearFilters={clearMediaFilter}
+                      onClearFilters={listView.clearFilters}
                     />
                   </Grid>
                 ))}
             </Grid>
             {!tableView && (
               <PaginationControls
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
+                currentPage={listView.page}
+                totalPages={listView.totalPages}
+                onPageChange={listView.setPage}
+                total={listView.total}
+                pageSize={listView.state.size}
+                onPageSizeChange={listView.setPageSize}
               />
             )}
           </Grid>

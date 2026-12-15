@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactElement, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
+import { MemoryRouter } from 'react-router-dom';
 import { AllMedias } from '../component/AllMedias.tsx';
 import { Media } from '../types/types.ts';
 import { User } from '../../auth/types/types.ts';
@@ -139,7 +140,9 @@ const fetchMediaForUser = vi.fn();
 const renderPage = (initial: Media[]) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Page initial={initial} />
+      <MemoryRouter>
+        <Page initial={initial} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 
@@ -162,18 +165,22 @@ describe('media library bulk actions', { timeout: 30_000 }, () => {
 
   it('selects with checkboxes, the whole page, and clears', async () => {
     const u = userEvent.setup({ delay: null });
-    const many = Array.from({ length: 12 }, (_, i) =>
-      media(i + 1, `m${i + 1}.jpg`, `2024-01-${10 + i}`),
+    const many = Array.from({ length: 22 }, (_, i) =>
+      media(
+        i + 1,
+        `m${i + 1}.jpg`,
+        `2024-01-${String(1 + i).padStart(2, '0')}`,
+      ),
     );
     renderPage(many);
     expect(screen.queryByText(/mediaBulk.selected/)).toBeNull();
 
-    await check(u, 'm12.jpg');
+    await check(u, 'm22.jpg');
     expect(screen.getByText('mediaBulk.selected:1')).toBeInTheDocument();
 
-    // 10 per page.
+    // 20 per page (the default page size).
     await u.click(screen.getByRole('button', { name: 'mediaBulk.selectPage' }));
-    expect(screen.getByText('mediaBulk.selected:10')).toBeInTheDocument();
+    expect(screen.getByText('mediaBulk.selected:20')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'mediaBulk.selectPage' }),
     ).toBeDisabled();
@@ -532,7 +539,10 @@ describe('empty media page', { timeout: 30_000 }, () => {
     await u.click(
       screen.getByRole('button', { name: 'emptyState.clearFilters' }),
     );
-    expect(screen.queryByText('emptyState.mediaFiltered')).toBeNull();
+    // The search lives in the URL: the router applies it after the click.
+    await waitFor(() =>
+      expect(screen.queryByText('emptyState.mediaFiltered')).toBeNull(),
+    );
     expect(screen.getByLabelText('filterMedia')).toHaveValue('');
     expect(
       screen.getByRole('checkbox', { name: 'mediaBulk.selectMedia:a.jpg' }),

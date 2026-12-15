@@ -1,4 +1,4 @@
-import { Box, Grid, IconButton, Tooltip } from '@mui/material';
+import { Box, Grid } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Project, ProjectGroup, ProjectGroupUpdateDto, } from '../types/types.ts';
 import IState from '../../mirador/interface/IState.ts';
@@ -9,7 +9,7 @@ import { createProject } from '../api/Project/createProject.ts';
 import { ProjectsEmptyState } from '../../../components/elements/ListEmptyStates.tsx';
 import { FloatingActionButton } from '../../../components/elements/FloatingActionButton.tsx';
 import { DrawerCreateProject } from './DrawerCreateProject.tsx';
-import { SearchBar } from '../../../components/elements/SearchBar.tsx';
+import { ListToolbar } from '../../../components/elements/ListToolbar.tsx';
 import { getUserPersonalGroup } from '../api/group/getUserPersonalGroup.ts';
 import { LinkUserGroup, UserGroup } from '../../user-group/types/types.ts';
 import MMUCard from '../../../components/elements/MMUCard.tsx';
@@ -31,11 +31,8 @@ import { errorStatus } from '../../../utils/errorMessage.ts';
 import { duplicateProject } from '../api/Project/duplicateProject.ts';
 import { useTranslation } from 'react-i18next';
 import { dublinCoreMetadata } from '../../../utils/dublinCoreMetadata.ts';
-import { SortItemSelector } from '../../../components/elements/sortItemSelector.tsx';
-import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { removeProjectFromList } from '../api/Project/removeProjectFromList.ts';
-import { TITLE, UPDATED_AT, useCurrentPageData, } from '../../../utils/customHooks/filterHook.ts';
+import { useListView } from '../../../utils/customHooks/useListView.ts';
 import { MMUModal } from '../../../components/elements/modal.tsx';
 import { ModalProjectAlreadyOpenByUser } from './ModalProjectAlreadyOpenByUser.tsx';
 import { useOpenProject } from '../hooks/useOpenProject.ts';
@@ -70,26 +67,10 @@ export const AllProjects = ({
     useState(false);
   const [groupList, setGroupList] = useState<ProjectGroup[]>([]);
   const [userGroupsSearch, setUserGroupSearch] = useState<LinkUserGroup[]>([]);
-  const [projectFilter, setProjectFilter] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [sortField, setSortField] = useState<keyof Project>(UPDATED_AT);
-  const [sortOrder, setSortOrder] = useState('desc');
 
   const { t } = useTranslation();
-  const itemsPerPage = 10;
-
-  const toggleSortOrder = () => {
-    setSortOrder((prevOrder) => (prevOrder === 'asc' ? 'desc' : 'asc'));
-  };
-
-  const { currentPageData, totalPages } = useCurrentPageData({
-    currentPage,
-    sortField,
-    sortOrder,
-    items: userProjects,
-    itemsPerPage,
-    filter: projectFilter,
-  });
+  const listView = useListView('projects', userProjects);
+  const currentPageData = listView.pageItems;
 
   // "New project" from the search box opens the creation form here.
   useEffect(
@@ -325,17 +306,6 @@ export const AllProjects = ({
     }
   };
 
-  const handleProjectFilter = (filter: string | null) => {
-    setProjectFilter(filter);
-    setCurrentPage(1);
-  };
-
-  // The search bar keeps its own text: a new key empties it.
-  const [searchKey, setSearchKey] = useState(0);
-  const clearProjectFilter = () => {
-    handleProjectFilter(null);
-    setSearchKey((key) => key + 1);
-  };
 
   return (
     <>
@@ -358,39 +328,11 @@ export const AllProjects = ({
             }}
           >
             {!selectedProjectId && (
-              <Grid
-                container
-                spacing={2}
-                sx={{ justifyContent: 'flex-end', alignItems: 'center' }}
-              >
-                <Grid>
-                  <SearchBar
-                    key={searchKey}
-                    label={t('filterProjects')}
-                    setFilter={handleProjectFilter}
-                  />
-                </Grid>
-                <Grid>
-                  <SortItemSelector<Project>
-                    sortField={sortField}
-                    setSortField={setSortField}
-                    fields={[TITLE, UPDATED_AT]}
-                  />
-                </Grid>
-                <Grid>
-                  <Tooltip
-                    title={t(sortOrder === 'asc' ? 'sortAsc' : 'sortDesc')}
-                  >
-                    <IconButton onClick={toggleSortOrder}>
-                      {sortOrder === 'asc' ? (
-                        <ArrowDropUpIcon />
-                      ) : (
-                        <ArrowDropDownIcon />
-                      )}
-                    </IconButton>
-                  </Tooltip>
-                </Grid>
-              </Grid>
+              <ListToolbar
+                view={listView}
+                searchLabel={t('filterProjects')}
+                itemsLabel={t('list.items.projects')}
+              />
             )}
           </Grid>
           <Grid container spacing={1}>
@@ -481,7 +423,7 @@ export const AllProjects = ({
                     <Grid container sx={{ justifyContent: 'center', alignItems: 'center' }}>
                       <ProjectsEmptyState
                         filtered
-                        onClearFilters={clearProjectFilter}
+                        onClearFilters={listView.clearFilters}
                       />
                     </Grid>
                   ))}
@@ -501,9 +443,12 @@ export const AllProjects = ({
                   </div>
                 </Grid>
                 <PaginationControls
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={setCurrentPage}
+                  currentPage={listView.page}
+                  totalPages={listView.totalPages}
+                  onPageChange={listView.setPage}
+                  total={listView.total}
+                  pageSize={listView.state.size}
+                  onPageSizeChange={listView.setPageSize}
                 />
               </Grid>
             )}
