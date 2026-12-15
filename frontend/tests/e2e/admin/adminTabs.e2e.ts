@@ -38,8 +38,12 @@ test.beforeEach(async ({ page, context }) => {
   await context.route(`${BACKEND}/auth/profile`, (route) =>
     route.fulfill({ status: 200, json: admin }),
   );
-  await context.route(`${BACKEND}/link-user-group/users`, (route) =>
-    route.fulfill({ status: 200, json: [admin, newcomer] }),
+  // One page with both users, whatever the query (see adminUsersList.e2e.ts).
+  await context.route(`${BACKEND}/user-management/users?*`, (route) =>
+    route.fulfill({
+      status: 200,
+      json: { items: [admin, newcomer], total: 2, page: 1, pageSize: 25 },
+    }),
   );
   // Public settings, and the admin-only ones: the backend would answer 401
   // to the fake token, which logs the user out.
