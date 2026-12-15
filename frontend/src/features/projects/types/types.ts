@@ -13,6 +13,8 @@ export type Project = {
   metadata: Record<string, string>;
   noteTemplate?: Template[];
   owner: User;
+  /** Id of the user who created the project (sent by the backend). */
+  ownerId: number;
   rights?: ITEM_RIGHTS;
   share?: string;
   shared: boolean;

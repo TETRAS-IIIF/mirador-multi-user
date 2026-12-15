@@ -1568,6 +1568,43 @@
     "exportFailed": "Your data could not be exported.",
     "exportAlreadyRunning": "An export of your data is already being prepared."
   },
+  "Audio": "Audio",
+  "list": {
+    "owner": {
+      "label": "Owner",
+      "all": "All",
+      "mine": "Mine",
+      "shared": "Shared with me"
+    },
+    "tags": "Filter by tag",
+    "tagsSelected_one": "{{count}} tag",
+    "tagsSelected_other": "{{count}} tags",
+    "updated": {
+      "label": "Updated",
+      "any": "Any time",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "365d": "Last year"
+    },
+    "sort": {
+      "updated_at": "Last updated",
+      "created_at": "Created",
+      "title": "Title"
+    },
+    "activeFilters": "Active filters:",
+    "clearAll": "Clear all",
+    "clearSearch": "Clear search",
+    "range": "{{from}}–{{to}} of {{total}} {{items}}",
+    "rangeShort": "{{from}}–{{to}} of {{total}}",
+    "rowsPerPage": "Rows per page:",
+    "items": {
+      "projects": "projects",
+      "manifests": "manifests",
+      "medias": "media"
+    }
+  },
+  "snapshotPublic_notFound": "This snapshot doesn't exist or is no longer available.",
+  "snapshotPublic_loadFailed": "The snapshot could not be loaded. Please try again later.",
   "explore_link": "Explore",
   "explore_linkTooltip": "Browse the projects published on this instance",
   "explore_title": "Explore",
@@ -1620,7 +1657,5 @@
   "explore_need_thumbnail": "a thumbnail",
   "explore_need_terms": "the box above ticked",
   "explore_listingFailed": "The listing in Explore could not be changed.",
-  "snapshotPublic_notFound": "This snapshot doesn't exist or is no longer available.",
-  "snapshotPublic_loadFailed": "The snapshot could not be loaded. Please try again later.",
   "snapshotPublic_tooLarge": "This snapshot is too large to publish. Remove windows or annotations from the project, or ask your administrator to raise the limit."
 }
