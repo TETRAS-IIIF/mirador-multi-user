@@ -75,6 +75,8 @@ Published ports per compose file:
 | `ALLOW_CREATE_USER` | Enable/disable public sign-up. Initial value of the `ALLOW_NEW_USER` setting (later changed in the admin panel). The backend refuses sign-up (403) unless both `ALLOW_NEW_USER` and `CLASSIC_AUTHENTICATION` are `true`; admins can still create accounts | `true` |
 | `ALLOW_YOUTUBE_MEDIA` | Allow adding YouTube videos as media | `true` |
 | `ALLOW_PEERTUBE_MEDIA` | Allow adding PeerTube videos as media | `true` |
+| `ALLOW_PUBLISH` | Initial value of the `ALLOW_PUBLISH` setting, used only when the setting doesn't exist yet (later changed on the admin settings page). Only `true` turns publishing on. When off, creating or renaming a snapshot answers 403, the snapshot UI (generate entry, share links, embed code) is hidden and the public `/mirador/...` page says publishing is disabled; deleting snapshots still works and nothing is deleted. Until snapshots are served by the backend, existing `workspace.json` files stay reachable on the file server (Caddy) | `true` |
+| `EXPLORE_ENABLED` | Initial value of the `EXPLORE_ENABLED` setting (public Explore page), used only when the setting doesn't exist yet (later changed on the admin settings page). Explore is off whenever `ALLOW_PUBLISH` is off | `false` |
 | `UPLOAD_FOLDER` | Folder where the backend stores uploads, created manifests and snapshots. Only for a backend run outside Docker or in tests: Docker Compose does not pass it, the image uses `/app/upload`, where `HTTP_FOLDER` is mounted | `<working directory>/upload` |
 
 Security / auth-related variables (secrets) — do NOT commit these:
