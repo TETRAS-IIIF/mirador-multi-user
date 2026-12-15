@@ -1553,6 +1553,12 @@
     "methodPassword": "Mot de passe",
     "methodOidc": "Authentification unique",
     "unknownDevice": "Appareil inconnu",
-    "browserOnSystem": "{{browser}} sur {{system}}"
+    "browserOnSystem": "{{browser}} sur {{system}}",
+    "exportTitle": "Vos données",
+    "exportDescription": "Téléchargez un zip de tout ce que vous possédez : votre compte, vos projets avec leurs espaces de travail et annotations, vos manifestes et médias avec leurs fichiers, et vos métadonnées. Les contenus partagés avec vous par d'autres ne sont pas inclus.",
+    "exportButton": "Exporter mes données",
+    "exporting": "Préparation de l'archive… cela peut prendre du temps avec beaucoup de médias.",
+    "exportFailed": "Vos données n'ont pas pu être exportées.",
+    "exportAlreadyRunning": "Un export de vos données est déjà en préparation."
   }
 }
