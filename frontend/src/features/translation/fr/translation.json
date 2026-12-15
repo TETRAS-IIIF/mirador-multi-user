@@ -1560,5 +1560,40 @@
     "exporting": "Préparation de l'archive… cela peut prendre du temps avec beaucoup de médias.",
     "exportFailed": "Vos données n'ont pas pu être exportées.",
     "exportAlreadyRunning": "Un export de vos données est déjà en préparation."
+  },
+  "Audio": "Audio",
+  "list": {
+    "owner": {
+      "label": "Propriétaire",
+      "all": "Tous",
+      "mine": "Les miens",
+      "shared": "Partagés avec moi"
+    },
+    "tags": "Filtrer par tag",
+    "tagsSelected_one": "{{count}} tag",
+    "tagsSelected_other": "{{count}} tags",
+    "updated": {
+      "label": "Modifié",
+      "any": "N’importe quand",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "365d": "Dernière année"
+    },
+    "sort": {
+      "updated_at": "Dernière modification",
+      "created_at": "Création",
+      "title": "Titre"
+    },
+    "activeFilters": "Filtres actifs :",
+    "clearAll": "Tout effacer",
+    "clearSearch": "Effacer la recherche",
+    "range": "{{from}}–{{to}} sur {{total}} {{items}}",
+    "rangeShort": "{{from}}–{{to}} sur {{total}}",
+    "rowsPerPage": "Lignes par page :",
+    "items": {
+      "projects": "projets",
+      "manifests": "manifestes",
+      "medias": "médias"
+    }
   }
 }
