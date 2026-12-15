@@ -23,6 +23,31 @@ import { TokenVersionService } from '../../token-version/token-version.service';
 import { Project } from '../project/entities/project.entity';
 import { Manifest } from '../manifest/entities/manifest.entity';
 import { Media } from '../media/entities/media.entity';
+import {
+  AdminUserSort,
+  AdminUsersPageQuery,
+  AdminUsersQuery,
+  INACTIVE_DAYS,
+} from '../../user-management/admin-users.query';
+
+/** SQL expression each admin list sort key orders by. */
+const ADMIN_SORT_EXPRESSIONS: Record<AdminUserSort, string> = {
+  id: 'u.id',
+  mail: 'u.mail',
+  name: 'u.name',
+  isAdmin: 'u._isAdmin',
+  isEmailConfirmed: 'u.isEmailConfirmed',
+  termsValidatedAt: 'u.termsValidatedAt',
+  createdAt: 'u.createdAt',
+  lastConnectedAt: 'u.lastConnectedAt',
+  loginCounter: 'u.loginCounter',
+  projectCount: 'projectCount',
+  manifestCount: 'manifestCount',
+  mediaCount: 'mediaCount',
+};
+
+/** `%`, `_` and `\\` match themselves in a LIKE pattern. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export type UserWithContentCounts = User & {
   projectCount: number;
@@ -387,6 +412,102 @@ export class UsersService {
         'an error occurred while getting all users',
       );
     }
+  }
+
+  /**
+   * The users matching the admin list's search and filter (without paging),
+   * with what each one owns, sorted. Ties are ordered by id, so pages are
+   * stable.
+   */
+  private adminUsersQuery(query: AdminUsersQuery) {
+    const qb = this.userRepository.createQueryBuilder('u');
+    if (query.search) {
+      const conditions = ['u.mail LIKE :like', 'u.name LIKE :like'];
+      if (/^\d{1,9}$/.test(query.search)) conditions.push('u.id = :id');
+      qb.andWhere(`(${conditions.join(' OR ')})`, {
+        like: `%${escapeLike(query.search)}%`,
+        id: Number(query.search),
+      });
+    }
+    switch (query.filter) {
+      case 'admins':
+        qb.andWhere('u._isAdmin = :admin', { admin: true });
+        break;
+      case 'toValidate':
+        qb.andWhere(
+          '(u.isEmailConfirmed = :confirmed OR u.termsValidatedAt IS NULL)',
+          { confirmed: false },
+        );
+        break;
+      case 'neverLoggedIn':
+        qb.andWhere('u.lastConnectedAt IS NULL');
+        break;
+      case 'inactive':
+        qb.andWhere('u.lastConnectedAt < :cutoff', {
+          cutoff: new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000),
+        });
+        break;
+    }
+    return qb;
+  }
+
+  private withContentCounts(
+    qb: ReturnType<UsersService['adminUsersQuery']>,
+    query: AdminUsersQuery,
+  ) {
+    const count =
+      (
+        entity: typeof Project | typeof Manifest | typeof Media,
+        column: string,
+      ) =>
+      (sub: ReturnType<typeof qb.subQuery>) =>
+        sub.select('COUNT(*)').from(entity, 'c').where(`c.${column} = u.id`);
+    return qb
+      .addSelect(count(Project, 'ownerId'), 'projectCount')
+      .addSelect(count(Manifest, 'idCreator'), 'manifestCount')
+      .addSelect(count(Media, 'idCreator'), 'mediaCount')
+      .orderBy(ADMIN_SORT_EXPRESSIONS[query.sort], query.order)
+      .addOrderBy('u.id', 'ASC');
+  }
+
+  private async adminUsersRows(
+    qb: ReturnType<UsersService['adminUsersQuery']>,
+  ): Promise<UserWithContentCounts[]> {
+    const { entities, raw } = await qb.getRawAndEntities();
+    // No join: one raw row per user, in the same order.
+    return entities.map((user, index) =>
+      Object.assign(user, {
+        projectCount: Number(raw[index].projectCount),
+        manifestCount: Number(raw[index].manifestCount),
+        mediaCount: Number(raw[index].mediaCount),
+      }),
+    );
+  }
+
+  /** One page of the admin users list, and how many users match. */
+  async findAdminUsersPage(query: AdminUsersPageQuery): Promise<{
+    items: UserWithContentCounts[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
+    const total = await this.adminUsersQuery(query).getCount();
+    const items = await this.adminUsersRows(
+      this.withContentCounts(this.adminUsersQuery(query), query)
+        .offset((query.page - 1) * query.pageSize)
+        .limit(query.pageSize),
+    );
+    return { items, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /** Every user matching the admin list's search and filter, for export. */
+  async findAdminUsers(
+    query: AdminUsersQuery,
+    max: number,
+  ): Promise<UserWithContentCounts[]> {
+    return this.adminUsersRows(
+      this.withContentCounts(this.adminUsersQuery(query), query).limit(max),
+    );
   }
 
   async findAdminUser(adminId: number): Promise<User> {
