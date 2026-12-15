@@ -42,6 +42,9 @@ import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapsh
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 import { PublishPolicyService } from '../../publish-policy/publish-policy.service';
 
+import { ListQueryDto } from '../../utils/paged-list/list-query.dto';
+import { pageList } from '../../utils/paged-list/paged-list';
+
 @ApiBearerAuth()
 @ApiTokenAccess()
 @Controller('link-group-project')
@@ -281,9 +284,16 @@ export class LinkGroupProjectController {
   })
   @UseGuards(AuthGuard)
   @Get('/user/projects/:userId')
-  async getAllUsersProjects(@Param('userId') userId: number, @Req() request) {
+  async getAllUsersProjects(
+    @Param('userId') userId: number,
+    @Req() request,
+    @Query() query?: ListQueryDto,
+  ) {
     if (request.user.sub == userId) {
-      return await this.linkGroupProjectService.findAllUserProjects(userId);
+      return pageList(
+        await this.linkGroupProjectService.findAllUserProjects(userId),
+        query,
+      );
     } else {
       throw new ForbiddenException(
         'you are not allowed to request for this projects',

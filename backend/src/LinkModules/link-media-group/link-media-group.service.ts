@@ -253,6 +253,16 @@ export class LinkMediaGroupService
         await this.linkUserGroupService.findALlGroupsForUser(userId);
       const mediasMap: Map<number, Media & { rights: string; share?: string }> =
         new Map();
+      const ownerGroups = new Map<number, Promise<UserGroup | null>>();
+      const ownerGroupOf = (ownerId: number) => {
+        if (!ownerGroups.has(ownerId)) {
+          ownerGroups.set(
+            ownerId,
+            this.groupService.findUserPersonalGroup(ownerId),
+          );
+        }
+        return ownerGroups.get(ownerId);
+      };
 
       for (const userGroup of usersGroups) {
         const linkMediaGroups: LinkMediaGroup[] =
@@ -262,8 +272,7 @@ export class LinkMediaGroupService
           const mediaId = media.id;
           const currentRights = ITEM_RIGHTS_PRIORITY[linkMediaGroup.rights];
           const existingMedia = mediasMap.get(mediaId);
-          const personalOwnerGroup =
-            await this.groupService.findUserPersonalGroup(media.idCreator);
+          const personalOwnerGroup = await ownerGroupOf(media.idCreator);
           const mediaData = {
             ...media,
             rights: linkMediaGroup.rights,
