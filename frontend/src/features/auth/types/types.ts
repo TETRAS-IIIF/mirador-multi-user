@@ -19,6 +19,8 @@ export type User = {
   termsValidatedAt: Date;
   loginCounter: number;
   /** Set by the admin users list only: what the user owns. */
+  /** Set while an admin has suspended the account. */
+  suspendedAt?: string | null;
   projectCount?: number;
   manifestCount?: number;
   mediaCount?: number;

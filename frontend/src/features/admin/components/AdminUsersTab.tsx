@@ -12,13 +12,15 @@ import {
 import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { MMUModal } from '../../../components/elements/modal.tsx';
 import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import { CreateUserForm } from './CreateUserForm.tsx';
-import { AdminCollapsibleTable, Column } from './adminCollapsibleTable.tsx';
+import { AdminUsersTable, Column } from './AdminUsersTable.tsx';
 import {
   ADMIN_USER_FILTERS,
+  ADMIN_USER_SORTS,
   ADMIN_USERS_QUERY_KEY,
   AdminUserFilter,
   AdminUserSort,
@@ -27,6 +29,32 @@ import {
 } from '../api/adminUsers.ts';
 
 export const ADMIN_USERS_PAGE_SIZE = 25;
+
+const DEFAULTS: Record<string, string | number> = {
+  search: '',
+  filter: 'all',
+  sort: 'id',
+  order: 'asc',
+  page: 1,
+};
+
+/** The list's view from the URL query; anything unknown falls back. */
+const readListQuery = (query: URLSearchParams) => {
+  const filter = query.get('filter') ?? '';
+  const sort = query.get('sort') ?? '';
+  const page = Number(query.get('page'));
+  return {
+    search: (query.get('search') ?? '').trim(),
+    filter: (ADMIN_USER_FILTERS as readonly string[]).includes(filter)
+      ? (filter as AdminUserFilter)
+      : 'all',
+    sort: (ADMIN_USER_SORTS as readonly string[]).includes(sort)
+      ? (sort as AdminUserSort)
+      : 'id',
+    order: query.get('order') === 'desc' ? ('desc' as const) : ('asc' as const),
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+  };
+};
 const SEARCH_DELAY_MS = 300;
 
 /** "Users" tab of the admin page: search, filter, sort, export, manage. */
@@ -34,22 +62,43 @@ export const AdminUsersTab = () => {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [openAddUserModal, setOpenAddUserModal] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<AdminUserFilter>('all');
-  const [sort, setSort] = useState<AdminUserSort>('id');
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
-  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState(
+    () => readListQuery(new URLSearchParams(window.location.search)).search,
+  );
   const [exporting, setExporting] = useState(false);
+
+  // Search, filter, sort and page live in the URL query: a view can be
+  // bookmarked, and coming back from a user's page restores it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { search, filter, sort, order, page } = readListQuery(searchParams);
+  const updateQuery = (changes: Record<string, string | number | null>) =>
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null || value === '' || value === DEFAULTS[key]) {
+            next.delete(key);
+          } else {
+            next.set(key, String(value));
+          }
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  const setPage = (next: number) => updateQuery({ page: next });
 
   // The server is asked once typing pauses, from the first page.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(1);
-    }, SEARCH_DELAY_MS);
+    const typed = searchInput.trim();
+    if (typed === search) return;
+    const timer = setTimeout(
+      () => updateQuery({ search: typed, page: null }),
+      SEARCH_DELAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [searchInput]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- updateQuery is recreated every render
+  }, [searchInput, search]);
 
   const params = { search, filter, sort, order };
   const { data, isFetching, isError } = useAdminUsersPage({
@@ -69,15 +118,12 @@ export const AdminUsersTab = () => {
     if (!open) reload();
   };
 
-  const handleSort = (key: AdminUserSort) => {
-    if (key === sort) {
-      setOrder((previous) => (previous === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSort(key);
-      setOrder('asc');
-    }
-    setPage(1);
-  };
+  const handleSort = (key: AdminUserSort) =>
+    updateQuery({
+      sort: key,
+      order: key === sort && order === 'asc' ? 'desc' : 'asc',
+      page: null,
+    });
 
   const handleExport = async () => {
     setExporting(true);
@@ -92,8 +138,8 @@ export const AdminUsersTab = () => {
   };
 
   const columns: Column<AdminUserSort>[] = [
-    { label: 'ID', sortKey: 'id' },
     { label: t('mail'), sortKey: 'mail' },
+    { label: 'ID', sortKey: 'id' },
     { label: t('name'), sortKey: 'name' },
     { label: t('admin'), sortKey: 'isAdmin' },
     { label: t('admin_col_mail_confirmed'), sortKey: 'isEmailConfirmed' },
@@ -128,10 +174,10 @@ export const AdminUsersTab = () => {
     };
     return (data?.items ?? []).map((user) => ({
       id: user.id,
-      canValidate: !user.isEmailConfirmed || !user.termsValidatedAt,
-      data: [
+      mail: user.mail,
+      suspended: Boolean(user.suspendedAt),
+      cells: [
         { value: String(user.id) },
-        { value: user.mail },
         { value: user.name },
         { value: yesNo(user._isAdmin) },
         { value: yesNo(user.isEmailConfirmed) },
@@ -167,10 +213,7 @@ export const AdminUsersTab = () => {
           exclusive
           value={filter}
           onChange={(_event, next: AdminUserFilter | null) => {
-            if (next) {
-              setFilter(next);
-              setPage(1);
-            }
+            if (next) updateQuery({ filter: next, page: null });
           }}
           aria-label={t('admin_users_filter')}
         >
@@ -200,13 +243,12 @@ export const AdminUsersTab = () => {
         <LinearProgress
           sx={{ visibility: isFetching ? 'visible' : 'hidden' }}
         />
-        <AdminCollapsibleTable
+        <AdminUsersTable
           columns={columns}
           rows={rows}
           sortKey={sort}
           sortDirection={order}
           onSort={handleSort}
-          onUserChanged={reload}
         />
       </Box>
       {totalPages > 1 && (

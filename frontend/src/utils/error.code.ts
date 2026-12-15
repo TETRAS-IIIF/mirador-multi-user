@@ -2,6 +2,7 @@ export enum ErrorCode {
   EMAIL_NOT_CONFIRMED = 'EMAIL_NOT_CONFIRMED',
   SUBSCRIPTION_REQUIRED = 'SUBSCRIPTION_REQUIRED',
   SUBSCRIPTION_CHECK_UNAVAILABLE = 'SUBSCRIPTION_CHECK_UNAVAILABLE',
+  ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED',
 }
 
 /** An error carrying the backend's `code` (and subscription link, if any). */
