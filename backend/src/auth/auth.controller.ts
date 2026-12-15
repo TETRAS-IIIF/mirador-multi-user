@@ -43,11 +43,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @AuthThrottle()
   @Post('login')
-  async signIn(@Body() signInDto: loginDto) {
+  async signIn(@Body() signInDto: loginDto, @Req() req: ExpressRequest) {
     return this.authService.signIn(
       signInDto.mail,
       signInDto.password,
       signInDto.isImpersonate,
+      { ip: req.ip, userAgent: req.headers['user-agent'] },
     );
   }
 
@@ -151,6 +152,7 @@ export class AuthController {
         redirectUri: body?.redirectUri,
       },
       checks,
+      { ip: req.ip, userAgent: req.headers['user-agent'] },
     );
     return { access_token: token };
   }

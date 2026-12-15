@@ -93,6 +93,7 @@ Login tokens (JWT) are sent by the frontend as `Authorization: Bearer`, and by t
 |---|---:|---|
 | `JWT_EXPIRES_IN` | Lifetime of login tokens: a number of seconds (`3600`) or a number with a unit `s`, `m`, `h`, `d`, `w` (`8h`, `7d`). Empty or invalid: `24h` (the backend warns at startup) | `24h` |
 | `TOKEN_VERSION_CACHE_SECONDS` | How long each backend process reuses the result of the revocation check below before reading the user again. `0`: read on every request | `30` |
+| `LOGIN_HISTORY_SIZE` | Number of successful logins (password and OIDC) kept per user and shown in the settings page, Security tab. `0`: none recorded (the existing history stays until the account is deleted). At most `200` | `20` |
 
 How revocation works:
 
@@ -101,6 +102,12 @@ How revocation works:
 - Each authenticated request checks the token's version, and that the user still exists and has a confirmed email. Revocations made by the same backend process apply at once; with several backend processes, within `TOKEN_VERSION_CACHE_SECONDS`.
 - The admin flag cannot be changed through the API (it is set in the database). After changing it by hand, raise the user's version too: `UPDATE user SET _isAdmin = …, tokenVersion = tokenVersion + 1 WHERE id = …`.
 - Recommendation: since revocation now covers the cases above, `JWT_EXPIRES_IN` can stay at `24h`. A shorter lifetime (e.g. `8h`) narrows the window for a stolen token, but logs users out sooner and ends long assistant runs that started with an older token; there is no refresh token yet.
+
+Login history (settings page, Security tab; `GET /users/me/logins`):
+
+- Each successful password or OIDC login stores the date, the method, the browser (`User-Agent`, 255 characters at most) and the client's **network**, not its address: IPv4 truncated to /24 (`203.0.113.0`), IPv6 to /48. The address is `req.ip`, so behind a reverse proxy it depends on `TRUST_PROXY` (see HTTP hardening).
+- Only the latest `LOGIN_HISTORY_SIZE` logins of each user are kept; rows are deleted with the account. Impersonation is not recorded.
+- Recording never refuses a login: a database error is only logged.
 
 Personal access tokens (settings page, API tab; `/api-tokens` routes), for scripts:
 

@@ -1541,6 +1541,18 @@
     "usageStorage": "Stockage utilisé",
     "usageTrash_one": "Dont {{count}} média dans la corbeille, qui occupe de l'espace jusqu'à sa purge.",
     "usageTrash_other": "Dont {{count}} médias dans la corbeille, qui occupent de l'espace jusqu'à leur purge.",
-    "assistantUsageTitle": "Assistant"
+    "assistantUsageTitle": "Assistant",
+    "loginsTitle": "Connexions récentes",
+    "loginsDescription": "Vos dernières connexions à ce compte. Si vous n'en reconnaissez pas une, changez votre mot de passe et déconnectez-vous de tous les appareils.",
+    "loginsFailed": "Vos connexions récentes n'ont pas pu être chargées.",
+    "noLogins": "Aucune connexion enregistrée pour l'instant.",
+    "loginDate": "Date",
+    "loginDevice": "Appareil",
+    "loginMethod": "Méthode",
+    "loginNetwork": "Réseau",
+    "methodPassword": "Mot de passe",
+    "methodOidc": "Authentification unique",
+    "unknownDevice": "Appareil inconnu",
+    "browserOnSystem": "{{browser}} sur {{system}}"
   }
 }

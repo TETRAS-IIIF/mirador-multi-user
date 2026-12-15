@@ -49,7 +49,7 @@ describe('AuthController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('signIn() calls AuthService.signIn with dto fields', async () => {
+  it('signIn() calls AuthService.signIn with dto fields and the client', async () => {
     const dto: any = {
       mail: 'user@test.com',
       password: 'pass',
@@ -58,9 +58,21 @@ describe('AuthController', () => {
     const resultValue = { access_token: 'jwt' } as any;
     service.signIn.mockResolvedValue(resultValue);
 
-    const result = await controller.signIn(dto);
+    const req: any = {
+      ip: '203.0.113.7',
+      headers: { 'user-agent': 'Firefox' },
+    };
+    const result = await controller.signIn(dto, req);
 
-    expect(service.signIn).toHaveBeenCalledWith('user@test.com', 'pass', false);
+    expect(service.signIn).toHaveBeenCalledWith(
+      'user@test.com',
+      'pass',
+      false,
+      {
+        ip: '203.0.113.7',
+        userAgent: 'Firefox',
+      },
+    );
     expect(result).toBe(resultValue);
   });
 
@@ -226,6 +238,8 @@ describe('AuthController (OIDC login over HTTP)', () => {
           redirectUri: undefined,
         },
         checks,
+        // Where the login came from, for the login history.
+        expect.objectContaining({ ip: expect.any(String) }),
       );
       const cleared = cookies(res).find((c) =>
         c.startsWith('mmu_oidc_login=;'),
@@ -240,6 +254,7 @@ describe('AuthController (OIDC login over HTTP)', () => {
       expect(service.exchangeOidcCode).toHaveBeenLastCalledWith(
         expect.anything(),
         null,
+        expect.anything(),
       );
 
       const res = await request(app.getHttpServer())
@@ -249,6 +264,7 @@ describe('AuthController (OIDC login over HTTP)', () => {
       expect(service.exchangeOidcCode).toHaveBeenLastCalledWith(
         expect.anything(),
         null,
+        expect.anything(),
       );
       expect(cookies(res).some((c) => c.startsWith('mmu_oidc_login=;'))).toBe(
         true,

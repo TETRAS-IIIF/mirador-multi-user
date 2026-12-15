@@ -4,6 +4,7 @@ import {
   forwardRef,
   HttpException,
   Inject,
+  Optional,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -43,6 +44,11 @@ import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
+import {
+  LoginClient,
+  LoginHistoryService,
+} from '../login-history/login-history.service';
+import { LoginMethod } from '../login-history/entities/login-event.entity';
 import { adminUserNotification } from '../utils/email/templates/adminNotification';
 
 /** Authorization response parameters forwarded by the frontend callback page. */
@@ -94,12 +100,16 @@ export class AuthService {
     @Inject(forwardRef(() => SettingsService))
     private readonly settingsService: SettingsService,
     private readonly subscriptionCheck: SubscriptionCheckService,
+    // Optional so that tests can build the service without it.
+    @Optional()
+    private readonly loginHistory?: LoginHistoryService,
   ) {}
 
   async signIn(
     mail: string,
     pass: string,
     isImpersonate: string,
+    client?: LoginClient,
   ): Promise<{ access_token: string }> {
     try {
       if (isImpersonate != undefined) {
@@ -143,6 +153,7 @@ export class AuthService {
         user._isAdmin,
       );
       await this.usersService.recordLogin(user.id);
+      await this.loginHistory?.record(user.id, LoginMethod.PASSWORD, client);
       const payload = {
         sub: user.id,
         user: user.name,
@@ -404,6 +415,7 @@ export class AuthService {
   async exchangeOidcCode(
     response: OidcCallbackParams,
     checks: OidcLoginChecks | null,
+    loginClient?: LoginClient,
   ): Promise<string> {
     if (!(await this.isOidcEnabled())) {
       throw new NotFoundException();
@@ -503,6 +515,7 @@ export class AuthService {
         });
       }
       await this.usersService.recordLogin(user.id);
+      await this.loginHistory?.record(user.id, LoginMethod.OIDC, loginClient);
       const BUSINESS_ALERT_ACTIVATED = await this.settingsService.get(
         SettingKeys.BUSINESS_ALERT_ACTIVATED,
       );

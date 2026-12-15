@@ -15,6 +15,7 @@ import { User } from '../auth/types/types.ts';
 import { SettingsCard } from './SettingsCard.tsx';
 import { PasswordField } from './PasswordField.tsx';
 import { updateErrorMessage } from './updateErrorMessage.ts';
+import { LoginHistoryCard } from './LoginHistoryCard.tsx';
 
 const EMPTY = { current: '', next: '', confirm: '' };
 
@@ -152,6 +153,7 @@ export const SecuritySection = ({ user }: SecuritySectionProps) => {
           </Stack>
         </SettingsCard>
       )}
+      <LoginHistoryCard />
       <SettingsCard
         title={t('userSettings.sessionsTitle')}
         description={t('userSettings.sessionsDescription')}
