@@ -673,7 +673,7 @@ export class LinkUserGroupService {
 
   async getAllUsers() {
     try {
-      return await this.userService.findAllUsers();
+      return await this.userService.findAllUsersWithContentCounts();
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {

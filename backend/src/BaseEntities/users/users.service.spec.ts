@@ -7,6 +7,9 @@ import { EmailServerService } from '../../utils/email/email.service';
 import * as bcrypt from 'bcrypt';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { TokenVersionService } from '../../token-version/token-version.service';
+import { Project } from '../project/entities/project.entity';
+import { Manifest } from '../manifest/entities/manifest.entity';
+import { Media } from '../media/entities/media.entity';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -247,6 +250,57 @@ describe('UsersService', () => {
       });
       expect(email.sendConfirmationEmail).not.toHaveBeenCalled();
       expect(result.mailConfirmationRequired).toBe(false);
+    });
+  });
+
+  describe('findAllUsersWithContentCounts', () => {
+    it('adds owned project, manifest and media counts to each user', async () => {
+      const users = [
+        Object.assign(new User(), { id: 1, mail: 'a@b.c' }),
+        Object.assign(new User(), { id: 2, mail: 'd@e.f' }),
+      ];
+      repo.find.mockResolvedValue(users);
+      // MariaDB returns COUNT(*) as a string.
+      const rowsByEntity = new Map<unknown, unknown[]>([
+        [Project, [{ userId: 1, count: '3' }]],
+        [
+          Manifest,
+          [
+            { userId: 1, count: '2' },
+            { userId: 2, count: '5' },
+          ],
+        ],
+        [Media, [{ userId: '2', count: 7 }]],
+      ]);
+      const groupBy = jest.fn().mockReturnThis();
+      (repo as any).manager = {
+        createQueryBuilder: jest.fn((entity) => ({
+          select: jest.fn().mockReturnThis(),
+          addSelect: jest.fn().mockReturnThis(),
+          groupBy,
+          getRawMany: jest.fn(async () => rowsByEntity.get(entity)),
+        })),
+      };
+
+      const result = await service.findAllUsersWithContentCounts();
+
+      expect(groupBy).toHaveBeenCalledWith('e.ownerId');
+      expect(groupBy).toHaveBeenCalledWith('e.idCreator');
+      expect(
+        result.map(({ id, projectCount, manifestCount, mediaCount }) => ({
+          id,
+          projectCount,
+          manifestCount,
+          mediaCount,
+        })),
+      ).toEqual([
+        { id: 1, projectCount: 3, manifestCount: 2, mediaCount: 0 },
+        { id: 2, projectCount: 0, manifestCount: 5, mediaCount: 7 },
+      ]);
+      // Serialization still drops secrets and keeps the counts.
+      const json = JSON.parse(JSON.stringify(result[0]));
+      expect(json.projectCount).toBe(3);
+      expect(json.password).toBeUndefined();
     });
   });
 });

@@ -18,6 +18,10 @@ export type User = {
   preferredLanguage: string;
   termsValidatedAt: Date;
   loginCounter: number;
+  /** Set by the admin users list only: what the user owns. */
+  projectCount?: number;
+  manifestCount?: number;
+  mediaCount?: number;
 };
 
 export type UpdateUserDto = {

@@ -20,6 +20,15 @@ import * as bcrypt from 'bcrypt';
 import { Language } from '../../utils/email/utils';
 import { assertPasswordPolicy } from '../../auth/password-policy';
 import { TokenVersionService } from '../../token-version/token-version.service';
+import { Project } from '../project/entities/project.entity';
+import { Manifest } from '../manifest/entities/manifest.entity';
+import { Media } from '../media/entities/media.entity';
+
+export type UserWithContentCounts = User & {
+  projectCount: number;
+  manifestCount: number;
+  mediaCount: number;
+};
 
 @Injectable()
 export class UsersService {
@@ -314,6 +323,50 @@ export class UsersService {
   async findAllUsers(): Promise<User[]> {
     try {
       return await this.userRepository.find();
+    } catch (error) {
+      this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new InternalServerErrorException(
+        'an error occurred while getting all users',
+      );
+    }
+  }
+
+  /**
+   * All users, each with the number of projects, manifests and media they own
+   * (projects by `ownerId`, manifests and media by `idCreator`). Admin page only.
+   */
+  async findAllUsersWithContentCounts(): Promise<UserWithContentCounts[]> {
+    try {
+      const manager = this.userRepository.manager;
+      const countBy = async (
+        entity: typeof Project | typeof Manifest | typeof Media,
+        column: string,
+      ): Promise<Map<number, number>> => {
+        const rows: { userId: number | string; count: number | string }[] =
+          await manager
+            .createQueryBuilder(entity, 'e')
+            .select(`e.${column}`, 'userId')
+            .addSelect('COUNT(*)', 'count')
+            .groupBy(`e.${column}`)
+            .getRawMany();
+        return new Map(rows.map((r) => [Number(r.userId), Number(r.count)]));
+      };
+      const [users, projects, manifests, medias] = await Promise.all([
+        this.userRepository.find(),
+        countBy(Project, 'ownerId'),
+        countBy(Manifest, 'idCreator'),
+        countBy(Media, 'idCreator'),
+      ]);
+      return users.map((user) =>
+        Object.assign(user, {
+          projectCount: projects.get(user.id) ?? 0,
+          manifestCount: manifests.get(user.id) ?? 0,
+          mediaCount: medias.get(user.id) ?? 0,
+        }),
+      );
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
