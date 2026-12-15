@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '../../../test/test-utils';
 import { SnapshotCardEditor } from '../components/SnapshotCardEditor';
 import {
@@ -48,13 +48,25 @@ const view = (extra: Partial<SnapshotCardView> = {}): SnapshotCardView => ({
   ...extra,
 });
 
-const renderEditor = (initial: SnapshotCardView) => {
+const renderEditor = (initial: SnapshotCardView, listingLocked = false) => {
   vi.mocked(getSnapshotCard).mockResolvedValue(initial);
-  renderWithProviders(<SnapshotCardEditor snapshotId={initial.id} />);
+  renderWithProviders(
+    <SnapshotCardEditor
+      snapshotId={initial.id}
+      listingLocked={listingLocked}
+    />,
+  );
+  return screen.findByTestId('snapshot-card-editor');
 };
 
-const listSwitch = () =>
-  screen.getByRole('switch', { name: 'Link only' }) as HTMLInputElement;
+const listButton = () =>
+  screen.getByRole('button', {
+    name: 'Listed in Explore',
+  }) as HTMLButtonElement;
+const checklistItem = (name: RegExp) =>
+  within(screen.getByTestId('listing-requirements')).getByRole('button', {
+    name,
+  });
 
 describe('SnapshotCardEditor', () => {
   beforeEach(() => {
@@ -66,13 +78,11 @@ describe('SnapshotCardEditor', () => {
   });
 
   it('needs a description, a thumbnail and the terms box before listing', async () => {
-    renderEditor(view());
-    await screen.findByText('Explore card');
-    expect(listSwitch().disabled).toBe(true);
-    const needs = screen.getByTestId('listing-requirements');
-    expect(needs.textContent).toContain('a description (saved)');
-    expect(needs.textContent).toContain('a thumbnail');
-    expect(needs.textContent).toContain('the box above ticked');
+    await renderEditor(view());
+    expect(listButton().disabled).toBe(true);
+    expect(checklistItem(/^Description: missing/)).toBeTruthy();
+    expect(checklistItem(/^Thumbnail: missing/)).toBeTruthy();
+    expect(checklistItem(/^Right to publish: missing/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Description'), {
       target: { value: 'A codex' },
@@ -82,10 +92,42 @@ describe('SnapshotCardEditor', () => {
         name: 'I have the right to publish this content',
       }),
     );
-    expect(screen.getByTestId('listing-requirements').textContent).toBe(
-      'To list this snapshot in Explore, it needs:a thumbnail',
+    expect(checklistItem(/^Description: done/)).toBeTruthy();
+    expect(checklistItem(/^Right to publish: done/)).toBeTruthy();
+    expect(checklistItem(/^Thumbnail: missing/)).toBeTruthy();
+    expect(listButton().disabled).toBe(true);
+  });
+
+  it('moves the focus to the field of a checklist item', async () => {
+    await renderEditor(view());
+    fireEvent.click(checklistItem(/^Description/));
+    expect(document.activeElement).toBe(screen.getByLabelText('Description'));
+    fireEvent.click(checklistItem(/^Right to publish/));
+    expect(document.activeElement).toBe(
+      screen.getByRole('checkbox', {
+        name: 'I have the right to publish this content',
+      }),
     );
-    expect(listSwitch().disabled).toBe(true);
+    fireEvent.click(checklistItem(/^Thumbnail/));
+    expect(document.activeElement?.textContent).toContain('Thumbnail');
+  });
+
+  it('locks the listing of a snapshot taken down by an admin', async () => {
+    await renderEditor(
+      view({
+        card: { ...view().card, description: 'Saved' },
+        hasThumbnail: true,
+        termsAcceptedAt: '2026-12-01T00:00:00.000Z',
+        moderation: 'taken_down',
+      }),
+      true,
+    );
+    expect(listButton().disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Link only' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.queryByTestId('listing-requirements')).toBeNull();
   });
 
   it('saves the card, then lists with the terms accepted', async () => {
@@ -100,8 +142,7 @@ describe('SnapshotCardEditor', () => {
       listed: true,
       termsAcceptedAt: '2026-12-01T00:00:00.000Z',
     });
-    renderEditor(ready);
-    await screen.findByText('Explore card');
+    await renderEditor(ready);
     fireEvent.change(screen.getByLabelText('Tags'), {
       target: { value: 'maps, , history ' },
     });
@@ -110,7 +151,7 @@ describe('SnapshotCardEditor', () => {
         name: 'I have the right to publish this content',
       }),
     );
-    fireEvent.click(listSwitch());
+    fireEvent.click(listButton());
     await waitFor(() =>
       expect(setSnapshotListing).toHaveBeenCalledWith(ready.id, {
         listed: true,
@@ -124,9 +165,9 @@ describe('SnapshotCardEditor', () => {
         tags: ['maps', 'history'],
       }),
     );
-    expect(
-      await screen.findByRole('switch', { name: 'Listed in Explore' }),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(listButton().getAttribute('aria-pressed')).toBe('true'),
+    );
   });
 
   it('shows what the server says is missing', async () => {
@@ -138,9 +179,8 @@ describe('SnapshotCardEditor', () => {
     vi.mocked(setSnapshotListing).mockRejectedValue(
       new ExploreApiError(400, 'needs', { missing: ['thumbnail'] }),
     );
-    renderEditor(ready);
-    await screen.findByText('Explore card');
-    fireEvent.click(listSwitch());
+    await renderEditor(ready);
+    fireEvent.click(listButton());
     expect(
       await screen.findByText(
         /To list this snapshot in Explore, it needs: a thumbnail/,
@@ -160,8 +200,7 @@ describe('SnapshotCardEditor', () => {
       ...initial,
       hasThumbnail: true,
     });
-    renderEditor(initial);
-    await screen.findByText('Explore card');
+    await renderEditor(initial);
     fireEvent.click(
       screen.getByRole('button', { name: 'Use image 1 as thumbnail' }),
     );
@@ -180,27 +219,33 @@ describe('SnapshotCardEditor', () => {
     );
   });
 
-  it('greys out listing when Explore is off, and asks to republish old snapshots for a thumbnail', async () => {
-    renderEditor(view({ exploreEnabled: false, hasContent: false }));
-    await screen.findByText('Explore card');
+  it('says in one line that Explore is off on the instance', async () => {
+    vi.mocked(getSnapshotCard).mockResolvedValue(
+      view({ exploreEnabled: false }),
+    );
+    renderWithProviders(<SnapshotCardEditor snapshotId={nextId} />);
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Explore is turned off on this instance: this snapshot is shared by its link only.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByTestId('snapshot-card-editor')).toBeNull();
+    expect(screen.queryByTestId('thumbnail-upload')).toBeNull();
+  });
+
+  it('asks to republish old snapshots for a thumbnail', async () => {
+    await renderEditor(view({ hasContent: false }));
     expect(screen.getByText(/publish the project again/)).toBeTruthy();
     expect(screen.queryByTestId('thumbnail-upload')).toBeNull();
   });
 
   it('marks values prefilled from the project', async () => {
-    renderEditor(
+    await renderEditor(
       view({
         card: { ...view().card, period: '1540' },
         defaulted: ['period'],
       }),
     );
-    await screen.findByText('Explore card');
     expect(
       screen.getByText(
         'Some fields were filled in from the project. Save the card to keep them.',
