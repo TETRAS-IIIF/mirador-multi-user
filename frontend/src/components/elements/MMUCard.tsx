@@ -405,6 +405,7 @@ const MMUCard = <
             width={1000}
             openModal={openModal}
             setOpenModal={HandleOpenModal}
+            fullScreenOnMobile
             container={besideAssistant ? pageColumn : undefined}
           >
               <MMUModalEdit
