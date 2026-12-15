@@ -30,6 +30,8 @@ export interface AppRoute {
   manifestId?: number;
   /** The admin page tab: `/app/admin/:tab` (none: the default tab). */
   adminTab?: AdminTab;
+  /** The user whose admin detail page is open: `/app/admin/users/:userId`. */
+  adminUserId?: number;
 }
 
 /** The URL of a menu section. */
@@ -45,6 +47,9 @@ export const manifestPath = (manifestId: number): string =>
 export const adminPath = (tab: AdminTab): string =>
   `${pathOfMenu(MENU_ELEMENT.ADMIN)}/${tab}`;
 
+export const adminUserPath = (userId: number): string =>
+  `${adminPath('users')}/${userId}`;
+
 const parseId = (value: string): number | undefined =>
   /^[1-9]\d*$/.test(value) ? Number(value) : undefined;
 
@@ -54,7 +59,7 @@ const parseId = (value: string): number | undefined =>
  */
 export const parseAppPath = (pathname: string): AppRoute | null => {
   const segments = pathname.split('/').filter(Boolean);
-  if (segments[0] !== 'app' || segments.length < 2 || segments.length > 3) {
+  if (segments[0] !== 'app' || segments.length < 2 || segments.length > 4) {
     return null;
   }
   const content = Object.keys(SEGMENT_OF_MENU).find(
@@ -63,8 +68,14 @@ export const parseAppPath = (pathname: string): AppRoute | null => {
   if (!content) return null;
   if (segments.length === 2) return { content };
   if (content === MENU_ELEMENT.ADMIN) {
-    return isAdminTab(segments[2]) ? { content, adminTab: segments[2] } : null;
+    if (!isAdminTab(segments[2])) return null;
+    if (segments.length === 3) return { content, adminTab: segments[2] };
+    const adminUserId = parseId(segments[3]);
+    return segments[2] === 'users' && adminUserId !== undefined
+      ? { content, adminTab: 'users', adminUserId }
+      : null;
   }
+  if (segments.length > 3) return null;
 
   const id = parseId(segments[2]);
   if (id === undefined) return null;

@@ -38,7 +38,9 @@ export const login = async (
           ? "tooManyAttempts"
           : data?.code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE
             ? "subscriptionCheckUnavailable"
-            : "userLoginFailed",
+            : data?.code === ErrorCode.ACCOUNT_SUSPENDED
+              ? "accountSuspended"
+              : "userLoginFailed",
       ),
     );
     throw new Error("Failed to log user");

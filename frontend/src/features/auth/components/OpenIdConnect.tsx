@@ -64,7 +64,9 @@ export const OpenIdConnect = () => {
           t(
             code === ErrorCode.SUBSCRIPTION_CHECK_UNAVAILABLE
               ? 'subscriptionCheckUnavailable'
-              : 'error_openIdConnect_failure',
+              : code === ErrorCode.ACCOUNT_SUSPENDED
+                ? 'accountSuspended'
+                : 'error_openIdConnect_failure',
           ),
         );
         console.error('❌ OIDC login failed:', err);

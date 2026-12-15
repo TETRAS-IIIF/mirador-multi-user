@@ -49,6 +49,22 @@ const ADMIN_SORT_EXPRESSIONS: Record<AdminUserSort, string> = {
 /** `%`, `_` and `\\` match themselves in a LIKE pattern. */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/** How many of each kind the admin detail page lists. */
+export const ADMIN_DETAIL_LATEST = 10;
+
+export type AdminUserDetailItem = {
+  id: number;
+  title: string;
+  createdAt: Date;
+};
+
+export type AdminUserDetail = {
+  user: UserWithContentCounts;
+  latestProjects: AdminUserDetailItem[];
+  latestManifests: AdminUserDetailItem[];
+  latestMedia: AdminUserDetailItem[];
+};
+
 export type UserWithContentCounts = User & {
   projectCount: number;
   manifestCount: number;
@@ -442,6 +458,9 @@ export class UsersService {
       case 'neverLoggedIn':
         qb.andWhere('u.lastConnectedAt IS NULL');
         break;
+      case 'suspended':
+        qb.andWhere('u.suspendedAt IS NOT NULL');
+        break;
       case 'inactive':
         qb.andWhere('u.lastConnectedAt < :cutoff', {
           cutoff: new Date(Date.now() - INACTIVE_DAYS * 24 * 60 * 60 * 1000),
@@ -498,6 +517,63 @@ export class UsersService {
         .limit(query.pageSize),
     );
     return { items, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /**
+   * One user for the admin detail page: the account, what it owns (counts),
+   * and the latest of each kind. Null when there is no such user.
+   */
+  async findAdminUserDetail(userId: number): Promise<AdminUserDetail | null> {
+    const [user] = await this.adminUsersRows(
+      this.withContentCounts(this.userRepository.createQueryBuilder('u'), {
+        search: '',
+        filter: 'all',
+        sort: 'id',
+        order: 'ASC',
+      }).where('u.id = :userId', { userId }),
+    );
+    if (!user) return null;
+    const manager = this.userRepository.manager;
+    const latest = <T>(
+      entity: typeof Project | typeof Manifest | typeof Media,
+      owner: string,
+      created: string,
+    ) =>
+      manager
+        .createQueryBuilder(entity, 'e')
+        .select(['e.id', 'e.title', `e.${created}`])
+        .where(`e.${owner} = :userId`, { userId })
+        .orderBy(`e.${created}`, 'DESC')
+        .addOrderBy('e.id', 'DESC')
+        .limit(ADMIN_DETAIL_LATEST)
+        .getMany() as Promise<T[]>;
+    const [projects, manifests, media] = await Promise.all([
+      latest<Project>(Project, 'ownerId', 'created_at'),
+      latest<Manifest>(Manifest, 'idCreator', 'created_at'),
+      latest<Media>(Media, 'idCreator', 'created_at'),
+    ]);
+    const item = (row: { id: number; title: string; created_at: Date }) => ({
+      id: row.id,
+      title: row.title,
+      createdAt: row.created_at,
+    });
+    return {
+      user,
+      latestProjects: projects.map(item),
+      latestManifests: manifests.map(item),
+      latestMedia: media.map(item),
+    };
+  }
+
+  /**
+   * Suspends (true) or reactivates (false) an account. Suspending also
+   * revokes its tokens, so open sessions end at once.
+   */
+  async setSuspended(userId: number, suspended: boolean): Promise<void> {
+    await this.userRepository.update(userId, {
+      suspendedAt: suspended ? new Date() : null,
+    });
+    await this.tokenVersions.revoke(userId);
   }
 
   /** Every user matching the admin list's search and filter, for export. */

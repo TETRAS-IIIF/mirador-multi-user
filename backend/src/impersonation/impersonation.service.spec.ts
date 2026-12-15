@@ -120,6 +120,18 @@ describe('ImpersonationService', () => {
       expect(typeof result.oidcLogoutUrl).toBe('string');
     });
 
+    it('refuses to impersonate a suspended account (409), and creates no token', async () => {
+      mockUsersService.findAdminUser.mockResolvedValue({ id: 1 } as any);
+      mockUsersService.findOne.mockResolvedValue({
+        id: 2,
+        suspendedAt: new Date(),
+      } as any);
+      await expect(service.initiateImpersonation(1, 2)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
     it('should embed token and userId in the oidcLogoutUrl', async () => {
       const adminUser = { id: 1, isAdmin: true } as any;
       const user = { id: 2 } as any;

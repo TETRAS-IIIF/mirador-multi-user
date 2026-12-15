@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
-import { ADMIN_TABS, adminPath, parseAppPath, pathOfMenu } from '../appPaths';
+import {
+  ADMIN_TABS,
+  adminPath,
+  adminUserPath,
+  parseAppPath,
+  pathOfMenu,
+} from '../appPaths';
 import { protectedRoutes } from '../protectedRoutes';
 import { MENU_ELEMENT } from '../../utils/utils';
 
@@ -36,7 +42,20 @@ describe('appPaths', () => {
     }
   });
 
+  it('reads the user of the admin detail page', () => {
+    expect(parseAppPath(adminUserPath(42))).toEqual({
+      content: MENU_ELEMENT.ADMIN,
+      adminTab: 'users',
+      adminUserId: 42,
+    });
+  });
+
   it.each([
+    '/app/admin/users/0',
+    '/app/admin/users/abc',
+    '/app/admin/settings/3',
+    '/app/admin/users/3/extra',
+    '/app/projects/1/2',
     '/app/admin/unknown',
     '/app/admin/3',
     '/app/admin/users/extra',

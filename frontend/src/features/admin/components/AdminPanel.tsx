@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getAllUsers } from '../api/getAllUsers.ts';
 import { AdminSettingsTab, AdminSystemTab } from './AdminSettings.tsx';
 import { AdminUsersTab } from './AdminUsersTab.tsx';
+import { AdminUserDetail } from './AdminUserDetail.tsx';
 import { isAssistantEnabled } from '../../assistant/api.ts';
 import { AssistantUsageDashboard } from '../../assistant/components/AssistantUsageDashboard.tsx';
 import {
@@ -29,7 +30,8 @@ export const AdminPanel = () => {
   const tabs = ADMIN_TABS.filter(
     (tab) => tab !== 'usage' || isAssistantEnabled(),
   );
-  const requested = currentAppRoute(location.pathname).adminTab;
+  const route = currentAppRoute(location.pathname);
+  const requested = route.adminTab;
   const tab = requested && tabs.includes(requested) ? requested : DEFAULT_TAB;
 
   // Names of every user, for the assistant usage: only on that tab.
@@ -65,7 +67,15 @@ export const AdminPanel = () => {
         aria-labelledby={`admin-tab-${tab}`}
         sx={{ paddingTop: 2 }}
       >
-        {tab === 'users' && <AdminUsersTab />}
+        {tab === 'users' &&
+          (route.adminUserId ? (
+            <AdminUserDetail
+              key={route.adminUserId}
+              userId={route.adminUserId}
+            />
+          ) : (
+            <AdminUsersTab />
+          ))}
         {tab === 'usage' && <AssistantUsageDashboard users={allUsers} />}
         {tab === 'settings' && <AdminSettingsTab />}
         {tab === 'system' && <AdminSystemTab />}

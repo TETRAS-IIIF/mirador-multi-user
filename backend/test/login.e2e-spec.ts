@@ -320,6 +320,21 @@ describeDb('login (e2e, real DB)', () => {
       expect(res.body.access_token).toEqual(expect.any(String));
     });
 
+    it('refuses an OIDC login to a suspended account (403 ACCOUNT_SUSPENDED)', async () => {
+      await saveUser('paused@example.org', 'paused-password', {
+        suspendedAt: new Date(),
+      });
+      op.userinfo = {
+        sub: 'kc-5',
+        email: 'paused@example.org',
+        email_verified: true,
+      };
+      const res = await oidcLogin({}, 403);
+      expect(res.body.code).toBe('ACCOUNT_SUSPENDED');
+      const user = await users().findOneBy({ mail: 'paused@example.org' });
+      expect(user.loginCounter).toBe(0);
+    });
+
     it('records each OIDC login: last login date and login count', async () => {
       await saveUser('counted@example.org', 'counted-password');
       op.userinfo = {
@@ -350,6 +365,24 @@ describeDb('login (e2e, real DB)', () => {
         mail: 'alice@example.org',
         password: 'nope-nope',
       }).expect(401);
+    });
+
+    it('refuses a suspended account, without saying so to a wrong password', async () => {
+      await saveUser('frozen@example.org', 'frozen-password', {
+        suspendedAt: new Date(),
+      });
+      const refused = await login({
+        mail: 'frozen@example.org',
+        password: 'frozen-password',
+      }).expect(403);
+      expect(refused.body.code).toBe('ACCOUNT_SUSPENDED');
+      const wrong = await login({
+        mail: 'frozen@example.org',
+        password: 'not-the-password',
+      }).expect(401);
+      expect(wrong.body.code).toBeUndefined();
+      const user = await users().findOneBy({ mail: 'frozen@example.org' });
+      expect(user.loginCounter).toBe(0);
     });
 
     it('counts password logins, but not refused ones', async () => {
