@@ -31,15 +31,18 @@ import { ActionType } from '../../enum/actions';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { SnapshotService } from '../../BaseEntities/snapshot/snapshot.service';
 import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapshot.dto';
-import { DEFAULT_PROJECT_SNAPSHOT_FILE_NAME } from '../../utils/constants';
 import { uploadDir } from '../../utils/upload-urls';
 import * as fs from 'node:fs/promises';
 import { generateRandomHash } from '../../utils/hashGenerator';
 import { AnnotationPageService } from '../../BaseEntities/annotation-page/annotation-page.service';
 import { constructSnapshotWorkspace } from './utils/snapshot.utils';
+import {
+  snapshotMaxBytes,
+  snapshotTooLarge,
+} from '../../BaseEntities/snapshot/snapshot-size';
 
 /** Snapshot folder names: generateRandomHash output. */
-const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
+export const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
 
@@ -724,62 +727,37 @@ export class LinkGroupProjectService {
         );
       }
 
-      const hash = generateRandomHash();
-
-      const snapShot = await this.snapshotService.createSnapshot({
-        ...createSnapshotDto,
-        projectId: project.id,
-        hash: hash,
-        creator: creator.title,
-      });
-
-      const uploadPath = uploadDir(hash);
-
-      await fs.mkdir(uploadPath, { recursive: true });
-
-      const workspaceData = {
+      // Stored and served as this exact text: the backend never parses it
+      // again (spec root_repo_claude#37 §5).
+      const workspaceText = JSON.stringify({
         generated_at: Date.now(),
         workspace: snapshotWorkspace,
-      };
+      });
+      const size = Buffer.byteLength(workspaceText, 'utf8');
+      const maxSize = snapshotMaxBytes();
+      if (size > maxSize) {
+        throw snapshotTooLarge(size, maxSize);
+      }
 
-      const workspaceJsonPath = `${uploadPath}/${DEFAULT_PROJECT_SNAPSHOT_FILE_NAME}`;
-      await fs.writeFile(
-        workspaceJsonPath,
-        JSON.stringify(workspaceData, null, 2),
-        'utf-8',
+      return await this.snapshotService.createSnapshotWithContent(
+        {
+          ...createSnapshotDto,
+          projectId: project.id,
+          hash: generateRandomHash(),
+          creator: creator.title,
+        },
+        workspaceText,
       );
-
-      return snapShot;
     } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-
-      // Handle file system errors
-      if (
-        error.message?.includes('ENOENT') ||
-        error.message?.includes('mkdir')
-      ) {
-        this.logger.error(`File system error: ${error.message}`, error.stack);
-        throw new InternalServerErrorException(
-          'Failed to create snapshot directory. Please check server configuration.',
-        );
-      }
-
-      if (error.name === 'EntityNotFoundError' || error.status === 404) {
+      if (error.name === 'EntityNotFoundError') {
         throw new NotFoundException(
           'Project or user not found. Please verify the project exists.',
         );
       }
-
-      this.logger.error(
-        `Unexpected error creating snapshot: ${error.message}`,
-        error.stack,
-      );
-
       if (error instanceof HttpException) {
         throw error;
       }
+      this.logger.error(error.message, error.stack);
       throw new InternalServerErrorException(
         'An unexpected error occurred while creating snapshot. Please try again later.',
       );
@@ -826,6 +804,9 @@ export class LinkGroupProjectService {
   async deleteSnapshot(snapshotId: number, projectId: number) {
     const snapshot = await this.projectSnapshot(snapshotId, projectId);
     try {
+      // The content row goes with the snapshot row (ON DELETE CASCADE). A
+      // snapshot published before snapshots moved to the database may still
+      // have its folder: remove it too.
       // Only a plain hash names a snapshot folder: never let an empty or odd
       // value turn into a recursive delete of the upload folder itself.
       if (SNAPSHOT_HASH.test(snapshot.hash ?? '')) {

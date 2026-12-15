@@ -23,6 +23,8 @@ export class Snapshot {
   @IsString()
   title: string;
 
+  /** Looked up on every public read (GET /snapshots/:hash). */
+  @Index()
   @Column()
   @IsString()
   hash: string;

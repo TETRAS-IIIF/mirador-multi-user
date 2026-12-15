@@ -29,6 +29,7 @@
     "typeorm:revert-migration": "npm run typeorm -- -d ./src/config/dataSource.ts migration:revert",
     "manifests:add-image-services": "node dist/manifest-image-services/cli.js",
     "manifests:write-metadata": "node dist/manifest-metadata/cli.js",
+    "snapshots:move-to-db": "node dist/snapshot-storage/cli.js",
     "updateSwaggerDocumentation": "npx ts-node src/generate-metadata.ts"
   },
   "dependencies": {

@@ -1619,5 +1619,7 @@
   "explore_need_description": "une description (enregistrée)",
   "explore_need_thumbnail": "une vignette",
   "explore_need_terms": "cocher la case ci-dessus",
-  "explore_listingFailed": "La visibilité dans Explorer n'a pas pu être changée."
+  "explore_listingFailed": "La visibilité dans Explorer n'a pas pu être changée.",
+  "snapshotPublic_notFound": "Cet aperçu n'existe pas ou n'est plus disponible.",
+  "snapshotPublic_loadFailed": "L'aperçu n'a pas pu être chargé. Réessayez plus tard."
 }

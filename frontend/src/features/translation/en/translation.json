@@ -1619,5 +1619,7 @@
   "explore_need_description": "a description (saved)",
   "explore_need_thumbnail": "a thumbnail",
   "explore_need_terms": "the box above ticked",
-  "explore_listingFailed": "The listing in Explore could not be changed."
+  "explore_listingFailed": "The listing in Explore could not be changed.",
+  "snapshotPublic_notFound": "This snapshot doesn't exist or is no longer available.",
+  "snapshotPublic_loadFailed": "The snapshot could not be loaded. Please try again later."
 }

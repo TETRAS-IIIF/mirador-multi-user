@@ -6,6 +6,7 @@ import {
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Snapshot } from './entities/snapshot.entity';
+import { SnapshotContent } from './entities/snapshot-content.entity';
 import { Repository } from 'typeorm';
 import { CreateSnapshotDto } from './dto/create-snapshot.dto';
 
@@ -32,6 +33,40 @@ export class SnapshotService {
       throw new InternalServerErrorException(
         'An error occurred while creating snapshot with error',
         error,
+      );
+    }
+  }
+
+  /**
+   * Creates the snapshot row and its content (the workspace JSON text, stored
+   * as is) in one transaction: either both exist or neither does.
+   */
+  async createSnapshotWithContent(
+    snapshot: CreateSnapshotDto,
+    workspace: string,
+  ): Promise<Snapshot> {
+    try {
+      return await this.snapshotRepository.manager.transaction(
+        async (manager) => {
+          const saved = await manager.save(Snapshot, {
+            ...snapshot,
+            project: { id: snapshot.projectId },
+          });
+          await manager.insert(SnapshotContent, {
+            snapshotId: saved.id,
+            workspace,
+            size: Buffer.byteLength(workspace, 'utf8'),
+          });
+          return saved as Snapshot;
+        },
+      );
+    } catch (error) {
+      this.logger.error(error.message, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new InternalServerErrorException(
+        'An error occurred while creating snapshot',
       );
     }
   }
