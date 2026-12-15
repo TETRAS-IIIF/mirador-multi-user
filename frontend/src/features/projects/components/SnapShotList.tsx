@@ -3,6 +3,7 @@ import { SnapshotExpendableContent } from './SnapshotExpendableContent.tsx';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import CollapsibleTable from '../../../components/elements/CollapsibleTable.tsx';
+import { usePublishSettings } from '../../../utils/customHooks/usePublishSettings.ts';
 
 interface ISnapShopListProps {
   snapShots: Snapshot[];
@@ -24,6 +25,7 @@ export const SnapShotList = ({
   handleCreateSnapshot,
 }: ISnapShopListProps) => {
   const { t, i18n } = useTranslation();
+  const { exploreEnabled } = usePublishSettings();
   const createRowData = (
     value: string,
     align: 'left' | 'right' | 'center' = 'left',
@@ -40,6 +42,13 @@ export const SnapShotList = ({
         dayjs(snap.updated_at).locale(i18n.language).format('LLLL').toString(),
       ),
       createRowData(snap.creator),
+      ...(exploreEnabled
+        ? [
+            createRowData(
+              snap.listed ? t('explore_listed') : t('explore_linkOnly'),
+            ),
+          ]
+        : []),
     ],
     snapShotHash: snap.hash,
     snapshotId: snap.id,
@@ -59,6 +68,9 @@ export const SnapShotList = ({
     createColumn(t('title'), t('title')),
     createColumn(t('updated_at'), t('updated_at')),
     createColumn(t('created_by'), t('created_by')),
+    ...(exploreEnabled
+      ? [createColumn(t('explore_column'), t('explore_column'))]
+      : []),
   ];
 
   return (
