@@ -15,6 +15,7 @@ import { ItemButton } from '../SideBar/ItemButton';
 import SettingsIcon from '@mui/icons-material/Settings';
 import LogoutIcon from '@mui/icons-material/Logout';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
+import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import MuiDrawer from '@mui/material/Drawer';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +96,7 @@ export function MMUDrawer({
   const [isSideDrawerExpanded, setIsSideDrawerExpanded] = useState(true);
 
   const { t } = useTranslation();
-  const { publishAllowed } = usePublishSettings();
+  const { publishAllowed, exploreEnabled } = usePublishSettings();
 
   const handleDrawerClose = () => {
     setIsSideDrawerExpanded(false);
@@ -149,6 +150,21 @@ export function MMUDrawer({
             text={t('admin')}
             action={() => handleChangeContent(MENU_ELEMENT.ADMIN)}
           />
+        )}
+        {exploreEnabled && (
+          <Tooltip title={t('explore_linkTooltip')} placement="right">
+            <ListItem sx={{ padding: 0 }}>
+              <ItemButton
+                open={isSideDrawerExpanded}
+                selected={false}
+                icon={<TravelExploreIcon />}
+                text={t('explore_link')}
+                action={() =>
+                  window.open('/explore', '_blank', 'noopener,noreferrer')
+                }
+              />
+            </ListItem>
+          </Tooltip>
         )}
         <Tooltip title={t('titleSettings')} placement="right">
           <ListItem sx={{ padding: 0 }}>

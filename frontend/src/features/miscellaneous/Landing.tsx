@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { LandingFooter } from '../../../customAssets/landing-footer.tsx';
 import { useAdminSettings } from '../../utils/customHooks/useAdminSettings.ts';
 import { LoadingSpinner } from '../../components/elements/loadingSpinner.tsx';
+import { isExploreEnabled } from '../../utils/customHooks/usePublishSettings.ts';
 import {
   getSettingValue,
   SettingKeys,
@@ -20,6 +21,8 @@ export const Landing = () => {
     getSettingValue(SettingKeys.CLASSIC_AUTHENTICATION, settings) === 'true';
   const allowOpenIdConnect =
     getSettingValue(SettingKeys.OPENID_CONNECTION, settings) === 'true';
+
+  const exploreEnabled = isExploreEnabled(settings);
 
   const showInscription =
     getSettingValue(SettingKeys.ALLOW_NEW_USER, settings) === 'true';
@@ -122,6 +125,16 @@ export const Landing = () => {
             </Button>
           )}
         </Stack>
+
+        {exploreEnabled && (
+          <Button
+            variant="outlined"
+            onClick={() => navigate('/explore')}
+            sx={{ mt: 2, bgcolor: 'background.paper' }}
+          >
+            {t('explore_link')}
+          </Button>
+        )}
       </Box>
 
       <Box
