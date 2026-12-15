@@ -16,7 +16,9 @@ import { ObjectTypes } from '../../enum/ObjectTypes';
 import { ActionType } from '../../enum/actions';
 import { MetadataAccessService } from './metadata-access.service';
 import { isAssistantRequest } from '../annotation/annotation.utils';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
+@ApiTokenAccess()
 @Controller('metadata')
 export class MetadataController {
   private readonly logger = new Logger(MetadataController.name);

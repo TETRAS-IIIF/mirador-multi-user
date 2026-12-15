@@ -15,6 +15,14 @@ import { ActionType } from '../enum/actions';
 import { ErrorCode } from '../utils/error.code';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 import { TokenVersionService } from '../token-version/token-version.service';
+import { ApiTokenService } from '../api-token/api-token.service';
+import {
+  API_TOKEN_PREFIX,
+  ApiTokenScope,
+} from '../api-token/api-token.constants';
+import { API_TOKEN_ACCESS } from '../api-token/api-token.decorators';
+
+const READ_METHODS = ['GET', 'HEAD'];
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -27,6 +35,9 @@ export class AuthGuard implements CanActivate {
     private readonly tokenVersions?: TokenVersionService,
     @Optional()
     private readonly subscriptionCheck?: SubscriptionCheckService,
+    // Without it, personal access tokens are refused.
+    @Optional()
+    private readonly apiTokens?: ApiTokenService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -39,6 +50,11 @@ export class AuthGuard implements CanActivate {
     const token = this.extractTokenFromHeader(request);
     if (!token) {
       throw new UnauthorizedException();
+    }
+    if (token.startsWith(API_TOKEN_PREFIX)) {
+      await this.checkApiToken(context, request, token);
+      request.metadata = { action };
+      return true;
     }
     try {
       const payload = await this.jwtService.verifyAsync(token, {
@@ -72,6 +88,71 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     return true;
+  }
+
+  /**
+   * A personal access token: valid, allowed on this route
+   * (`@ApiTokenAccess()`), and within its scope. Never revoked by a password
+   * change or "log out everywhere": only by deleting it (or the account).
+   */
+  private async checkApiToken(
+    context: ExecutionContext,
+    request: Request & { user?: unknown },
+    token: string,
+  ): Promise<void> {
+    if (!this.apiTokens) {
+      throw new UnauthorizedException();
+    }
+    let found: Awaited<ReturnType<ApiTokenService['authenticate']>>;
+    try {
+      found = await this.apiTokens.authenticate(token);
+    } catch {
+      throw new ServiceUnavailableException('Token check unavailable');
+    }
+    if (!found) {
+      throw new UnauthorizedException();
+    }
+    const allowed = this.reflector.getAllAndOverride<boolean | undefined>(
+      API_TOKEN_ACCESS,
+      [context.getHandler(), context.getClass()],
+    );
+    if (allowed !== true) {
+      throw new ForbiddenException({
+        message: 'API tokens cannot be used for this action.',
+        code: ErrorCode.API_TOKEN_NOT_ALLOWED,
+      });
+    }
+    const { apiToken, owner } = found;
+    if (
+      apiToken.scope !== ApiTokenScope.WRITE &&
+      !READ_METHODS.includes(request.method?.toUpperCase())
+    ) {
+      throw new ForbiddenException({
+        message: 'This API token is read-only.',
+        code: ErrorCode.API_TOKEN_READ_ONLY,
+      });
+    }
+    if (!owner.isEmailConfirmed) {
+      throw new ForbiddenException({
+        message: 'Email address is not confirmed.',
+        code: ErrorCode.EMAIL_NOT_CONFIRMED,
+      });
+    }
+    // Same subscription rule as at login: admins are not checked.
+    if (this.subscriptionCheck?.isEnabled() && !owner._isAdmin) {
+      await this.subscriptionCheck.checkToken({
+        email: owner.mail,
+        subscriptionCheck: true,
+      });
+    }
+    request.user = {
+      sub: owner.id,
+      user: owner.name,
+      isEmailConfirmed: true,
+      termsValidatedAt: owner.termsValidatedAt,
+      apiTokenId: apiToken.id,
+      apiTokenScope: apiToken.scope,
+    };
   }
 
   private extractTokenFromHeader(request: Request): string | undefined {

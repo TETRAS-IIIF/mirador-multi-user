@@ -12,7 +12,9 @@ import { LinkMetadataFormatGroupService } from './link-metadata-format-group.ser
 import { CreateLinkMetadataFormatGroupDto } from './dto/create-link-metadata-format-group.dto';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ApiOperation } from '@nestjs/swagger';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
+@ApiTokenAccess()
 @Controller('link-metadata-format-group')
 export class LinkMetadataFormatGroupController {
   constructor(

@@ -33,6 +33,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { throttlerOptions } from './config/throttle';
 import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
 import { TokenVersionModule } from './token-version/token-version.module';
+import { ApiTokenModule } from './api-token/api-token.module';
 import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 
 @Module({
@@ -74,6 +75,7 @@ import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
     DatabaseModule,
     SubscriptionCheckModule,
     TokenVersionModule,
+    ApiTokenModule,
     IiifImageAuthModule,
   ],
   controllers: [AppController],

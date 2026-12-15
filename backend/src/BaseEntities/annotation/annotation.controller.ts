@@ -41,6 +41,7 @@ import {
   AnnotationSearchScope,
   parseSearchQuery,
 } from './dto/annotation-search.dto';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 export const callerFrom = (request: any): Caller => ({
   id: request.user.sub,
@@ -106,6 +107,7 @@ export async function searchScopeFor(
  * Per-annotation routes. Reading published annotations needs read rights on
  * the project; drafts and every write need editor or admin rights.
  */
+@ApiTokenAccess()
 @Controller('annotation')
 @UseGuards(AuthGuard)
 export class AnnotationController {

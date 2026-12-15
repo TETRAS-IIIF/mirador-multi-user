@@ -44,8 +44,10 @@ import { LinkUserGroupService } from '../link-user-group/link-user-group.service
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { LinkMediaDto, UploadMediaDto } from './dto/link-media.dto';
 import { parseUploadTags } from '../../BaseEntities/media/utils/mediaTags';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 @ApiBearerAuth()
+@ApiTokenAccess()
 @Controller('link-media-group')
 export class LinkMediaGroupController {
   constructor(

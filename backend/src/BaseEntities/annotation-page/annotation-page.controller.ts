@@ -23,9 +23,11 @@ import {
   WRITE_RIGHTS,
 } from '../../utils/project-rights';
 import { isAssistantRequest } from '../annotation/annotation.utils';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 const wantsDrafts = (value: unknown) => value === 'true' || value === '1';
 
+@ApiTokenAccess()
 @Controller('annotation-page')
 export class AnnotationPageController {
   constructor(

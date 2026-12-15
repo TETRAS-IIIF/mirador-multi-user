@@ -97,10 +97,18 @@ Login tokens (JWT) are sent by the frontend as `Authorization: Bearer`, and by t
 How revocation works:
 
 - Every user has a `tokenVersion` (database column, `0` at first). Tokens carry it in the `tv` claim; tokens without it (issued before this feature) count as version `0`, so upgrading logs nobody out.
-- A password change (profile page or reset link), an email change and the "Log out of all devices" button of the profile page (`POST /auth/logout-all`) raise the version: every token issued before stops working, copied API tokens included. After a password or email change from the profile page, the browser that made the change receives a new token and stays logged in.
+- A password change (profile page or reset link), an email change and the "Log out of all devices" button of the profile page (`POST /auth/logout-all`) raise the version: every login token issued before stops working. Personal access tokens (below) are not affected. After a password or email change from the profile page, the browser that made the change receives a new token and stays logged in.
 - Each authenticated request checks the token's version, and that the user still exists and has a confirmed email. Revocations made by the same backend process apply at once; with several backend processes, within `TOKEN_VERSION_CACHE_SECONDS`.
 - The admin flag cannot be changed through the API (it is set in the database). After changing it by hand, raise the user's version too: `UPDATE user SET _isAdmin = …, tokenVersion = tokenVersion + 1 WHERE id = …`.
 - Recommendation: since revocation now covers the cases above, `JWT_EXPIRES_IN` can stay at `24h`. A shorter lifetime (e.g. `8h`) narrows the window for a stolen token, but logs users out sooner and ends long assistant runs that started with an older token; there is no refresh token yet.
+
+Personal access tokens (settings page, API tab; `/api-tokens` routes), for scripts:
+
+- They start with `mmu_pat_`. Only their SHA-256 is stored (`api_token` table); the token is shown once, at creation. At most 20 per user. Expiry chosen by the user (30, 90, 365 days or never).
+- Scope `read` allows `GET`/`HEAD` only; `write` allows every method.
+- Accepted only on routes marked `@ApiTokenAccess()` (projects, manifests, media, annotations, metadata, groups, and `GET /auth/profile`); everywhere else, including account, admin, settings, impersonation and the token routes themselves, they get `403` with code `API_TOKEN_NOT_ALLOWED`. An admin's token has no admin powers.
+- They are not revoked by a password change or "Log out of all devices": the user revokes them one by one or all at once in the API tab. They are deleted with the account. With `SUBSCRIPTION_CHECK_URL` set, each request through a token checks the subscription like a login token does.
+- No setting: the feature needs only the migration `ApiTokens1797000000000`.
 
 ---
 

@@ -62,8 +62,10 @@ import {
   checkManifestBeforeSave,
   checkManifestFileBeforeSave,
 } from '../../utils/iiif-validation/manifest-validation-mode';
+import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 @ApiBearerAuth()
+@ApiTokenAccess()
 @Controller('link-manifest-group')
 export class LinkManifestGroupController {
   private readonly logger = new Logger(LinkManifestGroupController.name);
