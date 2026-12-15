@@ -320,6 +320,17 @@ export class UsersService {
     }
   }
 
+  /**
+   * Bookkeeping of a successful login (password or OIDC): last login date and
+   * login count, incremented in SQL so concurrent logins are all counted.
+   */
+  async recordLogin(userId: number): Promise<void> {
+    await this.userRepository.update(userId, {
+      lastConnectedAt: new Date(),
+      loginCounter: () => 'loginCounter + 1',
+    });
+  }
+
   async findAllUsers(): Promise<User[]> {
     try {
       return await this.userRepository.find();

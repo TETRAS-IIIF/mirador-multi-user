@@ -2,25 +2,23 @@ import { useTranslation } from 'react-i18next';
 import { Button, Grid } from '@mui/material';
 import { initiateImpersonation } from '../api/initiateImpersonation.ts';
 import { validateUser } from '../api/validateUser.ts';
-import React from 'react';
 import { toastError } from '../../../utils/toastError.tsx';
 import toast from 'react-hot-toast';
 
-interface RowData {
-  value: React.ReactNode;
-  align?: 'right' | 'left' | 'center';
-}
-
 interface RowProps {
   id: number;
-  data: RowData[];
+  /** The account's mail or terms of use still need validating. */
+  canValidate: boolean;
   setConfirmDeleteUserModal: (userId: number) => void;
+  /** Reloads the users list after a change. */
+  onUserChanged: () => void;
 }
 
 export function AdminExpandableContent({
   id,
-  data,
+  canValidate,
   setConfirmDeleteUserModal,
+  onUserChanged,
 }: RowProps) {
   const { t } = useTranslation();
 
@@ -41,6 +39,7 @@ export function AdminExpandableContent({
     try {
       await validateUser(id);
       toast.success(t('userValidated'));
+      onUserChanged();
     } catch (error) {
       console.error('Failed to validate user', error);
       toastError(t, {
@@ -63,7 +62,7 @@ export function AdminExpandableContent({
           variant="contained"
           color="primary"
           onClick={handleValidateUser}
-          disabled={data[5].value !== 'No' || data[4].value !== 'No'}
+          disabled={!canValidate}
         >
           {t('validate_user')}
         </Button>

@@ -146,6 +146,7 @@ describe('subscription check (e2e)', () => {
                 Object.keys(users).find((mail) => users[mail].id === id),
               ),
             updateUser: async () => undefined,
+            recordLogin: async () => undefined,
           },
         },
         {

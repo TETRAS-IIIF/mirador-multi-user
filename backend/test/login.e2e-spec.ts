@@ -319,6 +319,20 @@ describeDb('login (e2e, real DB)', () => {
       const res = await oidcLogin({}, 201);
       expect(res.body.access_token).toEqual(expect.any(String));
     });
+
+    it('records each OIDC login: last login date and login count', async () => {
+      await saveUser('counted@example.org', 'counted-password');
+      op.userinfo = {
+        sub: 'kc-4',
+        email: 'counted@example.org',
+        email_verified: true,
+      };
+      await oidcLogin({}, 201);
+      await oidcLogin({}, 201);
+      const user = await users().findOneBy({ mail: 'counted@example.org' });
+      expect(user.loginCounter).toBe(2);
+      expect(user.lastConnectedAt).toBeInstanceOf(Date);
+    });
   });
 
   describe('POST /auth/login', () => {
@@ -336,6 +350,20 @@ describeDb('login (e2e, real DB)', () => {
         mail: 'alice@example.org',
         password: 'nope-nope',
       }).expect(401);
+    });
+
+    it('counts password logins, but not refused ones', async () => {
+      await saveUser('carol@example.org', 'carol-password');
+      for (const password of [
+        'carol-password',
+        'wrong-one',
+        'carol-password',
+      ]) {
+        await login({ mail: 'carol@example.org', password });
+      }
+      const user = await users().findOneBy({ mail: 'carol@example.org' });
+      expect(user.loginCounter).toBe(2);
+      expect(user.lastConnectedAt).toBeInstanceOf(Date);
     });
 
     it('refuses an empty password on an account created by OIDC', async () => {

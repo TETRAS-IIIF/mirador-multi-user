@@ -47,6 +47,7 @@ describe('error notification mails (e2e)', () => {
     findOneByMailWithSecrets: jest.fn(),
     findOne: jest.fn(),
     updateUser: jest.fn(),
+    recordLogin: jest.fn(),
   };
 
   const http = () => request(app.getHttpServer());

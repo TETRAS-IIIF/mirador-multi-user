@@ -129,6 +129,7 @@ describe('global validation whitelist (e2e)', () => {
   const metadataFormats = { createMetadataFormat: jest.fn(async () => ({})) };
   const users = {
     updateUser: jest.fn(async () => ({})),
+    recordLogin: jest.fn(async () => undefined),
     updateProfile: jest.fn(async () => ({})),
     // Same token version as the caller's token: no new token issued.
     findOne: jest.fn(async () => ({ id: USER, tokenVersion: 0 })),
