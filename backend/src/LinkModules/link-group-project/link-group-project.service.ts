@@ -39,7 +39,7 @@ import { AnnotationPageService } from '../../BaseEntities/annotation-page/annota
 import { constructSnapshotWorkspace } from './utils/snapshot.utils';
 
 /** Snapshot folder names: generateRandomHash output. */
-const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
+export const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
 
