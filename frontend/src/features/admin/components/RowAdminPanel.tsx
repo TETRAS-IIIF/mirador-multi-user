@@ -40,13 +40,21 @@ export function RowAdminPanel({
           </IconButton>
         </TableCell>
         {row.data.map((cell, index) => (
-          <TableCell key={index} align={cell.align || 'left'}>
+          <TableCell
+            key={index}
+            align={cell.align || 'left'}
+            sx={{ whiteSpace: 'nowrap' }}
+          >
             {cell.value}
           </TableCell>
         ))}
       </TableRow>
       <TableRow>
-        <TableCell colSpan={row.data.length + 2}>
+        {/* No padding nor border while closed: no empty band between rows. */}
+        <TableCell
+          colSpan={row.data.length + 2}
+          sx={{ paddingY: 0, borderBottom: open ? undefined : 'none' }}
+        >
           <Collapse in={open} timeout="auto" unmountOnExit>
             <AdminExpandableContent
               id={row.id}

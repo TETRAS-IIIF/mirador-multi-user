@@ -1,122 +1,228 @@
-import { Button, Grid } from '@mui/material';
-import { useMemo, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  LinearProgress,
+  Stack,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material';
+import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { User } from '../../auth/types/types.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { MMUModal } from '../../../components/elements/modal.tsx';
+import { PaginationControls } from '../../../components/elements/Pagination.tsx';
 import { CreateUserForm } from './CreateUserForm.tsx';
-import { AdminCollapsibleTable } from './adminCollapsibleTable.tsx';
+import { AdminCollapsibleTable, Column } from './adminCollapsibleTable.tsx';
+import {
+  ADMIN_USER_FILTERS,
+  ADMIN_USERS_QUERY_KEY,
+  AdminUserFilter,
+  AdminUserSort,
+  downloadAdminUsersCsv,
+  useAdminUsersPage,
+} from '../api/adminUsers.ts';
 
-interface AdminUsersTabProps {
-  users: User[];
-  fetchUsers: () => Promise<void>;
-}
+export const ADMIN_USERS_PAGE_SIZE = 25;
+const SEARCH_DELAY_MS = 300;
 
-/** "Users" tab of the admin page: create a user, list and manage them. */
-export const AdminUsersTab = ({ users, fetchUsers }: AdminUsersTabProps) => {
-  const [openAddUserModal, setOpenAddUserModal] = useState(false);
+/** "Users" tab of the admin page: search, filter, sort, export, manage. */
+export const AdminUsersTab = () => {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const [openAddUserModal, setOpenAddUserModal] = useState(false);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<AdminUserFilter>('all');
+  const [sort, setSort] = useState<AdminUserSort>('id');
+  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
 
-  const columns = [
-    { label: 'ID', align: 'left' as const, sortKey: 'id' },
-    { label: t('mail'), align: 'left' as const, sortKey: 'mail' },
-    { label: t('name'), align: 'left' as const, sortKey: 'name' },
-    { label: t('admin'), align: 'left' as const, sortKey: '_isAdmin' },
-    {
-      label: t('emailConfirmed'),
-      align: 'left' as const,
-      sortKey: 'isEmailConfirmed',
-    },
-    {
-      label: t('terms_validated_at'),
-      align: 'left' as const,
-      sortKey: 'terms_validated_at',
-    },
-    { label: t('createdAt'), align: 'left' as const, sortKey: 'createdAt' },
-    {
-      label: t('last_connected_at'),
-      align: 'left' as const,
-      sortKey: 'last_connected_at',
-    },
-    {
-      label: t('login_count'),
-      align: 'left' as const,
-      sortKey: 'login_count',
-    },
+  // The server is asked once typing pauses, from the first page.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const params = { search, filter, sort, order };
+  const { data, isFetching, isError } = useAdminUsersPage({
+    ...params,
+    page,
+    pageSize: ADMIN_USERS_PAGE_SIZE,
+  });
+  const totalPages = data ? Math.ceil(data.total / data.pageSize) : 0;
+
+  const reload = () =>
+    queryClient.invalidateQueries({ queryKey: [ADMIN_USERS_QUERY_KEY] });
+
+  // Closing the "create user" dialog reloads the list: a user may be new.
+  const setAddUserOpen: Dispatch<SetStateAction<boolean>> = (value) => {
+    const open = typeof value === 'function' ? value(openAddUserModal) : value;
+    setOpenAddUserModal(open);
+    if (!open) reload();
+  };
+
+  const handleSort = (key: AdminUserSort) => {
+    if (key === sort) {
+      setOrder((previous) => (previous === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSort(key);
+      setOrder('asc');
+    }
+    setPage(1);
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await downloadAdminUsersCsv(params);
+    } catch (error) {
+      console.error('Users export failed', error);
+      toast.error(t('admin_users_export_failed'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const columns: Column<AdminUserSort>[] = [
+    { label: 'ID', sortKey: 'id' },
+    { label: t('mail'), sortKey: 'mail' },
+    { label: t('name'), sortKey: 'name' },
+    { label: t('admin'), sortKey: 'isAdmin' },
+    { label: t('admin_col_mail_confirmed'), sortKey: 'isEmailConfirmed' },
+    { label: t('admin_col_terms_accepted'), sortKey: 'termsValidatedAt' },
+    { label: t('createdAt'), sortKey: 'createdAt' },
+    { label: t('last_connected_at'), sortKey: 'lastConnectedAt' },
+    { label: t('admin_col_logins'), sortKey: 'loginCounter' },
     {
       label: t('admin_project_count'),
-      align: 'right' as const,
+      align: 'right',
       sortKey: 'projectCount',
     },
     {
       label: t('admin_manifest_count'),
-      align: 'right' as const,
+      align: 'right',
       sortKey: 'manifestCount',
     },
-    {
-      label: t('admin_media_count'),
-      align: 'right' as const,
-      sortKey: 'mediaCount',
-    },
+    { label: t('admin_media_count'), align: 'right', sortKey: 'mediaCount' },
   ];
 
   const rows = useMemo(() => {
     const yesNo = (value: boolean) => (value ? t('yes') : t('no'));
-    /** A date in the reader's language, sorted by time; '-' when unset. */
+    /** A date in the reader's language; '-' when unset. */
     const date = (value: Date | string | null | undefined, withTime = true) => {
-      if (!value) return { value: '-', sortValue: 0, align: 'left' as const };
+      if (!value) return { value: '-' };
       const parsed = new Date(value);
       return {
         value: withTime
           ? parsed.toLocaleString(i18n.language)
           : parsed.toLocaleDateString(i18n.language),
-        sortValue: parsed.getTime(),
-        align: 'left' as const,
       };
     };
-    return users.map((user) => ({
+    return (data?.items ?? []).map((user) => ({
       id: user.id,
       canValidate: !user.isEmailConfirmed || !user.termsValidatedAt,
       data: [
-        { value: String(user.id), align: 'left' as const, sortValue: user.id },
-        { value: user.mail, align: 'left' as const },
-        { value: user.name, align: 'left' as const },
-        { value: yesNo(user._isAdmin), align: 'left' as const },
-        { value: yesNo(user.isEmailConfirmed), align: 'left' as const },
+        { value: String(user.id) },
+        { value: user.mail },
+        { value: user.name },
+        { value: yesNo(user._isAdmin) },
+        { value: yesNo(user.isEmailConfirmed) },
         date(user.termsValidatedAt, false),
         date(user.createdAt),
         date(user.lastConnectedAt),
-        { value: user.loginCounter ?? 0, align: 'left' as const },
+        { value: user.loginCounter ?? 0 },
         { value: user.projectCount ?? 0, align: 'right' as const },
         { value: user.manifestCount ?? 0, align: 'right' as const },
         { value: user.mediaCount ?? 0, align: 'right' as const },
       ],
     }));
-  }, [users, t, i18n.language]);
+  }, [data, t, i18n.language]);
 
   return (
-    <Grid container spacing={2} sx={{ flexDirection: 'column' }}>
-      <Grid>
-        <Button
-          variant="contained"
-          onClick={() => setOpenAddUserModal(!openAddUserModal)}
+    <Stack spacing={2}>
+      <Stack
+        direction="row"
+        spacing={2}
+        useFlexGap
+        sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+      >
+        <TextField
+          size="small"
+          label={t('admin_users_search')}
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          slotProps={{ htmlInput: { maxLength: 255 } }}
+          sx={{ minWidth: 260 }}
+        />
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={filter}
+          onChange={(_event, next: AdminUserFilter | null) => {
+            if (next) {
+              setFilter(next);
+              setPage(1);
+            }
+          }}
+          aria-label={t('admin_users_filter')}
         >
+          {ADMIN_USER_FILTERS.map((id) => (
+            <ToggleButton key={id} value={id}>
+              {t(`admin_users_filter_${id}`)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        <Box sx={{ flexGrow: 1 }} />
+        <Button variant="outlined" onClick={handleExport} loading={exporting}>
+          {t('admin_users_export')}
+        </Button>
+        <Button variant="contained" onClick={() => setOpenAddUserModal(true)}>
           {t('admin_create_user')}
         </Button>
-      </Grid>
-      <Grid>
+      </Stack>
+      {data && (
+        <Typography variant="body2" color="text.secondary">
+          {t('admin_users_total', { count: data.total })}
+        </Typography>
+      )}
+      {isError && (
+        <Alert severity="error">{t('admin_users_load_failed')}</Alert>
+      )}
+      <Box>
+        <LinearProgress
+          sx={{ visibility: isFetching ? 'visible' : 'hidden' }}
+        />
         <AdminCollapsibleTable
           columns={columns}
           rows={rows}
-          fetchUsers={fetchUsers}
+          sortKey={sort}
+          sortDirection={order}
+          onSort={handleSort}
+          onUserChanged={reload}
         />
-      </Grid>
+      </Box>
+      {totalPages > 1 && (
+        <PaginationControls
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
+      )}
       <MMUModal
         openModal={openAddUserModal}
-        setOpenModal={setOpenAddUserModal}
+        setOpenModal={setAddUserOpen}
         width={500}
       >
-        <CreateUserForm setopenAddUserModal={setOpenAddUserModal} />
+        <CreateUserForm setopenAddUserModal={setAddUserOpen} />
       </MMUModal>
-    </Grid>
+    </Stack>
   );
 };
