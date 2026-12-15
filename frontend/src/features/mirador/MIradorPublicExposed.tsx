@@ -10,7 +10,6 @@ import Mirador from 'mirador';
 import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
 import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 import { ReportSnapshotButton } from '../moderation/components/ReportSnapshotButton.tsx';
-import { snapshotHashFromPath } from '../moderation/api/moderation.ts';
 
 /**
  * Hash of the snapshot in a public page path,

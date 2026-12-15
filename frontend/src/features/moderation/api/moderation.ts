@@ -204,11 +204,3 @@ export const reportSnapshot = async (
     return 'failed';
   }
 };
-
-/** The hash of the public page `/mirador/<hash>/workspace.json`, if any. */
-export const snapshotHashFromPath = (pathname: string): string | null => {
-  const match = /^\/mirador\/([A-Za-z0-9]{1,128})\/workspace\.json\/?$/.exec(
-    pathname,
-  );
-  return match ? match[1] : null;
-};

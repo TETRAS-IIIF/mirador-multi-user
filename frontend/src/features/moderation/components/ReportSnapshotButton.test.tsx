@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../../test/test-utils';
 import { ReportSnapshotButton } from './ReportSnapshotButton';
-import { snapshotHashFromPath } from '../api/moderation';
 
 const respond = (status: number) =>
   vi.fn(async () => ({ ok: status < 300, status }) as Response);
@@ -57,17 +56,5 @@ describe('ReportSnapshotButton', () => {
     const { user, send } = await openAndPick();
     await user.click(send);
     expect(await screen.findByText(text)).toBeTruthy();
-  });
-});
-
-describe('snapshotHashFromPath', () => {
-  it.each([
-    ['/mirador/abc123/workspace.json', 'abc123'],
-    ['/mirador/abc123/workspace.json/', 'abc123'],
-    ['/mirador/abc-123/workspace.json', null],
-    ['/mirador/abc123', null],
-    ['/app/projects', null],
-  ])('%s → %s', (path, hash) => {
-    expect(snapshotHashFromPath(path)).toBe(hash);
   });
 });
