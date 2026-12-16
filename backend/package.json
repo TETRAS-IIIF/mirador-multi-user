@@ -48,7 +48,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
-    "jsdom": "^27.2.0",
+    "jsdom": "^31.3.0",
     "multer": "^2.5.0",
     "mysql2": "^3.26.1",
     "nodemailer": "^10.6.4",
