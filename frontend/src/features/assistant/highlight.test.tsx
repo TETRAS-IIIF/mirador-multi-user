@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { cleanup } from '@testing-library/react';
 import { renderWithProviders } from '../../test/test-utils.tsx';
 import {
   dismissHighlight,
@@ -171,7 +172,7 @@ describe('highlight targets in the interface', () => {
     expect(found.has('nav.projects')).toBe(true);
   });
 
-  it('the top bar carries the search target', () => {
+  it('the search field carries the search target, collapsed or not', () => {
     renderWithProviders(
       <MemoryRouter>
         <TopBarSearch
@@ -181,6 +182,21 @@ describe('highlight targets in the interface', () => {
           medias={[]}
           projectOpen={false}
           goTo={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+    expect(targetsOnPage().has('search.open')).toBe(true);
+    cleanup();
+    renderWithProviders(
+      <MemoryRouter>
+        <TopBarSearch
+          user={{ id: 1, _isAdmin: false } as User}
+          projects={[]}
+          manifests={[]}
+          medias={[]}
+          projectOpen={false}
+          goTo={() => undefined}
+          compact
         />
       </MemoryRouter>,
     );

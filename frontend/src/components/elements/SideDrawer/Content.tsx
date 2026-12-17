@@ -91,6 +91,13 @@ export function Content({
         // This page fills the window and scrolls its own list, to keep its
         // filters and pagination in view.
         ...(showsPage(MENU_ELEMENT.ANNOTATION) && { height: '100%' }),
+        // An open workspace takes the column's height, no more: Mirador
+        // fills it and nothing scrolls.
+        ...(selectedProjectId && {
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+        }),
       }}
     >
       {selectedProjectId && projectSelected && (

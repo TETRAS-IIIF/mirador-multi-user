@@ -96,7 +96,10 @@ test('review six drafts: three with the buttons, three with the keys', async ({
   );
 
   await page.goto('/app/my-projects');
-  await page.getByRole('button', { name: 'Annotations' }).first().click();
+  await page
+    .getByRole('button', { name: 'Annotations', exact: true })
+    .first()
+    .click();
   await page.getByTestId('review-tab').click();
 
   const queue = page.getByTestId('review-queue');

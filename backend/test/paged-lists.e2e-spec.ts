@@ -43,6 +43,7 @@ import { UserGroupTypes } from '../src/enum/user-group-types';
 import { mediaOrigin, manifestOrigin } from '../src/enum/origins';
 import { mediaTypes } from '../src/enum/mediaTypes';
 import { TokenVersionService } from '../src/token-version/token-version.service';
+import { PublishPolicyService } from '../src/publish-policy/publish-policy.service';
 import { globalValidationPipeOptions } from '../src/config/validation';
 
 /**
@@ -131,6 +132,7 @@ describeDb('paged lists (e2e, real DB)', () => {
           SnapshotService,
           AnnotationPageService,
           MetadataService,
+          PublishPolicyService,
         ].map((provide) => ({ ...stub, provide })),
       ],
     }).compile();
