@@ -15,6 +15,9 @@ export default registerAs('database', () => {
     database: process.env.DB_DATABASE,
     autoLoadEntities: true,
     cache: false,
+    // Dates are read and written in UTC whatever the process timezone (TZ),
+    // as they always were: TZ only changes the cron hour and the logs.
+    timezone: 'Z',
     subscribers: [UserSubscriber],
     // Committed migrations (src/migrations), applied when the backend
     // starts. DB_MIGRATIONS_RUN=false turns that off.

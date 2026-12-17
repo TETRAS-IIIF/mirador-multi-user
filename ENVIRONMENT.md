@@ -191,6 +191,7 @@ Note: The dev sample has SMTP values empty by default to avoid accidental email 
 | Key | Description | Example |
 |---|---:|---|
 | `YOUTUBE_API_KEY` | API key needed to add YouTube videos as media | (optional) |
+| `TZ` | Timezone of the backend process: hour of the daily jobs (`LINK_CHECK_CRON`) and times in the logs and admin mails. Dates in the database are always UTC, whatever this value. | `Europe/Paris` |
 | `URL_FETCH_ALLOWED_HOSTS` | Comma-separated hosts (`host` or `host:port`) the backend may fetch from although they resolve to a private, loopback or link-local address. When a user links a media or a manifest by URL, the backend downloads it (type check, thumbnail, manifest check) and refuses internal addresses, so that users cannot make it reach internal services. List here the internal IIIF or media servers of a self-hosted setup. Only exact host names match; redirects to unlisted internal hosts are still refused. MMU's own file server (the exact origin of `CADDY_URL`) is always allowed. | empty (only public hosts), e.g. `iiif.intranet.example,10.0.0.12:8182` |
 | `ANNOTATION_TRASH_DAYS` | Days a deleted or rejected annotation stays in the database, out of every page, list and search, so that it can be restored (undo after delete or reject). Older ones are removed for good at startup and every 6 hours. `0` removes them at the next purge. Only annotations already deleted are ever purged. | `30` |
 | `MEDIA_TRASH_DAYS` | Days a deleted media stays in the trash: out of every list, search and picker, but restorable (undo after delete), and its file stays on disk, so the URLs already used in manifests keep working. Older ones are removed for good, row and file, at startup and every 6 hours. `0` removes them at the next purge. Only media already deleted are ever purged. | `30` |
@@ -209,7 +210,7 @@ The check runs in the backend process: with several backend replicas, enable it 
 | Key | Description | Default |
 |---|---|---|
 | `LINK_CHECK_ENABLED` | `true` runs the daily check. Off by default: nothing is fetched, no row is written and no mail is sent. Users can still ask for a check of one item. | `false` |
-| `LINK_CHECK_CRON` | When the check runs (cron expression, server time). An invalid expression turns the check off and logs an error. | `0 3 * * *` |
+| `LINK_CHECK_CRON` | When the check runs (cron expression, in the backend's timezone, `TZ`). An invalid expression turns the check off and logs an error. | `0 3 * * *` |
 | `LINK_CHECK_RETRIES` | Attempts per URL in a run, for errors that may be temporary (timeouts, network errors, 429, 5xx), 30 s then 2 min apart. A 404 or a wrong content is final at once. 1 to 10. | `3` |
 | `LINK_CHECK_CONCURRENCY` | Hosts checked at the same time. The URLs of one host are checked one after the other, and once three in a row are unreachable the others of that host get the same result without being fetched. 1 to 50. | `5` |
 | `LINK_CHECK_BROKEN_AFTER` | Daily runs failed in a row before a link counts as broken and its owner is told. Before that it is "suspect", shown to admins only. 1 to 30. | `2` |
