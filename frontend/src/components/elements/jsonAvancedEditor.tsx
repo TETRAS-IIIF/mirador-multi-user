@@ -107,10 +107,15 @@ export default function JsonEditorWithControls({
 }: Readonly<Props>) {
   const { t } = useTranslation();
 
+  // Sorted once: a project's workspace can be large, and the argument of
+  // useUndo would otherwise be computed again on every render.
+  const [sortedInitialData] = React.useState<JSONValue>(() =>
+    sortKeysDeep(initialData as JSONValue),
+  );
   const [
     { past, present: data, future },
     { set: setData, undo: undoState, redo: redoState, canUndo, canRedo },
-  ] = useUndo<JSONValue>(sortKeysDeep(initialData as JSONValue));
+  ] = useUndo<JSONValue>(sortedInitialData);
 
   // Undo and redo save the restored tree, so the server matches the screen.
   const undo = React.useCallback(() => {
@@ -127,22 +132,23 @@ export default function JsonEditorWithControls({
     void onUpdate?.({ newData: next });
   }, [canRedo, future, redoState, onUpdate]);
 
-  const [allCollapsed, setAllCollapsed] =
-    React.useState<boolean>(startCollapsed);
+  // null until "Collapse all" or "Expand all" is clicked: the first render
+  // folds the tree through the editor's `collapse` prop. Folding it through a
+  // trigger instead first draws every node, which froze the browser on a
+  // large project workspace.
+  const [allCollapsed, setAllCollapsed] = React.useState<boolean | null>(null);
   const [searchTerm, setSearchTerm] = React.useState('');
 
   type JsonEditorProps = React.ComponentProps<typeof JsonEditor>;
   type Triggers = NonNullable<JsonEditorProps['externalTriggers']>;
   const [shownPath, setShownPath] = React.useState<Triggers | null>(null);
-  const externalTriggers = React.useMemo<Triggers>(
-    () =>
-      shownPath ?? {
-        collapse: [
-          { path: [], collapsed: allCollapsed, includeChildren: true },
-        ],
-      },
-    [allCollapsed, shownPath],
-  );
+  const externalTriggers = React.useMemo<Triggers | undefined>(() => {
+    if (shownPath) return shownPath;
+    if (allCollapsed === null) return undefined;
+    return {
+      collapse: [{ path: [], collapsed: allCollapsed, includeChildren: true }],
+    };
+  }, [allCollapsed, shownPath]);
 
   /**
    * Opens the tree down to a JSON Pointer, the rest folded, and edits the
@@ -301,6 +307,8 @@ export default function JsonEditorWithControls({
         setData={handleSetData}
         searchText={searchTerm}
         searchFilter="all"
+        // Root open, everything below folded: only the top level is drawn.
+        collapse={startCollapsed ? 1 : false}
         externalTriggers={externalTriggers}
         maxWidth="none"
         minWidth={0}
