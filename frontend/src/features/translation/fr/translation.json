@@ -594,6 +594,8 @@
   "saveTemplate": "Enregistrer le modèle",
   "saveUnsaved": "Enregistrer (modifications non enregistrées)",
   "search": "Rechercher",
+  "sideMenuCollapse": "Réduire le menu",
+  "sideMenuExpand": "Déplier le menu",
   "searchLabel": "Rechercher",
   "searchUser": "Rechercher des utilisateurs",
   "selectFile": "Sélectionner un fichier",

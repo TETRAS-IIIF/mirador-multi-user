@@ -17,7 +17,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import MuiDrawer from '@mui/material/Drawer';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DrawerGenerateSnapshot } from './Drawer/DrawerGenerateSnapshot.tsx';
 import { Project } from '../../../features/projects/types/types.ts';
@@ -80,6 +80,8 @@ interface MMUDrawerProps {
   selectedContent: string;
   user: User;
   handleGenerateSnapshot: (projectId: number) => void;
+  /** The search field: whole when expanded, an icon when `compact`. */
+  renderSearch?: (compact: boolean) => ReactNode;
 }
 
 export function MMUDrawer({
@@ -92,6 +94,7 @@ export function MMUDrawer({
   selectedContent,
   user,
   handleGenerateSnapshot,
+  renderSearch,
 }: MMUDrawerProps) {
   const [isSideDrawerExpanded, setIsSideDrawerExpanded] = useState(true);
 
@@ -112,7 +115,9 @@ export function MMUDrawer({
         isSideDrawerExpanded={isSideDrawerExpanded}
         handleDrawerClose={handleDrawerClose}
         handleDrawerOpen={handleDrawerOpen}
-      />
+      >
+        {renderSearch?.(!isSideDrawerExpanded)}
+      </DrawerHeader>
       <Divider />
       <DrawerElementContentMenu
         open={isSideDrawerExpanded}

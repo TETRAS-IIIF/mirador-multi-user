@@ -132,6 +132,10 @@ jobs:
     # Suites against a real database (test/*.e2e-spec.ts). They share one
     # schema and drop it, hence --runInBand.
     runs-on: ubuntu-latest
+    # The suites take about a minute. A Nest module that fails to compile
+    # leaves its database connection open and Jest never exits: stop there
+    # rather than at GitHub's 6-hour limit.
+    timeout-minutes: 20
 
     services:
       db:

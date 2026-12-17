@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ButtonBase, Typography } from '@mui/material';
+import { ButtonBase, IconButton, Tooltip, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTranslation } from 'react-i18next';
 import { Project } from '../projects/types/types.ts';
@@ -24,10 +24,12 @@ interface TopBarSearchProps {
   projectId?: number;
   /** Shows an app URL. */
   goTo: (path: string) => void;
+  /** Only the search icon, for the collapsed side menu. */
+  compact?: boolean;
 }
 
 /**
- * The top bar's "search everything" field. A click, or Ctrl+K (⌘K) from
+ * The side menu's "search everything" field. A click, or Ctrl+K (⌘K) from
  * anywhere but another text field, opens the search dialog.
  */
 export function TopBarSearch({
@@ -38,6 +40,7 @@ export function TopBarSearch({
   projectOpen,
   projectId,
   goTo,
+  compact = false,
 }: TopBarSearchProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -67,40 +70,51 @@ export function TopBarSearch({
   );
 
   const placeholder = t('commandPalette.placeholder');
+  const buttonProps = {
+    onClick: () => setOpen(true),
+    'aria-label': placeholder,
+    'aria-haspopup': 'dialog' as const,
+    'aria-keyshortcuts': 'Control+K Meta+K',
+    'data-testid': 'top-bar-search',
+    'data-assistant-target': 'search.open',
+  };
   return (
     <>
-      <ButtonBase
-        onClick={() => setOpen(true)}
-        aria-label={placeholder}
-        aria-haspopup="dialog"
-        aria-keyshortcuts="Control+K Meta+K"
-        data-testid="top-bar-search"
-        data-assistant-target="search.open"
-        sx={{
-          width: '100%',
-          maxWidth: 560,
-          justifyContent: 'flex-start',
-          gap: 1,
-          px: 1.5,
-          py: 0.75,
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: 1,
-          bgcolor: 'action.hover',
-          color: 'text.secondary',
-          '&:hover': { borderColor: 'text.secondary' },
-        }}
-      >
-        <SearchIcon fontSize="small" />
-        <Typography
-          variant="body2"
-          noWrap
-          sx={{ flex: 1, textAlign: 'left', minWidth: 0 }}
-        >
-          {placeholder}
-        </Typography>
-        <ShortcutKeys keys={SHORTCUTS.search.keys} />
-      </ButtonBase>
+      <Tooltip title={placeholder} placement="right">
+        {compact ? (
+          <IconButton {...buttonProps}>
+            <SearchIcon />
+          </IconButton>
+        ) : (
+          <ButtonBase
+            {...buttonProps}
+            sx={{
+              width: '100%',
+              minWidth: 0,
+              justifyContent: 'flex-start',
+              gap: 1,
+              px: 1.5,
+              py: 0.75,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 1,
+              bgcolor: 'action.hover',
+              color: 'text.secondary',
+              '&:hover': { borderColor: 'text.secondary' },
+            }}
+          >
+            <SearchIcon fontSize="small" />
+            <Typography
+              variant="body2"
+              noWrap
+              sx={{ flex: 1, textAlign: 'left', minWidth: 0 }}
+            >
+              {t('search')}
+            </Typography>
+            <ShortcutKeys keys={SHORTCUTS.search.keys} />
+          </ButtonBase>
+        )}
+      </Tooltip>
       {open && (
         <CommandPalette
           open

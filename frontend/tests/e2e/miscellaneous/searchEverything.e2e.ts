@@ -49,10 +49,13 @@ test('Ctrl+K searches everything and Enter opens the result', async ({
   await expect(
     page.getByText('Mon Premier Projet', { exact: true }),
   ).toBeVisible();
-  // The field is visible in the top bar, with its shortcut.
-  await expect(page.getByTestId('top-bar-search')).toContainText(
-    'Search projects, manifests, media, annotations, actions…',
-  );
+  // The field is visible at the top of the side menu, with its shortcut.
+  await expect(
+    page.getByRole('button', {
+      name: 'Search projects, manifests, media, annotations, actions…',
+    }),
+  ).toBeVisible();
+  await expect(page.getByTestId('top-bar-search')).toContainText('Search');
 
   await page.keyboard.press('ControlOrMeta+k');
   const field = page.getByRole('combobox', {
