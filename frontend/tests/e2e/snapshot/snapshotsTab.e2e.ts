@@ -1,0 +1,250 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { mockLogin } from '../helpers/auth';
+import { mockAppRoutes } from '../helpers/routes';
+import { mockProjects, mockUser } from '../helpers/data';
+import { BACKEND_URL, mockSettings } from '../helpers/settings';
+
+/**
+ * The Snapshots tab of the project dialog: cards, details in place of the
+ * list, delete confirmation. The backend is mocked.
+ */
+const long =
+  'Codex of Texcoco, first pass on the whole manuscript with every gloss';
+const snapshots = [
+  {
+    id: 1,
+    title: 'New snapshot',
+    hash: 'hashone',
+    creator: 'Ana',
+    created_at: '2026-12-02T10:00:00.000Z',
+    updated_at: '2026-12-02T10:00:00.000Z',
+    listed: false,
+    moderation: 'ok',
+  },
+  {
+    id: 2,
+    title: long,
+    hash: 'hashtwo',
+    creator: 'Ana',
+    created_at: '2026-12-15T10:00:00.000Z',
+    updated_at: '2026-12-15T10:00:00.000Z',
+    listed: true,
+    moderation: 'ok',
+  },
+];
+const project = { ...mockProjects[0], snapshots };
+
+const card = (id: number) => ({
+  id,
+  hash: `hash${id}`,
+  title: 'x',
+  card: {
+    description: 'A codex',
+    tags: null,
+    period: null,
+    institution: null,
+    authorName: 'Ana',
+    rights: null,
+  },
+  defaulted: [],
+  listed: id === 2,
+  termsAcceptedAt: id === 2 ? '2026-12-15T10:00:00.000Z' : null,
+  publishedAt: null,
+  moderation: 'ok',
+  hasContent: true,
+  hasThumbnail: id === 2,
+  thumbnailUrl: null,
+  thumbnailCandidates: [],
+  exploreEnabled: true,
+});
+
+/** Routes the project dialog calls when it opens. */
+async function mockProjectDialog(context: BrowserContext) {
+  await context.route(
+    `${BACKEND_URL}/link-group-project/user/projects/${mockUser.id}`,
+    (route) => route.fulfill({ status: 200, json: [project] }),
+  );
+  for (const path of [
+    `/link-group-project/project/relation/${project.id}`,
+    `/link-metadata-format-group/${mockUser.id}`,
+    `/metadata/project/${project.id}`,
+  ]) {
+    await context.route(`${BACKEND_URL}${path}`, (route) =>
+      route.fulfill({ status: 200, json: [] }),
+    );
+  }
+}
+
+/** Opens the project's dialog on its Snapshots tab, then sets the width. */
+async function openSnapshotsTab(page: Page, width = 1280) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/app/projects');
+  await expect(page.getByText('Mon Premier Projet').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Configuration' }).first().click();
+  await page.getByRole('tab', { name: /snapshots/i }).click();
+  await page.setViewportSize({ width, height: 800 });
+}
+
+/**
+ * Parts of the tab that stick out of the dialog on the right (the dialog
+ * clips them, so nothing scrolls, but they are cut off).
+ */
+const outsideDialog = (page: Page) =>
+  page.evaluate(() => {
+    const selector =
+      '[data-testid="snapshot-card"], [data-testid="snapshot-details"]';
+    // The dialog: the first box around both the tabs and the tab's content.
+    let dialog = document.querySelector('[role="tablist"]')?.parentElement;
+    while (dialog && !dialog.querySelector(selector)) {
+      dialog = dialog.parentElement;
+    }
+    if (!dialog) return ['no dialog'];
+    const right = Math.min(
+      dialog.getBoundingClientRect().right,
+      window.innerWidth,
+    );
+    return Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        `${selector}, :is(${selector}) :is(button, a, input, textarea, h3)`,
+      ),
+    )
+      .filter((el) => el.getBoundingClientRect().right > right + 1)
+      .map((el) => `${el.tagName} ${el.dataset.testid ?? el.textContent}`);
+  });
+
+/** Elements that scroll sideways because their content is too wide. */
+const horizontalScrollers = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] *'))
+      .filter((el) => {
+        const overflowX = getComputedStyle(el).overflowX;
+        return (
+          (overflowX === 'auto' || overflowX === 'scroll') &&
+          el.scrollWidth > el.clientWidth + 1 &&
+          // The tab bar scrolls on purpose.
+          !el.classList.contains('MuiTabs-scroller')
+        );
+      })
+      .map(
+        (el) =>
+          `${el.tagName}.${el.className} ${el.scrollWidth}>${el.clientWidth}`,
+      )
+      .concat(
+        document.documentElement.scrollWidth > window.innerWidth
+          ? ['document']
+          : [],
+      ),
+  );
+
+for (const width of [1280, 360]) {
+  test(`Snapshots tab: cards, details and delete (${width}px)`, async ({
+    page,
+    context,
+  }) => {
+    const backend = await mockLogin(context, page, {
+      withTermsValidated: true,
+    });
+    await mockAppRoutes(context);
+    await mockSettings(context, {
+      ALLOW_PUBLISH: 'true',
+      EXPLORE_ENABLED: 'true',
+    });
+    await mockProjectDialog(context);
+    await context.route(`${BACKEND_URL}/explore/snapshots/*/card`, (route) => {
+      const id = Number(route.request().url().split('/').at(-2));
+      return route.fulfill({ status: 200, json: card(id) });
+    });
+    const deleted: string[] = [];
+    await context.route(
+      `${BACKEND_URL}/link-group-project/snapshot/delete/**`,
+      (route) => {
+        deleted.push(route.request().url());
+        return route.fulfill({ status: 200, body: '' });
+      },
+    );
+
+    await openSnapshotsTab(page, width);
+
+    // Cards, newest first, with their status.
+    const cards = page.getByTestId('snapshot-card');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText(long);
+    await expect(cards.first().getByTestId('snapshot-status')).toHaveText(
+      'Listed in Explore',
+    );
+    await expect(cards.nth(1).getByTestId('snapshot-status')).toHaveText(
+      'Link only',
+    );
+    await expect.poll(() => horizontalScrollers(page)).toEqual([]);
+    await expect.poll(() => outsideDialog(page)).toEqual([]);
+
+    // Details replace the list; "Snapshots" goes back.
+    await page.getByRole('button', { name: `Details of ${long}` }).click();
+    await expect(cards).toHaveCount(0);
+    await expect(
+      page.getByRole('textbox', { name: 'Link', exact: true }),
+    ).toHaveValue(/\/mirador\/hashtwo\/workspace\.json$/);
+    await expect(page.getByRole('textbox', { name: 'Embed code' })).toHaveValue(
+      /^<iframe /,
+    );
+    await expect(page.getByTestId('snapshot-card-editor')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Listed in Explore' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => horizontalScrollers(page)).toEqual([]);
+    await expect.poll(() => outsideDialog(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Snapshots', exact: true }).click();
+    await expect(cards).toHaveCount(2);
+
+    // The ⋯ menu: Embed code opens the details on it.
+    await page
+      .getByRole('button', { name: 'More actions for New snapshot' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Embed code' }).click();
+    await expect(
+      page.getByRole('textbox', { name: 'Embed code' }),
+    ).toBeFocused();
+    await expect(page.getByTestId('listing-requirements')).toBeVisible();
+
+    // Delete asks first.
+    await page.getByRole('button', { name: 'Delete snapshot' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete this snapshot?' });
+    await expect(dialog).toContainText('“New snapshot”');
+    await dialog.getByRole('button', { name: /cancel/i }).click();
+    await expect(dialog).toBeHidden();
+    expect(deleted).toEqual([]);
+    await page.getByRole('button', { name: 'Delete snapshot' }).click();
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect
+      .poll(() => deleted)
+      .toEqual([
+        `${BACKEND_URL}/link-group-project/snapshot/delete/1/${project.id}`,
+      ]);
+
+    backend.expectNone();
+  });
+}
+
+test('Snapshots tab with publishing off: delete only', async ({
+  page,
+  context,
+}) => {
+  const backend = await mockLogin(context, page, { withTermsValidated: true });
+  await mockAppRoutes(context);
+  await mockSettings(context, { ALLOW_PUBLISH: 'false' });
+  await mockProjectDialog(context);
+  await openSnapshotsTab(page);
+
+  await expect(page.getByText(/Publishing is disabled/)).toBeVisible();
+  await expect(page.getByTestId('snapshot-card')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /copy link/i })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /publish a snapshot/i }),
+  ).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'More actions for New snapshot' })
+    .click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Delete snapshot']);
+
+  backend.expectNone();
+});

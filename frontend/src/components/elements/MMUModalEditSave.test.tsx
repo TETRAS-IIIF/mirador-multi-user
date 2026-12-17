@@ -109,3 +109,18 @@ describe('deleting from the edit dialog', () => {
     expect(deleteItem).not.toHaveBeenCalled();
   });
 });
+
+describe('the tabs of the edit dialog', () => {
+  it('scroll sideways, with scroll buttons, so every tab stays reachable', () => {
+    renderEdit(vi.fn(), OBJECT_TYPES.MEDIA);
+    const tabs = screen.getByTestId('edit-tabs');
+    expect(
+      tabs
+        .querySelector('.MuiTabs-scroller')!
+        .classList.contains('MuiTabs-scrollableX'),
+    ).toBe(true);
+    // No fixed height that would clip the scroll buttons or the indicator.
+    expect(getComputedStyle(tabs).height).not.toBe('50px');
+    expect(screen.getAllByRole('tab').length).toBeGreaterThan(1);
+  });
+});

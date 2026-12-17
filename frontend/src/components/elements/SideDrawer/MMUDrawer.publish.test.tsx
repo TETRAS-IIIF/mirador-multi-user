@@ -37,11 +37,11 @@ const renderDrawer = (publishAllowed: boolean) => {
 describe('MMUDrawer: generate snapshot entry', () => {
   it('is shown when publishing is on', () => {
     renderDrawer(true);
-    expect(screen.getByText('Generate snapshot')).toBeTruthy();
+    expect(screen.getByText('Publish a snapshot')).toBeTruthy();
   });
 
   it('is hidden when publishing is off', () => {
     renderDrawer(false);
-    expect(screen.queryByText('Generate snapshot')).toBeNull();
+    expect(screen.queryByText('Publish a snapshot')).toBeNull();
   });
 });

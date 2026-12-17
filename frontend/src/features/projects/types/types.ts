@@ -69,29 +69,19 @@ export type LockProjectDto = {
   lock: boolean;
 };
 
-export type RowData = {
-  value: string;
-  align?: 'left' | 'right' | 'center';
-};
-
-export type RowProps = {
-  id: number;
-  itemId?: number;
-  data: RowData[];
-  snapShotHash?: string;
-  generatedAt?: Date;
-  title?: string;
-  snapshotId?: number;
-};
-
 export type Snapshot = {
   id: number;
   title: string;
   hash: string;
   creator: string;
-  createdAt: Date;
+  /** As the backend sends it (`created_at` column). */
+  created_at?: string | Date;
   updated_at: Date;
   project: Project;
   /** Listed in Explore by its owner. */
   listed?: boolean;
+  /** Admin decision; `taken_down` means the link answers 404. */
+  moderation?: SnapshotModeration;
 };
+
+export type SnapshotModeration = 'ok' | 'unlisted' | 'taken_down';
