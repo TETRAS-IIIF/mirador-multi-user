@@ -48,12 +48,10 @@ jobs:
       - name: Configure the stack from the dev sample
         # No dev.yml: the images run their own build, without bind mounts.
         # prod.yml: the frontend serves its production build.
+        # ci.yml: layer cache and fast health checks (see the file).
         run: |
           cp .env.dev.sample .env
-          sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=docker-compose.yml:prod.yml:port.yml/' .env
-
-      - name: Start the stack
-        run: docker compose up -d --build --wait --wait-timeout 600
+          sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=docker-compose.yml:prod.yml:port.yml:ci.yml/' .env
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -62,9 +60,29 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
-      - name: Install deps
-        working-directory: frontend
-        run: npm ci
+      # A BuildKit builder that can read and write the GitHub Actions cache
+      # (cache_from/cache_to in ci.yml). The runtime action exposes the cache
+      # token and URLs to the shell, where docker compose reads them.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Expose the GitHub Actions cache to Docker
+        uses: crazy-max/ghaction-github-runtime@v4
+
+      # The images build while npm installs the test dependencies: neither
+      # needs the other. `wait` returns the build's exit status.
+      - name: Build the images and install the test dependencies
+        run: |
+          docker compose build &
+          build=$!
+          docker compose pull --quiet db caddy &
+          pull=$!
+          (cd frontend && npm ci)
+          wait "$build"
+          wait "$pull"
+
+      - name: Start the stack
+        run: docker compose up -d --no-build --wait --wait-timeout 600
 
       # The browser is cached per Playwright version. No --with-deps: the
       # runner image already has the libraries Firefox needs, and the apt step

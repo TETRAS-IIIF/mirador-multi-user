@@ -1,0 +1,41 @@
+# CI only (.github/workflows/frontend-e2e.yml), added after prod.yml and
+# port.yml. Never use it on a server.
+#
+# - Image layers are cached in the GitHub Actions cache (type=gha), one scope
+#   per image: a pull request that does not touch the lockfiles reuses the
+#   npm ci layers, and one that touches only the frontend reuses the whole
+#   backend image. ignore-error: a cache that cannot be written (cache full,
+#   read-only token) does not fail the build.
+# - Health checks run every 2 s instead of 10-30 s, so `up --wait` returns as
+#   soon as the services answer. start_period stays as in docker-compose.yml.
+
+services:
+  db:
+    healthcheck:
+      interval: 2s
+      retries: 15
+
+  backend:
+    build:
+      cache_from:
+        - type=gha,scope=mmu-backend
+      cache_to:
+        - type=gha,scope=mmu-backend,mode=max,ignore-error=true
+    healthcheck:
+      interval: 2s
+      retries: 15
+
+  frontend:
+    build:
+      cache_from:
+        - type=gha,scope=mmu-frontend
+      cache_to:
+        - type=gha,scope=mmu-frontend,mode=max,ignore-error=true
+    healthcheck:
+      interval: 2s
+      retries: 15
+
+  caddy:
+    healthcheck:
+      interval: 2s
+      retries: 15
