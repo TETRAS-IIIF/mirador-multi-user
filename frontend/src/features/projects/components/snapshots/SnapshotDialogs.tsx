@@ -132,3 +132,58 @@ export const RenameSnapshotDialog = ({
     </Dialog>
   );
 };
+
+interface RepublishSnapshotDialogProps {
+  /** Title of the snapshot to update; the dialog is open when set. */
+  title: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+/**
+ * Asks before replacing a snapshot's content with the project as it is now:
+ * the link stays, visitors see the new version.
+ */
+export const RepublishSnapshotDialog = ({
+  title,
+  onCancel,
+  onConfirm,
+}: RepublishSnapshotDialogProps) => {
+  const { t } = useTranslation();
+  // Keeps the title on screen while the dialog fades out.
+  const [shown, setShown] = useState(title);
+  if (title !== null && title !== shown) setShown(title);
+  return (
+    <Dialog
+      open={title !== null}
+      onClose={onCancel}
+      maxWidth="xs"
+      fullWidth
+      aria-labelledby="republish-snapshot-title"
+      aria-describedby="republish-snapshot-text"
+      data-testid="republish-snapshot-dialog"
+    >
+      <DialogTitle id="republish-snapshot-title">
+        {t('snapshotTab.republishTitle')}
+      </DialogTitle>
+      <DialogContent>
+        <DialogContentText
+          sx={{ fontWeight: 'bold', overflowWrap: 'anywhere', mb: 1 }}
+        >
+          “{shown}”
+        </DialogContentText>
+        <DialogContentText id="republish-snapshot-text">
+          {t('snapshotTab.republishText')}
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onCancel} autoFocus>
+          {t('cancel')}
+        </Button>
+        <Button onClick={onConfirm} variant="contained">
+          {t('snapshotTab.republishConfirm')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
