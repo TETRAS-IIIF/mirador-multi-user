@@ -16,7 +16,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   // A test that only passes on retry fails the run instead of hiding flakiness.
   failOnFlakyTests: !!process.env.CI,
-  workers: process.env.CI ? 2 : undefined,
+  // GitHub's runners for public repositories have 4 vCPUs.
+  workers: process.env.CI ? 4 : undefined,
 
   reporter: [
     process.env.CI ? ['github' as const] : ['list' as const],
