@@ -595,6 +595,8 @@
   "saveTemplate": "Save the template",
   "saveUnsaved": "Save (unsaved changes)",
   "search": "Search",
+  "sideMenuCollapse": "Collapse the menu",
+  "sideMenuExpand": "Expand the menu",
   "searchLabel": "Search",
   "searchUser": "Search Users",
   "selectFile": "Select file",

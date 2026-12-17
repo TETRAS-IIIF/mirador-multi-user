@@ -32,8 +32,19 @@ export function ProjectWorkspace({
     : navigator.language.split('-')[0];
 
   return (
-    <Box sx={{ flexGrow: 1, padding: 2, paddingRight: 0.5 }}>
-      <Box sx={{ display: 'flex', height: '100%', position: 'relative' }}>
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        padding: 2,
+        paddingRight: 0.5,
+      }}
+    >
+      <Box
+        sx={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}
+      >
         <Grid sx={{ flexGrow: 1, minWidth: 0 }}>
           <MiradorViewer
             language={language}

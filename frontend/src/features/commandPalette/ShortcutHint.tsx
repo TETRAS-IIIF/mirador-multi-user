@@ -18,6 +18,9 @@ interface ShortcutHintProps {
  * A small tip, the first time a user opens the workspace, the Annotations
  * page or its review queue, about the keys that work there. Once dismissed,
  * it no longer shows for that user in this browser.
+ *
+ * It floats over the bottom of the page column instead of taking a row, so
+ * the workspace keeps the whole height.
  */
 export function ShortcutHint({
   userId,
@@ -63,7 +66,20 @@ export function ShortcutHint({
           </Button>
         </>
       }
-      sx={{ mx: 2, mt: 1, py: 0, flexShrink: 0 }}
+      sx={{
+        position: 'absolute',
+        bottom: 16,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: 'max-content',
+        maxWidth: 'calc(100% - 32px)',
+        py: 0,
+        bgcolor: 'background.paper',
+        boxShadow: 3,
+        // Above Mirador's panels; the page column's transform keeps it under
+        // dialogs, which open on the body.
+        zIndex: (theme) => theme.zIndex.snackbar,
+      }}
     >
       {t(`shortcutHint.${hint}`, {
         search: formatShortcut(SHORTCUTS.search.keys),
