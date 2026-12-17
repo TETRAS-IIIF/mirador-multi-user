@@ -1,5 +1,11 @@
 import Modal from '@mui/material/Modal';
-import { Box, DialogTitle, IconButton } from '@mui/material';
+import {
+  Box,
+  DialogTitle,
+  IconButton,
+  useMediaQuery,
+  useTheme,
+} from '@mui/material';
 import { ReactNode, useState } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
 import {
@@ -26,6 +32,11 @@ interface IOpenModalProps {
    * `useUnsavedChangesGuard`.
    */
   isDirty?: boolean;
+  /**
+   * Below the `sm` breakpoint the modal fills the whole screen instead of
+   * floating in the middle. Opt-in: other modals keep their size.
+   */
+  fullScreenOnMobile?: boolean;
 }
 
 const style = {
@@ -41,6 +52,20 @@ const style = {
   zIndex: 1300,
 };
 
+const fullScreenStyle = {
+  ...style,
+  top: 0,
+  left: 0,
+  transform: 'none',
+  width: '100%',
+  maxWidth: '100%',
+  height: '100dvh',
+  overflowY: 'auto',
+  boxShadow: 'none',
+  px: 2,
+  pb: 2,
+};
+
 export const MMUModal = ({
   openModal,
   setOpenModal,
@@ -48,7 +73,11 @@ export const MMUModal = ({
   width,
   container,
   isDirty = false,
+  fullScreenOnMobile = false,
 }: IOpenModalProps) => {
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
+  const fullScreen = fullScreenOnMobile && isPhone;
   const [contentIsDirty, setContentIsDirty] = useState(false);
   const { requestClose, confirmDialog } = useDiscardConfirm(
     isDirty || contentIsDirty,
@@ -70,7 +99,14 @@ export const MMUModal = ({
       }}
       sx={{ zIndex: 1300, overflow: 'scroll' }}
     >
-      <Box sx={{ ...style, width: width, maxWidth: 'calc(100% - 32px)' }}>
+      <Box
+        data-fullscreen={fullScreen || undefined}
+        sx={
+          fullScreen
+            ? fullScreenStyle
+            : { ...style, width: width, maxWidth: 'calc(100% - 32px)' }
+        }
+      >
         <DialogTitle id="id" sx={{ padding: 0 }}>
           <Box
             sx={{
