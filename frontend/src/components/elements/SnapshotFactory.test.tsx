@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import { renderWithProviders } from '../../test/test-utils';
 import { SnapshotFactory } from './SnapshotFactory';
 import { generateSnapshot } from '../../features/projects/api/snapshot/generateProjectSnapShot.ts';
+import { deleteSnapshot } from '../../features/projects/api/snapshot/deleteSnapshot.ts';
 import { updateSnapshot } from '../../features/projects/api/snapshot/updateSnapshot.ts';
+import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
 import { HttpError } from '../../utils/errorMessage.ts';
 import { toastError } from '../../utils/toastError.tsx';
+import { Snapshot } from '../../features/projects/types/types.ts';
 
 vi.mock('react-hot-toast', () => {
   const toast = Object.assign(vi.fn(), {
@@ -16,10 +19,6 @@ vi.mock('react-hot-toast', () => {
   });
   return { default: toast };
 });
-vi.mock('react-i18next', async () => ({
-  ...(await vi.importActual<typeof import('react-i18next')>('react-i18next')),
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
 vi.mock('../../utils/toastError.tsx', () => ({ toastError: vi.fn() }));
 vi.mock(
   '../../features/projects/api/snapshot/generateProjectSnapShot.ts',
@@ -31,83 +30,455 @@ vi.mock('../../features/projects/api/snapshot/deleteSnapshot.ts', () => ({
 vi.mock('../../features/projects/api/snapshot/updateSnapshot.ts', () => ({
   updateSnapshot: vi.fn(),
 }));
-
-type Handlers = {
-  handleCreateSnapshot: () => Promise<void>;
-  updateSnapshot: (title: string, projectId: number, id: number) => Promise<void>;
-};
-let handlers: Handlers;
-vi.mock('./shareLink.tsx', () => ({
-  ShareLink: (props: Handlers) => {
-    handlers = props;
-    return null;
-  },
+vi.mock('../../utils/customHooks/usePublishSettings.ts', () => ({
+  usePublishSettings: vi.fn(),
+}));
+// The Explore card has its own tests.
+vi.mock('../../features/explore/components/SnapshotCardEditor.tsx', () => ({
+  SnapshotCardEditor: ({
+    snapshotId,
+    listingLocked,
+  }: {
+    snapshotId: number;
+    listingLocked?: boolean;
+  }) => (
+    <div data-testid="card-editor">
+      {snapshotId}:{String(!!listingLocked)}
+    </div>
+  ),
 }));
 
-const renderFactory = () => {
+const snap = (id: number, extra: Partial<Snapshot> = {}) =>
+  ({
+    id,
+    title: `Snapshot ${id}`,
+    hash: `hash${id}`,
+    creator: 'Ana',
+    created_at: new Date(Date.UTC(2026, 0, id)).toISOString(),
+    updated_at: new Date(Date.UTC(2026, 0, id)),
+    listed: false,
+    moderation: 'ok',
+    ...extra,
+  }) as Snapshot;
+
+const writeText = vi.fn();
+
+const renderTab = (
+  snapshots: Snapshot[],
+  { publishAllowed = true, exploreEnabled = true } = {},
+) => {
+  vi.mocked(usePublishSettings).mockReturnValue({
+    publishAllowed,
+    exploreEnabled,
+    isLoading: false,
+  });
   const fetchItems = vi.fn();
   renderWithProviders(
-    <SnapshotFactory item={{ id: 7, snapshots: [] }} fetchItems={fetchItems} />,
+    <SnapshotFactory item={{ id: 7, snapshots }} fetchItems={fetchItems} />,
   );
   return fetchItems;
 };
 
-describe('SnapshotFactory errors', () => {
+const cards = () => screen.queryAllByTestId('snapshot-card');
+const cardTitles = () =>
+  cards().map((card) => within(card).getByRole('heading').textContent);
+const openMenu = (title: string) =>
+  fireEvent.click(
+    screen.getByRole('button', { name: `More actions for ${title}` }),
+  );
+
+describe('Snapshots tab', () => {
   beforeEach(() => {
     vi.mocked(generateSnapshot).mockReset();
+    vi.mocked(deleteSnapshot).mockReset();
     vi.mocked(updateSnapshot).mockReset();
     vi.mocked(toastError).mockClear();
     vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.success).mockClear();
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
   });
 
-  it('says why a snapshot was not created, and Retry creates it again', async () => {
-    const error = new HttpError(500);
-    vi.mocked(generateSnapshot).mockRejectedValue(error);
-    renderFactory();
-    await handlers.handleCreateSnapshot();
+  describe('list', () => {
+    it('says what a snapshot is when there is none, and publishes one', async () => {
+      vi.mocked(generateSnapshot).mockResolvedValue({ id: 1 });
+      const fetchItems = renderTab([]);
+      expect(screen.getByText('No snapshot yet.')).toBeTruthy();
+      expect(
+        screen.getAllByRole('button', { name: /publish a snapshot/i }),
+      ).toHaveLength(1);
 
-    expect(toastError).toHaveBeenCalledWith(
-      expect.any(Function),
-      expect.objectContaining({ what: 'snapshotCreateFailed', error }),
-    );
-    const { retry } = vi.mocked(toastError).mock.calls[0][1];
-    vi.mocked(generateSnapshot).mockResolvedValue({ id: 1 });
-    await retry!();
-    expect(generateSnapshot).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps the "open the project first" message for a project without workspace', async () => {
-    vi.mocked(generateSnapshot).mockRejectedValue(new HttpError(400));
-    renderFactory();
-    await handlers.handleCreateSnapshot();
-    expect(toast.error).toHaveBeenCalledWith('Error_generate_snapshot');
-    expect(toastError).not.toHaveBeenCalled();
-  });
-
-  it('says the snapshot is too large, without a Retry that would fail again', async () => {
-    vi.mocked(generateSnapshot).mockRejectedValue(new HttpError(413));
-    renderFactory();
-    await handlers.handleCreateSnapshot();
-    expect(toast.error).toHaveBeenCalledWith('snapshotPublic_tooLarge');
-    expect(toastError).not.toHaveBeenCalled();
-  });
-
-  it('keeps the new title when the rename fails', async () => {
-    vi.mocked(updateSnapshot).mockRejectedValue(new HttpError(403));
-    const fetchItems = renderFactory();
-    await handlers.updateSnapshot('Before the edit', 7, 3);
-
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        expect.any(Function),
-        expect.objectContaining({
-          what: 'snapshotRenameFailed',
-          inputKept: true,
+      fireEvent.click(
+        screen.getByRole('button', { name: /publish a snapshot/i }),
+      );
+      await waitFor(() =>
+        expect(generateSnapshot).toHaveBeenCalledWith({
+          title: 'New snapshot',
+          projectId: 7,
         }),
-      ),
-    );
-    // Reloading the list would put the old title back in the field.
-    expect(fetchItems).not.toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
+      );
+      await waitFor(() => expect(fetchItems).toHaveBeenCalled());
+    });
+
+    it('shows one card per snapshot, newest first, with its status', () => {
+      renderTab([
+        snap(1),
+        snap(3, { listed: true }),
+        snap(2, { moderation: 'taken_down' }),
+        snap(4, { listed: true, moderation: 'unlisted' }),
+      ]);
+      expect(cardTitles()).toEqual([
+        'Snapshot 4',
+        'Snapshot 3',
+        'Snapshot 2',
+        'Snapshot 1',
+      ]);
+      const status = cards().map(
+        (card) => within(card).getByTestId('snapshot-status').textContent,
+      );
+      expect(status).toEqual([
+        'Link only',
+        'Listed in Explore',
+        'Taken down by an admin',
+        'Link only',
+      ]);
+      // A taken-down link answers 404: nothing to copy or open.
+      expect(
+        within(cards()[2]).queryByRole('button', { name: /copy link/i }),
+      ).toBeNull();
+      expect(
+        within(cards()[0]).getByRole('button', { name: /copy link/i }),
+      ).toBeTruthy();
+      expect(
+        within(cards()[0])
+          .getByRole('link', { name: /open/i })
+          .getAttribute('href'),
+      ).toMatch(/\/mirador\/hash4\/workspace\.json$/);
+    });
+
+    it('shows every snapshot as "Link only" when Explore is off', () => {
+      renderTab([snap(1, { listed: true })], { exploreEnabled: false });
+      expect(screen.getByTestId('snapshot-status').textContent).toBe(
+        'Link only',
+      );
+    });
+
+    it('copies the link of a card', async () => {
+      renderTab([snap(1)]);
+      fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          expect.stringMatching(/\/mirador\/hash1\/workspace\.json$/),
+        ),
+      );
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('shows the filter above 5 snapshots, and pages above 10', () => {
+      renderTab([1, 2, 3, 4, 5].map((id) => snap(id)));
+      expect(screen.queryByLabelText('Filter snapshots')).toBeNull();
+      expect(screen.queryByRole('navigation')).toBeNull();
+    });
+
+    it('filters and pages a long list', () => {
+      renderTab(Array.from({ length: 11 }, (_, i) => snap(i + 1)));
+      expect(cards()).toHaveLength(10);
+      expect(cardTitles()[0]).toBe('Snapshot 11');
+      fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+      expect(cardTitles()).toEqual(['Snapshot 1']);
+
+      fireEvent.change(screen.getByLabelText('Filter snapshots'), {
+        target: { value: 'snapshot 1' },
+      });
+      // Back to page 1: "Snapshot 1", "Snapshot 10", "Snapshot 11".
+      expect(cardTitles()).toEqual([
+        'Snapshot 11',
+        'Snapshot 10',
+        'Snapshot 1',
+      ]);
+      fireEvent.change(screen.getByLabelText('Filter snapshots'), {
+        target: { value: 'nothing like it' },
+      });
+      expect(screen.getByText('No snapshot matches this filter.')).toBeTruthy();
+    });
+  });
+
+  describe('details', () => {
+    it('replaces the list with the link, the embed code and the Explore card', () => {
+      renderTab([snap(1), snap(2)]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+      expect(cards()).toHaveLength(0);
+      expect(screen.getByTestId('snapshot-details-title').textContent).toBe(
+        'Snapshot 1',
+      );
+      expect((screen.getByLabelText('Link') as HTMLInputElement).value).toMatch(
+        /\/mirador\/hash1\/workspace\.json$/,
+      );
+      expect(
+        (screen.getByLabelText('Embed code') as HTMLTextAreaElement).value,
+      ).toMatch(/^<iframe src=".*\/mirador\/hash1\/workspace\.json"/);
+      expect(screen.getByTestId('card-editor').textContent).toBe('1:false');
+      // The header keeps room for more actions, before Rename.
+      expect(
+        within(screen.getByTestId('snapshot-details-actions')).getByRole(
+          'button',
+          { name: /rename/i },
+        ),
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: /^snapshots$/i }));
+      expect(cards()).toHaveLength(2);
+    });
+
+    it('copies the embed code', async () => {
+      renderTab([snap(1)]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Copy embed code' }));
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          expect.stringMatching(/^<iframe /),
+        ),
+      );
+    });
+
+    it('opens on the embed code from the ⋯ menu', () => {
+      renderTab([snap(1)]);
+      openMenu('Snapshot 1');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Embed code' }));
+      expect(document.activeElement).toBe(screen.getByLabelText('Embed code'));
+    });
+
+    it('says in one line that Explore is off', () => {
+      renderTab([snap(1)], { exploreEnabled: false });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+      expect(screen.queryByTestId('card-editor')).toBeNull();
+      expect(
+        screen.getByText(
+          'Explore is turned off on this instance: this snapshot is shared by its link only.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('says a snapshot was taken down, and locks its listing', () => {
+      renderTab([snap(1, { moderation: 'taken_down' })]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+      expect(
+        screen.getByText('Taken down by an admin: the link answers 404.'),
+      ).toBeTruthy();
+      expect(screen.getByTestId('card-editor').textContent).toBe('1:true');
+    });
+
+    it('renames from the header, and keeps the dialog open when it fails', async () => {
+      vi.mocked(updateSnapshot).mockRejectedValueOnce(new HttpError(403));
+      const fetchItems = renderTab([snap(1)]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /rename/i }));
+      const dialog = screen.getByRole('dialog', {
+        name: 'Rename the snapshot',
+      });
+      fireEvent.change(within(dialog).getByLabelText('Title'), {
+        target: { value: '1st pass' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: /rename/i }));
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          expect.any(Function),
+          expect.objectContaining({
+            what: 'The snapshot could not be renamed.',
+            inputKept: true,
+          }),
+        ),
+      );
+      expect(fetchItems).not.toHaveBeenCalled();
+      expect(
+        (within(dialog).getByLabelText('Title') as HTMLInputElement).value,
+      ).toBe('1st pass');
+
+      vi.mocked(updateSnapshot).mockResolvedValueOnce({});
+      fireEvent.click(within(dialog).getByRole('button', { name: /rename/i }));
+      await waitFor(() =>
+        expect(updateSnapshot).toHaveBeenLastCalledWith({
+          title: '1st pass',
+          snapshotId: 1,
+          projectId: 7,
+        }),
+      );
+      await waitFor(() => expect(fetchItems).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Rename the snapshot' }),
+        ).toBeNull(),
+      );
+    });
+
+    it('deletes after confirmation, then goes back to the list', async () => {
+      vi.mocked(deleteSnapshot).mockResolvedValue(undefined);
+      const fetchItems = renderTab([snap(1)]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details of Snapshot 1' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Delete snapshot' }));
+      const dialog = screen.getByRole('dialog', {
+        name: 'Delete this snapshot?',
+      });
+      expect(dialog.textContent).toContain('“Snapshot 1”');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: /^delete$/i }),
+      );
+      await waitFor(() =>
+        expect(deleteSnapshot).toHaveBeenCalledWith({
+          snapshotId: 1,
+          projectId: 7,
+        }),
+      );
+      await waitFor(() => expect(fetchItems).toHaveBeenCalled());
+      expect(screen.queryByTestId('snapshot-details')).toBeNull();
+    });
+  });
+
+  describe('delete from the ⋯ menu', () => {
+    it('asks first: Cancel keeps the snapshot', async () => {
+      renderTab([snap(1)]);
+      openMenu('Snapshot 1');
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Delete snapshot' }),
+      );
+      fireEvent.click(
+        within(
+          screen.getByRole('dialog', { name: 'Delete this snapshot?' }),
+        ).getByRole('button', { name: /cancel/i }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Delete this snapshot?' }),
+        ).toBeNull(),
+      );
+      expect(deleteSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('offers Retry when the delete fails', async () => {
+      vi.mocked(deleteSnapshot).mockRejectedValue(new HttpError(500));
+      renderTab([snap(1)]);
+      openMenu('Snapshot 1');
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Delete snapshot' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          expect.any(Function),
+          expect.objectContaining({
+            what: 'The snapshot could not be deleted.',
+            retry: expect.any(Function),
+          }),
+        ),
+      );
+    });
+  });
+
+  describe('publishing off', () => {
+    it('keeps only Delete: no creation, no link, no details', async () => {
+      vi.mocked(deleteSnapshot).mockResolvedValue(undefined);
+      renderTab([snap(1, { listed: true })], { publishAllowed: false });
+      expect(
+        screen.getByText(/Publishing is disabled on this instance/),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /publish a snapshot/i }),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /copy link/i })).toBeNull();
+      expect(screen.queryByRole('link', { name: /open/i })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Details of Snapshot 1' }),
+      ).toBeNull();
+      expect(screen.queryByText(/workspace\.json/)).toBeNull();
+
+      openMenu('Snapshot 1');
+      expect(
+        screen.getAllByRole('menuitem').map((item) => item.textContent),
+      ).toEqual(['Delete snapshot']);
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Delete snapshot' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
+      await waitFor(() =>
+        expect(deleteSnapshot).toHaveBeenCalledWith({
+          snapshotId: 1,
+          projectId: 7,
+        }),
+      );
+    });
+
+    it('shows no Publish button on an empty list', () => {
+      renderTab([], { publishAllowed: false });
+      expect(screen.getByText('No snapshot yet.')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /publish a snapshot/i }),
+      ).toBeNull();
+    });
+  });
+
+  describe('publish errors', () => {
+    const publish = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: /publish a snapshot/i }),
+      );
+
+    it('says why a snapshot was not created, and Retry creates it again', async () => {
+      const error = new HttpError(500);
+      vi.mocked(generateSnapshot).mockRejectedValue(error);
+      renderTab([]);
+      publish();
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          expect.any(Function),
+          expect.objectContaining({
+            what: 'The snapshot could not be created.',
+            error,
+          }),
+        ),
+      );
+      const { retry } = vi.mocked(toastError).mock.calls[0][1];
+      vi.mocked(generateSnapshot).mockResolvedValue({ id: 1 });
+      await retry!();
+      expect(generateSnapshot).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the "open the project first" message for a project without workspace', async () => {
+      vi.mocked(generateSnapshot).mockRejectedValue(new HttpError(400));
+      renderTab([]);
+      publish();
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          expect.stringMatching(/Unable to create snapshot/),
+        ),
+      );
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('says the snapshot is too large, without a Retry that would fail again', async () => {
+      vi.mocked(generateSnapshot).mockRejectedValue(new HttpError(413));
+      renderTab([]);
+      publish();
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          expect.stringMatching(/too large/),
+        ),
+      );
+      expect(toastError).not.toHaveBeenCalled();
+    });
   });
 });

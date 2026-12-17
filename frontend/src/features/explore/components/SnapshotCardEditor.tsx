@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,11 +9,15 @@ import {
   Checkbox,
   FormControlLabel,
   Grid,
+  Link,
   Stack,
-  Switch,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 import toast from 'react-hot-toast';
 import { toastError } from '../../../utils/toastError.tsx';
 import {
@@ -114,12 +118,22 @@ const ThumbnailPreview = ({ path }: { path: string | null }) => {
   );
 };
 
+interface SnapshotCardEditorProps {
+  snapshotId: number;
+  /** Taken down by an admin: the owner can't list it. */
+  listingLocked?: boolean;
+}
+
 /**
- * A snapshot's Explore card: the fields shown publicly, the thumbnail, and
- * the owner's choice between "link only" and "listed in Explore". Listing
- * needs a description, a thumbnail and the terms box.
+ * A snapshot's Explore card: the owner's choice between "link only" and
+ * "listed in Explore", what listing still needs (each item focuses its
+ * field), the thumbnail and the fields shown publicly. Listing needs a
+ * description, a thumbnail and the terms box.
  */
-export const SnapshotCardEditor = ({ snapshotId }: { snapshotId: number }) => {
+export const SnapshotCardEditor = ({
+  snapshotId,
+  listingLocked = false,
+}: SnapshotCardEditorProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => ['snapshotCard', snapshotId], [snapshotId]);
@@ -132,6 +146,9 @@ export const SnapshotCardEditor = ({ snapshotId }: { snapshotId: number }) => {
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<ListingRequirement[]>([]);
+  const descriptionRef = useRef<HTMLInputElement | null>(null);
+  const thumbnailRef = useRef<HTMLDivElement | null>(null);
+  const termsRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (data) setForm(toForm(data.card));
@@ -208,28 +225,178 @@ export const SnapshotCardEditor = ({ snapshotId }: { snapshotId: number }) => {
       setSnapshotThumbnailFromUrl(snapshotId, url),
     );
 
+  const focusRequirement = (requirement: ListingRequirement) => {
+    const target = {
+      description: descriptionRef,
+      thumbnail: thumbnailRef,
+      terms: termsRef,
+    }[requirement].current;
+    target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    target?.focus();
+  };
+
+  const checklist: { key: ListingRequirement; done: boolean }[] = [
+    { key: 'description', done: !!form.description.trim() },
+    { key: 'thumbnail', done: data.hasThumbnail },
+    { key: 'terms', done: termsOk },
+  ];
+
+  if (!data.exploreEnabled && !data.listed) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {t('explore_offForInstance')}
+      </Typography>
+    );
+  }
+
   return (
     <Stack
       spacing={2}
-      sx={{ width: '100%' }}
+      sx={{ width: '100%', minWidth: 0 }}
       data-testid="snapshot-card-editor"
     >
-      <Typography variant="h6" component="h3">
-        {t('explore_cardTitle')}
-      </Typography>
       <Typography variant="body2" color="text.secondary">
         {t('explore_cardHelp')}
       </Typography>
-      {data.moderation !== 'ok' && (
+      {data.moderation === 'unlisted' && (
         <Alert severity="warning">{t('explore_moderated')}</Alert>
       )}
       {data.defaulted.length > 0 && (
         <Alert severity="info">{t('explore_prefilled')}</Alert>
       )}
 
+      <ToggleButtonGroup
+        exclusive
+        size="small"
+        color="primary"
+        value={data.listed ? 'listed' : 'linkOnly'}
+        onChange={(_e, value: 'listed' | 'linkOnly' | null) => {
+          if (value) setListed(value === 'listed');
+        }}
+        disabled={busy || listingLocked}
+        aria-label={t('explore_visibility')}
+        sx={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}
+      >
+        <ToggleButton value="linkOnly">{t('explore_linkOnly')}</ToggleButton>
+        <ToggleButton
+          value="listed"
+          disabled={
+            busy ||
+            listingLocked ||
+            (!data.listed && (requirements.length > 0 || !data.exploreEnabled))
+          }
+        >
+          {t('explore_listed')}
+        </ToggleButton>
+      </ToggleButtonGroup>
+      {!data.listed && !listingLocked && (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={{ xs: 0.5, sm: 2 }}
+          useFlexGap
+          sx={{ flexWrap: 'wrap', alignItems: { sm: 'center' } }}
+          data-testid="listing-requirements"
+        >
+          <Typography variant="body2">{t('explore_toList')}</Typography>
+          {checklist.map(({ key, done }) => (
+            <Link
+              key={key}
+              component="button"
+              type="button"
+              variant="body2"
+              color={done ? 'success.main' : 'error.main'}
+              underline="hover"
+              onClick={() => focusRequirement(key)}
+              aria-label={t(
+                done ? 'explore_checkDone' : 'explore_checkMissing',
+                {
+                  item: t(`explore_check_${key}`),
+                },
+              )}
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+            >
+              {done ? (
+                <CheckIcon fontSize="small" />
+              ) : (
+                <CloseIcon fontSize="small" />
+              )}
+              {t(`explore_check_${key}`)}
+            </Link>
+          ))}
+        </Stack>
+      )}
+      {missing.length > 0 && (
+        <Alert severity="error">
+          {t('explore_needs')}{' '}
+          {missing.map((r) => t(`explore_need_${r}`)).join(', ')}
+        </Alert>
+      )}
+
+      <Stack
+        spacing={1}
+        ref={thumbnailRef}
+        tabIndex={-1}
+        sx={{ outline: 'none' }}
+      >
+        <Typography variant="subtitle2" component="h4">
+          {t('explore_thumbnail')}
+        </Typography>
+        {!data.hasContent ? (
+          <Alert severity="info">{t('explore_noContent')}</Alert>
+        ) : (
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <ThumbnailPreview path={data.thumbnailUrl} />
+            <Stack spacing={1} sx={{ minWidth: 0 }}>
+              {data.thumbnailCandidates.length > 0 && (
+                <>
+                  <Typography variant="body2">
+                    {t('explore_thumbnailPick')}
+                  </Typography>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    useFlexGap
+                    sx={{ flexWrap: 'wrap' }}
+                  >
+                    {data.thumbnailCandidates.map((url, i) => (
+                      <ButtonBase
+                        key={url}
+                        onClick={() => pickCandidate(url)}
+                        disabled={busy}
+                        aria-label={t('explore_thumbnailUse', { n: i + 1 })}
+                        sx={{ borderRadius: 1, overflow: 'hidden' }}
+                      >
+                        <img
+                          src={url}
+                          alt=""
+                          loading="lazy"
+                          style={{ width: 80, height: 60, objectFit: 'cover' }}
+                        />
+                      </ButtonBase>
+                    ))}
+                  </Stack>
+                </>
+              )}
+              <Box>
+                <Button variant="outlined" component="label" disabled={busy}>
+                  {t('explore_thumbnailUpload')}
+                  <input
+                    hidden
+                    type="file"
+                    accept="image/*"
+                    onChange={onUpload}
+                    data-testid="thumbnail-upload"
+                  />
+                </Button>
+              </Box>
+            </Stack>
+          </Stack>
+        )}
+      </Stack>
+
       <Grid container spacing={2}>
         {TEXT_FIELDS.map(({ key, max, multiline }) => (
-          <Grid key={key} size={{ xs: 12, md: multiline ? 12 : 6 }}>
+          <Grid key={key} size={{ xs: 12, sm: multiline ? 12 : 6 }}>
             <TextField
               fullWidth
               label={t(`explore_field_${key}`)}
@@ -237,12 +404,13 @@ export const SnapshotCardEditor = ({ snapshotId }: { snapshotId: number }) => {
               multiline={multiline}
               minRows={multiline ? 3 : undefined}
               required={key === 'description' && data.listed}
+              inputRef={key === 'description' ? descriptionRef : undefined}
               onChange={(e) => setForm({ ...form, [key]: e.target.value })}
               slotProps={{ htmlInput: { maxLength: max } }}
             />
           </Grid>
         ))}
-        <Grid size={{ xs: 12, md: 6 }}>
+        <Grid size={12}>
           <TextField
             fullWidth
             label={t('explore_field_tags')}
@@ -252,118 +420,24 @@ export const SnapshotCardEditor = ({ snapshotId }: { snapshotId: number }) => {
           />
         </Grid>
       </Grid>
-      <Box>
+      {data.exploreEnabled && (
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={termsOk}
+              disabled={!!data.termsAcceptedAt || busy}
+              onChange={(e) => setTerms(e.target.checked)}
+              slotProps={{ input: { ref: termsRef } }}
+            />
+          }
+          label={t('explore_terms')}
+        />
+      )}
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button variant="contained" onClick={save} disabled={busy || !dirty}>
           {t('explore_saveCard')}
         </Button>
       </Box>
-
-      <Typography variant="subtitle1" component="h4">
-        {t('explore_thumbnail')}
-      </Typography>
-      {!data.hasContent ? (
-        <Alert severity="info">{t('explore_noContent')}</Alert>
-      ) : (
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <ThumbnailPreview path={data.thumbnailUrl} />
-          <Stack spacing={1}>
-            {data.thumbnailCandidates.length > 0 && (
-              <>
-                <Typography variant="body2">
-                  {t('explore_thumbnailPick')}
-                </Typography>
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  useFlexGap
-                  sx={{ flexWrap: 'wrap' }}
-                >
-                  {data.thumbnailCandidates.map((url, i) => (
-                    <ButtonBase
-                      key={url}
-                      onClick={() => pickCandidate(url)}
-                      disabled={busy}
-                      aria-label={t('explore_thumbnailUse', { n: i + 1 })}
-                      sx={{ borderRadius: 1, overflow: 'hidden' }}
-                    >
-                      <img
-                        src={url}
-                        alt=""
-                        loading="lazy"
-                        style={{ width: 80, height: 60, objectFit: 'cover' }}
-                      />
-                    </ButtonBase>
-                  ))}
-                </Stack>
-              </>
-            )}
-            <Box>
-              <Button variant="outlined" component="label" disabled={busy}>
-                {t('explore_thumbnailUpload')}
-                <input
-                  hidden
-                  type="file"
-                  accept="image/*"
-                  onChange={onUpload}
-                  data-testid="thumbnail-upload"
-                />
-              </Button>
-            </Box>
-          </Stack>
-        </Stack>
-      )}
-
-      <Typography variant="subtitle1" component="h4">
-        {t('explore_visibility')}
-      </Typography>
-      {!data.exploreEnabled && !data.listed ? (
-        <Typography variant="body2" color="text.secondary">
-          {t('explore_offForInstance')}
-        </Typography>
-      ) : (
-        <>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={termsOk}
-                disabled={!!data.termsAcceptedAt || busy}
-                onChange={(e) => setTerms(e.target.checked)}
-              />
-            }
-            label={t('explore_terms')}
-          />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={data.listed}
-                disabled={
-                  busy ||
-                  (!data.listed &&
-                    (requirements.length > 0 || !data.exploreEnabled))
-                }
-                onChange={(e) => setListed(e.target.checked)}
-              />
-            }
-            label={data.listed ? t('explore_listed') : t('explore_linkOnly')}
-          />
-          {!data.listed && requirements.length > 0 && (
-            <Alert severity="info" data-testid="listing-requirements">
-              {t('explore_needs')}
-              <ul style={{ margin: 0 }}>
-                {requirements.map((r) => (
-                  <li key={r}>{t(`explore_need_${r}`)}</li>
-                ))}
-              </ul>
-            </Alert>
-          )}
-          {missing.length > 0 && (
-            <Alert severity="error">
-              {t('explore_needs')}{' '}
-              {missing.map((r) => t(`explore_need_${r}`)).join(', ')}
-            </Alert>
-          )}
-        </>
-      )}
     </Stack>
   );
 };
