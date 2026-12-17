@@ -727,14 +727,19 @@ export const MMUModalEdit = <
     <Grid
       container
       sx={{
-        height: '70vh',
+        // Full screen on phones: the whole height below the close button.
+        height: { xs: 'calc(100dvh - 64px)', sm: '70vh' },
       }}
     >
       <Tabs
         value={tabValue}
         onChange={handleChangeTab}
         aria-label={t('editTabsLabel')}
-        sx={{ height: '50px' }}
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
+        data-testid="edit-tabs"
+        sx={{ width: '100%', minHeight: '50px' }}
       >
         <Tab
           label={
