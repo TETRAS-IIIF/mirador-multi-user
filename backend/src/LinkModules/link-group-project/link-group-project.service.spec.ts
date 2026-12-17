@@ -1,4 +1,10 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
+import { SnapshotModeration } from '../../BaseEntities/snapshot/entities/snapshot-moderation.enum';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -74,6 +80,8 @@ describe('LinkGroupProjectService', () => {
       findOneInProject: jest.fn(),
       updateSnapshot: jest.fn(),
       deleteSnapshot: jest.fn(),
+      createSnapshotWithContent: jest.fn(),
+      replaceContent: jest.fn(),
     };
 
     const annotationPageServiceMock: Partial<
@@ -409,6 +417,143 @@ describe('LinkGroupProjectService', () => {
         expect(snapshotService.deleteSnapshot).toHaveBeenCalledWith(5);
       },
     );
+  });
+
+  describe('republishSnapshot', () => {
+    const snapshot = {
+      id: 5,
+      title: 'Kept',
+      hash: 'a94a8fe5ccb19ba61c4c0873d391e987982fbbd3',
+      moderation: SnapshotModeration.OK,
+    } as any;
+    const project = {
+      id: 7,
+      userWorkspace: { windows: {}, catalog: [{ manifestId: 'https://x/m' }] },
+    } as any;
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      delete process.env.SNAPSHOT_MAX_SIZE_MB;
+      snapshotService.findOneInProject.mockResolvedValue(snapshot);
+      projectService.findOne.mockResolvedValue(project);
+      annotationPageService.findAllProjectAnnotation.mockResolvedValue([]);
+      snapshotService.replaceContent.mockResolvedValue(snapshot);
+    });
+    afterAll(() => delete process.env.SNAPSHOT_MAX_SIZE_MB);
+
+    it('replaces the content with the project as it is now', async () => {
+      await expect(service.republishSnapshot(5, 7)).resolves.toBe(snapshot);
+      expect(snapshotService.findOneInProject).toHaveBeenCalledWith(5, 7);
+      expect(projectService.findOne).toHaveBeenCalledWith(7);
+      const [id, text] = snapshotService.replaceContent.mock.calls[0];
+      expect(id).toBe(5);
+      const parsed = JSON.parse(text);
+      expect(typeof parsed.generated_at).toBe('number');
+      expect(parsed.workspace.catalog).toEqual([{ manifestId: 'https://x/m' }]);
+      expect(snapshotService.createSnapshotWithContent).not.toHaveBeenCalled();
+      expect(snapshotService.updateSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('removes the old snapshot folder after the content is stored', async () => {
+      await service.republishSnapshot(5, 7);
+      expect(fsPromises.rm).toHaveBeenCalledWith(
+        expect.stringMatching(new RegExp(`/${snapshot.hash}$`)),
+        { recursive: true, force: true },
+      );
+      expect(
+        snapshotService.replaceContent.mock.invocationCallOrder[0],
+      ).toBeLessThan((fsPromises.rm as jest.Mock).mock.invocationCallOrder[0]);
+    });
+
+    it('only warns when the old folder cannot be removed', async () => {
+      (fsPromises.rm as jest.Mock).mockRejectedValueOnce(new Error('EACCES'));
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await expect(service.republishSnapshot(5, 7)).resolves.toBe(snapshot);
+        expect(warn).toHaveBeenCalledWith(
+          'Snapshot 5 updated, but its old folder could not be removed: EACCES',
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it.each(['', '..', 'a/b', undefined])(
+      'never removes a folder for a snapshot hash like %p',
+      async (hash) => {
+        snapshotService.findOneInProject.mockResolvedValue({
+          ...snapshot,
+          hash,
+        });
+        await service.republishSnapshot(5, 7);
+        expect(snapshotService.replaceContent).toHaveBeenCalled();
+        expect(fsPromises.rm).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps the old folder when the content could not be stored', async () => {
+      snapshotService.replaceContent.mockRejectedValue(new Error('db down'));
+      await expect(service.republishSnapshot(5, 7)).rejects.toBeInstanceOf(
+        InternalServerErrorException,
+      );
+      expect(fsPromises.rm).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 for another project's snapshot", async () => {
+      snapshotService.findOneInProject.mockResolvedValue(null);
+      await expect(service.republishSnapshot(5, 99)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(snapshotService.replaceContent).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 for a taken-down snapshot', async () => {
+      snapshotService.findOneInProject.mockResolvedValue({
+        ...snapshot,
+        moderation: SnapshotModeration.TAKEN_DOWN,
+      });
+      await expect(service.republishSnapshot(5, 7)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(snapshotService.replaceContent).not.toHaveBeenCalled();
+    });
+
+    it('updates an unlisted snapshot', async () => {
+      snapshotService.findOneInProject.mockResolvedValue({
+        ...snapshot,
+        moderation: SnapshotModeration.UNLISTED,
+      });
+      await service.republishSnapshot(5, 7);
+      expect(snapshotService.replaceContent).toHaveBeenCalled();
+    });
+
+    it('answers 400 when the project has no workspace', async () => {
+      projectService.findOne.mockResolvedValue({
+        id: 7,
+        userWorkspace: null,
+      } as any);
+      await expect(service.republishSnapshot(5, 7)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(snapshotService.replaceContent).not.toHaveBeenCalled();
+    });
+
+    it('answers 413 over the size limit', async () => {
+      process.env.SNAPSHOT_MAX_SIZE_MB = '0.00001';
+      await expect(service.republishSnapshot(5, 7)).rejects.toBeInstanceOf(
+        PayloadTooLargeException,
+      );
+      expect(snapshotService.replaceContent).not.toHaveBeenCalled();
+    });
+
+    it('hides unexpected errors behind a 500', async () => {
+      snapshotService.replaceContent.mockRejectedValue(new Error('db down'));
+      await expect(service.republishSnapshot(5, 7)).rejects.toBeInstanceOf(
+        InternalServerErrorException,
+      );
+    });
   });
 
   describe('duplicateProject', () => {

@@ -1744,6 +1744,14 @@
     "deleteHelpNoExplore": "The link and the embed code stop working.",
     "deleteConfirmTitle": "Delete this snapshot?",
     "deleteConfirmText": "Its link and embed code stop working, and it leaves Explore. The project itself is not changed.",
-    "deleteConfirm": "Delete"
+    "deleteConfirm": "Delete",
+    "republish": "Update from project",
+    "republishTitle": "Update this snapshot from the project?",
+    "republishText": "Replace this snapshot's content with the project as it is now? The link and embed code stay the same; visitors see the new version.",
+    "republishConfirm": "Update",
+    "republished": "Snapshot updated from the project",
+    "republishFailed": "The snapshot could not be updated from the project.",
+    "republishTakenDown": "This snapshot was taken down by an admin and can't be updated.",
+    "republishForbidden": "You can't update this snapshot: you don't have the rights on this project, or publishing is disabled on this instance."
   }
 }

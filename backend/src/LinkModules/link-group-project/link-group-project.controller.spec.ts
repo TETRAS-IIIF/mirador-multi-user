@@ -28,6 +28,7 @@ const mockLinkGroupProjectService = {
   generateProjectSnapshot: jest.fn(),
   updateSnapshot: jest.fn(),
   deleteSnapshot: jest.fn(),
+  republishSnapshot: jest.fn(),
   isProjectLocked: jest.fn(),
 } as any;
 
@@ -469,6 +470,46 @@ describe('LinkGroupProjectController', () => {
       15,
     );
     expect(resp).toBe(result);
+  });
+
+  it('republishSnapshot checks rights, then publishing, then calls the service', async () => {
+    const request = {
+      metadata: { action: ActionType.UPDATE },
+      user: { sub: 42 },
+    };
+    const result = { id: 5 } as any;
+    mockLinkGroupProjectService.republishSnapshot.mockResolvedValue(result);
+
+    const resp = await controller.republishSnapshot(
+      { snapshotId: 5, projectId: 17 },
+      request,
+    );
+
+    expect(mockLinkGroupProjectService.checkPolicies).toHaveBeenCalledWith(
+      ActionType.UPDATE,
+      42,
+      17,
+      expect.any(Function),
+    );
+    expect(mockPublishPolicy.assertCanPublish).toHaveBeenCalledWith(42, 17);
+    expect(mockLinkGroupProjectService.republishSnapshot).toHaveBeenCalledWith(
+      5,
+      17,
+    );
+    expect(resp).toBe(result);
+  });
+
+  it('republishSnapshot stops when publishing is off', async () => {
+    mockPublishPolicy.assertCanPublish.mockRejectedValueOnce(new Error('off'));
+    await expect(
+      controller.republishSnapshot(
+        { snapshotId: 5, projectId: 17 },
+        { metadata: { action: ActionType.UPDATE }, user: { sub: 42 } },
+      ),
+    ).rejects.toThrow('off');
+    expect(
+      mockLinkGroupProjectService.republishSnapshot,
+    ).not.toHaveBeenCalled();
   });
 
   it('deleteSnapshot should call service via checkPolicies', async () => {

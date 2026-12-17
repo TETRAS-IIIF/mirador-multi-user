@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { generateSnapshot } from '../../features/projects/api/snapshot/generateProjectSnapShot.ts';
 import { deleteSnapshot } from '../../features/projects/api/snapshot/deleteSnapshot.ts';
 import { updateSnapshot } from '../../features/projects/api/snapshot/updateSnapshot.ts';
+import { republishSnapshot } from '../../features/projects/api/snapshot/republishSnapshot.ts';
 import toast from 'react-hot-toast';
 import { errorStatus } from '../../utils/errorMessage.ts';
 import { toastError } from '../../utils/toastError.tsx';
@@ -17,7 +18,9 @@ import { SnapshotDetails } from '../../features/projects/components/snapshots/Sn
 import {
   DeleteSnapshotDialog,
   RenameSnapshotDialog,
+  RepublishSnapshotDialog,
 } from '../../features/projects/components/snapshots/SnapshotDialogs.tsx';
+import { UpdateFromProjectButton } from '../../features/projects/components/snapshots/UpdateFromProjectButton.tsx';
 import {
   copyText,
   snapshotUrl,
@@ -51,6 +54,8 @@ export const SnapshotFactory = <
   );
   const [renaming, setRenaming] = useState<Snapshot | null>(null);
   const [deleting, setDeleting] = useState<Snapshot | null>(null);
+  const [republishing, setRepublishing] = useState<Snapshot | null>(null);
+  const [republishBusy, setRepublishBusy] = useState(false);
   // Publishing off: no details to show (no link, no embed code).
   const openedSnapshot = publishAllowed
     ? snapshots.find((s) => s.id === opened?.id)
@@ -120,6 +125,39 @@ export const SnapshotFactory = <
     return true;
   };
 
+  /** Replaces the snapshot's content with the project as it is now. */
+  const handleRepublishSnapshot = async (snapshotId: number) => {
+    setRepublishBusy(true);
+    try {
+      await republishSnapshot({ snapshotId, projectId: item.id });
+      toast.success(t('snapshotTab.republished'));
+    } catch (error) {
+      const status = errorStatus(error);
+      if (status === 400) {
+        // The project has no saved workspace.
+        toast.error(t('Error_generate_snapshot'));
+      } else if (status === 413) {
+        // Over SNAPSHOT_MAX_SIZE_MB: retrying would fail the same way.
+        toast.error(t('snapshotPublic_tooLarge'));
+      } else if (status === 409) {
+        // An admin took it down meanwhile.
+        toast.error(t('snapshotTab.republishTakenDown'));
+      } else if (status === 403) {
+        // No rights on the project, or publishing turned off meanwhile.
+        toast.error(t('snapshotTab.republishForbidden'));
+      } else {
+        toastError(t, {
+          what: t('snapshotTab.republishFailed'),
+          error,
+          retry: () => handleRepublishSnapshot(snapshotId),
+        });
+      }
+    } finally {
+      setRepublishBusy(false);
+    }
+    fetchItems();
+  };
+
   const dialogs = (
     <>
       <RenameSnapshotDialog
@@ -141,6 +179,15 @@ export const SnapshotFactory = <
           void handleDeleteSnapshot(deleting.id);
         }}
       />
+      <RepublishSnapshotDialog
+        title={republishing?.title ?? null}
+        onCancel={() => setRepublishing(null)}
+        onConfirm={() => {
+          if (!republishing) return;
+          setRepublishing(null);
+          void handleRepublishSnapshot(republishing.id);
+        }}
+      />
     </>
   );
 
@@ -154,6 +201,16 @@ export const SnapshotFactory = <
           onBack={() => setOpened(null)}
           onRename={() => setRenaming(openedSnapshot)}
           onDelete={() => setDeleting(openedSnapshot)}
+          headerActions={
+            // Only reached with publishing on (no details otherwise).
+            publishAllowed && (
+              <UpdateFromProjectButton
+                snapshot={openedSnapshot}
+                busy={republishBusy}
+                onClick={() => setRepublishing(openedSnapshot)}
+              />
+            )
+          }
         />
         {dialogs}
       </>
