@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { IconButton, styled } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 
@@ -31,10 +32,14 @@ export function DrawerHeader({
   handleDrawerOpen,
   children,
 }: DrawerHeaderProps) {
+  const { t } = useTranslation();
   return (
     <StyledDrawerHeader expanded={isSideDrawerExpanded}>
       {children}
       <IconButton
+        aria-label={t(
+          isSideDrawerExpanded ? 'sideMenuCollapse' : 'sideMenuExpand',
+        )}
         onClick={isSideDrawerExpanded ? handleDrawerClose : handleDrawerOpen}
       >
         {!isSideDrawerExpanded ? <ChevronRightIcon /> : <ChevronLeftIcon />}

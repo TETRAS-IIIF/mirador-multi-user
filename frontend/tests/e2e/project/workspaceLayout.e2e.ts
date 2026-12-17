@@ -78,10 +78,9 @@ test('the search sits in the side menu and the workspace fills the window', asyn
   expect(layout!.overflow).toBe(0);
 
   // Collapsed, the side menu keeps the search as an icon.
-  await page
-    .locator('.MuiDrawer-paper button')
-    .filter({ has: page.getByTestId('ChevronLeftIcon') })
-    .click();
+  // By name: MUI leaves the icons' test ids out of production builds, which
+  // the CI stack serves.
+  await page.getByRole('button', { name: 'Collapse the menu' }).click();
   await expect(search).toBeVisible();
   await search.click();
   await expect(page.getByRole('dialog')).toBeVisible();
