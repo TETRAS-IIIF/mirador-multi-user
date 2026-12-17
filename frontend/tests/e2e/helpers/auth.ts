@@ -17,6 +17,12 @@ export async function mockLogin(
   // test did not mock answers 599 instead of reaching the real backend.
   const backend = await guardBackend(context);
 
+  // Manifest and media cards ask which links are broken: none by default.
+  // A test that needs some registers its own route after this one.
+  await context.route(`${backendUrl}/link-check/problems`, (route) =>
+    route.fulfill({ status: 200, json: { manifests: {}, media: {} } }),
+  );
+
   let profileCallCount = 0;
 
   await context.route(`${backendUrl}/auth/profile`, async (route) => {

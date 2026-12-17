@@ -40,6 +40,7 @@ import { DataExportModule } from './data-export/data-export.module';
 import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 import { ExploreModule } from './explore/explore.module';
 import { ModerationModule } from './moderation/moderation.module';
+import { LinkCheckModule } from './link-check/link-check.module';
 
 @Module({
   imports: [
@@ -87,6 +88,7 @@ import { ModerationModule } from './moderation/moderation.module';
     IiifImageAuthModule,
     ExploreModule,
     ModerationModule,
+    LinkCheckModule,
   ],
   controllers: [AppController],
   providers: [

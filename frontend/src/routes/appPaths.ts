@@ -18,6 +18,7 @@ const SEGMENT_OF_MENU: Record<string, string> = {
 export const ADMIN_TABS = [
   'users',
   'moderation',
+  'links',
   'usage',
   'settings',
   'system',
@@ -44,6 +45,7 @@ export interface AppRoute {
 export const SETTINGS_TABS = [
   'profile',
   'security',
+  'notifications',
   'plan',
   'api',
   'account',

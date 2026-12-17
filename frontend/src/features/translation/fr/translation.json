@@ -1563,7 +1563,8 @@
     "exportButton": "Exporter mes données",
     "exporting": "Préparation de l'archive… cela peut prendre du temps avec beaucoup de médias.",
     "exportFailed": "Vos données n'ont pas pu être exportées.",
-    "exportAlreadyRunning": "Un export de vos données est déjà en préparation."
+    "exportAlreadyRunning": "Un export de vos données est déjà en préparation.",
+    "tabNotifications": "Notifications"
   },
   "Audio": "Audio",
   "list": {
@@ -1753,5 +1754,64 @@
     "republishFailed": "L'aperçu n'a pas pu être mis à jour depuis le projet.",
     "republishTakenDown": "Cet aperçu a été retiré par un administrateur et ne peut pas être mis à jour.",
     "republishForbidden": "Vous ne pouvez pas mettre à jour cet aperçu : vous n'avez pas les droits sur ce projet, ou la publication est désactivée sur cette instance."
+  },
+  "admin_tab_links": "Liens",
+  "linkCheck": {
+    "badgeBroken": "Lien cassé",
+    "badgeBlocked": "Bloqué par le navigateur",
+    "brokenSince": "Cassé depuis le {{date}}",
+    "lastChecked": "Dernière vérification le {{date}}",
+    "checkAgain": "Vérifier à nouveau",
+    "checking": "Vérification…",
+    "checkFailed": "La vérification n'a pas pu être lancée. Réessayez plus tard.",
+    "worksAgain": "Il fonctionne à nouveau.",
+    "corsAdvice": "Le serveur répond mais n'autorise pas MMU à charger la ressource. Demandez à son propriétaire d'autoriser l'adresse de MMU, ou importez une copie de la ressource.",
+    "problem": {
+      "unreachable": "Le serveur ne répond pas.",
+      "gone": "Le serveur ne sert plus cette ressource (HTTP {{status}}).",
+      "forbidden": "Le serveur refuse l'accès (HTTP {{status}}).",
+      "httpError": "Le serveur répond par une erreur (HTTP {{status}}).",
+      "invalid": "Le serveur répond, mais pas avec le contenu attendu.",
+      "cors": "Le serveur répond mais n'autorise pas {{origin}} à le charger (CORS).",
+      "mixedContent": "L'adresse commence par http:// : le navigateur la bloque sur une page sécurisée (https://).",
+      "mediaUnavailable_one": "{{count}} média utilisé dans ce manifest n'est plus disponible.",
+      "mediaUnavailable_other": "{{count}} médias utilisés dans ce manifest ne sont plus disponibles.",
+      "none": "Aucun problème trouvé."
+    },
+    "status": {
+      "ok": "OK",
+      "suspect": "Suspect",
+      "broken": "Cassé"
+    },
+    "banner": {
+      "title_one": "Un manifest de ce projet n'a pas pu être chargé",
+      "title_other": "{{count}} manifests de ce projet n'ont pas pu être chargés",
+      "unknown": "il n'a pas pu être vérifié.",
+      "serverOk": "MMU peut y accéder : le problème est peut-être temporaire ou vient de votre réseau."
+    },
+    "settings": {
+      "title": "Liens cassés",
+      "description": "MMU vérifie chaque jour les manifests et médias que vous avez ajoutés par lien. Quand l'un d'eux ne fonctionne plus, vous recevez un e-mail, puis un autre quand il fonctionne à nouveau.",
+      "mails": "M'envoyer un e-mail quand un lien est cassé",
+      "failed": "Vos paramètres de notification n'ont pas pu être chargés.",
+      "saveFailed": "Votre choix n'a pas pu être enregistré."
+    },
+    "admin": {
+      "description": "Manifests et médias liés dont les dernières vérifications ont échoué. Un lien suspect a échoué une fois, peut-être temporairement ; un lien cassé a échoué plusieurs vérifications quotidiennes de suite, et son propriétaire a été prévenu.",
+      "status": "État",
+      "notOk": "Suspects ou cassés",
+      "runNow": "Vérifier tous les liens maintenant",
+      "running": "Vérification en cours…",
+      "runFailed": "La vérification n'a pas pu être lancée.",
+      "loadFailed": "Les vérifications de liens n'ont pas pu être chargées.",
+      "empty": "Aucun lien suspect ou cassé.",
+      "item": "Élément",
+      "reason": "Raison",
+      "since": "Cassé depuis",
+      "lastChecked": "Dernière vérification",
+      "owner": "Propriétaire (id utilisateur)",
+      "manifest": "Manifest",
+      "media": "Média"
+    }
   }
 }

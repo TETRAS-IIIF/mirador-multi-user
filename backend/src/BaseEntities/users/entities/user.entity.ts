@@ -70,6 +70,10 @@ export class User {
   @Column({ type: 'int', default: 0 })
   tokenVersion: number;
 
+  /** Daily mail when a linked manifest or media of the user breaks. */
+  @Column({ type: 'boolean', default: true })
+  linkCheckMails: boolean;
+
   /** Never serialize secrets, even when a caller loaded them. */
   toJSON() {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
