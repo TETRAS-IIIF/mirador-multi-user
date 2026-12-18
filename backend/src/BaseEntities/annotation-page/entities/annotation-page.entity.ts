@@ -1,4 +1,12 @@
-import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
+import { Project } from '../../project/entities/project.entity';
 import { IsNumber, IsString } from 'class-validator';
 
 /**
@@ -15,6 +23,14 @@ export class AnnotationPage {
   @IsNumber()
   @Column()
   projectId: number;
+
+  /** Deleting the project deletes the row. */
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'projectId',
+    foreignKeyConstraintName: 'FK_annotation_page_project',
+  })
+  project?: Project;
 
   @Column()
   @IsString()

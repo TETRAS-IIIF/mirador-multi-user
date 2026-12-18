@@ -249,6 +249,46 @@ describeDb('project duplication (e2e, real DB)', () => {
     return { project, batchId: batch.id };
   };
 
+  it('deletes the annotations, pages, batches and rejections with the project', async () => {
+    const { project, batchId } = await seedProject();
+    const { project: other } = await seedProject();
+    const tables = [
+      'annotation',
+      'annotation_page',
+      'annotation_batch',
+      'annotation_rejection',
+      'link_group_project',
+    ];
+    for (const id of [project.id, other.id]) {
+      await db.query(
+        'INSERT INTO annotation_rejection (projectId, annotationId, batchId, rejectedById) VALUES (?, ?, ?, ?)',
+        [id, 'r1', batchId, users.owner.id],
+      );
+    }
+    const rowsOf = async (id: number) => {
+      const counts: Record<string, number> = {};
+      for (const table of tables) {
+        const column = table === 'link_group_project' ? 'project' : 'projectId';
+        const [{ n }] = await db.query(
+          `SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`,
+          [id],
+        );
+        counts[table] = Number(n);
+      }
+      return counts;
+    };
+    const before = await rowsOf(project.id);
+    expect(Object.values(before).every((n) => n > 0)).toBe(true);
+
+    await as(
+      'owner',
+      http().delete(`/link-group-project/delete/project/${project.id}`),
+    ).expect(200);
+
+    expect(Object.values(await rowsOf(project.id))).toEqual([0, 0, 0, 0, 0]);
+    expect(await rowsOf(other.id)).toEqual(before);
+  });
+
   it('gives the copy the same annotations on every page, drafts included', async () => {
     const { project } = await seedProject();
     const before1 = await items(project.id, PAGE);

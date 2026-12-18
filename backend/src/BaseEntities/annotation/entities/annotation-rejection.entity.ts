@@ -3,8 +3,11 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Project } from '../../project/entities/project.entity';
 
 /** Why a person rejected an assistant draft. */
 export enum RejectionReason {
@@ -30,6 +33,14 @@ export class AnnotationRejection {
 
   @Column()
   projectId: number;
+
+  /** Deleting the project deletes the row. */
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'projectId',
+    foreignKeyConstraintName: 'FK_annotation_rejection_project',
+  })
+  project?: Project;
 
   /** W3C id of the rejected draft. */
   @Column({ length: 512 })

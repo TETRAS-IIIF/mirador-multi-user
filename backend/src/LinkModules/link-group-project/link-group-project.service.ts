@@ -404,23 +404,13 @@ export class LinkGroupProjectService {
     }
   }
 
-  async deleteProject(project_id: number) {
-    try {
-      const projectRelation = await this.getProjectRelations(project_id);
-      for (const linkGroupProject of projectRelation) {
-        await this.RemoveProjectToGroup({
-          projectId: project_id,
-          groupId: linkGroupProject.user_group.id,
-        });
-      }
-      return await this.projectService.remove(project_id);
-    } catch (error) {
-      this.logger.error(error.message, error.stack);
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(error);
-    }
+  /**
+   * Deletes the project. The database deletes with it, in the same operation,
+   * its group links, snapshots, annotations, batches and rejections
+   * (ON DELETE CASCADE): nothing is left halfway.
+   */
+  async deleteProject(projectId: number) {
+    return this.projectService.remove(projectId);
   }
 
   async RemoveProjectToGroup(dto: removeProjectToGroupDto) {
