@@ -257,39 +257,6 @@ export class LinkGroupProjectService {
     }
   }
 
-  async UpdateRelation(
-    project_Id: number,
-    user_group_Id: number,
-    updatedRights: GroupProjectRights,
-  ) {
-    try {
-      // Fetch the LinkGroupProject entity
-      const linkGroupToUpdate = await this.linkGroupProjectRepository.findOne({
-        where: {
-          user_group: { id: user_group_Id },
-          project: { id: project_Id },
-        },
-      });
-
-      // Ensure that the entity exists
-      if (!linkGroupToUpdate) {
-        throw new NotFoundException('No matching LinkGroupProject found');
-      }
-
-      linkGroupToUpdate.rights = updatedRights;
-      const updatedData =
-        await this.linkGroupProjectRepository.save(linkGroupToUpdate);
-
-      return updatedData;
-    } catch (error) {
-      this.logger.error(error.message, error.stack);
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(error);
-    }
-  }
-
   async removeProjectGroupRelation(projectId: number, group: UserGroup) {
     try {
       const done = await this.linkGroupProjectRepository.delete({
@@ -310,13 +277,21 @@ export class LinkGroupProjectService {
     }
   }
 
-  async updateProject(dto: UpdateProjectGroupDto) {
+  async updateProject(dto: UpdateProjectGroupDto, userId: number) {
     try {
       let projectToReturn;
       if (dto.rights && dto.group) {
-        await this.UpdateRelation(dto.project.id, dto.group.id, dto.rights);
+        // First: refuses rights above the caller's own before anything is saved.
+        await this.updateAccessToProject(
+          {
+            projectId: dto.project.id,
+            groupId: dto.group.id,
+            rights: dto.rights,
+          },
+          userId,
+        );
         await this.projectService.update(dto.project.id, dto.project);
-        projectToReturn = await this.getProjectRelations(dto.id);
+        projectToReturn = await this.getProjectRelations(dto.project.id);
       } else {
         projectToReturn = await this.projectService.update(
           dto.project.id,
