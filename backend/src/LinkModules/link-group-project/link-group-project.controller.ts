@@ -135,6 +135,7 @@ export class LinkGroupProjectController {
       async () => {
         return this.linkGroupProjectService.updateProject(
           updateProjectGroupDto,
+          request.user.sub,
         );
       },
     );

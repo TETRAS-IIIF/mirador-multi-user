@@ -37,7 +37,14 @@ describe('server-side fetch of user URLs (e2e)', () => {
   const manifestService = { create: jest.fn(async (m) => ({ id: 1, ...m })) };
   const linkRepository = {
     create: jest.fn((x) => x),
-    upsert: jest.fn(async () => ({ identifiers: [{ id: 1 }] })),
+    // What grantLink reads to write the link.
+    metadata: {
+      tableName: 'link_manifest_group',
+      findRelationWithPropertyPath: (name: string) => ({
+        joinColumns: [{ databaseName: name }],
+      }),
+    },
+    query: jest.fn(async () => ({ insertId: 1 })),
   };
   const mediaService = { createMedia: jest.fn(async (m) => ({ id: 2, ...m })) };
 

@@ -340,6 +340,33 @@ describeDb('sharing rights (e2e, real DB)', () => {
       expect(await rights()).toEqual(['admin']);
     });
 
+    it.each([
+      ['reader', 'editor', 'editor'],
+      ['admin', 'reader', 'admin'],
+      ['editor', 'editor', 'editor'],
+    ])(
+      'sharing as %s then %s leaves a single right: %s',
+      async (first, second, expected) => {
+        for (const right of [first, second]) {
+          await as('admin', http().post(route.url))
+            .send(route.body(right))
+            .expect(201);
+        }
+        expect(await rights()).toEqual([expected]);
+      },
+    );
+
+    it('makes a single row when shared several times at once', async () => {
+      await Promise.all(
+        ['reader', 'editor', 'admin', 'reader', 'editor'].map((right) =>
+          as('admin', http().post(route.url))
+            .send(route.body(right))
+            .expect(201),
+        ),
+      );
+      expect(await rights()).toEqual(['admin']);
+    });
+
     it('refuses unknown rights (400)', async () => {
       await as('admin', http().post(route.url))
         .send(route.body('owner'))
@@ -351,6 +378,89 @@ describeDb('sharing rights (e2e, real DB)', () => {
       await as('admin', http().post(route.url))
         .send(route.body(undefined, 999999))
         .expect(404);
+    });
+  });
+
+  it('lowers and removes the access to a project shared twice', async () => {
+    const pair = {
+      project: { id: project.id },
+      user_group: { id: personal.target.id },
+    };
+    await db.getRepository(LinkGroupProject).delete(pair as any);
+    const share = (rights: string) =>
+      as('admin', http().post('/link-group-project/project/add'))
+        .send({ projectId: project.id, groupId: personal.target.id, rights })
+        .expect(201);
+    await share('admin');
+    await share('editor');
+
+    await as('admin', http().patch('/link-group-project/change-rights'))
+      .send({
+        projectId: project.id,
+        groupId: personal.target.id,
+        rights: 'reader',
+      })
+      .expect(204);
+    expect(
+      (await rowsFor(LinkGroupProject, pair)).map((r: any) => r.rights),
+    ).toEqual(['reader']);
+
+    await as(
+      'admin',
+      http().delete(
+        `/link-group-project/project/${project.id}/${personal.target.id}`,
+      ),
+    ).expect(200);
+    expect(await rowsFor(LinkGroupProject, pair)).toEqual([]);
+  });
+
+  describe('updating a project along with the rights of a group', () => {
+    const own = (name: 'admin' | 'editor') => ({
+      project: { id: project.id },
+      user_group: { id: personal[name].id },
+    });
+    const update = (
+      caller: 'admin' | 'editor',
+      group: 'admin' | 'editor',
+      rights: string,
+      title: string,
+    ) =>
+      as(caller, http().patch('/link-group-project/updateProject')).send({
+        project: { id: project.id, title },
+        group: { id: personal[group].id },
+        rights,
+      });
+    const saved = async (name: 'admin' | 'editor') => ({
+      rights: (await rowsFor(LinkGroupProject, own(name))).map(
+        (r: any) => r.rights,
+      ),
+      title: (
+        await db.getRepository(Project).findOneByOrFail({ id: project.id })
+      ).title,
+    });
+
+    it.each([
+      ['raise their own right', 'editor', 'admin'],
+      ['lower an admin', 'admin', 'reader'],
+    ] as const)('an editor cannot %s', async (_what, group, rights) => {
+      const before = await saved(group);
+      await update('editor', group, rights, 'refused').expect(403);
+      expect(await saved(group)).toEqual(before);
+    });
+
+    it('an editor saves a project with the right they have', async () => {
+      await update('editor', 'editor', 'editor', 'renamed').expect(200);
+      expect(await saved('editor')).toEqual({
+        rights: ['editor'],
+        title: 'renamed',
+      });
+    });
+
+    it('an admin changes the right of someone else', async () => {
+      await update('admin', 'editor', 'reader', 'renamed').expect(200);
+      expect((await saved('editor')).rights).toEqual(['reader']);
+      await update('admin', 'editor', 'editor', 'renamed').expect(200);
+      expect((await saved('editor')).rights).toEqual(['editor']);
     });
   });
 

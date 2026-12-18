@@ -11,11 +11,7 @@ import { Project } from '../../../BaseEntities/project/entities/project.entity';
 import { UserGroup } from '../../../BaseEntities/user-group/entities/user-group.entity';
 
 @Entity()
-@Unique('constraint_right_project_userGroup', [
-  'rights',
-  'project',
-  'user_group',
-])
+@Unique('UQ_link_group_project_pair', ['project', 'user_group'])
 export class LinkGroupProject {
   @PrimaryGeneratedColumn()
   id: number;

@@ -12,6 +12,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LinkManifestGroup } from './entities/link-manifest-group.entity';
 import { Repository } from 'typeorm';
 import { ITEM_RIGHTS_PRIORITY, ManifestGroupRights } from '../../enum/rights';
+import { grantLink } from '../../utils/grant-link';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import {
   assertCanChangeLink,
@@ -122,9 +123,11 @@ export class LinkManifestGroupService {
           user_group: createLinkGroupManifestDto.user_group,
           rights: createLinkGroupManifestDto.rights,
         });
-      return await this.linkManifestGroupRepository.upsert(linkGroupManifest, {
-        conflictPaths: ['rights', 'manifest', 'user_group'],
-      });
+      return await grantLink(
+        this.linkManifestGroupRepository,
+        linkGroupManifest,
+        ['manifest', 'user_group'],
+      );
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
@@ -499,7 +502,7 @@ export class LinkManifestGroupService {
         });
       }
       return await this.linkManifestGroupRepository.upsert(linkManifestGroup, {
-        conflictPaths: ['rights', 'manifest', 'user_group'],
+        conflictPaths: ['manifest', 'user_group'],
       });
     } catch (error) {
       this.logger.error(error.message, error.stack);

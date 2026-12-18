@@ -11,7 +11,7 @@ import { UserGroup } from '../../../BaseEntities/user-group/entities/user-group.
 import { MediaGroupRights } from '../../../enum/rights';
 
 @Entity()
-@Unique('constraint_right_media_userGroup', ['rights', 'media', 'user_group'])
+@Unique('UQ_link_media_group_pair', ['media', 'user_group'])
 export class LinkMediaGroup {
   @PrimaryGeneratedColumn()
   id: number;
