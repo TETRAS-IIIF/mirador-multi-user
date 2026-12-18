@@ -14,7 +14,7 @@ import { AnnotationController } from '../src/BaseEntities/annotation/annotation.
 import { AnnotationBatchController } from '../src/BaseEntities/annotation/annotation-batch.controller';
 import { AnnotationPageController } from '../src/BaseEntities/annotation-page/annotation-page.controller';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
-import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { GroupProjectRights } from '../src/enum/rights';
 import { TokenVersionService } from '../src/token-version/token-version.service';
 
@@ -149,7 +149,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
         AnnotationService,
         AnnotationPageService,
         {
-          provide: LinkGroupProjectService,
+          provide: ProjectAccessService,
           useValue: {
             getHighestRightForProject: async (
               userId: number,
@@ -160,7 +160,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
                 : null,
             // Search scope: project 1 as above; on project 2 the editor
             // only reads.
-            findAllUserProjects: async (userId: number) => [
+            findProjectRights: async (userId: number) => [
               ...(rights[userId]
                 ? [{ id: PROJECT, rights: rights[userId] }]
                 : []),

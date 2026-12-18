@@ -21,7 +21,6 @@ test.describe('App is up', () => {
     );
 
     await page.goto('/auth/login');
-    await page.waitForLoadState('networkidle');
 
     if (classic) {
       await expect(page.locator('input[name="mail"]')).toBeVisible();

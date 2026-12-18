@@ -52,6 +52,9 @@ jobs:
       - name: Strict TypeScript ratchet
         run: npm run typecheck:ratchet
 
+      - name: No import cycle
+        run: npm run check:cycles
+
       - name: Run backend tests
         run: npm test
 

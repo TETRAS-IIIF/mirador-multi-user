@@ -1,7 +1,7 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AnnotationPageService } from './annotation-page.service';
 import { AnnotationPageController } from './annotation-page.controller';
-import { LinkGroupProjectModule } from '../../LinkModules/link-group-project/link-group-project.module';
+import { ProjectAccessModule } from '../../project-access/project-access.module';
 import { AnnotationModule } from '../annotation/annotation.module';
 
 @Module({
@@ -9,10 +9,8 @@ import { AnnotationModule } from '../annotation/annotation.module';
   providers: [AnnotationPageService],
   imports: [
     // Annotations are stored as rows; this module is the page-level view.
-    forwardRef(() => AnnotationModule),
-    // Circular at module level only: LinkGroupProjectModule imports this
-    // module for snapshots, and this controller needs its rights check.
-    forwardRef(() => LinkGroupProjectModule),
+    AnnotationModule,
+    ProjectAccessModule,
   ],
   exports: [AnnotationPageService],
 })

@@ -3,9 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
-  forwardRef,
   Get,
-  Inject,
   Param,
   Post,
   Query,
@@ -16,7 +14,7 @@ import { AnnotationPageService } from './annotation-page.service';
 import { CreateAnnotationPageDto } from './dto/create-annotation-page.dto';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ApiOperation, ApiQuery } from '@nestjs/swagger';
-import { LinkGroupProjectService } from '../../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import {
   assertProjectRight,
   READ_RIGHTS,
@@ -32,17 +30,11 @@ const wantsDrafts = (value: unknown) => value === 'true' || value === '1';
 export class AnnotationPageController {
   constructor(
     private readonly annotationPageService: AnnotationPageService,
-    @Inject(forwardRef(() => LinkGroupProjectService))
-    private readonly linkGroupProjectService: LinkGroupProjectService,
+    private readonly access: ProjectAccessService,
   ) {}
 
   private assertProjectRight(userId: number, projectId: number, allowed) {
-    return assertProjectRight(
-      this.linkGroupProjectService,
-      userId,
-      projectId,
-      allowed,
-    );
+    return assertProjectRight(this.access, userId, projectId, allowed);
   }
 
   /** Drafts are only served to editors and admins of the project. */
