@@ -21,7 +21,8 @@ import storage, { onTokenChange } from '../../utils/storage.ts';
  * The contract is the backend one (docs/realtime-events.md, PR #1090):
  * socket channels `annotation-event` and `batch-event` (configurable via
  * `eventNames`), handshake auth field `token`, client message
- * `subscribe { projectId }`.
+ * `subscribe { projectId }`, catch-up answer `{ events: [...], next: <id> |
+ * null }` where each event carries its event-log `id`.
  */
 
 /** Event contract version this client understands. */
@@ -69,7 +70,6 @@ export type CatchUpPage = {
   events: unknown[];
   nextCursor: number | null;
 };
-
 const asNumber = (value: unknown): number | null => {
   const n =
     typeof value === 'number'
@@ -143,8 +143,10 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
 }
 
 /**
- * Shape of one catch-up answer: `{ events: [...], nextCursor: number | null }`.
- * A bare array is accepted too (a single page, without cursor).
+ * Shape of one catch-up answer: `{ events: [...], next: <id> | null }`
+ * (docs/realtime-events.md, PR #1090) — `next` is the id of the last
+ * returned entry when more pages exist, null when the log is exhausted.
+ * `nextCursor` / `cursor` and a bare array are tolerated too.
  */
 export function parseCatchUpPage(body: unknown): CatchUpPage {
   if (Array.isArray(body)) return { events: body, nextCursor: null };
@@ -155,7 +157,7 @@ export function parseCatchUpPage(body: unknown): CatchUpPage {
       : Array.isArray(record.items)
         ? record.items
         : [];
-    const raw = record.nextCursor ?? record.cursor;
+    const raw = record.next ?? record.nextCursor ?? record.cursor;
     return {
       events,
       nextCursor: raw === null || raw === undefined ? null : asNumber(raw),

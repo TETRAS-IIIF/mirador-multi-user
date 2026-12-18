@@ -161,7 +161,19 @@ describe('parseRealtimeEvent', () => {
 });
 
 describe('parseCatchUpPage', () => {
-  it('reads the documented shape, a bare array, and tolerates variants', () => {
+  it('reads the backend answer shape and its next cursor', () => {
+    // docs/realtime-events.md (PR #1090): { events: [...], next: <id> | null }.
+    expect(parseCatchUpPage({ events: [1, 2], next: 2 })).toEqual({
+      events: [1, 2],
+      nextCursor: 2,
+    });
+    expect(parseCatchUpPage({ events: [], next: null })).toEqual({
+      events: [],
+      nextCursor: null,
+    });
+  });
+
+  it('tolerates a bare array and the nextCursor/cursor variants', () => {
     expect(
       parseCatchUpPage({ events: [1, 2], nextCursor: 2 }),
     ).toEqual({ events: [1, 2], nextCursor: 2 });
@@ -352,7 +364,7 @@ describe('realtime client', () => {
           annotationEvent({ id: 6, action: 'deleted' }),
           annotationEvent({ id: 7, action: 'updated' }),
         ],
-        nextCursor: null,
+        next: null,
       }),
     });
     const client = makeClient();
@@ -375,20 +387,21 @@ describe('realtime client', () => {
     expect(events[1]).toMatchObject({ action: 'deleted' });
   });
 
-  it('follows the pagination cursor of the catch-up answer', async () => {
+  it('follows the next cursor of the catch-up answer', async () => {
+    // The backend answer carries `next` (docs/realtime-events.md, PR #1090).
     fetchMock
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           events: [annotationEvent({ id: 6 })],
-          nextCursor: 6,
+          next: 6,
         }),
       })
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           events: [annotationEvent({ id: 7 })],
-          nextCursor: null,
+          next: null,
         }),
       });
     const client = makeClient();
