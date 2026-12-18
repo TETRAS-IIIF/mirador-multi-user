@@ -24,6 +24,7 @@ import {
   IMAGE_TOKEN_TTL_SECONDS,
   imageTokenSecret,
 } from './image-token';
+import { Public } from '../auth/public.decorator';
 
 /** Header carrying the secret shared by Cantaloupe and the backend. */
 export const INTERNAL_SECRET_HEADER = 'x-mmu-internal-secret';
@@ -52,6 +53,7 @@ export class MediaAccessController {
   constructor(private readonly mediaAccessService: MediaAccessService) {}
 
   @ApiExcludeEndpoint()
+  @Public()
   @Get('media-access')
   @HttpCode(200)
   async mediaAccess(

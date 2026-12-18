@@ -6,6 +6,7 @@ import {
   ServableSnapshot,
   SnapshotPublicService,
 } from './snapshot-public.service';
+import { Public } from '../../auth/public.decorator';
 
 /**
  * Short, so that turning publishing off or taking a snapshot down applies
@@ -69,6 +70,7 @@ export class SnapshotPublicController {
       'Workspace JSON of a published snapshot (public; 404 when publishing is off, the hash is unknown or the snapshot is taken down)',
   })
   @Throttle({ default: SNAPSHOT_THROTTLE })
+  @Public()
   @Get(':hash')
   async workspace(
     @Param('hash') hash: string,
@@ -86,6 +88,7 @@ export class SnapshotPublicController {
       'WebP thumbnail of a snapshot listed in Explore (public; 404 when Explore is off or the snapshot is not listed or moderated)',
   })
   @Throttle({ default: THUMBNAIL_THROTTLE })
+  @Public()
   @Get(':hash/thumbnail')
   async thumbnail(
     @Param('hash') hash: string,

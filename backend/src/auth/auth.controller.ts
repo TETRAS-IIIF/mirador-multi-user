@@ -30,6 +30,7 @@ import {
   NEUTRAL_EMAIL_ANSWER,
 } from './dto/email-request.dto';
 import { ApiTokenAccess } from '../api-token/api-token.decorators';
+import { Public } from './public.decorator';
 
 @ApiBearerAuth()
 @Controller('auth')
@@ -42,6 +43,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with your credentials' })
   @HttpCode(HttpStatus.OK)
   @AuthThrottle()
+  @Public()
   @Post('login')
   async signIn(@Body() signInDto: loginDto, @Req() req: ExpressRequest) {
     return this.authService.signIn(
@@ -66,6 +68,7 @@ export class AuthController {
   })
   @HttpCode(200)
   @AuthThrottle()
+  @Public()
   @Post('forgot-password')
   forgotPassword(@Body() { email }: ForgotPasswordDto) {
     this.authService.forgotPassword(email);
@@ -75,6 +78,7 @@ export class AuthController {
   @ApiOperation({ summary: 'reset password' })
   @HttpCode(200)
   @AuthThrottle()
+  @Public()
   @Post('reset-password')
   async resetPassword(
     @Body() { token, password }: { token: string; password: string },
@@ -108,6 +112,7 @@ export class AuthController {
       'Start an OpenID Connect login (PKCE, state, nonce) and redirect to the provider',
   })
   @AuthThrottle()
+  @Public()
   @Get('oidc/login')
   async startOidcLogin(
     @Query('redirect_uri') redirectUri: string | undefined,
@@ -129,6 +134,7 @@ export class AuthController {
     summary: 'Exchange the OpenID Connect code of a login started by MMU',
   })
   @AuthThrottle()
+  @Public()
   @Post('openid-exchange')
   async exchangeCode(
     @Body() body: OidcCallbackParams,
