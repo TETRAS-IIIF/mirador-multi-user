@@ -20,11 +20,11 @@ import { UserGroupService } from '../../BaseEntities/user-group/user-group.servi
 import { LinkUserGroupService } from '../link-user-group/link-user-group.service';
 import { SnapshotService } from '../../BaseEntities/snapshot/snapshot.service';
 import { AnnotationPageService } from '../../BaseEntities/annotation-page/annotation-page.service';
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { GroupProjectRights } from '../../enum/rights';
 import { ActionType } from '../../enum/actions';
 import { UpdateAccessToProjectDto } from './dto/updateAccessToProjectDto';
-import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 
 jest.mock('node:fs/promises', () => ({
   mkdir: jest.fn(),
@@ -37,8 +37,6 @@ describe('LinkGroupProjectService', () => {
   let service: LinkGroupProjectService;
   let repo: jest.Mocked<Repository<LinkGroupProject>>;
   let projectService: jest.Mocked<ProjectService>;
-  let groupService: jest.Mocked<UserGroupService>;
-  let linkUserGroupService: jest.Mocked<LinkUserGroupService>;
 
   let snapshotService: jest.Mocked<SnapshotService>;
   let annotationPageService: jest.Mocked<AnnotationPageService>;
@@ -108,6 +106,10 @@ describe('LinkGroupProjectService', () => {
         { provide: SnapshotService, useValue: snapshotServiceMock },
         { provide: AnnotationPageService, useValue: annotationPageServiceMock },
         { provide: MetadataService, useValue: metadataServiceMock },
+        {
+          provide: ProjectAccessService,
+          useValue: { getHighestRightForProject: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -116,12 +118,6 @@ describe('LinkGroupProjectService', () => {
       Repository<LinkGroupProject>
     >;
     projectService = module.get(ProjectService) as jest.Mocked<ProjectService>;
-    groupService = module.get(
-      UserGroupService,
-    ) as jest.Mocked<UserGroupService>;
-    linkUserGroupService = module.get(
-      LinkUserGroupService,
-    ) as jest.Mocked<LinkUserGroupService>;
     snapshotService = module.get(
       SnapshotService,
     ) as jest.Mocked<SnapshotService>;
@@ -259,40 +255,6 @@ describe('LinkGroupProjectService', () => {
         rights: GroupProjectRights.READER,
       });
       expect(result).toBe(updateResult);
-    });
-  });
-
-  describe('getHighestRightForProject', () => {
-    it('returns null when no links found', async () => {
-      const userPersonalGroup = { id: 1 } as UserGroup;
-      groupService.findUserPersonalGroup.mockResolvedValue(userPersonalGroup);
-      linkUserGroupService.findALlGroupsForUser.mockResolvedValue([] as any);
-
-      repo.find.mockResolvedValue([] as any);
-
-      const result = await service.getHighestRightForProject(10, 123);
-
-      expect(result).toBeNull();
-    });
-
-    it('returns link with highest rights among all groups', async () => {
-      const userPersonalGroup = { id: 1 } as UserGroup;
-      groupService.findUserPersonalGroup.mockResolvedValue(userPersonalGroup);
-      linkUserGroupService.findALlGroupsForUser.mockResolvedValue([
-        { id: 2 } as UserGroup,
-        { id: 3 } as UserGroup,
-      ] as any);
-
-      // order: group 2, group 3, personal group 1
-      repo.find
-        .mockResolvedValueOnce([{ rights: GroupProjectRights.READER } as any]) // group 2
-        .mockResolvedValueOnce([{ rights: GroupProjectRights.EDITOR } as any]) // group 3
-        .mockResolvedValueOnce([{ rights: GroupProjectRights.ADMIN } as any]); // personal group
-
-      const result = await service.getHighestRightForProject(10, 123);
-
-      expect(repo.find).toHaveBeenCalledTimes(3);
-      expect(result.rights).toBe(GroupProjectRights.ADMIN);
     });
   });
 

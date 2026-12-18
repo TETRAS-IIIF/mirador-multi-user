@@ -182,7 +182,10 @@ describe('LinkGroupProjectController', () => {
       5,
       expect.any(Function),
     );
-    expect(mockLinkGroupProjectService.updateProject).toHaveBeenCalledWith(dto);
+    expect(mockLinkGroupProjectService.updateProject).toHaveBeenCalledWith(
+      dto,
+      42,
+    );
     expect(resp).toBe(result);
   });
 

@@ -10,6 +10,7 @@ import * as path from 'path';
 import sharp from 'sharp';
 import request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
 import { LinkGroupProject } from '../src/LinkModules/link-group-project/entities/link-group-project.entity';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
@@ -202,6 +203,7 @@ describeDb('Explore (e2e, real DB)', () => {
         ExploreService,
         SnapshotCardService,
         LinkGroupProjectService,
+        ProjectAccessService,
         LinkUserGroupService,
         UsersService,
         UserGroupService,

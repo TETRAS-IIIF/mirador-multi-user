@@ -20,6 +20,7 @@ import request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { AuthGuard } from '../src/auth/auth.guard';
 import { LinkGroupProjectController } from '../src/LinkModules/link-group-project/link-group-project.controller';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
 import { LinkUserGroupController } from '../src/LinkModules/link-user-group/link-user-group.controller';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
@@ -210,6 +211,7 @@ describe('global validation whitelist (e2e)', () => {
           },
         },
         { provide: LinkGroupProjectService, useValue: projects },
+        { provide: ProjectAccessService, useValue: projects },
         { provide: LinkUserGroupService, useValue: groups },
         { provide: LinkManifestGroupService, useValue: manifests },
         { provide: LinkMediaGroupService, useValue: medias },

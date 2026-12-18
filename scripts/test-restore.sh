@@ -60,7 +60,8 @@ rows() { sql --batch --skip-column-names -e 'SELECT id, HEX(body) FROM note ORDE
 rows > "$work/before"
 
 just compose="$work/compose" mysql_dump "$work/dump.sql.gz"
-sql -e 'DROP TABLE note'
+# What an update that has to be undone leaves behind: changed data, new tables.
+sql -e "DELETE FROM note WHERE id < 3; CREATE TABLE added_since (id INT)"
 if ! just compose="$work/compose" mysql_restore "$work/dump.sql.gz" <<< y; then
   echo "FAILED: mysql_restore exited with an error" >&2
   exit 1
@@ -69,6 +70,10 @@ rows > "$work/after"
 
 if ! diff "$work/before" "$work/after"; then
   echo "FAILED: the restored rows differ from the original ones" >&2
+  exit 1
+fi
+if [[ "$(sql --batch --skip-column-names -e 'SHOW TABLES')" != note ]]; then
+  echo "FAILED: a table created after the dump is still there" >&2
   exit 1
 fi
 echo "OK: $(wc -l < "$work/after") rows restored unchanged"

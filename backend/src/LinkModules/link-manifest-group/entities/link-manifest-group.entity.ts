@@ -11,11 +11,7 @@ import { ManifestGroupRights } from '../../../enum/rights';
 import { Manifest } from '../../../BaseEntities/manifest/entities/manifest.entity';
 
 @Entity()
-@Unique('constraint_right_manifest_userGroup', [
-  'rights',
-  'manifest',
-  'user_group',
-])
+@Unique('UQ_link_manifest_group_pair', ['manifest', 'user_group'])
 export class LinkManifestGroup {
   @PrimaryGeneratedColumn()
   id: number;

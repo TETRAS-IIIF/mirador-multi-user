@@ -1813,5 +1813,11 @@
       "manifest": "Manifest",
       "media": "Média"
     }
+  },
+  "crash": {
+    "text": "Cette partie de la page ne fonctionne plus.",
+    "details": "Détails : {{message}}",
+    "retry": "Réessayer",
+    "reload": "Recharger la page"
   }
 }

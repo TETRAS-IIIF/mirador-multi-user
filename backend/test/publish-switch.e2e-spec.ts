@@ -8,6 +8,7 @@ import * as path from 'path';
 import request from 'supertest';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { LinkGroupProjectController } from '../src/LinkModules/link-group-project/link-group-project.controller';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
 import { LinkGroupProject } from '../src/LinkModules/link-group-project/entities/link-group-project.entity';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
@@ -146,6 +147,7 @@ describeDb('publish switch (e2e, real DB)', () => {
           },
         },
         LinkGroupProjectService,
+        ProjectAccessService,
         LinkUserGroupService,
         UsersService,
         UserGroupService,

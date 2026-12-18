@@ -14,6 +14,7 @@ import { ForbidImpersonationGuard } from '../auth/forbid-impersonation.guard';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ImpersonateDto } from './dto/impersonateDto';
 import { AuthThrottle } from '../config/throttle';
+import { Public } from '../auth/public.decorator';
 
 @ApiBearerAuth()
 @Controller('auth/impersonate')
@@ -42,6 +43,7 @@ export class ImpersonationController {
   })
   @HttpCode(HttpStatus.OK)
   @AuthThrottle()
+  @Public()
   @Post('callback')
   async callback(
     @Query('token') token: string,

@@ -15,6 +15,7 @@ import { CreateLinkUserGroupDto } from './dto/create-link-user-group.dto';
 import { UserGroupTypes } from '../../enum/user-group-types';
 import { UserGroup } from '../../BaseEntities/user-group/entities/user-group.entity';
 import { ITEM_RIGHTS_PRIORITY, User_UserGroupRights } from '../../enum/rights';
+import { grantLink } from '../../utils/grant-link';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UserGroupService } from '../../BaseEntities/user-group/user-group.service';
 import { UsersService } from '../../BaseEntities/users/users.service';
@@ -72,9 +73,10 @@ export class LinkUserGroupService {
           ? linkUserGroupDto.rights
           : User_UserGroupRights.READER,
       });
-      return await this.linkUserGroupRepository.upsert(linkGroup, {
-        conflictPaths: ['user_group', 'user'],
-      });
+      return await grantLink(this.linkUserGroupRepository, linkGroup, [
+        'user',
+        'user_group',
+      ]);
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
@@ -368,9 +370,10 @@ export class LinkUserGroupService {
           ? createUserGroupDto.rights
           : User_UserGroupRights.READER,
       });
-      await this.linkUserGroupRepository.upsert(linkUserToUserGroup, {
-        conflictPaths: ['rights', 'user', 'user_group'],
-      });
+      await grantLink(this.linkUserGroupRepository, linkUserToUserGroup, [
+        'user',
+        'user_group',
+      ]);
       return linkUserToUserGroup;
     } catch (error) {
       this.logger.error(error.message, error.stack);

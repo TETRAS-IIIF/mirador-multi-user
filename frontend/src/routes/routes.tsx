@@ -1,9 +1,10 @@
 import { Landing } from '../features/miscellaneous/Landing.tsx';
-import { useRoutes } from 'react-router-dom';
+import { useLocation, useRoutes } from 'react-router-dom';
 import { protectedRoutes } from './protectedRoutes.tsx';
 import { publicRoutes } from './publicRoutes.tsx';
 import storage from '../utils/storage.ts';
 import { Grid } from '@mui/material';
+import { ErrorBoundary } from '../components/elements/ErrorBoundary.tsx';
 import { NavigationGuardProvider } from '../components/elements/NavigationGuard.tsx';
 
 export function AppRoutes() {
@@ -24,10 +25,13 @@ export function AppRoutes() {
   }
 
   const content = useRoutes(routes);
+  const { pathname } = useLocation();
 
   return (
     <NavigationGuardProvider>
-      <Grid sx={{ minHeight: '100vh' }}>{content}</Grid>
+      <Grid sx={{ minHeight: '100vh' }}>
+        <ErrorBoundary resetKey={pathname}>{content}</ErrorBoundary>
+      </Grid>
     </NavigationGuardProvider>
   );
 }

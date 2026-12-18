@@ -50,6 +50,7 @@ import {
   ApiTokenAccess,
   NoApiToken,
 } from '../../api-token/api-token.decorators';
+import { Public } from '../../auth/public.decorator';
 
 @ApiBearerAuth()
 @ApiTokenAccess()
@@ -128,6 +129,7 @@ export class LinkUserGroupController {
   })
   @AuthThrottle()
   @ApiForbiddenResponse({ description: 'Account creation is disabled' })
+  @Public()
   @Post('/user')
   @HttpCode(201)
   async createUser(@Body() signUpDto: SignUpDto, @Req() request: Request) {
@@ -227,6 +229,7 @@ export class LinkUserGroupController {
       'Resend the confirmation mail. Same answer whether or not the account exists',
   })
   @AuthThrottle()
+  @Public()
   @Post('resend-confirmation-link')
   @HttpCode(200)
   resendConfirmationLink(@Body() body: ResendConfirmationLinkDto) {
@@ -242,6 +245,7 @@ export class LinkUserGroupController {
     deprecated: true,
   })
   @AuthThrottle()
+  @Public()
   @Get('resend-confirmation-link/:email/:language')
   resendConfirmationLinkDeprecated(
     @Param('email') email: string,
