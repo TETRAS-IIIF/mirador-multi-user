@@ -4,6 +4,7 @@ import { AllMedias } from '../../../features/media/component/AllMedias';
 import { AllGroups } from '../../../features/user-group/components/AllGroups';
 import { AllManifests } from '../../../features/manifest/component/AllManifests';
 import { UserSettings } from '../../../features/user-setting/UserSettings';
+import { ErrorBoundary } from '../ErrorBoundary.tsx';
 import { MMUModal } from '../modal';
 import { ConfirmDisconnect } from '../../../features/auth/components/confirmDisconect';
 import { ProjectWorkspace } from './ProjectWorkspace';
@@ -100,63 +101,65 @@ export function Content({
         }),
       }}
     >
-      {selectedProjectId && projectSelected && (
-        <ProjectWorkspace
-          HandleSetIsRunning={HandleSetIsRunning}
-          handleSetMiradorState={handleSetMiradorState}
-          miradorState={miradorState!}
-          myRef={miradorViewerRef}
-          projectSelected={projectSelected}
-          saveMiradorState={saveMiradorState}
-          setViewer={setViewer}
-          user={user}
-          viewer={viewer}
-        />
-      )}
-      {showsPage(MENU_ELEMENT.ADMIN) && user._isAdmin && <AdminPanel />}
-      {showsPage(MENU_ELEMENT.PROJECTS) && (
-        <AllProjects
-          handleSetMiradorState={handleSetMiradorState}
-          selectedProjectId={selectedProjectId}
-          setSelectedProjectId={setSelectedProjectId}
-          setUserProjects={HandleSetUserProjects}
-          user={user}
-          userProjects={userProjects}
-          fetchProjects={fetchProjects}
-          fetchManifestForUser={fetchManifestForUser}
-        />
-      )}
-      {showsPage(MENU_ELEMENT.MEDIA) && (
-        <AllMedias
-          fetchMediaForUser={fetchMediaForUser}
-          medias={medias}
-          setMedias={setMedias}
-          user={user}
-          userPersonalGroup={userPersonalGroup}
-        />
-      )}
-      {showsPage(MENU_ELEMENT.GROUPS) && (
-        <AllGroups fetchGroups={fetchGroups} groups={groups} user={user} />
-      )}
-      {showsPage(MENU_ELEMENT.MANIFEST) && (
-        <AllManifests
-          fetchManifestForUser={fetchManifestForUser}
-          manifests={manifests}
-          user={user}
-          medias={medias}
-          fetchMediaForUser={fetchMediaForUser}
-          userPersonalGroup={userPersonalGroup}
-        />
-      )}
-      {showsPage(MENU_ELEMENT.SETTING) && <UserSettings user={user} />}
-      {showsPage(MENU_ELEMENT.ANNOTATION) && (
-        <AnnotationsContent
-          userProjects={userProjects}
-          setSelectedProjectId={setSelectedProjectId}
-          handleSetMiradorState={handleSetMiradorState}
-          showProjects={showProjects}
-        />
-      )}
+      <ErrorBoundary resetKey={`${selectedContent}/${selectedProjectId ?? ''}`}>
+        {selectedProjectId && projectSelected && (
+          <ProjectWorkspace
+            HandleSetIsRunning={HandleSetIsRunning}
+            handleSetMiradorState={handleSetMiradorState}
+            miradorState={miradorState!}
+            myRef={miradorViewerRef}
+            projectSelected={projectSelected}
+            saveMiradorState={saveMiradorState}
+            setViewer={setViewer}
+            user={user}
+            viewer={viewer}
+          />
+        )}
+        {showsPage(MENU_ELEMENT.ADMIN) && user._isAdmin && <AdminPanel />}
+        {showsPage(MENU_ELEMENT.PROJECTS) && (
+          <AllProjects
+            handleSetMiradorState={handleSetMiradorState}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
+            setUserProjects={HandleSetUserProjects}
+            user={user}
+            userProjects={userProjects}
+            fetchProjects={fetchProjects}
+            fetchManifestForUser={fetchManifestForUser}
+          />
+        )}
+        {showsPage(MENU_ELEMENT.MEDIA) && (
+          <AllMedias
+            fetchMediaForUser={fetchMediaForUser}
+            medias={medias}
+            setMedias={setMedias}
+            user={user}
+            userPersonalGroup={userPersonalGroup}
+          />
+        )}
+        {showsPage(MENU_ELEMENT.GROUPS) && (
+          <AllGroups fetchGroups={fetchGroups} groups={groups} user={user} />
+        )}
+        {showsPage(MENU_ELEMENT.MANIFEST) && (
+          <AllManifests
+            fetchManifestForUser={fetchManifestForUser}
+            manifests={manifests}
+            user={user}
+            medias={medias}
+            fetchMediaForUser={fetchMediaForUser}
+            userPersonalGroup={userPersonalGroup}
+          />
+        )}
+        {showsPage(MENU_ELEMENT.SETTING) && <UserSettings user={user} />}
+        {showsPage(MENU_ELEMENT.ANNOTATION) && (
+          <AnnotationsContent
+            userProjects={userProjects}
+            setSelectedProjectId={setSelectedProjectId}
+            handleSetMiradorState={handleSetMiradorState}
+            showProjects={showProjects}
+          />
+        )}
+      </ErrorBoundary>
       {showSignOutModal && (
         <MMUModal
           openModal={showSignOutModal}
