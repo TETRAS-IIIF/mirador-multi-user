@@ -22,6 +22,7 @@ import { getMiradorViewer, MiradorMode } from './MiradorUtils.ts';
 import { DRAFT_MARKER, getShowDrafts } from '../assistant/draftsState.ts';
 import { takePendingAnnotation } from '../annotations/pendingAnnotation';
 import { showAnnotationWhenReady } from '../assistant/viewerBridge';
+import { startRealtimeSession } from './realtimeSession.ts';
 
 export type MiradorViewerHandle = {
   setViewer: () => IState;
@@ -147,6 +148,16 @@ const MiradorViewer = forwardRef<MiradorViewerHandle, MiradorViewerProps>(
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- Mirador is created once per mount; later changes go through its store
     }, []);
+
+    // Realtime collaboration: apply the project's events live in the viewer
+    // (editor mode only, like the liveRefreshPlugin polling safety net).
+    const projectId = project?.id;
+    useEffect(() => {
+      const store = instance?.store;
+      if (!projectId || !useEditionPlugins || !store) return;
+      if (typeof store.subscribe !== 'function') return;
+      return startRealtimeSession({ store, projectId });
+    }, [instance, projectId, useEditionPlugins]);
 
     return (
       <div
