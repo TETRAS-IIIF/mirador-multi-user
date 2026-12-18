@@ -283,4 +283,6 @@ mysql_restore file:
     set -euo pipefail
     read -r -p "Do you want to restore your database from file '{{ file }}' ? This command will erase your current data. (y/n) " yn
     [[ "$yn" =~ ^[Yy] ]] || exit 0
-    zcat "{{ file }}" | grep -v '/\*M' | {{ compose }} exec -T {{ db_service }} {{ mariadb }}
+    # Drops only the sandbox marker mariadb-dump writes on line 1, which some clients
+    # refuse. Never filter other lines: they hold user content.
+    zcat "{{ file }}" | sed '1{/^\/\*M!999999/d;}' | {{ compose }} exec -T {{ db_service }} {{ mariadb }}
