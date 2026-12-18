@@ -5,7 +5,7 @@ import { AnnotationPageController } from './annotation-page.controller';
 import { AnnotationPageService } from './annotation-page.service';
 import { CreateAnnotationPageDto } from './dto/create-annotation-page.dto';
 import { JwtService } from '@nestjs/jwt';
-import { LinkGroupProjectService } from '../../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import { AuthGuard } from '../../auth/auth.guard';
 import { GroupProjectRights } from '../../enum/rights';
 
@@ -35,7 +35,7 @@ describe('AnnotationPageController', () => {
       controllers: [AnnotationPageController],
       providers: [
         { provide: AnnotationPageService, useValue: serviceMock },
-        { provide: LinkGroupProjectService, useValue: links },
+        { provide: ProjectAccessService, useValue: links },
         {
           provide: JwtService,
           useValue: { signAsync: jest.fn(), verifyAsync: jest.fn() },

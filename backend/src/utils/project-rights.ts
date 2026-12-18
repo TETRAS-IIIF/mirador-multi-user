@@ -1,6 +1,13 @@
 import { ForbiddenException } from '@nestjs/common';
 import { GroupProjectRights } from '../enum/rights';
-import { LinkGroupProjectService } from '../LinkModules/link-group-project/link-group-project.service';
+
+/** What the checks below need: ProjectAccessService, or a service wrapping it. */
+export interface ProjectRightsSource {
+  getHighestRightForProject(
+    userId: number,
+    projectId: number,
+  ): Promise<{ rights: GroupProjectRights } | null>;
+}
 
 export const READ_RIGHTS = [
   GroupProjectRights.READER,
@@ -14,7 +21,7 @@ export const WRITE_RIGHTS = [
 
 /** Highest right of the user on the project, or null when none. */
 export async function getProjectRight(
-  links: LinkGroupProjectService,
+  links: ProjectRightsSource,
   userId: number,
   projectId: number,
 ): Promise<GroupProjectRights | null> {
@@ -28,7 +35,7 @@ export async function getProjectRight(
  * returning the exception, so the client gets a real 403.
  */
 export async function assertProjectRight(
-  links: LinkGroupProjectService,
+  links: ProjectRightsSource,
   userId: number,
   projectId: number,
   allowed: GroupProjectRights[],

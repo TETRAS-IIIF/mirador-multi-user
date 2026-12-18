@@ -47,6 +47,7 @@ import {
 
 /** Snapshot folder names: generateRandomHash output. */
 export const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
 
@@ -63,6 +64,7 @@ export class LinkGroupProjectService {
     private readonly snapshotService: SnapshotService,
     private readonly annotationPageService: AnnotationPageService,
     private readonly metadataService: MetadataService,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
 
   async create(createLinkGroupProjectDto: CreateLinkGroupProjectDto) {
@@ -602,34 +604,9 @@ export class LinkGroupProjectService {
     }
   }
 
+  /** See ProjectAccessService: the link holds its rights and the project id. */
   async getHighestRightForProject(userId: number, projectId: number) {
-    const userPersonalGroup: UserGroup =
-      await this.groupService.findUserPersonalGroup(userId);
-
-    const userGroups: UserGroup[] =
-      await this.linkUserGroupService.findALlGroupsForUser(userId);
-    const allGroups = [...userGroups, userPersonalGroup];
-    let linkEntities = [];
-    for (const group of allGroups) {
-      const linkGroups = await this.linkGroupProjectRepository.find({
-        where: {
-          user_group: { id: group.id },
-          project: { id: projectId },
-        },
-        relations: { project: true, user_group: true },
-      });
-      linkEntities = linkEntities.concat(linkGroups);
-    }
-
-    if (linkEntities.length === 0) {
-      return null;
-    }
-
-    return linkEntities.reduce((prev, current) => {
-      const prevRight = ITEM_RIGHTS_PRIORITY[prev.rights] || 0;
-      const currentRight = ITEM_RIGHTS_PRIORITY[current.rights] || 0;
-      return currentRight > prevRight ? current : prev;
-    }, linkEntities[0]);
+    return this.projectAccess.getHighestRightForProject(userId, projectId);
   }
 
   /**

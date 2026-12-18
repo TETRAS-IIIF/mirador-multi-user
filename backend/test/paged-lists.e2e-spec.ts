@@ -19,6 +19,7 @@ import { LinkManifestGroupController } from '../src/LinkModules/link-manifest-gr
 import { LinkManifestGroupService } from '../src/LinkModules/link-manifest-group/link-manifest-group.service';
 import { LinkManifestGroup } from '../src/LinkModules/link-manifest-group/entities/link-manifest-group.entity';
 import { LinkGroupProjectController } from '../src/LinkModules/link-group-project/link-group-project.controller';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
 import { LinkGroupProject } from '../src/LinkModules/link-group-project/entities/link-group-project.entity';
 import { LinkUserGroupService } from '../src/LinkModules/link-user-group/link-user-group.service';
@@ -119,6 +120,7 @@ describeDb('paged lists (e2e, real DB)', () => {
         LinkMediaGroupService,
         LinkManifestGroupService,
         LinkGroupProjectService,
+        ProjectAccessService,
         LinkUserGroupService,
         UsersService,
         UserGroupService,
