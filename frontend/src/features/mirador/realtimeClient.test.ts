@@ -286,11 +286,46 @@ describe('realtime client', () => {
     const client = makeClient();
     client.subscribe(7);
     connect();
-    fake.fire('annotation', annotationEvent());
+    fake.fire('annotation-event', annotationEvent());
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(events[0]).toMatchObject({ kind: 'annotation', id: 5 });
 
-    fake.fire('annotation', annotationEvent({ projectId: 9, id: 6 }));
+    fake.fire('annotation-event', annotationEvent({ projectId: 9, id: 6 }));
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    client.close();
+  });
+
+  it('listens on the backend event channels by default', () => {
+    const client = makeClient();
+    client.subscribe(7);
+    connect();
+    // The backend emits on annotation-event / batch-event
+    // (docs/realtime-events.md, PR #1090).
+    fake.fire('annotation-event', annotationEvent());
+    fake.fire('batch-event', {
+      v: 1,
+      id: 6,
+      projectId: 7,
+      batchId: 3,
+      action: 'status-changed',
+      status: 'done',
+    });
+    expect(onEvent).toHaveBeenCalledTimes(2);
+    expect(events[1]).toMatchObject({ kind: 'batch', batchId: 3 });
+    // The previously assumed channel names receive nothing.
+    fake.fire('annotation', annotationEvent({ id: 7 }));
+    fake.fire('batch', { v: 1, projectId: 7, batchId: 3 });
+    expect(onEvent).toHaveBeenCalledTimes(2);
+    client.close();
+  });
+
+  it('honours a custom eventNames option', () => {
+    const client = makeClient({ eventNames: ['custom-channel'] });
+    client.subscribe(7);
+    connect();
+    fake.fire('custom-channel', annotationEvent());
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    fake.fire('annotation-event', annotationEvent({ id: 6 }));
     expect(onEvent).toHaveBeenCalledTimes(1);
     client.close();
   });
@@ -300,7 +335,7 @@ describe('realtime client', () => {
     const client = makeClient();
     client.subscribe(7);
     connect();
-    fake.fire('annotation', annotationEvent({ v: 99 }));
+    fake.fire('annotation-event', annotationEvent({ v: 99 }));
     expect(onEvent).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
       'realtime: skipping event with unsupported version %s',
@@ -324,7 +359,7 @@ describe('realtime client', () => {
     client.subscribe(7);
     connect();
     // Live event seen: id 5.
-    fake.fire('annotation', annotationEvent({ id: 5 }));
+    fake.fire('annotation-event', annotationEvent({ id: 5 }));
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -359,7 +394,7 @@ describe('realtime client', () => {
     const client = makeClient();
     client.subscribe(7);
     connect();
-    fake.fire('annotation', annotationEvent({ id: 5 }));
+    fake.fire('annotation-event', annotationEvent({ id: 5 }));
     fake.fire('disconnect', 'transport close');
     connect();
     await vi.waitFor(() => expect(onEvent).toHaveBeenCalledTimes(3));
@@ -384,7 +419,7 @@ describe('realtime client', () => {
     const client = makeClient();
     client.subscribe(7);
     connect();
-    fake.fire('annotation', annotationEvent({ id: 5 }));
+    fake.fire('annotation-event', annotationEvent({ id: 5 }));
     fake.fire('disconnect', 'transport close');
     connect();
     await vi.waitFor(() =>
@@ -395,7 +430,7 @@ describe('realtime client', () => {
       ),
     );
     // Live events still flow after the failed catch-up.
-    fake.fire('annotation', annotationEvent({ id: 8 }));
+    fake.fire('annotation-event', annotationEvent({ id: 8 }));
     expect(onEvent).toHaveBeenCalledTimes(2);
     warn.mockRestore();
   });
@@ -469,7 +504,7 @@ describe('realtime client', () => {
     connect();
     client.close();
     expect(fake.socket.disconnect).toHaveBeenCalled();
-    fake.fire('annotation', annotationEvent({ id: 6 }));
+    fake.fire('annotation-event', annotationEvent({ id: 6 }));
     expect(onEvent).not.toHaveBeenCalled();
     expect(client.isConnected()).toBe(false);
   });

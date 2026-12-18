@@ -18,18 +18,17 @@ import storage, { onTokenChange } from '../../utils/storage.ts';
  * - the event contract is versioned (`v`) and additive only: unknown fields
  *   are ignored, events with an unsupported `v` are skipped and logged.
  *
- * Alignment points with the backend gateway (issue #1081), assumed here:
- * socket channels `annotation` and `batch` (configurable via `eventNames`),
- * handshake auth field `token`, client message `subscribe { projectId }`,
- * catch-up answer `{ events: [...], nextCursor: number | null }` where each
- * event carries its event-log `id`.
+ * The contract is the backend one (docs/realtime-events.md, PR #1090):
+ * socket channels `annotation-event` and `batch-event` (configurable via
+ * `eventNames`), handshake auth field `token`, client message
+ * `subscribe { projectId }`.
  */
 
 /** Event contract version this client understands. */
 export const SUPPORTED_EVENT_VERSION = 1;
 
-/** Socket channels the gateway emits events on. */
-export const REALTIME_EVENT_NAMES = ['annotation', 'batch'] as const;
+/** Socket channels the gateway emits events on (docs/realtime-events.md). */
+export const REALTIME_EVENT_NAMES = ['annotation-event', 'batch-event'] as const;
 
 export type EventAuthor = { id: number; name: string };
 
