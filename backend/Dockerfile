@@ -1,6 +1,6 @@
-# Base image pinned to an exact version: rebuilds get the same Node and
-# Alpine. Bump it on purpose (Dependabot opens the PRs).
-FROM node:26.15.1-alpine3.24 AS base
+# Latest Node 26: rebuilds get its security fixes. docker-compose.yml sets
+# `pull: true`, otherwise Docker would reuse an older cached image.
+FROM node:26-alpine AS base
 WORKDIR /app
 
 # All dependencies, dev tools included (Nest CLI, TypeScript, ts-node).

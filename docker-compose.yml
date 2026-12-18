@@ -29,6 +29,8 @@ services:
     build:
       context: frontend
       dockerfile: Dockerfile
+      # Always check for a newer base image (Node security fixes)
+      pull: true
       args:
         VITE_BACKEND_URL: ${HTTP_PROTOCOL}://${BACKEND_HOST}
         VITE_CADDY_URL: ${CADDY_HTTP_PROTOCOL}://${CADDY_HOST}
@@ -74,7 +76,10 @@ services:
       - app-network
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      # Always check for a newer base image (Node security fixes)
+      pull: true
     volumes:
       # Upload folder: the backend reads and writes /app/upload (UPLOAD_FOLDER
       # in backend/src/utils/constants.ts), Caddy serves the same host folder
