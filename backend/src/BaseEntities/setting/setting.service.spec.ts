@@ -1,16 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { UnauthorizedException } from '@nestjs/common';
 
 import { SettingsService } from './setting.service';
 import { Setting } from './Entities/setting.entity';
-import { AuthService } from '../../auth/auth.service';
+import { UsersService } from '../users/users.service';
+import { User } from '../users/entities/user.entity';
 import { DatabaseService } from '../database/database.service';
 
 describe('SettingsService', () => {
   let service: SettingsService;
   let repo: Partial<jest.Mocked<Repository<Setting>>>;
   let dbService: Partial<jest.Mocked<DatabaseService>>;
+  let usersService: Partial<jest.Mocked<UsersService>>;
 
   beforeEach(async () => {
     const repoMock: Partial<jest.Mocked<Repository<Setting>>> = {
@@ -21,9 +24,7 @@ describe('SettingsService', () => {
     };
     repo = repoMock;
 
-    const authServiceMock: Partial<jest.Mocked<AuthService>> = {
-      findProfile: jest.fn(),
-    };
+    usersService = { findOne: jest.fn() };
 
     const dbServiceMock: Partial<jest.Mocked<DatabaseService>> = {
       getLastMigrationDate: jest.fn(),
@@ -39,8 +40,8 @@ describe('SettingsService', () => {
           useValue: repoMock,
         },
         {
-          provide: AuthService,
-          useValue: authServiceMock,
+          provide: UsersService,
+          useValue: usersService,
         },
         {
           provide: DatabaseService,
@@ -54,6 +55,22 @@ describe('SettingsService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it.each([true, false])(
+    'isAdmin() gives the flag of the user: %s',
+    async (flag) => {
+      usersService.findOne.mockResolvedValue({ id: 3, _isAdmin: flag } as User);
+
+      await expect(service.isAdmin(3)).resolves.toBe(flag);
+      expect(usersService.findOne).toHaveBeenCalledWith(3);
+    },
+  );
+
+  it('isAdmin() refuses a user that does not exist (401)', async () => {
+    usersService.findOne.mockResolvedValue(null);
+
+    await expect(service.isAdmin(404)).rejects.toThrow(UnauthorizedException);
   });
 
   it('getPublic() returns only what the UI needs before login', async () => {

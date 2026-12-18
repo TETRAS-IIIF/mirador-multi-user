@@ -1,11 +1,10 @@
 import {
-  forwardRef,
-  Inject,
   Injectable,
   InternalServerErrorException,
   OnModuleInit,
   StreamableFile,
   HttpException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,7 +18,7 @@ import {
   SettingKeys,
   unMutableSettings,
 } from './utils.setting';
-import { AuthService } from '../../auth/auth.service';
+import { UsersService } from '../users/users.service';
 import { DatabaseService } from '../database/database.service';
 import { LOGS_FOLDER, UPLOAD_FOLDER } from '../../utils/constants';
 import { exec } from 'child_process';
@@ -37,8 +36,7 @@ export class SettingsService implements OnModuleInit {
   constructor(
     @InjectRepository(Setting)
     private readonly settingsRepository: Repository<Setting>,
-    @Inject(forwardRef(() => AuthService))
-    private readonly authService: AuthService,
+    private readonly usersService: UsersService,
     private readonly databaseService: DatabaseService,
   ) {}
 
@@ -182,7 +180,10 @@ export class SettingsService implements OnModuleInit {
 
   async isAdmin(userId: number) {
     try {
-      const user = await this.authService.findProfile(userId);
+      const user = await this.usersService.findOne(userId);
+      if (!user) {
+        throw new UnauthorizedException('User not found');
+      }
       return user._isAdmin;
     } catch (error) {
       this.logger.error(error.message, error.stack);
