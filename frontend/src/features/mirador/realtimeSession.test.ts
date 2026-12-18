@@ -208,7 +208,11 @@ describe('realtime session', () => {
   it('applies draft events only when showDrafts is on', async () => {
     start();
     served(page('a', 'b'));
-    const draft = annotationEvent({ origin: 'ai', action: 'created' });
+    const draft = annotationEvent({
+      origin: 'ai',
+      action: 'created',
+      status: 'draft',
+    });
 
     vi.mocked(getShowDrafts).mockReturnValue(false);
     eventHandler(draft);
@@ -225,6 +229,19 @@ describe('realtime session', () => {
     );
     expect(store.dispatch).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['accepted', 'updated', 'deleted'])(
+    'applies a published assistant annotation with drafts hidden (%s)',
+    async (action) => {
+      start();
+      served(page('a', 'b'));
+      eventHandler(
+        annotationEvent({ origin: 'ai', action, status: 'published' }),
+      );
+      await sleep(60);
+      expect(store.dispatch).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('does not double-render our own writes: the fingerprint already matches', async () => {
     // The adapter re-read the page on our save: the viewer already shows it.

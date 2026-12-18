@@ -30,8 +30,9 @@ import {
  *   page on save, so the fingerprint matches and nothing is dispatched (the
  *   issue's "rely on the fingerprint check" option — skipping `by.id` would
  *   also hide the assistant's drafts, which carry our own user id);
- * - draft events (`origin: 'ai'`) are applied only when `getShowDrafts` is
- *   on for the project;
+ * - draft events (`status: 'draft'`) are applied only when `getShowDrafts`
+ *   is on for the project; an accepted assistant annotation keeps
+ *   `origin: 'ai'` but is published, so it is always applied;
  * - batch events invalidate the runs queries of AssistantRunsView
  *   (`listMyRuns`) and the annotations page queries;
  * - like the polling safety net, refreshes pause while an annotation editor
@@ -173,7 +174,7 @@ export function startRealtimeSession({
     const view = snapshot(latestState);
     if (!view.canvasIds.includes(canvasId)) return;
     // Assistant drafts stay hidden while the project's switch is off.
-    if (event.origin === 'ai' && !getShowDrafts(projectId)) return;
+    if (event.status === 'draft' && !getShowDrafts(projectId)) return;
     schedule(canvasId);
   };
 
