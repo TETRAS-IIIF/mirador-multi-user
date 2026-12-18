@@ -14,10 +14,7 @@ import { RealtimeGateway } from './realtime.gateway';
  * importing them here.
  */
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([AnnotationEvent]),
-    ProjectAccessModule,
-  ],
+  imports: [TypeOrmModule.forFeature([AnnotationEvent]), ProjectAccessModule],
   controllers: [RealtimeController],
   providers: [
     RealtimeGateway,

@@ -360,10 +360,8 @@ describeDb('realtime events (e2e, real DB)', () => {
       by: { id: EDITOR, name: 'editor' },
     });
     expect(typeof event.id).toBe('number');
-    expect(event.content).toMatchObject({
-      id: 'https://example.org/anno/a1',
-      status: AnnotationStatus.PUBLISHED,
-    });
+    expect(event.status).toBe(AnnotationStatus.PUBLISHED);
+    expect(event).not.toHaveProperty('content');
 
     // A draft and a batch run: invisible to the reader.
     await createAnnotation(EDITOR, 'https://example.org/anno/d1', {
@@ -435,9 +433,7 @@ describeDb('realtime events (e2e, real DB)', () => {
       model: 'test-model',
       annotationId: 'https://example.org/anno/d1',
     });
-    expect(editorEvents.annotation[0].content).toMatchObject({
-      status: AnnotationStatus.DRAFT,
-    });
+    expect(editorEvents.annotation[0].status).toBe(AnnotationStatus.DRAFT);
 
     await as(
       EDITOR,
@@ -646,9 +642,7 @@ describeDb('realtime events (e2e, real DB)', () => {
       byName: 'editor',
     });
     expect(rows[0].payload).toMatchObject({ v: 1, action: 'created' });
-    expect(rows[0].payload.content).toMatchObject({
-      id: 'https://example.org/anno/a1',
-    });
+    expect(rows[0].payload).not.toHaveProperty('content');
 
     // An update that changes nothing emits no event.
     await as(
@@ -699,7 +693,9 @@ describeDb('realtime events (e2e, real DB)', () => {
       visibility: RealtimeEventVisibility.ALL,
       annotationId: 'https://example.org/anno/d1',
     });
-    expect(rows[3].payload.content).toBeTruthy();
+    expect(rows[3].payload).toMatchObject({
+      status: AnnotationStatus.PUBLISHED,
+    });
 
     // The delete leaves a tombstone without content.
     await as(
@@ -878,5 +874,94 @@ describeDb('realtime events (e2e, real DB)', () => {
         .map((r) => r.annotationId)
         .sort(),
     ).toEqual(['https://example.org/anno/p1', 'https://example.org/anno/p3']);
+  });
+
+  it('answers the last event id on subscribe, as the catch-up cursor', async () => {
+    const editor = await connect(tokens[EDITOR]);
+    expect(await subscribe(editor, PROJECT)).toMatchObject({ lastEventId: 0 });
+    await createAnnotation(EDITOR, 'https://example.org/anno/a1').expect(201);
+    await createAnnotation(EDITOR, 'https://example.org/anno/d1', {
+      assistant: true,
+    }).expect(201);
+    const [published, draft] = await logRows();
+    expect(await subscribe(editor, PROJECT)).toMatchObject({
+      lastEventId: draft.id,
+    });
+    // The draft's event stays unknown to a reader.
+    const reader = await connect(tokens[READER]);
+    expect(await subscribe(reader, PROJECT)).toMatchObject({
+      lastEventId: published.id,
+    });
+  });
+
+  it('broadcasts nothing from an attempt rolled back by a deadlock', async () => {
+    const service = app.get(AnnotationService) as any;
+    const collected = collect(await connect(tokens[EDITOR]));
+    await subscribe(sockets[0], PROJECT);
+    const runLocked = service.runLocked.bind(service);
+    const spy = jest
+      .spyOn(service, 'runLocked')
+      .mockImplementationOnce(async (...args: unknown[]) => {
+        await runLocked(...args);
+        throw Object.assign(new Error('deadlock'), {
+          code: 'ER_LOCK_DEADLOCK',
+        });
+      });
+    await createAnnotation(EDITOR, 'https://example.org/anno/a1').expect(201);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+    await waitFor(() => collected.annotation.length > 0, 'the created event');
+    await sleep(100);
+    expect(collected.annotation.map((e) => e.id)).toEqual(
+      (await logRows()).map((r) => r.id),
+    );
+  });
+
+  it('broadcasts the pages a bulk delete saved before one failed', async () => {
+    const service = app.get(AnnotationService) as any;
+    const other = 'https://example.org/iiif/canvas/2/annotationPage';
+    await createAnnotation(EDITOR, 'https://example.org/anno/a1').expect(201);
+    await service.replacePage(
+      PROJECT,
+      other,
+      {
+        id: other,
+        type: 'AnnotationPage',
+        items: [anno('https://example.org/anno/b1')],
+      },
+      { id: EDITOR, name: 'editor' },
+    );
+    const collected = collect(await connect(tokens[EDITOR]));
+    await subscribe(sockets[0], PROJECT);
+    const runLocked = service.runLocked.bind(service);
+    const spy = jest
+      .spyOn(service, 'runLocked')
+      .mockImplementationOnce(runLocked)
+      .mockRejectedValueOnce(new Error('page failed'));
+    await expect(
+      service.bulkDelete(
+        { projectId: PROJECT, status: AnnotationStatus.PUBLISHED },
+        { id: EDITOR, name: 'editor' },
+      ),
+    ).rejects.toThrow('page failed');
+    spy.mockRestore();
+    await waitFor(() => collected.annotation.length === 1, 'the first page');
+    expect(collected.annotation[0].action).toBe('deleted');
+  });
+
+  it('deletes the log with its project', async () => {
+    const project = 2;
+    const projects = db.getRepository(Project);
+    await projects.insert({ id: project, title: 'gone', ownerId: EDITOR });
+    const events = db.getRepository(AnnotationEvent);
+    await events.save({
+      projectId: project,
+      kind: RealtimeEventKind.ANNOTATION,
+      action: 'created',
+      origin: AnnotationOrigin.HUMAN,
+      byId: EDITOR,
+    });
+    await projects.delete(project);
+    expect(await events.countBy({ projectId: project })).toBe(0);
   });
 });

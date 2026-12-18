@@ -3,8 +3,11 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Project } from '../../BaseEntities/project/entities/project.entity';
 import { AnnotationOrigin } from '../../BaseEntities/annotation/entities/annotation.entity';
 
 /** What the event is about. */
@@ -31,7 +34,8 @@ export enum RealtimeEventVisibility {
  * the data change whenever the caller has one. Deletes leave a tombstone
  * row: the annotation itself may be gone (hard delete) or hidden (soft
  * delete), the log keeps the trace. The log serves the catch-up endpoint now
- * and the activity feed / audit later; rows are never updated or deleted.
+ * and the activity feed / audit later; rows are never updated, and only
+ * deleted with their project. No annotation content is stored.
  *
  * `payload` holds the event contract object (version `v` included) exactly
  * as clients receive it, minus the `id` and `createdAt` added on top when
@@ -45,6 +49,14 @@ export class AnnotationEvent {
 
   @Column()
   projectId: number;
+
+  /** Deleting the project deletes its log. */
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'projectId',
+    foreignKeyConstraintName: 'FK_annotation_event_project',
+  })
+  project?: Project;
 
   @Column({ length: 16 })
   kind: RealtimeEventKind;

@@ -28,8 +28,11 @@ drives the same REST API.
 
 - `subscribe` with `{ projectId }`: the server checks the read rights on the
   project and joins the room `project:<id>`. The acknowledgement is
-  `{ ok: true, projectId, right }`, or `{ ok: false, error }` when refused
-  (no join). Rights are re-checked on every subscribe.
+  `{ ok: true, projectId, right, lastEventId }`, or `{ ok: false, error }`
+  when refused (no join). Rights are re-checked on every subscribe.
+  `lastEventId` is the latest event this right may see (`0`: none yet; `null`:
+  could not be read): the cursor for a later catch-up, even when no live event
+  arrives before a disconnect.
 - `unsubscribe` with `{ projectId }`: leaves the room.
 - A connection's right on each joined project is remembered and refreshed at
   every re-validation (below); emission filters on it.
@@ -57,18 +60,21 @@ Annotation event (`annotation-event`):
   "annotationPageId": "https://example.org/canvas/1/annotationPage",
   "annotationId": "https://example.org/anno/1",
   "action": "created | updated | deleted | accepted",
+  "status": "draft | published",
   "version": "3",
   "origin": "human | ai",
   "batchId": 7,
   "model": "claude-opus-5-5",
-  "by": { "id": 10, "name": "alice" },
-  "content": { "...": "the full row as the REST routes return it" }
+  "by": { "id": 10, "name": "alice" }
 }
 ```
 
-- `content` is present on `created`, `updated` and `accepted`; omitted on
-  `deleted` (a tombstone: the annotation may be soft-deleted or gone, the
-  log keeps the trace).
+- The annotation's content is never in the event: the log is kept, and would
+  go on serving text that was deleted since. Read the page again through the
+  REST routes instead.
+- `status` is the annotation's status at event time (for `deleted`: before the
+  delete). An accepted assistant annotation keeps `origin: "ai"`: use `status`,
+  not `origin`, to recognize a draft.
 - `origin`, `batchId` and `model` let clients tell assistant activity apart
   and group drafts by run. `version` is the annotation's `mmu:version`.
 
@@ -133,7 +139,8 @@ is re-validated every `REALTIME_REVALIDATION_SECONDS` (default `300`, i.e.
 still apply):
 
 - the token is re-verified (signature, expiry, revocation, subscription): on
-  failure the connection is disconnected;
+  failure the connection is disconnected; when the check itself is temporarily
+  unavailable, the connection stays and is checked again at the next tick;
 - the rights on every joined room are re-checked: a lost read right drops
   the room (the connection stays up), a changed right is refreshed; a
   transient lookup error keeps the room and retries at the next tick.
@@ -146,6 +153,6 @@ event log lives in MariaDB, so catch-up keeps working across replicas.
 
 ## Log retention
 
-The log is append-only and never purged by the backend. It serves catch-up
+The log is append-only: its rows are deleted only with their project. It serves catch-up
 now and the activity feed / audit later; a retention job is a separate
 decision to make before the table grows large.

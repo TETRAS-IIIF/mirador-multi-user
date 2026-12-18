@@ -67,17 +67,14 @@ export interface AnnotationEventPayload {
   annotationPageId: string;
   annotationId: string;
   action: AnnotationEventAction;
+  /** The annotation's status at event time (`deleted`: before the delete). */
+  status: AnnotationStatus;
   /** The annotation's `mmu:version` at event time. */
   version: string;
   origin: AnnotationOrigin;
   batchId: number | null;
   model: string | null;
   by: EventBy;
-  /**
-   * The full row as the REST routes return it. Present on `created`,
-   * `updated` and `accepted`; omitted on `deleted` (tombstone).
-   */
-  content?: Record<string, any>;
 }
 
 /** Batch (assistant run) event, as served on `batch-event` and in catch-up. */
@@ -123,14 +120,14 @@ export function visibilityOf(
 
 /**
  * Builds an annotation event from the row in its state at event time (for
- * `deleted`: before the delete). `content` is the row as the REST routes
- * return it; omit it for tombstones.
+ * `deleted`: before the delete). It never carries the annotation's content:
+ * the log is kept, and would go on serving what was deleted or withdrawn.
+ * Clients read the page again through the REST routes, under today's rights.
  */
 export function annotationEventInput(
   row: Annotation,
   action: AnnotationEventAction,
   by: EventBy,
-  content?: Record<string, any>,
 ): NewRealtimeEvent {
   const payload: AnnotationEventPayload = {
     v: EVENT_CONTRACT_VERSION,
@@ -139,12 +136,12 @@ export function annotationEventInput(
     annotationPageId: row.annotationPageId,
     annotationId: row.annotationId,
     action,
+    status: row.status,
     version: String(row.version ?? 0),
     origin: row.origin,
     batchId: row.batchId ?? null,
     model: row.model ?? null,
     by,
-    ...(content !== undefined ? { content } : {}),
   };
   return {
     projectId: row.projectId,

@@ -43,7 +43,7 @@
     "src/migrations/1795995731474-AnnotationOriginalContent.ts",
     "src/migrations/1795996775853-AnnotationRejection.ts",
     "src/migrations/1796100000000-ImpersonationCascadeOnUserDelete.ts",
-    "src/migrations/1797700000000-RealtimeEventLog.ts",
+    "src/migrations/1797900000000-RealtimeEventLog.ts",
     "src/utils/checkTypes/isImage.ts",
     "src/utils/constants.ts",
     "src/utils/email/IMailService.ts",

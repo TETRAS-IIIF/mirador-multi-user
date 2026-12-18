@@ -64,9 +64,7 @@ describe('realtime event contract', () => {
 
   describe('annotationEventInput', () => {
     it('carries the contract version and the row fields', () => {
-      const input = annotationEventInput(row(), 'created', by, {
-        id: 'https://example.org/anno/1',
-      });
+      const input = annotationEventInput(row(), 'created', by);
       expect(input.kind).toBe(RealtimeEventKind.ANNOTATION);
       expect(input.visibility).toBe(RealtimeEventVisibility.ALL);
       expect(input.projectId).toBe(42);
@@ -83,8 +81,8 @@ describe('realtime event contract', () => {
         origin: AnnotationOrigin.HUMAN,
         batchId: null,
         model: null,
+        status: AnnotationStatus.PUBLISHED,
         by,
-        content: { id: 'https://example.org/anno/1' },
       });
     });
 
@@ -93,16 +91,18 @@ describe('realtime event contract', () => {
         row({ status: AnnotationStatus.DRAFT, origin: AnnotationOrigin.AI }),
         'created',
         by,
-        {},
       );
       expect(input.visibility).toBe(RealtimeEventVisibility.WRITERS);
     });
 
-    it('omits the content on a deletion tombstone', () => {
-      const input = annotationEventInput(row(), 'deleted', by);
-      expect(input.payload).not.toHaveProperty('content');
-      expect(input.action).toBe('deleted');
-    });
+    it.each(['created', 'updated', 'accepted', 'deleted'] as const)(
+      'never carries the content (%s)',
+      (action) => {
+        const input = annotationEventInput(row(), action, by);
+        expect(input.payload).not.toHaveProperty('content');
+        expect(input.action).toBe(action);
+      },
+    );
 
     it('keeps the batch id and model of an assistant draft', () => {
       const input = annotationEventInput(
@@ -114,7 +114,6 @@ describe('realtime event contract', () => {
         }),
         'created',
         by,
-        {},
       );
       expect(input.payload).toMatchObject({
         origin: AnnotationOrigin.AI,
