@@ -3,7 +3,9 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import path from 'node:path';
 import request from 'supertest';
+import { Project } from '../src/BaseEntities/project/entities/project.entity';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { Annotation } from '../src/BaseEntities/annotation/entities/annotation.entity';
 import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotation-batch.entity';
@@ -119,12 +121,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
           username: process.env.DB_USER,
           password: process.env.DB_PASS,
           database: DATABASE,
-          entities: [
-            Annotation,
-            AnnotationBatch,
-            AnnotationPage,
-            AnnotationRejection,
-          ],
+          entities: [path.join(__dirname, '../src/**/*.entity.ts')],
           synchronize: true,
           dropSchema: true,
         }),
@@ -177,6 +174,11 @@ describeDb('annotation rows (e2e, real DB)', () => {
     await app.init();
     db = moduleRef.get(DataSource);
     service = moduleRef.get(AnnotationService);
+    for (const id of [PROJECT, OTHER_PROJECT, FOREIGN_PROJECT]) {
+      await db
+        .getRepository(Project)
+        .insert({ id, title: `project ${id}`, ownerId: EDITOR });
+    }
     const jwt = moduleRef.get(JwtService);
     tokens = {};
     for (const [id, name] of [

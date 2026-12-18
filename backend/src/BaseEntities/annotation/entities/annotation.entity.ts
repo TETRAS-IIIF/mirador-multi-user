@@ -13,6 +13,7 @@ import {
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm';
+import { Project } from '../../project/entities/project.entity';
 import { AnnotationBatch } from './annotation-batch.entity';
 import {
   CONFIDENCE_LEVELS,
@@ -55,6 +56,14 @@ export class Annotation {
 
   @Column()
   projectId: number;
+
+  /** Deleting the project deletes the row. */
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'projectId',
+    foreignKeyConstraintName: 'FK_annotation_project',
+  })
+  project?: Project;
 
   /** Id of the canvas annotation page, e.g. `<canvasId>/annotationPage`. */
   @Column({ length: 512 })
