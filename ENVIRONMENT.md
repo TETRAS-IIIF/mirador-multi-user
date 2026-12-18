@@ -106,6 +106,14 @@ How revocation works:
 - The admin flag cannot be changed through the API (it is set in the database). After changing it by hand, raise the user's version too: `UPDATE user SET _isAdmin = …, tokenVersion = tokenVersion + 1 WHERE id = …`.
 - Recommendation: since revocation now covers the cases above, `JWT_EXPIRES_IN` can stay at `24h`. A shorter lifetime (e.g. `8h`) narrows the window for a stolen token, but logs users out sooner and ends long assistant runs that started with an older token; there is no refresh token yet.
 
+### Realtime events
+
+The backend broadcasts annotation and assistant-run changes over socket.io (same port as the REST API) and logs every event in the `annotation_event` table for catch-up. See [docs/realtime-events.md](docs/realtime-events.md) for the event contract. Clients that do not connect are unaffected: the REST API is unchanged.
+
+| Key | Description | Default |
+|---|---:|---|
+| `REALTIME_REVALIDATION_SECONDS` | How often each connected socket is re-validated: the token is re-verified (expiry, revocation, subscription) and the rights on every joined project room are re-checked. A revoked or expired token disconnects; a lost read right drops the room. `0` turns the periodic check off (handshake and subscribe checks still apply). Read at each connection | `300` (5 minutes) |
+
 Login history (settings page, Security tab; `GET /users/me/logins`):
 
 - Each successful password or OIDC login stores the date, the method, the browser (`User-Agent`, 255 characters at most) and the client's **network**, not its address: IPv4 truncated to /24 (`203.0.113.0`), IPv6 to /48. The address is `req.ip`, so behind a reverse proxy it depends on `TRUST_PROXY` (see HTTP hardening).
