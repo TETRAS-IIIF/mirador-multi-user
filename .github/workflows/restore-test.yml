@@ -1,9 +1,10 @@
-name: Restore test
+name: Restore and update test
 
 permissions:
   contents: read
 
-# Dumps and restores a throwaway database with the real `just` recipes.
+# Runs the real `just` recipes: dump and restore on a throwaway database, and
+# the production update with a fake docker compose.
 on:
   push:
     branches:
@@ -17,6 +18,7 @@ on:
       - 'justfile'
       - 'docker-compose.yml'
       - 'scripts/test-restore.sh'
+      - 'scripts/test-update-prod.sh'
       - '.github/workflows/restore-test.yml'
 
 concurrency:
@@ -36,3 +38,6 @@ jobs:
 
       - name: Dump and restore a throwaway database
         run: scripts/test-restore.sh
+
+      - name: Production update, successful and failing
+        run: scripts/test-update-prod.sh
