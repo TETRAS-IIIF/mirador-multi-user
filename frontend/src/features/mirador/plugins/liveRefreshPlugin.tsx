@@ -8,19 +8,27 @@ import { getPageVersions } from '../api/annotationApi.ts';
 /**
  * Keeps the viewer up to date with what others save on the same canvases.
  *
- * MMU has no push channel, so this polls: every `LIVE_REFRESH_MS`, while the
- * tab is visible, it asks for a small version token of each visible canvas's
- * page, and re-reads only the pages whose token moved; Mirador is updated
- * only when such a page differs from what it shows. It pauses while an
- * annotation is being edited in the window, so the editor is never disturbed
- * (a save over someone else's change is refused by the server instead).
+ * The realtime client (realtimeClient.ts) pushes events; this plugin is the
+ * safety net behind it: every `LIVE_REFRESH_MS`, while the tab is visible,
+ * it asks for a small version token of each visible canvas's page, and
+ * re-reads only the pages whose token moved; Mirador is updated only when
+ * such a page differs from what it shows. It keeps polling when the socket
+ * is disconnected or a catch-up failed, and pauses while an annotation is
+ * being edited in the window, so the editor is never disturbed (a save over
+ * someone else's change is refused by the server instead).
  */
 
-export const LIVE_REFRESH_MS = 15000;
+export const LIVE_REFRESH_MS = 60000;
 
 type Dispatch = (action: unknown) => void;
 
-const pageIdOf = (canvasId: string) => `${canvasId}/annotationPage`;
+export const pageIdOf = (canvasId: string) => `${canvasId}/annotationPage`;
+
+/** The canvas id of an annotation page id (`<canvasId>/annotationPage`). */
+export function canvasIdOfPage(pageId: string): string | null {
+  const suffix = '/annotationPage';
+  return pageId.endsWith(suffix) ? pageId.slice(0, -suffix.length) : null;
+}
 
 /** Stable summary of a page's annotations, to tell whether it changed. */
 export function pageFingerprint(page: any): string {
@@ -36,7 +44,7 @@ export function isEditing(state: any, windowId: string): boolean {
 }
 
 /** Pages of the visible canvases as Mirador holds them now (same objects). */
-function storedPages(state: any, canvasIds: string[]) {
+export function storedPages(state: any, canvasIds: string[]) {
   return Object.fromEntries(
     canvasIds.map((id) => [id, state?.annotations?.[id]?.[pageIdOf(id)]?.json]),
   );
