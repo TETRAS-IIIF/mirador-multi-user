@@ -8,6 +8,7 @@ import { AnnotationService } from './annotation.service';
 import { AnnotationController } from './annotation.controller';
 import { AnnotationBatchController } from './annotation-batch.controller';
 import { ProjectAccessModule } from '../../project-access/project-access.module';
+import { RealtimeModule } from '../../realtime/realtime.module';
 
 @Module({
   imports: [
@@ -18,6 +19,8 @@ import { ProjectAccessModule } from '../../project-access/project-access.module'
       AnnotationRejection,
     ]),
     ProjectAccessModule,
+    // Event log and broadcasting of every annotation and batch change.
+    RealtimeModule,
   ],
   controllers: [AnnotationController, AnnotationBatchController],
   providers: [AnnotationService],
