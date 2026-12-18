@@ -18,7 +18,6 @@ import { SnapshotReport } from '../src/BaseEntities/snapshot/entities/snapshot-r
 import { SnapshotModeration } from '../src/BaseEntities/snapshot/entities/snapshot-moderation.enum';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { UsersService } from '../src/BaseEntities/users/users.service';
-import { AuthService } from '../src/auth/auth.service';
 import { DatabaseService } from '../src/BaseEntities/database/database.service';
 import { PublishPolicyService } from '../src/publish-policy/publish-policy.service';
 import { TokenVersionService } from '../src/token-version/token-version.service';
@@ -123,16 +122,6 @@ describeDb('snapshot moderation (e2e, real DB)', () => {
           provide: UsersService,
           useFactory: (ds: DataSource) => ({
             findOne: (id: number) => ds.getRepository(User).findOneBy({ id }),
-          }),
-          inject: [DataSource],
-        },
-        {
-          provide: AuthService,
-          useFactory: (ds: DataSource) => ({
-            findProfile: async (id: number) => {
-              const user = await ds.getRepository(User).findOneBy({ id });
-              return { id: user?.id, _isAdmin: user?._isAdmin };
-            },
           }),
           inject: [DataSource],
         },

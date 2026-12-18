@@ -1,5 +1,5 @@
 // auth.module.ts
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { UsersModule } from '../BaseEntities/users/users.module';
@@ -20,7 +20,7 @@ import { jwtExpiresIn } from './utils';
     UsersModule,
     ImpersonationModule,
     LinkUserGroupModule,
-    forwardRef(() => SettingsModule),
+    SettingsModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, EmailServerService],

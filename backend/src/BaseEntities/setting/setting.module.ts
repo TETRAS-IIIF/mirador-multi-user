@@ -1,13 +1,13 @@
-import { forwardRef, Global, Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Setting } from './Entities/setting.entity';
 import { SettingsService } from './setting.service';
-import { AuthModule } from '../../auth/auth.module';
+import { UsersModule } from '../users/users.module';
 import { SettingsController } from './setting.controller';
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([Setting]), forwardRef(() => AuthModule)],
+  imports: [TypeOrmModule.forFeature([Setting]), UsersModule],
   controllers: [SettingsController],
   providers: [SettingsService],
   exports: [SettingsService],
