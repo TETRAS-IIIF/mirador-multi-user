@@ -36,6 +36,7 @@ import { MetadataService } from '../src/BaseEntities/metadata/metadata.service';
 import { ManifestMetadataWriter } from '../src/BaseEntities/metadata/manifest-metadata-writer.service';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
 import { AnnotationService } from '../src/BaseEntities/annotation/annotation.service';
+import { RealtimeEventService } from '../src/realtime/realtime-event.service';
 import { PublishPolicyService } from '../src/publish-policy/publish-policy.service';
 import { UserGroupTypes } from '../src/enum/user-group-types';
 import { TokenVersionService } from '../src/token-version/token-version.service';
@@ -155,6 +156,15 @@ describeDb('publish switch (e2e, real DB)', () => {
         PublishPolicyService,
         AnnotationPageService,
         AnnotationService,
+        // Realtime broadcasting is covered by realtime.e2e-spec.ts.
+        {
+          provide: RealtimeEventService,
+          useValue: {
+            record: async () => null,
+            recordStandalone: async () => null,
+            broadcast: () => undefined,
+          },
+        },
         MetadataService,
         ...[
           DatabaseService,

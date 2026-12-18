@@ -66,6 +66,13 @@ import {
   CreateAnnotationBatchDto,
   UpdateAnnotationBatchDto,
 } from './dto/annotation-batch.dto';
+import { AnnotationEvent } from '../../realtime/entities/annotation-event.entity';
+import {
+  annotationEventInput,
+  batchEventInput,
+  NewRealtimeEvent,
+} from '../../realtime/realtime.contract';
+import { RealtimeEventService } from '../../realtime/realtime-event.service';
 
 export interface RequestUser {
   id: number;
@@ -76,6 +83,12 @@ export interface RequestUser {
 export interface Caller extends RequestUser {
   assistant?: boolean;
 }
+
+/** The event contract's `by` field for a caller. */
+const eventBy = (caller: Caller) => ({
+  id: caller.id,
+  name: caller.name ?? null,
+});
 
 /**
  * A person changes an AI annotation: remember the assistant's version the
@@ -137,7 +150,30 @@ export class AnnotationService
     private readonly batches: Repository<AnnotationBatch>,
     @InjectRepository(AnnotationRejection)
     private readonly rejections: Repository<AnnotationRejection>,
+    private readonly realtime: RealtimeEventService,
   ) {}
+
+  // ─── Realtime event log ────────────────────────────────────────────────────
+
+  /**
+   * Writes the event log row inside the current transaction, so the log
+   * commits or rolls back with the data change. `pending` collects the rows
+   * to broadcast once the transaction is over (see `broadcastEvents`).
+   */
+  private async recordEvent(
+    m: EntityManager,
+    input: NewRealtimeEvent,
+    pending: AnnotationEvent[],
+  ): Promise<void> {
+    const event = await this.realtime.record(m, input);
+    // A faked RealtimeEventService (unit tests) records nothing.
+    if (event) pending.push(event);
+  }
+
+  /** Sends the logged events to the connected clients, after the commit. */
+  private broadcastEvents(pending: AnnotationEvent[]): void {
+    if (pending.length > 0) this.realtime.broadcast(pending);
+  }
 
   // ─── Legacy page JSON → rows ───────────────────────────────────────────────
 
@@ -478,6 +514,7 @@ export class AnnotationService
     caller: Caller,
   ) {
     const movedFrom = new Set<string>();
+    const pending: AnnotationEvent[] = [];
     await this.withPage(projectId, annotationPageId, async (m) => {
       const onPage = await m.find(Annotation, {
         where: { projectId, annotationPageId },
@@ -495,7 +532,7 @@ export class AnnotationService
           (await m.findOne(Annotation, { where: { projectId, annotationId } }));
         if (!row) {
           await this.dropTrashed(m, projectId, annotationId);
-          await m.save(
+          const saved = await m.save(
             m.create(Annotation, {
               annotationId,
               projectId,
@@ -506,17 +543,42 @@ export class AnnotationService
               createdById: caller.id,
             }),
           );
+          await this.recordEvent(
+            m,
+            annotationEventInput(
+              saved,
+              'created',
+              eventBy(caller),
+              this.toSummary(saved),
+            ),
+            pending,
+          );
           continue;
         }
+        let changed = false;
         if (row.annotationPageId !== annotationPageId) {
           movedFrom.add(row.annotationPageId);
           row.annotationPageId = annotationPageId;
+          changed = true;
         }
         if (JSON.stringify(row.content) !== JSON.stringify(next)) {
           if (row.origin === AnnotationOrigin.AI) markHumanEdit(row);
           row.content = next;
+          changed = true;
         }
-        await m.save(row);
+        const saved = await m.save(row);
+        if (changed) {
+          await this.recordEvent(
+            m,
+            annotationEventInput(
+              saved,
+              'updated',
+              eventBy(caller),
+              this.toSummary(saved),
+            ),
+            pending,
+          );
+        }
       }
       const stale = onPage.filter(
         (r) =>
@@ -527,18 +589,45 @@ export class AnnotationService
         stale.map((r) => r.id),
         caller,
       );
+      for (const row of stale) {
+        await this.recordEvent(
+          m,
+          annotationEventInput(row, 'deleted', eventBy(caller)),
+          pending,
+        );
+      }
     });
+    this.broadcastEvents(pending);
     for (const other of movedFrom) {
       await this.withPage(projectId, other, async () => undefined);
     }
     return this.getPage(projectId, annotationPageId, true);
   }
 
-  async deletePage(projectId: number, annotationPageId: string) {
-    return this.dataSource.transaction(async (m) => {
+  async deletePage(
+    projectId: number,
+    annotationPageId: string,
+    caller: Caller,
+  ) {
+    const pending: AnnotationEvent[] = [];
+    const result = await this.dataSource.transaction(async (m) => {
+      // Tombstones for the rows the delete removes (the live ones; trashed
+      // rows already left their tombstone when they were deleted).
+      const rows = await m.find(Annotation, {
+        where: { projectId, annotationPageId },
+      });
       await m.delete(Annotation, { projectId, annotationPageId });
+      for (const row of rows) {
+        await this.recordEvent(
+          m,
+          annotationEventInput(row, 'deleted', eventBy(caller)),
+          pending,
+        );
+      }
       return m.delete(AnnotationPage, { projectId, annotationPageId });
     });
+    this.broadcastEvents(pending);
+    return result;
   }
 
   // ─── Project duplication ──────────────────────────────────────────────────
@@ -702,6 +791,7 @@ export class AnnotationService
       batchId = batch.id;
     }
 
+    const pending: AnnotationEvent[] = [];
     const row = await this.withPage(
       projectId,
       dto.annotationPageId,
@@ -736,9 +826,20 @@ export class AnnotationService
             1,
           );
         }
+        await this.recordEvent(
+          m,
+          annotationEventInput(
+            saved,
+            'created',
+            eventBy(caller),
+            this.toSummary(saved),
+          ),
+          pending,
+        );
         return saved;
       },
     );
+    this.broadcastEvents(pending);
     return this.toSummary(row);
   }
 
@@ -749,6 +850,7 @@ export class AnnotationService
     caller: Caller,
   ) {
     const found = await this.findRow(projectId, annotationId);
+    const pending: AnnotationEvent[] = [];
     const row = await this.withPage(
       projectId,
       found.annotationPageId,
@@ -769,6 +871,7 @@ export class AnnotationService
             current: toClientAnnotation(fresh),
           });
         }
+        let contentChanged = false;
         if (dto.content !== undefined) {
           if (!dto.content || typeof dto.content !== 'object') {
             throw new BadRequestException('content must be a W3C annotation');
@@ -782,8 +885,10 @@ export class AnnotationService
               markHumanEdit(fresh);
             }
             fresh.content = next;
+            contentChanged = true;
           }
         }
+        let accepted = false;
         if (
           dto.status === AnnotationStatus.PUBLISHED &&
           fresh.status === AnnotationStatus.DRAFT
@@ -792,6 +897,7 @@ export class AnnotationService
             throw new ForbiddenException('Only a person can publish a draft');
           }
           this.applyAccept(fresh, caller);
+          accepted = true;
         } else if (
           dto.status === AnnotationStatus.DRAFT &&
           fresh.status === AnnotationStatus.PUBLISHED
@@ -800,9 +906,23 @@ export class AnnotationService
             'A published annotation cannot go back to draft',
           );
         }
-        return m.save(fresh);
+        const saved = await m.save(fresh);
+        if (accepted || contentChanged) {
+          await this.recordEvent(
+            m,
+            annotationEventInput(
+              saved,
+              accepted ? 'accepted' : 'updated',
+              eventBy(caller),
+              this.toSummary(saved),
+            ),
+            pending,
+          );
+        }
+        return saved;
       },
     );
+    this.broadcastEvents(pending);
     return this.toSummary(row);
   }
 
@@ -830,8 +950,15 @@ export class AnnotationService
         ? ((await this.batches.findOne({ where: { id: found.batchId } }))
             ?.kind ?? null)
         : null;
+    const pending: AnnotationEvent[] = [];
     await this.withPage(projectId, found.annotationPageId, async (m) => {
       await this.trash(m, [found.id], caller);
+      // Tombstone: the log keeps the trace of the deletion, without content.
+      await this.recordEvent(
+        m,
+        annotationEventInput(found, 'deleted', eventBy(caller)),
+        pending,
+      );
       if (rejected) {
         await m.save(
           m.create(AnnotationRejection, {
@@ -847,6 +974,7 @@ export class AnnotationService
         );
       }
     });
+    this.broadcastEvents(pending);
     return { deleted: 1, rejected };
   }
 
@@ -1130,6 +1258,7 @@ export class AnnotationService
       throw new ForbiddenException('Only a person can publish a draft');
     }
     const found = await this.findRow(projectId, annotationId);
+    const pending: AnnotationEvent[] = [];
     const row = await this.withPage(
       projectId,
       found.annotationPageId,
@@ -1138,10 +1267,21 @@ export class AnnotationService
         if (fresh.status === AnnotationStatus.DRAFT) {
           this.applyAccept(fresh, caller);
           await m.save(fresh);
+          await this.recordEvent(
+            m,
+            annotationEventInput(
+              fresh,
+              'accepted',
+              eventBy(caller),
+              this.toSummary(fresh),
+            ),
+            pending,
+          );
         }
         return fresh;
       },
     );
+    this.broadcastEvents(pending);
     return this.toSummary(row);
   }
 
@@ -1293,13 +1433,23 @@ export class AnnotationService
       where: this.filterWhere(effective),
     });
     let deleted = 0;
+    const pending: AnnotationEvent[] = [];
     await this.forEachPage(rows, async (m, pageRows) => {
-      const ids = pageRows
-        .filter((r) => !caller.assistant || r.status === AnnotationStatus.DRAFT)
-        .map((r) => r.id);
+      const targets = pageRows.filter(
+        (r) => !caller.assistant || r.status === AnnotationStatus.DRAFT,
+      );
+      const ids = targets.map((r) => r.id);
       await this.trash(m, ids, caller);
+      for (const row of targets) {
+        await this.recordEvent(
+          m,
+          annotationEventInput(row, 'deleted', eventBy(caller)),
+          pending,
+        );
+      }
       deleted += ids.length;
     });
+    this.broadcastEvents(pending);
     return { deleted };
   }
 
@@ -1312,31 +1462,55 @@ export class AnnotationService
       where: this.filterWhere({ ...filter, status: AnnotationStatus.DRAFT }),
     });
     let accepted = 0;
+    const pending: AnnotationEvent[] = [];
     await this.forEachPage(rows, async (m, pageRows) => {
       for (const row of pageRows) {
         if (row.status !== AnnotationStatus.DRAFT) continue;
         this.applyAccept(row, caller);
         await m.save(row);
+        await this.recordEvent(
+          m,
+          annotationEventInput(
+            row,
+            'accepted',
+            eventBy(caller),
+            this.toSummary(row),
+          ),
+          pending,
+        );
         accepted += 1;
       }
     });
+    this.broadcastEvents(pending);
     return { accepted };
   }
 
   // ─── Batches ──────────────────────────────────────────────────────────────
 
   async createBatch(dto: CreateAnnotationBatchDto, caller: Caller) {
-    const batch = this.batches.create({
-      projectId: Number(dto.projectId),
-      createdById: caller.id,
-      kind: dto.kind,
-      title: batchTitle(dto.title),
-      scope: dto.scope ?? null,
-      model: dto.model,
-      instructions: dto.instructions ?? null,
-      status: AnnotationBatchStatus.RUNNING,
+    const pending: AnnotationEvent[] = [];
+    const batch = await this.dataSource.transaction(async (m) => {
+      const saved = await m.save(
+        m.create(AnnotationBatch, {
+          projectId: Number(dto.projectId),
+          createdById: caller.id,
+          kind: dto.kind,
+          title: batchTitle(dto.title),
+          scope: dto.scope ?? null,
+          model: dto.model,
+          instructions: dto.instructions ?? null,
+          status: AnnotationBatchStatus.RUNNING,
+        }),
+      );
+      await this.recordEvent(
+        m,
+        batchEventInput(saved, 'created', eventBy(caller)),
+        pending,
+      );
+      return saved;
     });
-    return this.batchSummary(await this.batches.save(batch));
+    this.broadcastEvents(pending);
+    return this.batchSummary(batch);
   }
 
   async findBatch(id: number) {
@@ -1416,31 +1590,49 @@ export class AnnotationService
     });
   }
 
-  async updateBatch(id: number, dto: UpdateAnnotationBatchDto) {
-    const batch = await this.findBatch(id);
-    if (dto.status !== undefined) {
-      const allowed = [
-        AnnotationBatchStatus.RUNNING,
-        AnnotationBatchStatus.DONE,
-        AnnotationBatchStatus.CANCELLED,
-      ];
-      if (!allowed.includes(dto.status)) {
-        throw new BadRequestException(
-          'Use POST /annotation-batch/:id/revert to revert a batch',
+  async updateBatch(id: number, dto: UpdateAnnotationBatchDto, caller: Caller) {
+    const pending: AnnotationEvent[] = [];
+    const batch = await this.dataSource.transaction(async (m) => {
+      const found = await m.findOne(AnnotationBatch, {
+        where: { id: Number(id) },
+      });
+      if (!found) throw new NotFoundException(`Batch ${id} not found`);
+      let statusChanged = false;
+      if (dto.status !== undefined) {
+        const allowed = [
+          AnnotationBatchStatus.RUNNING,
+          AnnotationBatchStatus.DONE,
+          AnnotationBatchStatus.CANCELLED,
+        ];
+        if (!allowed.includes(dto.status)) {
+          throw new BadRequestException(
+            'Use POST /annotation-batch/:id/revert to revert a batch',
+          );
+        }
+        if (found.status === AnnotationBatchStatus.REVERTED) {
+          throw new BadRequestException('This batch was reverted');
+        }
+        statusChanged = found.status !== dto.status;
+        found.status = dto.status;
+      }
+      if (dto.title !== undefined) found.title = batchTitle(dto.title);
+      if (dto.inputTokens !== undefined)
+        found.inputTokens = Number(dto.inputTokens);
+      if (dto.outputTokens !== undefined) {
+        found.outputTokens = Number(dto.outputTokens);
+      }
+      const saved = await m.save(found);
+      if (statusChanged) {
+        await this.recordEvent(
+          m,
+          batchEventInput(saved, 'status-changed', eventBy(caller)),
+          pending,
         );
       }
-      if (batch.status === AnnotationBatchStatus.REVERTED) {
-        throw new BadRequestException('This batch was reverted');
-      }
-      batch.status = dto.status;
-    }
-    if (dto.title !== undefined) batch.title = batchTitle(dto.title);
-    if (dto.inputTokens !== undefined)
-      batch.inputTokens = Number(dto.inputTokens);
-    if (dto.outputTokens !== undefined) {
-      batch.outputTokens = Number(dto.outputTokens);
-    }
-    return this.batchSummary(await this.batches.save(batch));
+      return saved;
+    });
+    this.broadcastEvents(pending);
+    return this.batchSummary(batch);
   }
 
   async acceptBatch(id: number, caller: Caller) {
@@ -1449,7 +1641,14 @@ export class AnnotationService
       { projectId: batch.projectId, batchId: batch.id },
       caller,
     );
-    return { ...result, batch: await this.getBatch(id) };
+    const summary = await this.getBatch(id);
+    // The per-annotation events went out with bulkAccept (one transaction per
+    // page); the batch event is logged after them, in its own transaction.
+    const event = await this.realtime.recordStandalone(
+      batchEventInput(summary, 'accepted', eventBy(caller), summary.counts),
+    );
+    if (event) this.broadcastEvents([event]);
+    return { ...result, batch: summary };
   }
 
   /**
@@ -1477,25 +1676,43 @@ export class AnnotationService
       };
     }
     let deleted = 0;
+    const by = caller ? eventBy(caller) : { id: 0, name: null };
+    const pending: AnnotationEvent[] = [];
     await this.forEachPage(toDelete, async (m, pageRows) => {
-      const ids = pageRows
-        .filter((r) => r.batchId === batch.id && (force || !r.editedByHuman))
-        .map((r) => r.id);
+      const targets = pageRows.filter(
+        (r) => r.batchId === batch.id && (force || !r.editedByHuman),
+      );
+      const ids = targets.map((r) => r.id);
       if (ids.length) {
         await m.update(
           Annotation,
           { id: In(ids) },
           { deletedAt: new Date(), deletedById: caller?.id ?? null },
         );
+        for (const row of targets) {
+          await this.recordEvent(
+            m,
+            annotationEventInput(row, 'deleted', by),
+            pending,
+          );
+        }
         deleted += ids.length;
       }
     });
     batch.status = AnnotationBatchStatus.REVERTED;
     await this.batches.save(batch);
+    const summary = await this.batchSummary(batch);
+    // Logged after the per-page deletes, in its own transaction (the deletes
+    // themselves span one transaction per page).
+    const event = await this.realtime.recordStandalone(
+      batchEventInput(batch, 'reverted', by, summary.counts),
+    );
+    if (event) pending.push(event);
+    this.broadcastEvents(pending);
     return {
       deleted,
       keptHumanEdited: kept,
-      batch: await this.batchSummary(batch),
+      batch: summary,
     };
   }
 

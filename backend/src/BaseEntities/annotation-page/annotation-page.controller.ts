@@ -127,6 +127,7 @@ export class AnnotationPageController {
     return this.annotationPageService.deleteAnnotationPage(
       decodedURI,
       projectId,
+      { id: request.user.sub, name: request.user.user },
     );
   }
 }

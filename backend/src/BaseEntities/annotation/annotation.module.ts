@@ -8,6 +8,7 @@ import { AnnotationService } from './annotation.service';
 import { AnnotationController } from './annotation.controller';
 import { AnnotationBatchController } from './annotation-batch.controller';
 import { LinkGroupProjectModule } from '../../LinkModules/link-group-project/link-group-project.module';
+import { RealtimeModule } from '../../realtime/realtime.module';
 
 @Module({
   imports: [
@@ -20,6 +21,8 @@ import { LinkGroupProjectModule } from '../../LinkModules/link-group-project/lin
     // Rights checks; LinkGroupProjectModule reaches back here through
     // AnnotationPageModule for snapshots.
     forwardRef(() => LinkGroupProjectModule),
+    // Event log and broadcasting of every annotation and batch change.
+    forwardRef(() => RealtimeModule),
   ],
   controllers: [AnnotationController, AnnotationBatchController],
   providers: [AnnotationService],

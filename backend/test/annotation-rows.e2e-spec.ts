@@ -10,6 +10,7 @@ import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotat
 import { AnnotationRejection } from '../src/BaseEntities/annotation/entities/annotation-rejection.entity';
 import { AnnotationPage } from '../src/BaseEntities/annotation-page/entities/annotation-page.entity';
 import { AnnotationService } from '../src/BaseEntities/annotation/annotation.service';
+import { RealtimeEventService } from '../src/realtime/realtime-event.service';
 import { AnnotationController } from '../src/BaseEntities/annotation/annotation.controller';
 import { AnnotationBatchController } from '../src/BaseEntities/annotation/annotation-batch.controller';
 import { AnnotationPageController } from '../src/BaseEntities/annotation-page/annotation-page.controller';
@@ -147,6 +148,15 @@ describeDb('annotation rows (e2e, real DB)', () => {
           useValue: { checkToken: async () => {} },
         },
         AnnotationService,
+        // Realtime broadcasting is covered by realtime.e2e-spec.ts.
+        {
+          provide: RealtimeEventService,
+          useValue: {
+            record: async () => null,
+            recordStandalone: async () => null,
+            broadcast: () => undefined,
+          },
+        },
         AnnotationPageService,
         {
           provide: LinkGroupProjectService,
