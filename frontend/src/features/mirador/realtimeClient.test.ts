@@ -294,6 +294,24 @@ describe('realtime client', () => {
     });
   });
 
+  it('unsubscribes the previous project before subscribing the new one', () => {
+    const client = makeClient();
+    client.subscribe(7);
+    connect();
+    fake.socket.emit.mockClear();
+    client.subscribe(8);
+    expect(
+      fake.socket.emit.mock.calls.map((call: unknown[]) => call[0]),
+    ).toEqual(['unsubscribe', 'subscribe']);
+    expect(fake.socket.emit).toHaveBeenNthCalledWith(1, 'unsubscribe', {
+      projectId: 7,
+    });
+    expect(fake.socket.emit).toHaveBeenNthCalledWith(2, 'subscribe', {
+      projectId: 8,
+    });
+    client.close();
+  });
+
   it('dispatches live events of the subscribed project only', () => {
     const client = makeClient();
     client.subscribe(7);

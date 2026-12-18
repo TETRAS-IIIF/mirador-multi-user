@@ -20,9 +20,10 @@ import storage, { onTokenChange } from '../../utils/storage.ts';
  *
  * The contract is the backend one (docs/realtime-events.md, PR #1090):
  * socket channels `annotation-event` and `batch-event` (configurable via
- * `eventNames`), handshake auth field `token`, client message
- * `subscribe { projectId }`, catch-up answer `{ events: [...], next: <id> |
- * null }` where each event carries its event-log `id`.
+ * `eventNames`), handshake auth field `token`, client messages
+ * `subscribe { projectId }` / `unsubscribe { projectId }`, catch-up answer
+ * `{ events: [...], next: <id> | null }` where each event carries its
+ * event-log `id`.
  */
 
 /** Event contract version this client understands. */
@@ -379,13 +380,20 @@ export function createRealtimeClient(
   return {
     subscribe(projectId: number) {
       if (closed) return;
-      const changed = currentProjectId !== projectId;
+      const previousProjectId = currentProjectId;
+      const changed = previousProjectId !== projectId;
       currentProjectId = projectId;
       if (!socket) {
         ensureSocket();
         return; // the connect handler subscribes
       }
       if (!socket.connected || !changed) return;
+      // Leave the previous room before joining the new one (the backend
+      // supports `unsubscribe`; without it the old room would stay joined
+      // and its events would keep arriving, filtered out client-side).
+      if (previousProjectId !== null) {
+        socket.emit('unsubscribe', { projectId: previousProjectId });
+      }
       socket.emit('subscribe', { projectId });
       const since = lastSeen.get(projectId);
       if (since !== undefined) void catchUp(projectId, since);
