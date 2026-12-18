@@ -65,6 +65,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Node 25+ defines its own localStorage, undefined without a backing file,
+    // which hides jsdom's. Turn it off so tests get the jsdom one.
+    execArgv: ['--no-experimental-webstorage'],
     globals: true,
     setupFiles: './src/test/setupTests.ts',
     css: true,
