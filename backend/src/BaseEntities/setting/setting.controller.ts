@@ -11,6 +11,7 @@ import { SettingsService } from './setting.service';
 import { SetSettingDto } from './dto/setSetting.dto';
 import { AuthGuard } from '../../auth/auth.guard';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { Public } from '../../auth/public.decorator';
 
 @ApiBearerAuth()
 @Controller('settings')
@@ -20,6 +21,7 @@ export class SettingsController {
   @ApiOperation({
     summary: 'Settings the UI needs before login (public subset)',
   })
+  @Public()
   @Get()
   async getSetting() {
     return await this.settingsService.getPublic();
