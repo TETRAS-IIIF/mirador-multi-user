@@ -340,6 +340,33 @@ describeDb('sharing rights (e2e, real DB)', () => {
       expect(await rights()).toEqual(['admin']);
     });
 
+    it.each([
+      ['reader', 'editor', 'editor'],
+      ['admin', 'reader', 'admin'],
+      ['editor', 'editor', 'editor'],
+    ])(
+      'sharing as %s then %s leaves a single right: %s',
+      async (first, second, expected) => {
+        for (const right of [first, second]) {
+          await as('admin', http().post(route.url))
+            .send(route.body(right))
+            .expect(201);
+        }
+        expect(await rights()).toEqual([expected]);
+      },
+    );
+
+    it('makes a single row when shared several times at once', async () => {
+      await Promise.all(
+        ['reader', 'editor', 'admin', 'reader', 'editor'].map((right) =>
+          as('admin', http().post(route.url))
+            .send(route.body(right))
+            .expect(201),
+        ),
+      );
+      expect(await rights()).toEqual(['admin']);
+    });
+
     it('refuses unknown rights (400)', async () => {
       await as('admin', http().post(route.url))
         .send(route.body('owner'))
@@ -352,6 +379,39 @@ describeDb('sharing rights (e2e, real DB)', () => {
         .send(route.body(undefined, 999999))
         .expect(404);
     });
+  });
+
+  it('lowers and removes the access to a project shared twice', async () => {
+    const pair = {
+      project: { id: project.id },
+      user_group: { id: personal.target.id },
+    };
+    await db.getRepository(LinkGroupProject).delete(pair as any);
+    const share = (rights: string) =>
+      as('admin', http().post('/link-group-project/project/add'))
+        .send({ projectId: project.id, groupId: personal.target.id, rights })
+        .expect(201);
+    await share('admin');
+    await share('editor');
+
+    await as('admin', http().patch('/link-group-project/change-rights'))
+      .send({
+        projectId: project.id,
+        groupId: personal.target.id,
+        rights: 'reader',
+      })
+      .expect(204);
+    expect(
+      (await rowsFor(LinkGroupProject, pair)).map((r: any) => r.rights),
+    ).toEqual(['reader']);
+
+    await as(
+      'admin',
+      http().delete(
+        `/link-group-project/project/${project.id}/${personal.target.id}`,
+      ),
+    ).expect(200);
+    expect(await rowsFor(LinkGroupProject, pair)).toEqual([]);
   });
 
   it('an editor cannot promote a group member to admin', async () => {

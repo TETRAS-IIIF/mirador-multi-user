@@ -70,11 +70,14 @@ describe('manifest validation (e2e)', () => {
   };
   const linkRepository = {
     create: jest.fn((x) => x),
-    upsert: jest.fn(async () => ({
-      identifiers: [{ id: 1 }],
-      generatedMaps: [],
-      raw: {},
-    })),
+    // What grantLink reads to write the link.
+    metadata: {
+      tableName: 'link_manifest_group',
+      findRelationWithPropertyPath: (name: string) => ({
+        joinColumns: [{ databaseName: name }],
+      }),
+    },
+    query: jest.fn(async () => ({ insertId: 1 })),
   };
 
   const valid = {
@@ -392,7 +395,7 @@ describe('manifest validation (e2e)', () => {
       });
       expect(folders()).toEqual(before);
       expect(manifestService.create).not.toHaveBeenCalled();
-      expect(linkRepository.upsert).not.toHaveBeenCalled();
+      expect(linkRepository.query).not.toHaveBeenCalled();
     });
 
     it('refuses what the creation refuses', async () => {

@@ -17,6 +17,7 @@ import {
   assertCanChangeLink,
   assertCanRemoveLink,
 } from '../../utils/sharing-rights';
+import { grantLink } from '../../utils/grant-link';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { ProjectService } from '../../BaseEntities/project/project.service';
@@ -74,9 +75,11 @@ export class LinkGroupProjectService {
           ...createLinkGroupProjectDto,
         });
 
-      return await this.linkGroupProjectRepository.upsert(linkGroupProject, {
-        conflictPaths: ['rights', 'project', 'user_group'],
-      });
+      return await grantLink(
+        this.linkGroupProjectRepository,
+        linkGroupProject,
+        ['project', 'user_group'],
+      );
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
