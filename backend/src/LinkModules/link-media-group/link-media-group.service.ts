@@ -15,6 +15,7 @@ import { Repository } from 'typeorm';
 import { UserGroupService } from '../../BaseEntities/user-group/user-group.service';
 import { MediaService } from '../../BaseEntities/media/media.service';
 import { ITEM_RIGHTS_PRIORITY, MediaGroupRights } from '../../enum/rights';
+import { grantLink } from '../../utils/grant-link';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import {
   assertCanChangeLink,
@@ -136,9 +137,10 @@ export class LinkMediaGroupService
     try {
       const linkMediaGroup: LinkMediaGroup =
         this.linkMediaGroupRepository.create({ ...createLinkMediaGroupDto });
-      return await this.linkMediaGroupRepository.upsert(linkMediaGroup, {
-        conflictPaths: ['rights', 'media', 'user_group'],
-      });
+      return await grantLink(this.linkMediaGroupRepository, linkMediaGroup, [
+        'media',
+        'user_group',
+      ]);
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {

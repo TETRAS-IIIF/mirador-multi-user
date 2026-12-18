@@ -17,6 +17,7 @@ import {
   assertCanChangeLink,
   assertCanRemoveLink,
 } from '../../utils/sharing-rights';
+import { grantLink } from '../../utils/grant-link';
 import { CustomLogger } from '../../utils/Logger/CustomLogger.service';
 import { UpdateProjectGroupDto } from './dto/updateProjectGroupDto';
 import { ProjectService } from '../../BaseEntities/project/project.service';
@@ -47,6 +48,7 @@ import {
 
 /** Snapshot folder names: generateRandomHash output. */
 export const SNAPSHOT_HASH = /^[A-Za-z0-9]+$/;
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import { MetadataService } from '../../BaseEntities/metadata/metadata.service';
 import { ObjectTypes } from '../../enum/ObjectTypes';
 
@@ -63,6 +65,7 @@ export class LinkGroupProjectService {
     private readonly snapshotService: SnapshotService,
     private readonly annotationPageService: AnnotationPageService,
     private readonly metadataService: MetadataService,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
 
   async create(createLinkGroupProjectDto: CreateLinkGroupProjectDto) {
@@ -72,9 +75,11 @@ export class LinkGroupProjectService {
           ...createLinkGroupProjectDto,
         });
 
-      return await this.linkGroupProjectRepository.upsert(linkGroupProject, {
-        conflictPaths: ['rights', 'project', 'user_group'],
-      });
+      return await grantLink(
+        this.linkGroupProjectRepository,
+        linkGroupProject,
+        ['project', 'user_group'],
+      );
     } catch (error) {
       this.logger.error(error.message, error.stack);
       if (error instanceof HttpException) {
@@ -252,39 +257,6 @@ export class LinkGroupProjectService {
     }
   }
 
-  async UpdateRelation(
-    project_Id: number,
-    user_group_Id: number,
-    updatedRights: GroupProjectRights,
-  ) {
-    try {
-      // Fetch the LinkGroupProject entity
-      const linkGroupToUpdate = await this.linkGroupProjectRepository.findOne({
-        where: {
-          user_group: { id: user_group_Id },
-          project: { id: project_Id },
-        },
-      });
-
-      // Ensure that the entity exists
-      if (!linkGroupToUpdate) {
-        throw new NotFoundException('No matching LinkGroupProject found');
-      }
-
-      linkGroupToUpdate.rights = updatedRights;
-      const updatedData =
-        await this.linkGroupProjectRepository.save(linkGroupToUpdate);
-
-      return updatedData;
-    } catch (error) {
-      this.logger.error(error.message, error.stack);
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(error);
-    }
-  }
-
   async removeProjectGroupRelation(projectId: number, group: UserGroup) {
     try {
       const done = await this.linkGroupProjectRepository.delete({
@@ -305,13 +277,21 @@ export class LinkGroupProjectService {
     }
   }
 
-  async updateProject(dto: UpdateProjectGroupDto) {
+  async updateProject(dto: UpdateProjectGroupDto, userId: number) {
     try {
       let projectToReturn;
       if (dto.rights && dto.group) {
-        await this.UpdateRelation(dto.project.id, dto.group.id, dto.rights);
+        // First: refuses rights above the caller's own before anything is saved.
+        await this.updateAccessToProject(
+          {
+            projectId: dto.project.id,
+            groupId: dto.group.id,
+            rights: dto.rights,
+          },
+          userId,
+        );
         await this.projectService.update(dto.project.id, dto.project);
-        projectToReturn = await this.getProjectRelations(dto.id);
+        projectToReturn = await this.getProjectRelations(dto.project.id);
       } else {
         projectToReturn = await this.projectService.update(
           dto.project.id,
@@ -402,23 +382,13 @@ export class LinkGroupProjectService {
     }
   }
 
-  async deleteProject(project_id: number) {
-    try {
-      const projectRelation = await this.getProjectRelations(project_id);
-      for (const linkGroupProject of projectRelation) {
-        await this.RemoveProjectToGroup({
-          projectId: project_id,
-          groupId: linkGroupProject.user_group.id,
-        });
-      }
-      return await this.projectService.remove(project_id);
-    } catch (error) {
-      this.logger.error(error.message, error.stack);
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(error);
-    }
+  /**
+   * Deletes the project. The database deletes with it, in the same operation,
+   * its group links, snapshots, annotations, batches and rejections
+   * (ON DELETE CASCADE): nothing is left halfway.
+   */
+  async deleteProject(projectId: number) {
+    return this.projectService.remove(projectId);
   }
 
   async RemoveProjectToGroup(dto: removeProjectToGroupDto) {
@@ -602,34 +572,9 @@ export class LinkGroupProjectService {
     }
   }
 
+  /** See ProjectAccessService: the link holds its rights and the project id. */
   async getHighestRightForProject(userId: number, projectId: number) {
-    const userPersonalGroup: UserGroup =
-      await this.groupService.findUserPersonalGroup(userId);
-
-    const userGroups: UserGroup[] =
-      await this.linkUserGroupService.findALlGroupsForUser(userId);
-    const allGroups = [...userGroups, userPersonalGroup];
-    let linkEntities = [];
-    for (const group of allGroups) {
-      const linkGroups = await this.linkGroupProjectRepository.find({
-        where: {
-          user_group: { id: group.id },
-          project: { id: projectId },
-        },
-        relations: { project: true, user_group: true },
-      });
-      linkEntities = linkEntities.concat(linkGroups);
-    }
-
-    if (linkEntities.length === 0) {
-      return null;
-    }
-
-    return linkEntities.reduce((prev, current) => {
-      const prevRight = ITEM_RIGHTS_PRIORITY[prev.rights] || 0;
-      const currentRight = ITEM_RIGHTS_PRIORITY[current.rights] || 0;
-      return currentRight > prevRight ? current : prev;
-    }, linkEntities[0]);
+    return this.projectAccess.getHighestRightForProject(userId, projectId);
   }
 
   /**

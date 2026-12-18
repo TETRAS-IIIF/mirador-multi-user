@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { io, Socket as ClientSocket } from 'socket.io-client';
 import { globalValidationPipeOptions } from '../src/config/validation';
+import { Project } from '../src/BaseEntities/project/entities/project.entity';
 import { User } from '../src/BaseEntities/users/entities/user.entity';
 import {
   Annotation,
@@ -27,7 +28,7 @@ import { AnnotationController } from '../src/BaseEntities/annotation/annotation.
 import { AnnotationBatchController } from '../src/BaseEntities/annotation/annotation-batch.controller';
 import { AnnotationPageController } from '../src/BaseEntities/annotation-page/annotation-page.controller';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
-import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { GroupProjectRights } from '../src/enum/rights';
 import { TokenVersionModule } from '../src/token-version/token-version.module';
 import { TokenVersionService } from '../src/token-version/token-version.service';
@@ -89,7 +90,7 @@ describeDb('realtime events (e2e, real DB)', () => {
       rights[userId] && projectId !== FOREIGN_PROJECT
         ? { rights: rights[userId] }
         : null,
-    findAllUserProjects: async (userId: number) =>
+    findProjectRights: async (userId: number) =>
       rights[userId] ? [{ id: PROJECT, rights: rights[userId] }] : [],
   };
 
@@ -229,7 +230,7 @@ describeDb('realtime events (e2e, real DB)', () => {
         // Same alias as RealtimeModule: the service reaches the gateway
         // through the token, not through a class import.
         { provide: REALTIME_EVENT_SINK, useExisting: RealtimeGateway },
-        { provide: LinkGroupProjectService, useValue: linksMock },
+        { provide: ProjectAccessService, useValue: linksMock },
       ],
     }).compile();
 
@@ -254,6 +255,12 @@ describeDb('realtime events (e2e, real DB)', () => {
         isEmailConfirmed: true,
         preferredLanguage: null,
       } as Partial<User>);
+    }
+
+    for (const id of [PROJECT, FOREIGN_PROJECT]) {
+      await db
+        .getRepository(Project)
+        .insert({ id, title: `project ${id}`, ownerId: EDITOR });
     }
 
     const jwt = moduleRef.get(JwtService);

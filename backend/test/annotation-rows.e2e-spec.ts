@@ -3,7 +3,9 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import path from 'node:path';
 import request from 'supertest';
+import { Project } from '../src/BaseEntities/project/entities/project.entity';
 import { globalValidationPipeOptions } from '../src/config/validation';
 import { Annotation } from '../src/BaseEntities/annotation/entities/annotation.entity';
 import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotation-batch.entity';
@@ -15,7 +17,7 @@ import { AnnotationController } from '../src/BaseEntities/annotation/annotation.
 import { AnnotationBatchController } from '../src/BaseEntities/annotation/annotation-batch.controller';
 import { AnnotationPageController } from '../src/BaseEntities/annotation-page/annotation-page.controller';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
-import { LinkGroupProjectService } from '../src/LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../src/project-access/project-access.service';
 import { GroupProjectRights } from '../src/enum/rights';
 import { TokenVersionService } from '../src/token-version/token-version.service';
 
@@ -120,12 +122,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
           username: process.env.DB_USER,
           password: process.env.DB_PASS,
           database: DATABASE,
-          entities: [
-            Annotation,
-            AnnotationBatch,
-            AnnotationPage,
-            AnnotationRejection,
-          ],
+          entities: [path.join(__dirname, '../src/**/*.entity.ts')],
           synchronize: true,
           dropSchema: true,
         }),
@@ -159,7 +156,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
         },
         AnnotationPageService,
         {
-          provide: LinkGroupProjectService,
+          provide: ProjectAccessService,
           useValue: {
             getHighestRightForProject: async (
               userId: number,
@@ -170,7 +167,7 @@ describeDb('annotation rows (e2e, real DB)', () => {
                 : null,
             // Search scope: project 1 as above; on project 2 the editor
             // only reads.
-            findAllUserProjects: async (userId: number) => [
+            findProjectRights: async (userId: number) => [
               ...(rights[userId]
                 ? [{ id: PROJECT, rights: rights[userId] }]
                 : []),
@@ -187,6 +184,11 @@ describeDb('annotation rows (e2e, real DB)', () => {
     await app.init();
     db = moduleRef.get(DataSource);
     service = moduleRef.get(AnnotationService);
+    for (const id of [PROJECT, OTHER_PROJECT, FOREIGN_PROJECT]) {
+      await db
+        .getRepository(Project)
+        .insert({ id, title: `project ${id}`, ownerId: EDITOR });
+    }
     const jwt = moduleRef.get(JwtService);
     tokens = {};
     for (const [id, name] of [

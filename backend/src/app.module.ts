@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from './BaseEntities/users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { LoginRequiredGuard } from './auth/login-required.guard';
 import { ProjectModule } from './BaseEntities/project/project.module';
 import { MediaModule } from './BaseEntities/media/media.module';
 import { UserGroupModule } from './BaseEntities/user-group/user-group.module';
@@ -96,6 +97,8 @@ import { RealtimeModule } from './realtime/realtime.module';
   providers: [
     AppService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // After the rate limit, so that refused requests count too.
+    { provide: APP_GUARD, useClass: LoginRequiredGuard },
     {
       provide: Logger,
       useClass: CustomLogger,

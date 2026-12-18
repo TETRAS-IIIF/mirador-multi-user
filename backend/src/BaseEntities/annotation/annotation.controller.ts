@@ -3,10 +3,8 @@ import {
   Body,
   Controller,
   Delete,
-  forwardRef,
   Get,
   HttpCode,
-  Inject,
   NotFoundException,
   Param,
   Patch,
@@ -17,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/auth.guard';
-import { LinkGroupProjectService } from '../../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import {
   assertProjectRight,
   READ_RIGHTS,
@@ -86,19 +84,14 @@ export function parseFilter(query: Record<string, any>): AnnotationFilterDto {
 
 /** Projects the user can read, and those where they can see drafts. */
 export async function searchScopeFor(
-  links: LinkGroupProjectService,
+  access: ProjectAccessService,
   userId: number,
 ): Promise<AnnotationSearchScope> {
-  const projects: { id: number; rights: string }[] =
-    (await links.findAllUserProjects(userId)) ?? [];
   const readable: number[] = [];
   const writable: number[] = [];
-  for (const project of projects) {
-    if (!READ_RIGHTS.includes(project.rights as any)) continue;
-    readable.push(Number(project.id));
-    if (WRITE_RIGHTS.includes(project.rights as any)) {
-      writable.push(Number(project.id));
-    }
+  for (const { id, rights } of await access.findProjectRights(userId)) {
+    if (READ_RIGHTS.includes(rights)) readable.push(id);
+    if (WRITE_RIGHTS.includes(rights)) writable.push(id);
   }
   return { readable, writable };
 }
@@ -113,15 +106,14 @@ export async function searchScopeFor(
 export class AnnotationController {
   constructor(
     private readonly annotationService: AnnotationService,
-    @Inject(forwardRef(() => LinkGroupProjectService))
-    private readonly links: LinkGroupProjectService,
+    private readonly access: ProjectAccessService,
   ) {}
 
   private async assertRead(request: any, filter: AnnotationFilterDto) {
     const rights =
       filter.status === AnnotationStatus.PUBLISHED ? READ_RIGHTS : WRITE_RIGHTS;
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       filter.projectId,
       rights,
@@ -136,7 +128,7 @@ export class AnnotationController {
   async search(@Query() query: Record<string, any>, @Req() request) {
     const dto = parseSearchQuery(query);
     return this.annotationService.search(
-      await searchScopeFor(this.links, request.user.sub),
+      await searchScopeFor(this.access, request.user.sub),
       dto,
     );
   }
@@ -147,7 +139,7 @@ export class AnnotationController {
   @Get('search/facets')
   async searchFacets(@Req() request) {
     return this.annotationService.searchFacets(
-      await searchScopeFor(this.links, request.user.sub),
+      await searchScopeFor(this.access, request.user.sub),
     );
   }
 
@@ -157,7 +149,7 @@ export class AnnotationController {
   })
   @Get('review-stats')
   async reviewStats(@Req() request) {
-    const { writable } = await searchScopeFor(this.links, request.user.sub);
+    const { writable } = await searchScopeFor(this.access, request.user.sub);
     return this.annotationService.reviewStats(writable);
   }
 
@@ -202,7 +194,7 @@ export class AnnotationController {
       );
     }
     const right = await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       projectId,
       READ_RIGHTS,
@@ -215,7 +207,7 @@ export class AnnotationController {
   @Post()
   async create(@Body() dto: CreateAnnotationDto, @Req() request) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       dto.projectId,
       WRITE_RIGHTS,
@@ -228,7 +220,7 @@ export class AnnotationController {
   async bulkAccept(@Query() query: Record<string, any>, @Req() request) {
     const filter = parseFilter(query);
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       filter.projectId,
       WRITE_RIGHTS,
@@ -244,7 +236,7 @@ export class AnnotationController {
   @HttpCode(200)
   async reviewActions(@Body() dto: ReviewActionsDto, @Req() request) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       dto.projectId,
       WRITE_RIGHTS,
@@ -268,7 +260,7 @@ export class AnnotationController {
   async bulkDelete(@Query() query: Record<string, any>, @Req() request) {
     const filter = parseFilter(query);
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       filter.projectId,
       WRITE_RIGHTS,
@@ -287,7 +279,7 @@ export class AnnotationController {
     @Req() request,
   ) {
     const right = await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       READ_RIGHTS,
@@ -314,7 +306,7 @@ export class AnnotationController {
     @Req() request,
   ) {
     const right = await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       READ_RIGHTS,
@@ -344,7 +336,7 @@ export class AnnotationController {
     @Req() request,
   ) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       WRITE_RIGHTS,
@@ -365,7 +357,7 @@ export class AnnotationController {
     @Req() request,
   ) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       WRITE_RIGHTS,
@@ -390,7 +382,7 @@ export class AnnotationController {
     @Req() request,
   ) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       WRITE_RIGHTS,
@@ -415,7 +407,7 @@ export class AnnotationController {
     @Req() request,
   ) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       WRITE_RIGHTS,
@@ -450,7 +442,7 @@ export class AnnotationController {
         ? query.comment.slice(0, 500)
         : undefined;
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       Number(projectId),
       WRITE_RIGHTS,

@@ -3,9 +3,12 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Project } from '../../project/entities/project.entity';
 
 export enum AnnotationBatchStatus {
   RUNNING = 'running',
@@ -23,6 +26,14 @@ export class AnnotationBatch {
 
   @Column()
   projectId: number;
+
+  /** Deleting the project deletes the row. */
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'projectId',
+    foreignKeyConstraintName: 'FK_annotation_batch_project',
+  })
+  project?: Project;
 
   @Column()
   createdById: number;

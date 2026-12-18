@@ -15,8 +15,9 @@ dump_path := "dumps"
 # set from .env (single-quoted so the host shell never parses the password).
 mariadb := "sh -c 'exec mariadb -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\" \"$MARIADB_DATABASE\"'"
 # --single-transaction: a consistent copy without locking the tables (all InnoDB),
-# so the app keeps saving while a backup runs.
-mariadb_dump := "sh -c 'exec mariadb-dump --single-transaction --databases \"$MARIADB_DATABASE\" -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\"'"
+# so the app keeps saving while a backup runs. --add-drop-database: restoring gives
+# back exactly the dump, without tables a newer version created since.
+mariadb_dump := "sh -c 'exec mariadb-dump --single-transaction --add-drop-database --databases \"$MARIADB_DATABASE\" -u\"$MARIADB_USER\" -p\"$MARIADB_PASSWORD\"'"
 # TypeORM CLI in the backend container: the TypeScript sources with ts-node in
 # dev, the compiled data source in the production image (no sources, no ts-node).
 typeorm := "sh -c 'if [ -d src ]; then exec npm run --silent typeorm -- -d ./src/config/dataSource.ts \"$@\"; else exec node node_modules/typeorm/cli.js -d dist/config/dataSource.js \"$@\"; fi' typeorm"
@@ -104,13 +105,14 @@ changelog:
       echo "No new commits to add."
     fi
 
-# Check for updates, pull, rebuild/restart services and run migrations (logs to deploy-history.md)
+# Dump the database, pull, build, then restart the app services; the database keeps running (see docs/UPDATE.md)
 [group('deploy')]
 update_prod:
     #!/usr/bin/env bash
     set -uo pipefail
     log() { printf "%s\n" "$1" | tee -a deploy-history.md; }
     ask() { local a; read -r -p "$1 (y/n) " a; [[ "$a" =~ ^[Yy] ]]; }
+    stop() { log "ERROR: $1"; exit 1; }
 
     log "********************************"
     log "Check for update at $(date '+%F_%H:%M:%S')"
@@ -119,8 +121,9 @@ update_prod:
     log "$(git log -1)"
     echo "Checking for updates..."
 
-    git fetch origin main
-    if [[ "$(git rev-parse @)" == "$(git rev-parse origin/main)" ]]; then
+    git fetch origin main || stop "could not fetch the updates. Nothing changed."
+    previous=$(git rev-parse HEAD)
+    if [[ "$previous" == "$(git rev-parse origin/main)" ]]; then
       log "No updates found. Exiting"
       exit 0
     fi
@@ -131,22 +134,47 @@ update_prod:
       exit 0
     fi
 
+    # Migrations only change the database: the uploaded files stay as they are.
+    mkdir -p {{ dump_path }}
+    dump="{{ dump_path }}/before-update_$(date +%Y%m%d_%H%M%S).sql.gz"
+    echo "Dumping the database..."
+    {{ just_executable() }} compose='{{ compose }}' mysql_dump "$dump" || stop "the database dump failed. Nothing changed."
+    log "Database saved in $dump"
+
+    rollback() {
+      log "To go back to the previous version:"
+      log "  git checkout $previous"
+      log "  {{ compose }} stop {{ backend_service }}"
+      log "  just mysql_restore $dump    # loses what was saved since the update"
+      log "  just up --build -d"
+    }
+
     echo "Updating..."
-    git pull
+    git pull || stop "git pull failed. The services still run the previous version."
     log "Update complete. Last commit after update:"
     log "$(git log -1)"
 
-    if ask "Stop, rebuild and restart services?"; then
-      log "Rebuilding and restarting services..."
-      if {{ compose }} down && {{ compose }} up --build -d; then
-        log "Services restarted successfully."
-      else
-        log "Error restarting services!"
-      fi
-    else
+    if ! ask "Rebuild and restart services?"; then
       log "Skipping rebuild and restart of services."
+      exit 0
     fi
-    log "Update process completed."
+
+    # The running services are only replaced once every image is built.
+    log "Building..."
+    {{ compose }} build || stop "the build failed. The services still run the previous version."
+
+    # The database is recreated only if its own definition changed. The others
+    # always are: some read configuration files mounted from this folder.
+    log "Restarting services..."
+    services=$({{ compose }} config --services | grep -vx '{{ db_service }}')
+    if {{ compose }} up -d --wait --wait-timeout 300 {{ db_service }} &&
+      {{ compose }} up -d --wait --wait-timeout 900 --force-recreate $services; then
+      log "Services restarted and healthy."
+    else
+      {{ compose }} ps
+      rollback
+      stop "a service did not become healthy. See 'just backend_logs'."
+    fi
 
     # Migrations run when the backend starts; this only reports leftovers.
     if {{ compose }} exec -T {{ backend_service }} {{ typeorm }} {{ typeorm_check }} >/dev/null 2>&1; then
@@ -154,6 +182,8 @@ update_prod:
     else
       log "WARNING: the database schema differs from the code. See 'just migration check'."
     fi
+    log "Update process completed. Check the instance with 'just smoke'."
+    rollback
 
 # Add IIIF image services (Cantaloupe) to existing manifests. Dry run unless --apply; see cantaloupe/README.md
 [group('deploy')]

@@ -3,9 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
-  forwardRef,
   Get,
-  Inject,
   Param,
   Patch,
   Post,
@@ -15,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../../auth/auth.guard';
-import { LinkGroupProjectService } from '../../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../../project-access/project-access.service';
 import { assertProjectRight, WRITE_RIGHTS } from '../../utils/project-rights';
 import { AnnotationService } from './annotation.service';
 import {
@@ -39,14 +37,13 @@ const isTrue = (value: unknown) =>
 export class AnnotationBatchController {
   constructor(
     private readonly annotationService: AnnotationService,
-    @Inject(forwardRef(() => LinkGroupProjectService))
-    private readonly links: LinkGroupProjectService,
+    private readonly access: ProjectAccessService,
   ) {}
 
   private async assertBatchWrite(request: any, id: number) {
     const batch = await this.annotationService.findBatch(id);
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       batch.projectId,
       WRITE_RIGHTS,
@@ -66,7 +63,7 @@ export class AnnotationBatchController {
   @Post()
   async create(@Body() dto: CreateAnnotationBatchDto, @Req() request) {
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       dto.projectId,
       WRITE_RIGHTS,
@@ -79,7 +76,7 @@ export class AnnotationBatchController {
   async list(@Query() query: Record<string, any>, @Req() request) {
     const { projectId } = parseFilter(query);
     await assertProjectRight(
-      this.links,
+      this.access,
       request.user.sub,
       projectId,
       WRITE_RIGHTS,
@@ -93,7 +90,7 @@ export class AnnotationBatchController {
   })
   @Get('mine')
   async mine(@Req() request) {
-    const { writable } = await searchScopeFor(this.links, request.user.sub);
+    const { writable } = await searchScopeFor(this.access, request.user.sub);
     return this.annotationService.listBatchesWithCounts(writable);
   }
 

@@ -1,6 +1,6 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { LinkGroupProjectModule } from '../LinkModules/link-group-project/link-group-project.module';
+import { ProjectAccessModule } from '../project-access/project-access.module';
 import { AnnotationEvent } from './entities/annotation-event.entity';
 import { REALTIME_EVENT_SINK } from './realtime.contract';
 import { RealtimeController } from './realtime.controller';
@@ -16,9 +16,7 @@ import { RealtimeGateway } from './realtime.gateway';
 @Module({
   imports: [
     TypeOrmModule.forFeature([AnnotationEvent]),
-    // Rights checks. Circular at module level only, like the annotation
-    // modules: LinkGroupProjectModule reaches back through AnnotationPageModule.
-    forwardRef(() => LinkGroupProjectModule),
+    ProjectAccessModule,
   ],
   controllers: [RealtimeController],
   providers: [

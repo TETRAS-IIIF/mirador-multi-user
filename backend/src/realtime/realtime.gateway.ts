@@ -1,4 +1,4 @@
-import { forwardRef, Inject, OnModuleDestroy } from '@nestjs/common';
+import { OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
   OnGatewayConnection,
@@ -10,7 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { API_TOKEN_PREFIX } from '../api-token/api-token.constants';
 import { GroupProjectRights } from '../enum/rights';
-import { LinkGroupProjectService } from '../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../project-access/project-access.service';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 import { TokenVersionService } from '../token-version/token-version.service';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
@@ -117,8 +117,7 @@ export class RealtimeGateway
 
   constructor(
     private readonly jwtService: JwtService,
-    @Inject(forwardRef(() => LinkGroupProjectService))
-    private readonly links: LinkGroupProjectService,
+    private readonly links: ProjectAccessService,
     private readonly tokenVersions: TokenVersionService,
     private readonly subscriptionCheck: SubscriptionCheckService,
   ) {}

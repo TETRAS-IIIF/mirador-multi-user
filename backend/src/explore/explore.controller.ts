@@ -32,6 +32,7 @@ import {
 import { UpdateSnapshotCardDto } from './dto/update-snapshot-card.dto';
 import { SetSnapshotListingDto } from './dto/set-snapshot-listing.dto';
 import { SnapshotThumbnailUrlDto } from './dto/snapshot-thumbnail-url.dto';
+import { Public } from '../auth/public.decorator';
 
 const MINUTE = 60_000;
 
@@ -54,6 +55,7 @@ export class ExploreController {
   })
   @Throttle({ default: { limit: 60, ttl: MINUTE } })
   @Header('Cache-Control', 'public, max-age=60')
+  @Public()
   @Get()
   async list(@Query() query: Record<string, unknown>) {
     // 404, like every hidden public resource, while Explore is off.

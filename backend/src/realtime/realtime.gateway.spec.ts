@@ -1,7 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import { Socket } from 'socket.io';
 import { GroupProjectRights } from '../enum/rights';
-import { LinkGroupProjectService } from '../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../project-access/project-access.service';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 import { TokenVersionService } from '../token-version/token-version.service';
 import {
@@ -58,7 +58,7 @@ describe('RealtimeGateway', () => {
       rights[userId]?.[projectId]
         ? { rights: rights[userId][projectId] }
         : null,
-  } as unknown as LinkGroupProjectService;
+  } as unknown as ProjectAccessService;
 
   let jwt: { verifyAsync: jest.Mock };
   let tokenVersions: { checkToken: jest.Mock };
@@ -273,7 +273,7 @@ describe('RealtimeGateway', () => {
             ? { rights: rights[userId][projectId] }
             : null;
         },
-      } as unknown as LinkGroupProjectService;
+      } as unknown as ProjectAccessService;
       const g = new RealtimeGateway(
         jwt as unknown as JwtService,
         flakyLinks,

@@ -1,16 +1,14 @@
 import {
   BadRequestException,
   Controller,
-  forwardRef,
   Get,
-  Inject,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
-import { LinkGroupProjectService } from '../LinkModules/link-group-project/link-group-project.service';
+import { ProjectAccessService } from '../project-access/project-access.service';
 import {
   assertProjectRight,
   READ_RIGHTS,
@@ -31,8 +29,7 @@ import {
 export class RealtimeController {
   constructor(
     private readonly realtime: RealtimeEventService,
-    @Inject(forwardRef(() => LinkGroupProjectService))
-    private readonly links: LinkGroupProjectService,
+    private readonly links: ProjectAccessService,
   ) {}
 
   @ApiOperation({
