@@ -1,5 +1,10 @@
-import { OnModuleDestroy } from '@nestjs/common';
+import {
+  ForbiddenException,
+  OnModuleDestroy,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -8,6 +13,7 @@ import {
   WebSocketGateway,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { Repository } from 'typeorm';
 import { API_TOKEN_PREFIX } from '../api-token/api-token.constants';
 import { GroupProjectRights } from '../enum/rights';
 import { ProjectAccessService } from '../project-access/project-access.service';
@@ -113,6 +119,12 @@ export class RealtimeGateway
   private readonly logger = new CustomLogger();
   /** projectId -> socketId -> member, the per-connection rights registry. */
   private readonly rooms = new Map<number, Map<string, RoomMember>>();
+  /**
+   * Projects each connection asked for. The rights lookup of a subscribe takes
+   * time: the client may unsubscribe or disconnect before it answers, and must
+   * not be registered then.
+   */
+  private readonly wanted = new WeakMap<Socket, Set<number>>();
   private readonly timers = new Map<string, ReturnType<typeof setInterval>>();
 
   constructor(
@@ -120,6 +132,8 @@ export class RealtimeGateway
     private readonly links: ProjectAccessService,
     private readonly tokenVersions: TokenVersionService,
     private readonly subscriptionCheck: SubscriptionCheckService,
+    @InjectRepository(AnnotationEvent)
+    private readonly events: Repository<AnnotationEvent>,
   ) {}
 
   afterInit(server: Server) {
@@ -146,6 +160,7 @@ export class RealtimeGateway
     const timer = this.timers.get(client.id);
     if (timer) clearInterval(timer);
     this.timers.delete(client.id);
+    this.wanted.delete(client);
     for (const projectId of client.data.projectIds ?? []) {
       this.rooms.get(projectId)?.delete(client.id);
     }
@@ -210,6 +225,9 @@ export class RealtimeGateway
     if (!Number.isInteger(projectId)) {
       return { ok: false, error: 'a valid projectId is required' };
     }
+    const wanted = this.wanted.get(client) ?? new Set<number>();
+    wanted.add(projectId);
+    this.wanted.set(client, wanted);
     let right: GroupProjectRights;
     try {
       right = await assertProjectRight(
@@ -218,12 +236,21 @@ export class RealtimeGateway
         projectId,
         READ_RIGHTS,
       );
-    } catch {
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) {
+        return { ok: false, error: 'unavailable' };
+      }
+      this.dropProject(client, projectId);
       return { ok: false, error: 'forbidden' };
+    }
+    if (!this.wanted.get(client)?.has(projectId)) {
+      return { ok: false, error: 'cancelled' };
     }
     client.join(roomName(projectId));
     this.setMember(client, projectId, right);
-    return { ok: true, projectId, right };
+    // Read after joining, so no event falls between this id and the socket.
+    const lastEventId = await this.lastEventId(projectId, right);
+    return { ok: true, projectId, right, lastEventId };
   }
 
   /** `unsubscribe { projectId }`: leave the project room. */
@@ -231,16 +258,44 @@ export class RealtimeGateway
   onUnsubscribe(client: Socket, data: any) {
     const projectId = Number(data?.projectId);
     if (Number.isInteger(projectId)) {
+      this.wanted.get(client)?.delete(projectId);
       this.dropProject(client, projectId);
     }
     return { ok: true };
   }
 
   /**
+   * Id of the latest event this right may see (0: none), where the client's
+   * later catch-up starts. Null when it can't be read: the subscription stands.
+   */
+  private async lastEventId(
+    projectId: number,
+    right: GroupProjectRights,
+  ): Promise<number | null> {
+    try {
+      const last = await this.events.findOne({
+        select: { id: true },
+        where: {
+          projectId,
+          ...(WRITE_RIGHTS.includes(right)
+            ? {}
+            : { visibility: RealtimeEventVisibility.ALL }),
+        },
+        order: { id: 'DESC' },
+      });
+      return last?.id ?? 0;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn('Realtime: last event lookup failed: ' + message);
+      return null;
+    }
+  }
+
+  /**
    * Periodic re-validation of one connection: the token (expiry, revocation,
    * subscription) and the rights on every joined room. Token failure
-   * disconnects; a lost right drops the room; a transient lookup error keeps
-   * the membership and retries at the next tick.
+   * disconnects; a lost right drops the room; a check that is temporarily
+   * unavailable changes nothing and is retried at the next tick.
    */
   private async revalidate(client: Socket) {
     const user = client.data.user as ConnectedUser | undefined;
@@ -251,7 +306,15 @@ export class RealtimeGateway
       });
       await this.tokenVersions.checkToken(payload);
       await this.subscriptionCheck.checkToken(payload);
-    } catch {
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) {
+        this.logger.warn(
+          'Realtime: token check unavailable for user ' +
+            user.id +
+            ', keeping the connection until the next tick',
+        );
+        return;
+      }
       this.logger.warn(
         'Realtime: token no longer valid, disconnecting user ' + user.id,
       );
@@ -275,6 +338,8 @@ export class RealtimeGateway
         );
         continue;
       }
+      // Unsubscribed or disconnected during the lookup.
+      if (!client.data.projectIds?.has(projectId)) continue;
       if (!right || !READ_RIGHTS.includes(right)) {
         this.logger.warn(
           'Realtime: user ' +
