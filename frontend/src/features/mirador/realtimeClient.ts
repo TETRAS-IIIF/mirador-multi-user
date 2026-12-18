@@ -10,11 +10,14 @@ import storage, { onTokenChange } from '../../utils/storage.ts';
  * - the JWT of `utils/storage.ts` goes in the handshake `auth` payload;
  * - the socket URL derives from `VITE_BACKEND_URL` (http→ws, https→wss);
  * - the project is (re-)subscribed on every connect and on project change;
- * - on reconnect, missed events are caught up through
- *   `GET /realtime/events?projectId=&since=<lastEventId>`, following the
- *   pagination cursor, and applied through the same `onEvent` path;
+ * - once a re-subscribe is acknowledged (the room is joined), missed events
+ *   are caught up through `GET /realtime/events?projectId=&since=<cursor>`,
+ *   following the pagination cursor, and applied through the same `onEvent`
+ *   path; the cursor starts at the `lastEventId` of the first acknowledgement
+ *   and only moves past events known to be applied;
  * - a renewed JWT re-handshakes the socket; a server-initiated disconnect
- *   reconnects with the freshest token; no socket stays alive without one;
+ *   reconnects with the freshest token; a refused connection is retried with
+ *   a growing delay; no socket stays alive without a token;
  * - the event contract is versioned (`v`) and additive only: unknown fields
  *   are ignored, events with an unsupported `v` are skipped and logged.
  *
@@ -43,6 +46,8 @@ export type AnnotationRealtimeEvent = {
   annotationPageId: string;
   annotationId?: string;
   action: string;
+  /** 'draft' | 'published' at event time. */
+  status?: string;
   version?: unknown;
   /** 'human' | 'ai'; absent means human. */
   origin?: string;
@@ -121,6 +126,7 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
       annotationId:
         typeof e.annotationId === 'string' ? e.annotationId : undefined,
       action: typeof e.action === 'string' ? e.action : '',
+      status: typeof e.status === 'string' ? e.status : undefined,
       version: e.version,
       origin: typeof e.origin === 'string' ? e.origin : undefined,
       batchId: asNumber(e.batchId),
@@ -199,6 +205,18 @@ export type RealtimeClient = {
 /** Upper bound of catch-up pages followed on one reconnect. */
 const MAX_CATCH_UP_PAGES = 50;
 
+/** Delay before retrying a connection the server refused, doubled each time. */
+export const REFUSED_RETRY_MS = 5000;
+export const REFUSED_RETRY_MAX_MS = 300000;
+
+/** The server's answer to `subscribe` (docs/realtime-events.md). */
+type SubscribeAnswer = {
+  ok?: boolean;
+  error?: string;
+  /** Latest event the user may see; null when the server could not tell. */
+  lastEventId?: number | null;
+};
+
 export function createRealtimeClient(
   options: RealtimeClientOptions = {},
 ): RealtimeClient {
@@ -218,11 +236,28 @@ export function createRealtimeClient(
   let closed = false;
   let usedToken: string | null = null;
   const socketCleanups: (() => void)[] = [];
-  /** Last event-log id seen per project, for catch-up on reconnect. */
-  const lastSeen = new Map<number, number>();
+  /** Per project: every event up to this log id was applied. */
+  const cursors = new Map<number, number>();
+  /**
+   * True once nothing is missing before the live events, which then move the
+   * cursor. During a catch-up, or after a failed one, they are applied without
+   * moving it, so that the next catch-up still covers the gap.
+   */
+  let synced = false;
+  /** Highest live event id received while not synced. */
+  let liveMax = 0;
+  /** Changes on every (re-)subscribe and disconnect: older answers are void. */
+  let generation = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryDelay = REFUSED_RETRY_MS;
 
   const remember = (projectId: number, id: number) => {
-    lastSeen.set(projectId, Math.max(lastSeen.get(projectId) ?? 0, id));
+    cursors.set(projectId, Math.max(cursors.get(projectId) ?? 0, id));
+  };
+
+  const clearRetry = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
   };
 
   const setConnected = (value: boolean) => {
@@ -239,24 +274,31 @@ export function createRealtimeClient(
     // Another project's event (a stale room): neither applied nor tracked,
     // so a later catch-up never skips events that were not applied.
     if (event.projectId !== currentProjectId) return;
-    if (event.id !== undefined) remember(event.projectId, event.id);
+    if (event.id !== undefined) {
+      if (synced) remember(event.projectId, event.id);
+      else liveMax = Math.max(liveMax, event.id);
+    }
     onEvent(event);
   };
 
+  /** Nothing is missing any more: live events move the cursor from now on. */
+  const markSynced = (projectId: number, upTo: number) => {
+    remember(projectId, Math.max(upTo, liveMax));
+    synced = true;
+  };
+
   /**
-   * Catch-up on reconnect: `GET /realtime/events?projectId=&since=`,
+   * Catch-up after a re-subscribe: `GET /realtime/events?projectId=&since=`,
    * following the pagination cursor. Missed events — deletions included,
    * thanks to the tombstone events — go through the same `onEvent` path as
-   * live ones. Failures leave the polling safety net in charge.
+   * live ones. A failure leaves the polling safety net in charge, and the
+   * cursor where it was: the next reconnect resumes from there.
    */
-  const catchUp = async (projectId: number, since: number) => {
-    let cursor: number | null = since;
-    for (
-      let page = 0;
-      cursor !== null && page < MAX_CATCH_UP_PAGES && !closed;
-      page += 1
-    ) {
-      try {
+  const catchUp = async (projectId: number, since: number, mine: number) => {
+    const outdated = () => closed || mine !== generation;
+    let cursor = since;
+    try {
+      for (let page = 0; page < MAX_CATCH_UP_PAGES; page += 1) {
         const response = await fetch(
           `${backendUrl}/realtime/events?projectId=${projectId}&since=${cursor}`,
           { headers: { Authorization: `Bearer ${getToken() ?? ''}` } },
@@ -265,32 +307,77 @@ export function createRealtimeClient(
         const { events, nextCursor } = parseCatchUpPage(
           (await response.json()) as unknown,
         );
+        // Disconnected or switched project meanwhile: apply nothing.
+        if (outdated()) return;
         for (const raw of events) {
-          if (closed) return;
-          // Switched to another project mid-catch-up: stop, and track
-          // nothing, so a later catch-up never skips unapplied events.
-          if (projectId !== currentProjectId) return;
           const event = parseRealtimeEvent(raw);
           if (!event) continue;
           if (event.id !== undefined) remember(projectId, event.id);
           if (event.projectId === projectId) onEvent(event);
         }
         // A cursor that does not advance would loop forever.
-        if (nextCursor !== null && nextCursor > cursor) {
-          remember(projectId, nextCursor);
-          cursor = nextCursor;
-        } else {
-          cursor = null;
+        if (nextCursor === null || nextCursor <= cursor) {
+          markSynced(projectId, cursor);
+          return;
         }
-      } catch (error) {
-        console.warn(
-          'realtime: catch-up failed for project %s: %s',
-          projectId,
-          error instanceof Error ? error.message : String(error),
-        );
-        cursor = null;
+        remember(projectId, nextCursor);
+        cursor = nextCursor;
       }
+    } catch (error) {
+      console.warn(
+        'realtime: catch-up failed for project %s: %s',
+        projectId,
+        error instanceof Error ? error.message : String(error),
+      );
     }
+  };
+
+  /** Joins the project room, then catches up from the project's cursor. */
+  const subscribeTo = (target: Socket, projectId: number) => {
+    generation += 1;
+    const mine = generation;
+    synced = false;
+    liveMax = 0;
+    target.emit('subscribe', { projectId }, (answer?: SubscribeAnswer) => {
+      if (closed || mine !== generation) return;
+      if (!answer?.ok) {
+        console.warn(
+          'realtime: subscription to project %s refused: %s',
+          projectId,
+          answer?.error,
+        );
+        return;
+      }
+      const since = cursors.get(projectId);
+      if (since !== undefined) {
+        void catchUp(projectId, since, mine);
+        return;
+      }
+      // First subscribe: the viewer just loaded its pages, nothing to catch
+      // up, but remember where the log stands for the next reconnect.
+      const last = asNumber(answer.lastEventId ?? null);
+      if (last !== null || liveMax > 0) markSynced(projectId, last ?? 0);
+      else synced = true;
+    });
+  };
+
+  /**
+   * The server refused the handshake (revoked token, but also a check that is
+   * temporarily unavailable): socket.io gives up, so retry here. Network
+   * errors are retried by socket.io itself (`active` stays true).
+   */
+  const retryRefused = (target: Socket) => {
+    if (closed || target.active || retryTimer) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      const fresh = getToken();
+      // Without a token, the token listener reconnects when one appears.
+      if (closed || !fresh) return;
+      usedToken = fresh;
+      target.auth = { token: fresh };
+      target.connect();
+    }, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, REFUSED_RETRY_MAX_MS);
   };
 
   const ensureSocket = () => {
@@ -304,17 +391,15 @@ export function createRealtimeClient(
 
     next.on('connect', () => {
       if (closed) return;
+      clearRetry();
+      retryDelay = REFUSED_RETRY_MS;
       setConnected(true);
-      const projectId = currentProjectId;
-      if (projectId === null) return;
-      next.emit('subscribe', { projectId });
-      const since = lastSeen.get(projectId);
-      // First subscribe to a project: the viewer just loaded its pages, so
-      // nothing is missed. Catch up only where events were seen before.
-      if (since !== undefined) void catchUp(projectId, since);
+      if (currentProjectId !== null) subscribeTo(next, currentProjectId);
     });
 
     next.on('disconnect', (reason) => {
+      generation += 1;
+      synced = false;
       setConnected(false);
       // Server-initiated drop (revocation, re-validation): socket.io does
       // not reconnect by itself — reconnect with the freshest token.
@@ -333,6 +418,7 @@ export function createRealtimeClient(
         'realtime: connection error: %s',
         error instanceof Error ? error.message : String(error),
       );
+      retryRefused(next);
     });
 
     // Every reconnect attempt re-reads the token: never handshake on an
@@ -362,6 +448,7 @@ export function createRealtimeClient(
   const unsubscribeToken = watchToken((token) => {
     if (closed) return;
     if (!token) {
+      clearRetry();
       usedToken = null;
       socket?.disconnect();
       return;
@@ -372,6 +459,8 @@ export function createRealtimeClient(
       return;
     }
     usedToken = token;
+    clearRetry();
+    retryDelay = REFUSED_RETRY_MS;
     socket.auth = { token };
     socket.disconnect();
     socket.connect();
@@ -394,14 +483,13 @@ export function createRealtimeClient(
       if (previousProjectId !== null) {
         socket.emit('unsubscribe', { projectId: previousProjectId });
       }
-      socket.emit('subscribe', { projectId });
-      const since = lastSeen.get(projectId);
-      if (since !== undefined) void catchUp(projectId, since);
+      subscribeTo(socket, projectId);
     },
     isConnected: () => connected,
     close() {
       if (closed) return;
       closed = true;
+      clearRetry();
       unsubscribeToken();
       socketCleanups.forEach((cleanup) => cleanup());
       socketCleanups.length = 0;

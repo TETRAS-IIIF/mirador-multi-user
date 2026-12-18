@@ -9,6 +9,8 @@ import {
   parseCatchUpPage,
   parseRealtimeEvent,
   realtimeUrl,
+  REFUSED_RETRY_MAX_MS,
+  REFUSED_RETRY_MS,
   type RealtimeClient,
   type RealtimeEvent,
 } from './realtimeClient.ts';
@@ -222,9 +224,24 @@ describe('realtime client', () => {
     return client;
   };
 
-  const connect = () => {
+  /** Connects; by default the server acknowledges the subscribe at once. */
+  const connect = (answer: object | null = { ok: true, lastEventId: 0 }) => {
     fake.socket.connected = true;
     fake.fire('connect');
+    if (answer) acknowledge(answer);
+  };
+
+  /** Answers the latest `subscribe`. */
+  const acknowledge = (answer: object) => {
+    const call = fake.socket.emit.mock.calls.findLast(
+      (c: unknown[]) => c[0] === 'subscribe',
+    );
+    call?.[2](answer);
+  };
+
+  const emptyCatchUp = {
+    ok: true,
+    json: async () => ({ events: [], next: null }),
   };
 
   beforeEach(() => {
@@ -258,9 +275,11 @@ describe('realtime client', () => {
       auth: { token: 'tok-1' },
     });
     connect();
-    expect(fake.socket.emit).toHaveBeenCalledWith('subscribe', {
-      projectId: 7,
-    });
+    expect(fake.socket.emit).toHaveBeenCalledWith(
+      'subscribe',
+      { projectId: 7 },
+      expect.any(Function),
+    );
     expect(client.isConnected()).toBe(true);
   });
 
@@ -289,9 +308,11 @@ describe('realtime client', () => {
     ).toHaveLength(2);
 
     client.subscribe(8);
-    expect(fake.socket.emit).toHaveBeenLastCalledWith('subscribe', {
-      projectId: 8,
-    });
+    expect(fake.socket.emit).toHaveBeenLastCalledWith(
+      'subscribe',
+      { projectId: 8 },
+      expect.any(Function),
+    );
   });
 
   it('unsubscribes the previous project before subscribing the new one', () => {
@@ -306,9 +327,12 @@ describe('realtime client', () => {
     expect(fake.socket.emit).toHaveBeenNthCalledWith(1, 'unsubscribe', {
       projectId: 7,
     });
-    expect(fake.socket.emit).toHaveBeenNthCalledWith(2, 'subscribe', {
-      projectId: 8,
-    });
+    expect(fake.socket.emit).toHaveBeenNthCalledWith(
+      2,
+      'subscribe',
+      { projectId: 8 },
+      expect.any(Function),
+    );
     client.close();
   });
 
@@ -464,6 +488,106 @@ describe('realtime client', () => {
     fake.fire('annotation-event', annotationEvent({ id: 8 }));
     expect(onEvent).toHaveBeenCalledTimes(2);
     warn.mockRestore();
+  });
+
+  it('catches up after a disconnect even when no event was seen before', async () => {
+    fetchMock.mockResolvedValue(emptyCatchUp);
+    makeClient().subscribe(7);
+    connect({ ok: true, lastEventId: 41 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fake.fire('disconnect', 'transport close');
+    connect({ ok: true, lastEventId: 43 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://backend.test:3000/realtime/events?projectId=7&since=41',
+      expect.anything(),
+    );
+  });
+
+  it('waits for the subscribe acknowledgement before catching up', () => {
+    fetchMock.mockResolvedValue(emptyCatchUp);
+    makeClient().subscribe(7);
+    connect();
+    fake.fire('disconnect', 'transport close');
+    connect(null);
+    expect(fetchMock).not.toHaveBeenCalled();
+    acknowledge({ ok: true, lastEventId: 3 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not catch up when the subscription is refused', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    makeClient().subscribe(7);
+    connect();
+    fake.fire('disconnect', 'transport close');
+    connect({ ok: false, error: 'forbidden' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      'realtime: subscription to project %s refused: %s',
+      7,
+      'forbidden',
+    );
+    warn.mockRestore();
+  });
+
+  it('resumes a failed catch-up from the gap, not from later live events', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    makeClient().subscribe(7);
+    connect();
+    fake.fire('annotation-event', annotationEvent({ id: 5 }));
+    fake.fire('disconnect', 'transport close');
+    connect();
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    fake.fire('annotation-event', annotationEvent({ id: 20 }));
+    expect(onEvent).toHaveBeenCalledTimes(2); // applied all the same
+
+    fetchMock.mockResolvedValue(emptyCatchUp);
+    fake.fire('disconnect', 'transport close');
+    connect();
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('since=5');
+    // Caught up this time: live events move the cursor again.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fake.fire('annotation-event', annotationEvent({ id: 30 }));
+    fake.fire('disconnect', 'transport close');
+    connect();
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('since=30');
+    warn.mockRestore();
+  });
+
+  it('retries a refused connection with a growing delay and the fresh token', () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const client = makeClient();
+      client.subscribe(7);
+      // A network error: socket.io retries by itself.
+      fake.socket.active = true;
+      fake.fire('connect_error', new Error('xhr poll error'));
+      vi.advanceTimersByTime(REFUSED_RETRY_MAX_MS);
+      expect(fake.socket.connect).not.toHaveBeenCalled();
+
+      fake.socket.active = false;
+      fake.fire('connect_error', new Error('unauthorized'));
+      token = 'tok-2';
+      vi.advanceTimersByTime(REFUSED_RETRY_MS);
+      expect(fake.socket.connect).toHaveBeenCalledTimes(1);
+      expect(fake.socket.auth).toEqual({ token: 'tok-2' });
+
+      fake.fire('connect_error', new Error('unauthorized'));
+      vi.advanceTimersByTime(REFUSED_RETRY_MS);
+      expect(fake.socket.connect).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(REFUSED_RETRY_MS);
+      expect(fake.socket.connect).toHaveBeenCalledTimes(2);
+
+      // Nothing is left running after close.
+      fake.fire('connect_error', new Error('unauthorized'));
+      client.close();
+      vi.advanceTimersByTime(REFUSED_RETRY_MAX_MS);
+      expect(fake.socket.connect).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('re-handshakes when the JWT is renewed, and drops the socket when it clears', () => {
