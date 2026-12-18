@@ -79,6 +79,8 @@ just mysql_dump
 just mysql_restore /var/backups/mmu/2026-11-30_030000/db.sql.gz
 ```
 
+`scripts/test-restore.sh` checks these two recipes on a throwaway database, without touching this one.
+
 It asks for confirmation. Then restart the backend so it starts on the restored data (it also applies migrations if the dump is older than the code):
 
 ```bash

@@ -1,0 +1,38 @@
+name: Restore test
+
+permissions:
+  contents: read
+
+# Dumps and restores a throwaway database with the real `just` recipes.
+on:
+  push:
+    branches:
+      - main
+      - prod
+  pull_request:
+    branches:
+      - main
+      - prod
+    paths:
+      - 'justfile'
+      - 'docker-compose.yml'
+      - 'scripts/test-restore.sh'
+      - '.github/workflows/restore-test.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install just
+        run: pipx install rust-just==1.45.0
+
+      - name: Dump and restore a throwaway database
+        run: scripts/test-restore.sh

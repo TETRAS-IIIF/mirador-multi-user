@@ -1,9 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
-  forwardRef,
   HttpException,
-  Inject,
   Optional,
   Injectable,
   InternalServerErrorException,
@@ -97,7 +95,6 @@ export class AuthService {
     private readonly emailService: EmailServerService,
     private readonly impersonationService: ImpersonationService,
     private readonly linkUserGroupService: LinkUserGroupService,
-    @Inject(forwardRef(() => SettingsService))
     private readonly settingsService: SettingsService,
     private readonly subscriptionCheck: SubscriptionCheckService,
     // Optional so that tests can build the service without it.

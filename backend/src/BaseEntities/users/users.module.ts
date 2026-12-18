@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -14,7 +14,7 @@ import { UserUsageService } from './user-usage.service';
   exports: [UsersService],
   imports: [
     TypeOrmModule.forFeature([User, UserGroup, LinkUserGroup]),
-    forwardRef(() => UserGroupModule),
+    UserGroupModule,
   ],
   controllers: [UsersController, UserUsageController],
   providers: [UsersService, EmailServerService, UserUsageService],

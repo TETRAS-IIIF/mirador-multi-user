@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import request from 'supertest';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
+import { UsersService } from '../src/BaseEntities/users/users.service';
 import { applyHttpSecurity } from '../src/config/http-security';
 import { setupSwagger } from '../src/config/swagger';
 import { throttlerOptions } from '../src/config/throttle';
@@ -269,9 +270,9 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
         },
         SettingsService,
         {
-          provide: AuthService,
+          provide: UsersService,
           useValue: {
-            findProfile: async (id: number) => ({ _isAdmin: id === ADMIN }),
+            findOne: async (id: number) => ({ _isAdmin: id === ADMIN }),
           },
         },
         {

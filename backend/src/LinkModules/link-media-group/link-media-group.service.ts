@@ -1,9 +1,7 @@
 import {
   ForbiddenException,
-  forwardRef,
   HttpException,
   HttpStatus,
-  Inject,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -66,7 +64,6 @@ export class LinkMediaGroupService
     private readonly linkMediaGroupRepository: Repository<LinkMediaGroup>,
     private readonly groupService: UserGroupService,
     private readonly linkUserGroupService: LinkUserGroupService,
-    @Inject(forwardRef(() => MediaService))
     private readonly mediaService: MediaService,
   ) {}
 

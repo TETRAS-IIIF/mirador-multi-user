@@ -29,7 +29,6 @@ import { ProjectService } from '../src/BaseEntities/project/project.service';
 import { SnapshotService } from '../src/BaseEntities/snapshot/snapshot.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { SettingsController } from '../src/BaseEntities/setting/setting.controller';
-import { AuthService } from '../src/auth/auth.service';
 import { DatabaseService } from '../src/BaseEntities/database/database.service';
 import { EmailServerService } from '../src/utils/email/email.service';
 import { LinkMetadataFormatGroupService } from '../src/LinkModules/link-metadata-format-group/link-metadata-format-group.service';
@@ -180,16 +179,6 @@ describeDb('snapshots in the database (e2e, real DB)', () => {
         AnnotationPageService,
         AnnotationService,
         MetadataService,
-        {
-          provide: AuthService,
-          useFactory: (usersService: UsersService) => ({
-            findProfile: async (id: number) => {
-              const user = await usersService.findOne(id);
-              return { id: user.id, _isAdmin: user._isAdmin };
-            },
-          }),
-          inject: [UsersService],
-        },
         ...[
           DatabaseService,
           EmailServerService,
