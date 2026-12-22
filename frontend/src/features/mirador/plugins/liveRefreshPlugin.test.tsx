@@ -55,6 +55,10 @@ describe('live refresh', () => {
     );
   });
 
+  it('polls every 60 s as the safety net behind the realtime events', () => {
+    expect(LIVE_REFRESH_MS).toBe(60000);
+  });
+
   it('tells pages apart by their annotations', () => {
     expect(pageFingerprint(page('a'))).toBe(pageFingerprint(page('a')));
     expect(pageFingerprint(page('a'))).not.toBe(
