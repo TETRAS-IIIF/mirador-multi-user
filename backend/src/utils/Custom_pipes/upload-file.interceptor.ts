@@ -14,6 +14,7 @@ import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { PlansService } from '../../plans/plans.service';
 import { UPLOAD_FOLDER } from '../constants';
+import { removeUploadedFile } from '../removeUploadedFile';
 
 /** Default MAX_UPLOAD_SIZE, in MB, when neither the setting nor the env var is set. */
 const DEFAULT_MAX_UPLOAD_SIZE_MB = 1000;
@@ -100,7 +101,7 @@ export function UploadFileInterceptor(
         try {
           await this.plans.assertCanStore(userId, req.file.size);
         } catch (error) {
-          fs.rmSync(req.file.path, { force: true });
+          await removeUploadedFile(req.file.path);
           removeEmptyUploadFolder(req.generatedHash);
           throw error;
         }

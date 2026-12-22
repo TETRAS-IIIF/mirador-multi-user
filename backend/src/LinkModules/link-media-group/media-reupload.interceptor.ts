@@ -20,6 +20,7 @@ import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { MediaGroupRights } from '../../enum/rights';
 import { mediaOrigin } from '../../enum/origins';
 import { UPLOAD_FOLDER } from '../../utils/constants';
+import { removeUploadedFile } from '../../utils/removeUploadedFile';
 import { fileFilterMedia } from '../../BaseEntities/media/utils/fileFilterMedia';
 
 export interface ReuploadTarget {
@@ -115,7 +116,7 @@ export class MediaReuploadInterceptor implements NestInterceptor {
     await new Promise<void>((resolve, reject) =>
       upload(req, res, (error: any) => (error ? reject(error) : resolve())),
     ).catch((error) => {
-      removeQuietly(req.file?.path);
+      void removeUploadedFile(req.file?.path);
       if (error?.code === 'LIMIT_FILE_SIZE' && max.error) throw max.error;
       throw toHttpException(error);
     });
@@ -133,13 +134,13 @@ export class MediaReuploadInterceptor implements NestInterceptor {
         req.file.size,
       );
     } catch (error) {
-      removeQuietly(req.file.path);
+      await removeUploadedFile(req.file.path);
       throw error;
     }
 
     return next.handle().pipe(
       catchError((error) => {
-        removeQuietly(req.file?.path);
+        void removeUploadedFile(req.file?.path);
         return throwError(() => error);
       }),
     );
@@ -170,11 +171,6 @@ export class MediaReuploadInterceptor implements NestInterceptor {
     }
     return resolveReuploadTarget(media.hash, media.path);
   }
-}
-
-function removeQuietly(filePath?: string) {
-  if (!filePath) return;
-  fs.promises.unlink(filePath).catch(() => undefined);
 }
 
 function toHttpException(error: any): Error {
