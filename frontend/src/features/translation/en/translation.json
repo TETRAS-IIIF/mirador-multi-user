@@ -809,7 +809,9 @@
     "cancel": "Cancel",
     "stopFailed": "The job could not be stopped.",
     "noteFailed": "Your note was not sent: it is back in the message field.",
-    "answerFailed": "Your answer was not sent: choose again."
+    "answerFailed": "Your answer was not sent: choose again.",
+    "yourKey": "your key",
+    "usageOwnKey": "with your own keys: {{tokens}} tokens, about ${{cost}}"
   },
   "assistantUsage": {
     "title": "Assistant usage",
@@ -824,7 +826,8 @@
     "tokens": "Tokens",
     "answers": "Answers",
     "cacheHitRate": "Cache hit rate",
-    "estimateNote": "Costs are estimated by the assistant from its price list (UTC days). The Anthropic invoice is the reference.",
+    "estimateNote": "Costs are estimated by the assistant from its price list (UTC days). The provider's invoice is the reference.",
+    "ownKeyCost": "{{cost}} of it was paid by users with their own API keys.",
     "costPerDay": "Estimated cost per day",
     "byUser": "By user",
     "byProject": "By project",
@@ -1564,7 +1567,23 @@
     "exporting": "Preparing the archive… this can take a while with many media.",
     "exportFailed": "Your data could not be exported.",
     "exportAlreadyRunning": "An export of your data is already being prepared.",
-    "tabNotifications": "Notifications"
+    "tabNotifications": "Notifications",
+    "tabAiProviders": "AI providers",
+    "aiProvidersDescription": "Use the assistant with your own API key. Its use is then billed by the provider to your account, and does not count in the usage of your plan. The content you ask about (text and images) is sent to that provider under your account.",
+    "keysNeedPlan": "Using your own API keys is included in the Pro and Max plans.",
+    "keysUnavailable": "This instance does not take your own API keys.",
+    "listKeysFailed": "Your API keys could not be loaded.",
+    "keyInUse": "In use",
+    "keyNotUsed": "Not used",
+    "keySaved": "Key ending in {{last4}}, saved on {{date}}",
+    "noKey": "No key saved.",
+    "apiKeyOf": "{{provider}} API key",
+    "replaceKeyOf": "New {{provider}} API key",
+    "keyChecked": "Checked with {{provider}} when you save it, then stored encrypted and never shown again.",
+    "saveKey": "Save",
+    "removeKey": "Remove",
+    "removeKeyOf": "Remove the {{provider}} key",
+    "removeKeyFailed": "The key could not be removed"
   },
   "Audio": "Audio",
   "list": {
