@@ -338,7 +338,13 @@ export const SideDrawer = ({
         userWorkspace: miradorViewer!,
         metadata: {},
       };
-      const r = await createProject(project);
+      let r;
+      try {
+        r = await createProject(project);
+      } catch (error) {
+        toastError(t, { what: t('projectCreateFailed'), error });
+        return;
+      }
       if (r) {
         setSelectedProjectId(r.id);
         handleSaveProject({

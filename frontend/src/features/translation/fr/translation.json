@@ -809,6 +809,9 @@
     "stopFailed": "La tâche n'a pas pu être arrêtée.",
     "noteFailed": "Votre note n'a pas été envoyée : elle est de retour dans le champ de message.",
     "answerFailed": "Votre réponse n'a pas été envoyée : choisissez à nouveau.",
+    "creditLeft": "Crédit d'IA : {{left}} $ restants sur {{month}} $, jusqu'au {{date}}",
+    "creditLow": "Crédit d'IA presque épuisé : {{left}} $ restants sur {{month}} $, jusqu'au {{date}}.",
+    "creditUsed": "Le crédit d'IA de votre offre ({{month}} $) est épuisé jusqu'au {{date}}.",
     "yourKey": "votre clé",
     "usageOwnKey": "avec vos propres clés : {{tokens}} tokens, environ {{cost}} $"
   },
@@ -942,7 +945,8 @@
     "dismiss": "Masquer",
     "openProject": "Ouvrir le projet",
     "inProject": "Dans « {{project}} »",
-    "name": "Nom (facultatif)"
+    "name": "Nom (facultatif)",
+    "notInPlan": "Les tâches en arrière-plan font partie de l'offre Max."
   },
   "batchPublish": {
     "counts_one": "{{count}} brouillon · Semble fiable : {{sure}} · À vérifier de près : {{uncertain}}",
@@ -1443,7 +1447,9 @@
     "unknown": "Une erreur s'est produite. Réessayez ; si cela continue, rechargez la page.",
     "inputKept": "Votre saisie est conservée.",
     "signIn": "Se reconnecter",
-    "reload": "Recharger"
+    "reload": "Recharger",
+    "planLimit": "Cela dépasse les limites de l'offre. Pour un élément partagé avec vous, c'est l'offre de son propriétaire qui compte.",
+    "seePlan": "Voir mon offre"
   },
   "snapshotCreateFailed": "L'aperçu n'a pas pu être créé.",
   "snapshotDeleteFailed": "L'aperçu n'a pas pu être supprimé.",
@@ -1568,6 +1574,7 @@
     "exportFailed": "Vos données n'ont pas pu être exportées.",
     "exportAlreadyRunning": "Un export de vos données est déjà en préparation.",
     "tabNotifications": "Notifications",
+    "planUnknown": "Votre offre n'a pas pu être lue pour l'instant. Réessayez dans quelques minutes.",
     "tabAiProviders": "Fournisseurs d'IA",
     "aiProvidersDescription": "Utilisez l'assistant avec votre propre clé d'API. Son utilisation est alors facturée par le fournisseur sur votre compte, et ne compte pas dans l'utilisation de votre offre. Les contenus sur lesquels vous l'interrogez (textes et images) sont envoyés à ce fournisseur sous votre compte.",
     "keysNeedPlan": "L'utilisation de vos propres clés d'API est incluse dans les offres Pro et Max.",
@@ -1583,7 +1590,8 @@
     "saveKey": "Enregistrer",
     "removeKey": "Retirer",
     "removeKeyOf": "Retirer la clé {{provider}}",
-    "removeKeyFailed": "La clé n'a pas pu être retirée"
+    "removeKeyFailed": "La clé n'a pas pu être retirée",
+    "changePlan": "Changer d'offre"
   },
   "Audio": "Audio",
   "list": {
@@ -1838,5 +1846,13 @@
     "details": "Détails : {{message}}",
     "retry": "Réessayer",
     "reload": "Recharger la page"
+  },
+  "uploadReasonPlan": "au-delà des limites de votre offre (taille du fichier, stockage ou partage)",
+  "projectCreateFailed": "Le projet n'a pas pu être créé.",
+  "projectDuplicateFailed": "Le projet n'a pas pu être dupliqué.",
+  "plans": {
+    "free": "Gratuit",
+    "pro": "Pro",
+    "max": "Max"
   }
 }

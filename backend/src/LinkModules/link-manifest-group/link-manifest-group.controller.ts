@@ -63,6 +63,7 @@ import {
   checkManifestBeforeSave,
   checkManifestFileBeforeSave,
 } from '../../utils/iiif-validation/manifest-validation-mode';
+import { PlansService } from '../../plans/plans.service';
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
 
 import { ListQueryDto } from '../../utils/paged-list/list-query.dto';
@@ -76,6 +77,7 @@ export class LinkManifestGroupController {
 
   constructor(
     private readonly linkManifestGroupService: LinkManifestGroupService,
+    private readonly plans: PlansService,
   ) {}
 
   @ApiOperation({ summary: 'Get All manifest a specific group can access' })
@@ -459,6 +461,9 @@ export class LinkManifestGroupController {
       addManifestToGroup.rights,
       ManifestGroupRights.READER,
     );
+    await this.plans.assertCanShare('manifest', addManifestToGroup.manifestId, {
+      groupId: addManifestToGroup.userGroupId,
+    });
     return this.linkManifestGroupService.addManifestToGroup({
       ...addManifestToGroup,
       rights,

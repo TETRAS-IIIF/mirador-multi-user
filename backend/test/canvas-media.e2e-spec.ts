@@ -2,6 +2,7 @@
 // exercised here.
 jest.mock('../src/utils/Custom_pipes/htmlFileTreatment', () => ({}));
 
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Test } from '@nestjs/testing';
@@ -56,7 +57,7 @@ describe('canvas media of a stored manifest (e2e)', () => {
 
     process.env.JWT_SECRET = SECRET;
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({})],
+      imports: [noPlansModule, JwtModule.register({})],
       controllers: [LinkManifestGroupController],
       providers: [
         {

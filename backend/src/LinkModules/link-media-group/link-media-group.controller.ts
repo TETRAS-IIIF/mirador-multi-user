@@ -21,6 +21,7 @@ import { AuthGuard } from '../../auth/auth.guard';
 import { diskStorage } from 'multer';
 import { generateRandomHash } from '../../utils/hashGenerator';
 import { SharpPipeInterceptor } from '../../utils/Custom_pipes/sharp.pipe';
+import { PlansService } from '../../plans/plans.service';
 import { UploadFileInterceptor } from '../../utils/Custom_pipes/upload-file.interceptor';
 import { mediaOrigin } from '../../enum/origins';
 import { MediaLinkInterceptor } from '../../utils/Custom_pipes/media-link.pipe';
@@ -57,6 +58,7 @@ export class LinkMediaGroupController {
   constructor(
     private readonly linkMediaGroupService: LinkMediaGroupService,
     private readonly linkUserGroupService: LinkUserGroupService,
+    private readonly plans: PlansService,
   ) {}
 
   /**
@@ -86,6 +88,8 @@ export class LinkMediaGroupController {
       groupId,
       User_UserGroupRights.EDITOR,
     );
+    // Everyone in the group will see the media.
+    await this.plans.assertCanReach(userId, { groupId });
     return link.user_group;
   }
 
@@ -331,6 +335,9 @@ export class LinkMediaGroupController {
         addMediaToGroupDto.rights,
         MediaGroupRights.READER,
       );
+      await this.plans.assertCanShare('media', mediaId, {
+        groupId: addMediaToGroupDto.userGroupId,
+      });
     }
     return this.linkMediaGroupService.addMediaToGroup({
       ...addMediaToGroupDto,

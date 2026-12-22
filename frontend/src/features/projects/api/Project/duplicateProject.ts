@@ -1,4 +1,5 @@
 import storage from "../../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../../utils/errorMessage.ts";
 
 export const duplicateProject = async (
   projectId: number,
@@ -16,5 +17,6 @@ export const duplicateProject = async (
       },
     },
   );
+  throwIfNotOk(response, "Project duplication");
   return await response.json();
 };

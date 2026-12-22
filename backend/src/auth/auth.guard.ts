@@ -14,6 +14,7 @@ import { Reflector } from '@nestjs/core';
 import { ActionType } from '../enum/actions';
 import { ErrorCode } from '../utils/error.code';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
+import { PlansService } from '../plans/plans.service';
 import { TokenVersionService } from '../token-version/token-version.service';
 import { ApiTokenService } from '../api-token/api-token.service';
 import {
@@ -38,6 +39,8 @@ export class AuthGuard implements CanActivate {
     // Without it, personal access tokens are refused.
     @Optional()
     private readonly apiTokens?: ApiTokenService,
+    @Optional()
+    private readonly plans?: PlansService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -145,6 +148,7 @@ export class AuthGuard implements CanActivate {
         subscriptionCheck: true,
       });
     }
+    await this.plans?.assertApiAccess(owner);
     request.user = {
       sub: owner.id,
       user: owner.name,

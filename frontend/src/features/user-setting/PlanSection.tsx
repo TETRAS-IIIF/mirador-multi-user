@@ -18,6 +18,8 @@ import { SettingsCard } from './SettingsCard.tsx';
 import { getMyUsage } from './api/usage.ts';
 import { formatBytes } from './formatBytes.ts';
 
+const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
+
 /** One figure, with a bar when the plan sets a limit. */
 const UsageRow = ({
   label,
@@ -85,11 +87,25 @@ export const PlanSection = () => {
   return (
     <Stack spacing={3}>
       <SettingsCard title={t('userSettings.planTitle')}>
+        {usage?.plan && usage.plan !== 'unknown' && (
+          <Typography variant="h6" component="p" data-testid="plan-name">
+            {t(`plans.${usage.plan}`)}
+          </Typography>
+        )}
         <Typography variant="body2">
-          {limited
-            ? t('userSettings.planLimited')
-            : t('userSettings.planUnlimited')}
+          {usage?.plan === 'unknown'
+            ? t('userSettings.planUnknown')
+            : limited
+              ? t('userSettings.planLimited')
+              : t('userSettings.planUnlimited')}
         </Typography>
+        {usage?.subscriptionUrl && isWebUrl(usage.subscriptionUrl) && (
+          <Box>
+            <Button variant="contained" href={usage.subscriptionUrl}>
+              {t('userSettings.changePlan')}
+            </Button>
+          </Box>
+        )}
         {oidc && dashboardUrl && (
           <>
             <Typography variant="body2" color="text.secondary">
