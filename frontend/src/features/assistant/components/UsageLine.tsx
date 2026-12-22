@@ -77,6 +77,14 @@ export function UsageLine({ usage }: { usage: UsageStatus }) {
       }),
     );
   }
+  if (usage.ownKey && usage.ownKey.tokensThisMonth > 0) {
+    parts.push(
+      t('assistant.usageOwnKey', {
+        tokens: number(usage.ownKey.tokensThisMonth),
+        cost: usage.ownKey.costThisMonthUsd.toFixed(2),
+      }),
+    );
+  }
   return (
     <Typography
       variant="caption"

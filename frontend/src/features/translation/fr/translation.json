@@ -811,7 +811,9 @@
     "answerFailed": "Votre réponse n'a pas été envoyée : choisissez à nouveau.",
     "creditLeft": "Crédit d'IA : {{left}} $ restants sur {{month}} $, jusqu'au {{date}}",
     "creditLow": "Crédit d'IA presque épuisé : {{left}} $ restants sur {{month}} $, jusqu'au {{date}}.",
-    "creditUsed": "Le crédit d'IA de votre offre ({{month}} $) est épuisé. L'assistant sera de nouveau disponible le {{date}}."
+    "creditUsed": "Le crédit d'IA de votre offre ({{month}} $) est épuisé. L'assistant sera de nouveau disponible le {{date}}.",
+    "yourKey": "votre clé",
+    "usageOwnKey": "avec vos propres clés : {{tokens}} tokens, environ {{cost}} $"
   },
   "assistantUsage": {
     "title": "Utilisation de l'assistant",
@@ -826,7 +828,8 @@
     "tokens": "Tokens",
     "answers": "Réponses",
     "cacheHitRate": "Taux de cache",
-    "estimateNote": "Les coûts sont estimés par l'assistant à partir de sa grille tarifaire (jours UTC). La facture Anthropic fait foi.",
+    "estimateNote": "Les coûts sont estimés par l'assistant à partir de sa grille tarifaire (jours UTC). La facture du fournisseur fait foi.",
+    "ownKeyCost": "Dont {{cost}} payés par les utilisateurs avec leurs propres clés d'API.",
     "costPerDay": "Coût estimé par jour",
     "byUser": "Par utilisateur",
     "byProject": "Par projet",
@@ -1571,7 +1574,23 @@
     "exportFailed": "Vos données n'ont pas pu être exportées.",
     "exportAlreadyRunning": "Un export de vos données est déjà en préparation.",
     "tabNotifications": "Notifications",
-    "planUnknown": "Votre offre n'a pas pu être lue pour l'instant. Réessayez dans quelques minutes."
+    "planUnknown": "Votre offre n'a pas pu être lue pour l'instant. Réessayez dans quelques minutes.",
+    "tabAiProviders": "Fournisseurs d'IA",
+    "aiProvidersDescription": "Utilisez l'assistant avec votre propre clé d'API. Son utilisation est alors facturée par le fournisseur sur votre compte, et ne compte pas dans l'utilisation de votre offre. Les contenus sur lesquels vous l'interrogez (textes et images) sont envoyés à ce fournisseur sous votre compte.",
+    "keysNeedPlan": "L'utilisation de vos propres clés d'API est incluse dans les offres Pro et Max.",
+    "keysUnavailable": "Cette instance n'accepte pas vos propres clés d'API.",
+    "listKeysFailed": "Vos clés d'API n'ont pas pu être chargées.",
+    "keyInUse": "Utilisée",
+    "keyNotUsed": "Non utilisée",
+    "keySaved": "Clé se terminant par {{last4}}, enregistrée le {{date}}",
+    "noKey": "Aucune clé enregistrée.",
+    "apiKeyOf": "Clé d'API {{provider}}",
+    "replaceKeyOf": "Nouvelle clé d'API {{provider}}",
+    "keyChecked": "Vérifiée auprès de {{provider}} à l'enregistrement, puis conservée chiffrée et jamais réaffichée.",
+    "saveKey": "Enregistrer",
+    "removeKey": "Retirer",
+    "removeKeyOf": "Retirer la clé {{provider}}",
+    "removeKeyFailed": "La clé n'a pas pu être retirée"
   },
   "Audio": "Audio",
   "list": {

@@ -3,6 +3,7 @@ import { Button, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { User } from '../auth/types/types.ts';
 import { deleteAccount } from '../auth/api/deleteAccount.ts';
+import { isAssistantEnabled, removeAllProviderKeys } from '../assistant/api.ts';
 import { toastError } from '../../utils/toastError.tsx';
 import { MMUModal } from '../../components/elements/modal.tsx';
 import { SettingsCard } from './SettingsCard.tsx';
@@ -24,6 +25,11 @@ const DeleteAccountDialog = ({
   const handleDelete = async () => {
     setPending(true);
     let error: unknown = null;
+    // The assistant keeps the user's API keys in its own database. It needs
+    // the session, so this comes first; it must not block the deletion.
+    if (isAssistantEnabled()) {
+      await removeAllProviderKeys().catch(() => undefined);
+    }
     const deleted = await deleteAccount(user.id).catch((e) => {
       error = e;
       return false;

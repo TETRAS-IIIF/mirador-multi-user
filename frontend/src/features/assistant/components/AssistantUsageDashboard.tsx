@@ -164,6 +164,10 @@ export function AssistantUsageDashboard({
           </Grid>
           <Typography variant="caption" color="text.secondary">
             {t('assistantUsage.estimateNote')}
+            {!!summary.totals.ownKeyCostUsd &&
+              ` ${t('assistantUsage.ownKeyCost', {
+                cost: money(summary.totals.ownKeyCostUsd),
+              })}`}
           </Typography>
 
           <Paper variant="outlined" sx={{ p: 2 }}>

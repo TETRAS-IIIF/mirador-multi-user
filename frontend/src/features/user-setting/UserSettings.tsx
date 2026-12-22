@@ -12,7 +12,9 @@ import { ProfileSection } from './ProfileSection.tsx';
 import { SecuritySection } from './SecuritySection.tsx';
 import { ApiTokenSection } from './ApiTokenSection.tsx';
 import { PlanSection } from './PlanSection.tsx';
+import { AiProvidersSection } from './AiProvidersSection.tsx';
 import { AccountSection } from './AccountSection.tsx';
+import { useProviderKeys } from './useProviderKeys.ts';
 import { NotificationsSection } from '../link-check/components/NotificationsSection.tsx';
 
 const TAB_LABEL: Record<SettingsTab, string> = {
@@ -20,6 +22,7 @@ const TAB_LABEL: Record<SettingsTab, string> = {
   security: 'userSettings.tabSecurity',
   notifications: 'userSettings.tabNotifications',
   plan: 'userSettings.tabPlan',
+  'ai-providers': 'userSettings.tabAiProviders',
   api: 'userSettings.tabApi',
   account: 'userSettings.tabAccount',
 };
@@ -35,6 +38,11 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
   const navigate = useNavigate();
   const tab: SettingsTab =
     currentAppRoute(location.pathname).settingsTab ?? SETTINGS_TABS[0];
+  // Only where users can bring their own keys, or when its URL is open.
+  const { data: keys } = useProviderKeys();
+  const tabs = SETTINGS_TABS.filter(
+    (value) => value !== 'ai-providers' || keys?.enabled || value === tab,
+  );
 
   return (
     <Box sx={{ p: 2 }}>
@@ -48,7 +56,7 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
         allowScrollButtonsMobile
         sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
       >
-        {SETTINGS_TABS.map((value) => (
+        {tabs.map((value) => (
           <Tab
             key={value}
             value={value}
@@ -67,6 +75,7 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
         {tab === 'security' && <SecuritySection user={user} />}
         {tab === 'notifications' && <NotificationsSection />}
         {tab === 'plan' && <PlanSection />}
+        {tab === 'ai-providers' && <AiProvidersSection />}
         {tab === 'api' && <ApiTokenSection />}
         {tab === 'account' && <AccountSection user={user} />}
       </Box>

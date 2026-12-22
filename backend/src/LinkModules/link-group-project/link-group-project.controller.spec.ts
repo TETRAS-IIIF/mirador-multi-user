@@ -546,7 +546,7 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe(result);
   });
 
-  describe('when publishing is refused', async () => {
+  describe('when publishing is refused', () => {
     const request = {
       metadata: { action: ActionType.UPDATE },
       user: { sub: 42 },

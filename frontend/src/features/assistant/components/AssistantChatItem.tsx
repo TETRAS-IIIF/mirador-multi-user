@@ -75,6 +75,7 @@ export function AssistantChatItem({
           data-testid="assistant-run-model"
         >
           {models.find((m) => m.id === item.model)?.label ?? item.model}
+          {item.ownKey && ` · ${t('assistant.yourKey')}`}
         </Typography>
       );
     case 'step':

@@ -129,7 +129,14 @@ export function useAssistantChat({
         setRunId(event.runId);
         // A full conversation is continued in a new one.
         if (event.conversationId) setConversationId(event.conversationId);
-        setItems((prev) => [...prev, { kind: 'run', model: event.model }]);
+        setItems((prev) => [
+          ...prev,
+          {
+            kind: 'run',
+            model: event.model,
+            ...(event.keySource === 'user' ? { ownKey: true } : {}),
+          },
+        ]);
         break;
       case 'text':
         setItems((prev) => withTextDelta(prev, event.delta));

@@ -47,6 +47,7 @@ export const SETTINGS_TABS = [
   'security',
   'notifications',
   'plan',
+  'ai-providers',
   'api',
   'account',
 ] as const;

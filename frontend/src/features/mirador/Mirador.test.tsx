@@ -27,6 +27,9 @@ vi.mock('../annotations/pendingAnnotation', () => ({
 vi.mock('../assistant/viewerBridge', () => ({
   showAnnotationWhenReady: vi.fn(),
 }));
+vi.mock('./realtimeSession.ts', () => ({
+  startRealtimeSession: vi.fn(() => () => {}),
+}));
 
 import MiradorViewer, { type MiradorViewerHandle } from './Mirador';
 
