@@ -41,6 +41,7 @@ import { OIDC_LOGIN_REQUIRED, OidcLoginChecks } from './oidc-login-cookie';
 import { User } from '../BaseEntities/users/entities/user.entity';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
+import { PlansService } from '../plans/plans.service';
 import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
 import {
   LoginClient,
@@ -97,6 +98,7 @@ export class AuthService {
     private readonly linkUserGroupService: LinkUserGroupService,
     private readonly settingsService: SettingsService,
     private readonly subscriptionCheck: SubscriptionCheckService,
+    private readonly plans: PlansService,
     // Optional so that tests can build the service without it.
     @Optional()
     private readonly loginHistory?: LoginHistoryService,
@@ -302,6 +304,8 @@ export class AuthService {
         // Shown on the settings page (alert, "member since").
         isEmailConfirmed: Boolean(user.isEmailConfirmed),
         createdAt: user.createdAt,
+        // Null: this instance has no plans. The assistant reads it too.
+        plan: await this.plans.planForProfile(user),
       };
     } catch (error) {
       if (error instanceof UnauthorizedException) {

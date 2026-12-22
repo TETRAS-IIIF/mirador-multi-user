@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
@@ -109,6 +110,7 @@ describeDb('user secrets in responses (e2e, real DB)', () => {
     delete process.env.SMTP_DOMAIN;
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({ secret: SECRET }),
         TypeOrmModule.forRoot({
           type: 'mariadb',

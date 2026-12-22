@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
@@ -81,6 +82,7 @@ describeDb('snapshot moderation (e2e, real DB)', () => {
     process.env.JWT_SECRET = SECRET;
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({}),
         ThrottlerModule.forRoot(throttlerOptions({ JWT_SECRET: SECRET })),
         TypeOrmModule.forRoot({

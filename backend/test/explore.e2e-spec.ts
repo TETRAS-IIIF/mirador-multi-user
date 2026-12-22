@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -162,6 +163,7 @@ describeDb('Explore (e2e, real DB)', () => {
     const stub = { provide: undefined, useValue: {} };
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({}),
         TypeOrmModule.forRoot({
           type: 'mariadb',

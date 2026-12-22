@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { SettingsService } from '../BaseEntities/setting/setting.service';
+import { PlansService } from '../plans/plans.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 
 export const PUBLISH_DISABLED_MESSAGE =
@@ -8,12 +9,15 @@ export const PUBLISH_DISABLED_MESSAGE =
 /**
  * Who may publish a project as a snapshot, and whether Explore is on.
  *
- * Today only the instance switch (`ALLOW_PUBLISH`) is checked. Plan quotas
- * and moderation plug into `canPublish` later, in that order.
+ * Checked in order: the instance switch (`ALLOW_PUBLISH`), then the plan of
+ * the project's owner. Moderation comes later.
  */
 @Injectable()
 export class PublishPolicyService {
-  constructor(private readonly settingsService: SettingsService) {}
+  constructor(
+    private readonly settingsService: SettingsService,
+    private readonly plans: PlansService,
+  ) {}
 
   /** The instance switch: publishing is on only when the setting is 'true'. */
   async isPublishAllowed(): Promise<boolean> {
@@ -31,18 +35,13 @@ export class PublishPolicyService {
   }
 
   /**
-   * Whether this user may create or update a snapshot of this project. The
-   * caller has already checked the user's rights on the project.
+   * Throws 403 when this user may not create or update a snapshot of this
+   * project. The caller has already checked the user's rights on the project.
    */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async canPublish(_userId: number, _projectId: number): Promise<boolean> {
-    return this.isPublishAllowed();
-  }
-
-  /** Throws 403 when `canPublish` says no. */
-  async assertCanPublish(userId: number, projectId: number): Promise<void> {
-    if (!(await this.canPublish(userId, projectId))) {
+  async assertCanPublish(_userId: number, projectId: number): Promise<void> {
+    if (!(await this.isPublishAllowed())) {
       throw new ForbiddenException(PUBLISH_DISABLED_MESSAGE);
     }
+    await this.plans.assertCanPublish(projectId);
   }
 }

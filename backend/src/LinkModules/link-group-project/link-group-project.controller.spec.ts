@@ -1,3 +1,4 @@
+import { noPlansModule } from '../../plans/no-plans.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import { LinkGroupProjectController } from './link-group-project.controller';
 import { LinkGroupProjectService } from './link-group-project.service';
@@ -49,6 +50,7 @@ describe('LinkGroupProjectController', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [noPlansModule],
       controllers: [LinkGroupProjectController],
       providers: [
         {
@@ -329,12 +331,12 @@ describe('LinkGroupProjectController', () => {
     ).toHaveBeenCalledWith('proj', 10);
   });
 
-  it('createProject owns the project to the caller, not to the body', () => {
+  it('createProject owns the project to the caller, not to the body', async () => {
     const dto = { id: 99, title: 'p1', ownerId: 7, metadata: {} } as any;
     const result = { id: 1 } as any;
     mockLinkGroupProjectService.createProject.mockReturnValue(result);
 
-    const resp = controller.createProject(dto, { user: { sub: 42 } });
+    const resp = await controller.createProject(dto, { user: { sub: 42 } });
 
     expect(resp).toBe(result);
     const sent = mockLinkGroupProjectService.createProject.mock.calls[0][0];
@@ -544,7 +546,7 @@ describe('LinkGroupProjectController', () => {
     expect(resp).toBe(result);
   });
 
-  describe('when publishing is refused', () => {
+  describe('when publishing is refused', async () => {
     const request = {
       metadata: { action: ActionType.UPDATE },
       user: { sub: 42 },

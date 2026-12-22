@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
@@ -128,6 +129,7 @@ describe('subscription check (e2e)', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({ global: true, secret: SECRET }),
         SubscriptionCheckModule,
         AcceptingTokenVersionModule,

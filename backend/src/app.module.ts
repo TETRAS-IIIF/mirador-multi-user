@@ -33,6 +33,7 @@ import { DatabaseModule } from './BaseEntities/database/database.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { throttlerOptions } from './config/throttle';
+import { PlansModule } from './plans/plans.module';
 import { SubscriptionCheckModule } from './subscription-check/subscription-check.module';
 import { TokenVersionModule } from './token-version/token-version.module';
 import { ApiTokenModule } from './api-token/api-token.module';
@@ -82,6 +83,7 @@ import { LinkCheckModule } from './link-check/link-check.module';
     PublishPolicyModule,
     DatabaseModule,
     SubscriptionCheckModule,
+    PlansModule,
     TokenVersionModule,
     ApiTokenModule,
     LoginHistoryModule,

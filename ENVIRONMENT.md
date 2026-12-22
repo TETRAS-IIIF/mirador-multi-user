@@ -273,7 +273,32 @@ How it works:
 - **At login** the service is always asked (no cache), so a user who just subscribed gets in at once. Refused logins answer `403` with `code: "SUBSCRIPTION_REQUIRED"` and `subscriptionUrl`; the login page and the OpenID Connect callback show the message and the link. No MMU account is created for a refused first OpenID Connect login.
 - **During a session**: login tokens last 24 h, so tokens issued while the check is on carry a `subscriptionCheck` claim and each authenticated API request checks it again, using the cached answer. A subscription that ends is therefore enforced within `SUBSCRIPTION_CHECK_CACHE_SECONDS`. The cache is in memory (per backend process, emptied on restart).
 - **Service down**: the last answer known for the user (less than 24 h old) is reused. Only users without one fall under `SUBSCRIPTION_CHECK_FAIL_OPEN`. Trade-off: `false` (default) never lets an unpaid user in but blocks logins and new sessions while the service is down; `true` keeps MMU usable during an outage at the cost of free access for that time.
+- **Plans**: with `PLANS_ENABLED=true` nobody is refused, see [Plans](#plans-optional).
 - Turning the check on does not affect tokens issued before (they expire within 24 h); turning it off lifts it at once.
+
+### Plans (optional)
+
+Off by default: no limit for anybody. Needs the subscription check above.
+
+| Key | Description | Default |
+|---|---:|---|
+| `PLANS_ENABLED` | `true`: users without an active subscription can log in and have the Free plan; the plan of the others (`pro` or `max`) comes from the `plan` field of the subscription service (missing: `pro`). Ignored without `SUBSCRIPTION_CHECK_URL` | `false` |
+
+| | Free | Pro | Max |
+|---|---|---|---|
+| Projects owned | 3 | no limit | no limit |
+| Storage (uploaded files, trash included) | 500 MB | 20 GB | 100 GB |
+| Largest file (`MAX_UPLOAD_SIZE` applies when lower) | 20 MB | 500 MB | 2 GB |
+| Other people reached by sharing | 2 | no limit | no limit |
+| Published projects | 1 | no limit | no limit |
+| API access (personal access tokens) | no | yes | yes |
+
+- The limits are in `backend/src/plans/plans.ts`. **Raise `MAX_UPLOAD_SIZE`** (and the proxy's own limit) to 2000 for the largest files of Max.
+- **A limit only stops something new.** After a downgrade nothing is deleted or hidden: what exists can be used, edited and deleted. API tokens stop working, and work again with a paid plan.
+- **Whose plan**: the owner's. Sharing or publishing a project counts for its owner, also when someone else does it. People are counted once: everyone in the user's groups, or in a group that can open one of their projects, manifests or media.
+- Administrators have no limit. A refused action answers `402` with `code: "PLAN_LIMIT"`, `limit`, `max` and `subscriptionUrl`.
+- **Service down**: the last known plan is used for 24 h. Without one, actions that depend on a limit answer `503`, or are allowed with `SUBSCRIPTION_CHECK_FAIL_OPEN=true`. Logins and everything else keep working.
+- The assistant reads the plan from `GET /auth/profile` (`plan`: `free`, `pro`, `max`, `unknown`, or `null` when plans are off) for its own limits.
 
 ---
 

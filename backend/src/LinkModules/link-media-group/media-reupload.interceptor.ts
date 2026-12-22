@@ -14,6 +14,7 @@ import * as path from 'path';
 import multer from 'multer';
 import { Observable, catchError, throwError } from 'rxjs';
 import { LinkMediaGroupService } from './link-media-group.service';
+import { PlansService } from '../../plans/plans.service';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
 import { MediaGroupRights } from '../../enum/rights';
@@ -69,6 +70,7 @@ export class MediaReuploadInterceptor implements NestInterceptor {
   constructor(
     private readonly linkMediaGroupService: LinkMediaGroupService,
     private readonly settingService: SettingsService,
+    private readonly plans: PlansService,
   ) {}
 
   async intercept(
@@ -89,6 +91,8 @@ export class MediaReuploadInterceptor implements NestInterceptor {
       1024 *
       1024;
 
+    const max = await this.plans.uploadLimit(req.user.sub, maxUploadSize);
+
     const upload = multer({
       storage: multer.diskStorage({
         destination: (request: any, _file, callback) => {
@@ -105,18 +109,32 @@ export class MediaReuploadInterceptor implements NestInterceptor {
         },
       }),
       fileFilter: fileFilterMedia,
-      limits: { fileSize: maxUploadSize, files: 1 },
+      limits: { fileSize: max.bytes, files: 1 },
     }).single('file');
 
     await new Promise<void>((resolve, reject) =>
       upload(req, res, (error: any) => (error ? reject(error) : resolve())),
     ).catch((error) => {
       removeQuietly(req.file?.path);
+      if (error?.code === 'LIMIT_FILE_SIZE' && max.error) throw max.error;
       throw toHttpException(error);
     });
 
     if (!req.file || !req.reuploadTarget) {
       throw new BadRequestException('Missing file');
+    }
+    try {
+      const old = await fs.promises
+        .stat(req.reuploadTarget.file)
+        .catch(() => null);
+      await this.plans.assertCanReplaceFile(
+        Number(req.body.mediaId),
+        old?.size ?? 0,
+        req.file.size,
+      );
+    } catch (error) {
+      removeQuietly(req.file.path);
+      throw error;
     }
 
     return next.handle().pipe(

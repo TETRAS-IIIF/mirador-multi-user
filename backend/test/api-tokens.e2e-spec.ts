@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import {
   Controller,
@@ -127,6 +128,7 @@ describeDb('API tokens (e2e, real DB)', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({ global: true, secret: SECRET }),
         TypeOrmModule.forRoot({
           type: 'mariadb',

@@ -50,6 +50,7 @@ import {
   ApiTokenAccess,
   NoApiToken,
 } from '../../api-token/api-token.decorators';
+import { PlansService } from '../../plans/plans.service';
 import { Public } from '../../auth/public.decorator';
 
 @ApiBearerAuth()
@@ -60,6 +61,7 @@ export class LinkUserGroupController {
     private readonly linkUserGroupService: LinkUserGroupService,
     private readonly settingsService: SettingsService,
     private readonly jwtService: JwtService,
+    private readonly plans: PlansService,
   ) {}
 
   @ApiOperation({ summary: 'Return all user that are part of the group' })
@@ -217,6 +219,11 @@ export class LinkUserGroupController {
       link?.rights,
       grantAccessToGroupDto.rights,
       User_UserGroupRights.READER,
+    );
+    await this.plans.assertCanShare(
+      'group',
+      grantAccessToGroupDto.user_groupId,
+      { userId: grantAccessToGroupDto.userId },
     );
     return this.linkUserGroupService.GrantAccessToUserGroup({
       ...grantAccessToGroupDto,

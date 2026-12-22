@@ -10,6 +10,7 @@ const ENV_KEYS = [
   'SUBSCRIPTION_CHECK_FAIL_OPEN',
   'SUBSCRIPTION_CHECK_CACHE_SECONDS',
   'SUBSCRIPTION_PORTAL_URL',
+  'PLANS_ENABLED',
 ];
 
 const answer = (body: unknown, status = 200) =>
@@ -212,6 +213,51 @@ describe('SubscriptionCheckService', () => {
         ]);
         expect(fetchMock).toHaveBeenCalledTimes(1);
       });
+    });
+  });
+
+  describe('with PLANS_ENABLED=true', () => {
+    beforeEach(() => {
+      enable();
+      process.env.PLANS_ENABLED = 'true';
+    });
+
+    it.each([
+      [{ active: true, plan: 'max' }, 'max'],
+      [{ active: true, plan: 'pro' }, 'pro'],
+      // A subscription app that knows no plan yet.
+      [{ active: true }, 'pro'],
+      [{ active: false, plan: null }, 'free'],
+    ])('reads %p as %p', async (body, plan) => {
+      fetchMock.mockImplementation(() => answer(body));
+      await expect(service.planFor('a@example.org')).resolves.toBe(plan);
+    });
+
+    it('lets everybody in, also when the service is down', async () => {
+      fetchMock.mockImplementation(() => answer({ active: false }));
+      await expect(service.checkLogin('a@example.org', false)).resolves.toEqual(
+        { email: 'a@example.org', subscriptionCheck: true },
+      );
+      fetchMock.mockImplementation(() => answer({}, 500));
+      await service.checkLogin('b@example.org', false);
+      await service.checkToken({
+        email: 'b@example.org',
+        subscriptionCheck: true,
+      });
+    });
+
+    it('unknown plan: a 503, or null when it fails open', async () => {
+      fetchMock.mockImplementation(() => answer({}, 500));
+      await expect(service.planFor('a@example.org')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      process.env.SUBSCRIPTION_CHECK_FAIL_OPEN = 'true';
+      await expect(service.planFor('a@example.org')).resolves.toBeNull();
+    });
+
+    it('is off without a subscription service', () => {
+      delete process.env.SUBSCRIPTION_CHECK_URL;
+      expect(service.plansEnabled()).toBe(false);
     });
   });
 });

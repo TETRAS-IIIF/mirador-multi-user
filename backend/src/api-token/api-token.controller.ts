@@ -13,6 +13,7 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { ForbidImpersonationGuard } from '../auth/forbid-impersonation.guard';
+import { PlansService } from '../plans/plans.service';
 import { ApiTokenService } from './api-token.service';
 import { CreateApiTokenDto } from './dto/create-api-token.dto';
 
@@ -23,7 +24,10 @@ import { CreateApiTokenDto } from './dto/create-api-token.dto';
 @ApiTags('api-tokens')
 @Controller('api-tokens')
 export class ApiTokenController {
-  constructor(private readonly apiTokens: ApiTokenService) {}
+  constructor(
+    private readonly apiTokens: ApiTokenService,
+    private readonly plans: PlansService,
+  ) {}
 
   @ApiOperation({
     summary: "List the caller's API tokens (never the tokens themselves)",
@@ -40,7 +44,8 @@ export class ApiTokenController {
   @ApiOkResponse({ description: '{ token, apiToken }' })
   @UseGuards(AuthGuard, ForbidImpersonationGuard)
   @Post()
-  create(@Body() dto: CreateApiTokenDto, @Req() request) {
+  async create(@Body() dto: CreateApiTokenDto, @Req() request) {
+    await this.plans.assertCanCreateApiToken(request.user.sub);
     return this.apiTokens.create(request.user.sub, dto);
   }
 

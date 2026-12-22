@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -80,7 +81,7 @@ describe('media upload (e2e)', () => {
     process.env.JWT_SECRET = SECRET;
 
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({})],
+      imports: [noPlansModule, JwtModule.register({})],
       controllers: [LinkMediaGroupController, LinkManifestGroupController],
       providers: [
         // Token revocation is covered by token-revocation.e2e-spec.ts.

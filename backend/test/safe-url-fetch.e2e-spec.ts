@@ -2,6 +2,7 @@
 // exercised here.
 jest.mock('../src/utils/Custom_pipes/htmlFileTreatment', () => ({}));
 
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Test } from '@nestjs/testing';
@@ -75,7 +76,7 @@ describe('server-side fetch of user URLs (e2e)', () => {
 
     process.env.JWT_SECRET = SECRET;
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({})],
+      imports: [noPlansModule, JwtModule.register({})],
       controllers: [LinkManifestGroupController, LinkMediaGroupController],
       providers: [
         // Token revocation is covered by token-revocation.e2e-spec.ts.

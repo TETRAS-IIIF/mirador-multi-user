@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -80,6 +81,7 @@ describeDb('sign-up (e2e, real DB)', () => {
     process.env.SMTP_DOMAIN = 'smtp.example.org';
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({}),
         TypeOrmModule.forRoot({
           type: 'mariadb',
