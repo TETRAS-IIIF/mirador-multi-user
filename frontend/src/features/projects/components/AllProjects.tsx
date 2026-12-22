@@ -155,16 +155,20 @@ export const AllProjects = ({
 
   const InitializeProject = useCallback(
     async (projectName: string) => {
-      const response = await createProject({
-        title: projectName,
-        ownerId: user.id,
-        userWorkspace: undefined,
-        metadata: { ...dublinCoreMetadata },
-      });
-      HandleOpenModal(response.id);
-      toggleModalProjectCreation();
+      try {
+        const response = await createProject({
+          title: projectName,
+          ownerId: user.id,
+          userWorkspace: undefined,
+          metadata: { ...dublinCoreMetadata },
+        });
+        HandleOpenModal(response.id);
+        toggleModalProjectCreation();
+      } catch (error) {
+        toastError(t, { what: t('projectCreateFailed'), error });
+      }
     },
-    [HandleOpenModal, toggleModalProjectCreation, user],
+    [HandleOpenModal, t, toggleModalProjectCreation, user],
   );
 
   const handleAddUser = async (projectId: number) => {
@@ -277,8 +281,12 @@ export const AllProjects = ({
     projectId: number,
     copyAnnotations?: boolean,
   ) => {
-    await duplicateProject(projectId, copyAnnotations);
-    setOpenModalProjectId(null);
+    try {
+      await duplicateProject(projectId, copyAnnotations);
+      setOpenModalProjectId(null);
+    } catch (error) {
+      toastError(t, { what: t('projectDuplicateFailed'), error });
+    }
   };
 
   const handleRemoveProjectFromList = async (

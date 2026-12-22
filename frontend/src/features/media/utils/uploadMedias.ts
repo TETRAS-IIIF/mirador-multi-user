@@ -13,6 +13,7 @@ export type UploadRejectionReason =
   | 'tooLarge'
   | 'imageTooLarge'
   | 'unreadableImage'
+  | 'plan'
   | 'server';
 
 export type UploadRejection = {
@@ -64,6 +65,7 @@ export const rejectionReason = (
   status: number,
   code?: string,
 ): UploadRejectionReason => {
+  if (status === 402) return 'plan';
   if (status === 413) return 'tooLarge';
   if (status === 415) return 'unsupported';
   if (status === 422 && code === IMAGE_TOO_LARGE) return 'imageTooLarge';
@@ -82,6 +84,8 @@ export const reuploadErrorKey = (status: number, code?: string): string => {
       return 'imageTooLargeError';
     case 'unreadableImage':
       return 'unreadableImageError';
+    case 'plan':
+      return 'uploadReasonPlan';
     default:
       return 'uploadFailed';
   }

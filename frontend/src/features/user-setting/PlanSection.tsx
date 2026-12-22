@@ -85,10 +85,17 @@ export const PlanSection = () => {
   return (
     <Stack spacing={3}>
       <SettingsCard title={t('userSettings.planTitle')}>
+        {usage?.plan && usage.plan !== 'unknown' && (
+          <Typography variant="h6" component="p" data-testid="plan-name">
+            {t(`plans.${usage.plan}`)}
+          </Typography>
+        )}
         <Typography variant="body2">
-          {limited
-            ? t('userSettings.planLimited')
-            : t('userSettings.planUnlimited')}
+          {usage?.plan === 'unknown'
+            ? t('userSettings.planUnknown')
+            : limited
+              ? t('userSettings.planLimited')
+              : t('userSettings.planUnlimited')}
         </Typography>
         {oidc && dashboardUrl && (
           <>

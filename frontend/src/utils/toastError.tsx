@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import { Box, Button, Stack, Typography } from '@mui/material';
+import { settingsTabPath } from '../routes/appPaths.ts';
 import { canRetry, errorKind, errorMessage, ErrorT } from './errorMessage.ts';
 
 export type ToastErrorOptions = {
@@ -20,7 +21,8 @@ const signInAgain = () =>
 
 /**
  * Error toast saying what failed and what to do next, with the matching
- * button: Retry, Sign in again (401) or Reload (404/409).
+ * button: Retry, Sign in again (401), See my plan (402)
+ * or Reload (404/409).
  */
 export const toastError = (
   t: ErrorT,
@@ -51,6 +53,17 @@ export const toastError = (
             {kind === 'signedOut' && (
               <Button size="small" variant="outlined" onClick={act(signInAgain)}>
                 {t('requestError.signIn')}
+              </Button>
+            )}
+            {kind === 'planLimit' && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={act(() =>
+                  window.location.assign(settingsTabPath('plan')),
+                )}
+              >
+                {t('requestError.seePlan')}
               </Button>
             )}
             {(kind === 'notFound' || kind === 'conflict') && (

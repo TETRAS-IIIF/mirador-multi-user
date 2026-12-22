@@ -217,6 +217,26 @@ describe('UserSettings', () => {
     );
   });
 
+  it('names the plan when the instance has plans', async () => {
+    usage.getMyUsage.mockResolvedValue({
+      projects: 2,
+      manifests: 0,
+      media: 0,
+      mediaInTrash: 0,
+      storageBytes: 0,
+      limits: {
+        projects: 3,
+        manifests: null,
+        media: null,
+        storageBytes: 500_000_000,
+      },
+      plan: 'free',
+      computedAt: '2026-12-15T10:00:00Z',
+    });
+    renderAt('/app/settings/plan');
+    expect(await screen.findByTestId('plan-name')).toHaveTextContent('Free');
+  });
+
   it('lists the recent logins on the security tab', async () => {
     renderAt('/app/settings/security');
     const table = await screen.findByRole('table');

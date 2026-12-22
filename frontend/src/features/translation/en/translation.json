@@ -809,7 +809,10 @@
     "cancel": "Cancel",
     "stopFailed": "The job could not be stopped.",
     "noteFailed": "Your note was not sent: it is back in the message field.",
-    "answerFailed": "Your answer was not sent: choose again."
+    "answerFailed": "Your answer was not sent: choose again.",
+    "creditLeft": "AI credit: ${{left}} left of ${{month}}, until {{date}}",
+    "creditLow": "AI credit almost used up: ${{left}} left of ${{month}}, until {{date}}.",
+    "creditUsed": "The AI credit of your plan (${{month}}) is used up. The assistant is back on {{date}}."
   },
   "assistantUsage": {
     "title": "Assistant usage",
@@ -940,7 +943,8 @@
     "dismiss": "Dismiss",
     "openProject": "Open the project",
     "inProject": "In “{{project}}”",
-    "name": "Name (optional)"
+    "name": "Name (optional)",
+    "notInPlan": "Background jobs are part of the Max plan."
   },
   "batchPublish": {
     "counts_one": "{{count}} draft · Looks confident: {{sure}} · Check carefully: {{uncertain}}",
@@ -1441,7 +1445,9 @@
     "unknown": "Something went wrong. Try again; if it keeps failing, reload the page.",
     "inputKept": "What you entered is kept.",
     "signIn": "Sign in again",
-    "reload": "Reload"
+    "reload": "Reload",
+    "planLimit": "This is over the limits of the plan. For something shared with you, it is its owner's plan that counts.",
+    "seePlan": "See my plan"
   },
   "snapshotCreateFailed": "The snapshot could not be created.",
   "snapshotDeleteFailed": "The snapshot could not be deleted.",
@@ -1564,7 +1570,8 @@
     "exporting": "Preparing the archive… this can take a while with many media.",
     "exportFailed": "Your data could not be exported.",
     "exportAlreadyRunning": "An export of your data is already being prepared.",
-    "tabNotifications": "Notifications"
+    "tabNotifications": "Notifications",
+    "planUnknown": "Your plan could not be read just now. Try again in a few minutes."
   },
   "Audio": "Audio",
   "list": {
@@ -1819,5 +1826,13 @@
     "details": "Details: {{message}}",
     "retry": "Try again",
     "reload": "Reload the page"
+  },
+  "uploadReasonPlan": "over the limits of your plan (file size, storage or sharing)",
+  "projectCreateFailed": "The project could not be created.",
+  "projectDuplicateFailed": "The project could not be duplicated.",
+  "plans": {
+    "free": "Free",
+    "pro": "Pro",
+    "max": "Max"
   }
 }

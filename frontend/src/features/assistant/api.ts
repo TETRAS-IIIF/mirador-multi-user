@@ -417,6 +417,15 @@ export type UsageStatus = {
   costThisMonthUsd: number;
   limits: { tokensPerMonth: number; requestsPerDay: number };
   blockedReason: string | null;
+  /** AI credit of the user's plan, in dollars; null without plans. */
+  credit?: {
+    monthUsd: number;
+    usedUsd: number;
+    leftUsd: number;
+    renewsAt: string;
+  } | null;
+  /** The plan includes background jobs; absent: older assistant. */
+  batchAllowed?: boolean;
 };
 
 export async function getMyUsage(): Promise<UsageStatus | null> {

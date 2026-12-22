@@ -59,6 +59,15 @@ describe('toastError', () => {
     );
   });
 
+  it('explains a plan limit on 402, with a way to the plan', async () => {
+    show({ what: 'x', error: new HttpError(402), retry: vi.fn() });
+    expect(await screen.findByText('requestError.planLimit')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'requestError.seePlan' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'retry' })).toBeNull();
+  });
+
   it('replaces the toast with the same id instead of stacking it', async () => {
     show({ what: 'Load failed.', error: new HttpError(500), id: 'load' });
     act(() => {
