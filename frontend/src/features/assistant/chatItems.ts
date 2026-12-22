@@ -12,7 +12,7 @@ export type Item =
   | { kind: 'user'; text: string }
   | { kind: 'assistant'; text: string }
   /** Start of an answer: which model writes it. */
-  | { kind: 'run'; model: string }
+  | { kind: 'run'; model: string; ownKey?: boolean }
   /** After an answer: thumbs up / down. */
   | { kind: 'feedback'; runId: string }
   | { kind: 'step'; id: string; label: string; status: string; detail?: string }

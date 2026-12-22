@@ -49,9 +49,19 @@ export type FieldChange = {
   after: string | null;
 };
 
+/** Whose API key pays for an answer: the instance's, or the user's own. */
+export type KeySource = 'instance' | 'user';
+
 /** Events streamed by the assistant (mmu-agents-backend src/assistant/events.ts). */
 export type AssistantEvent =
-  | { type: 'run'; runId: string; conversationId: number; model: string }
+  | {
+      type: 'run';
+      runId: string;
+      conversationId: number;
+      model: string;
+      /** Whose API key pays (newer assistants). */
+      keySource?: KeySource;
+    }
   | { type: 'text'; delta: string }
   | {
       type: 'step';
@@ -278,7 +288,7 @@ export class AssistantRequestError extends Error {
 }
 
 const sendJson = async <T>(
-  method: 'POST' | 'PATCH',
+  method: 'POST' | 'PUT' | 'PATCH',
   path: string,
   body: unknown,
 ): Promise<T> => {
@@ -416,6 +426,8 @@ export type UsageStatus = {
   requestsToday: number;
   costThisMonthUsd: number;
   limits: { tokensPerMonth: number; requestsPerDay: number };
+  /** Paid with the user's own keys, outside the figures above (newer assistants). */
+  ownKey?: { tokensThisMonth: number; costThisMonthUsd: number };
   blockedReason: string | null;
 };
 
@@ -436,6 +448,8 @@ export type UsageTotals = {
   answers: number;
   apiCalls: number;
   cacheHitRate: number;
+  /** Part of `costUsd` paid with users' own keys (newer assistants). */
+  ownKeyCostUsd?: number;
 };
 
 /** Instance-wide usage, MMU admins only (GET /assistant/admin/usage). */
@@ -476,7 +490,50 @@ export type AssistantModel = {
   label: string;
   /** Relative cost, 1 ($) to 3 ($$$). */
   costTier: 1 | 2 | 3;
+  /** Newer assistants. */
+  provider?: string;
+  providerLabel?: string;
+  keySource?: KeySource;
 };
+
+/** The user's own API keys (GET /assistant/keys): never the keys themselves. */
+export type ProviderKeys = {
+  /** This instance takes users' keys. */
+  enabled: boolean;
+  /** The user's plan includes it. */
+  allowed: boolean;
+  providers: {
+    id: string;
+    label: string;
+    key: { last4: string; updatedAt: string } | null;
+  }[];
+};
+
+/** Fired after a key was saved or removed: the models on offer may change. */
+export const PROVIDER_KEYS_CHANGED = 'mmu-provider-keys-changed';
+const keysChanged = () =>
+  window.dispatchEvent(new Event(PROVIDER_KEYS_CHANGED));
+
+/** Null when the assistant is older and has no user keys. */
+export const getProviderKeys = (): Promise<ProviderKeys | null> =>
+  send<ProviderKeys>('GET', '/assistant/keys').catch((error) => {
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  });
+
+export const saveProviderKey = async (provider: string, key: string) => {
+  await sendJson('PUT', `/assistant/keys/${provider}`, { key });
+  keysChanged();
+};
+
+export const removeProviderKey = async (provider: string) => {
+  await send('DELETE', `/assistant/keys/${provider}`);
+  keysChanged();
+};
+
+/** Every key of the user, before their account is deleted. */
+export const removeAllProviderKeys = () =>
+  send<{ deleted: boolean }>('DELETE', '/assistant/keys');
 
 export async function getModels(): Promise<{
   default: string;
