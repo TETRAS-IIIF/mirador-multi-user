@@ -103,6 +103,8 @@ describe('AnnotationService.copyProjectAnnotations', () => {
       pagesRepo,
       {} as Repository<AnnotationBatch>,
       {} as Repository<AnnotationRejection>,
+      // No realtime in this unit test: the copy writes no events.
+      { record: async () => null, broadcast: () => undefined } as any,
     );
     return { service, m, dataSource };
   };

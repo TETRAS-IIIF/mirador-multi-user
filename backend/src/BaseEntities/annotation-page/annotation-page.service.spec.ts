@@ -61,7 +61,7 @@ describe('AnnotationPageService', () => {
   });
 
   it('deleteAnnotationPage() deletes the page and its rows', async () => {
-    await service.deleteAnnotationPage('p', 42);
-    expect(rows.deletePage).toHaveBeenCalledWith(42, 'p');
+    await service.deleteAnnotationPage('p', 42, caller);
+    expect(rows.deletePage).toHaveBeenCalledWith(42, 'p', caller);
   });
 });

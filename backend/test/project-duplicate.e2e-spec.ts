@@ -31,6 +31,7 @@ import { AnnotationBatch } from '../src/BaseEntities/annotation/entities/annotat
 import { AnnotationPage } from '../src/BaseEntities/annotation-page/entities/annotation-page.entity';
 import { AnnotationRejection } from '../src/BaseEntities/annotation/entities/annotation-rejection.entity';
 import { AnnotationService } from '../src/BaseEntities/annotation/annotation.service';
+import { RealtimeEventService } from '../src/realtime/realtime-event.service';
 import { AnnotationController } from '../src/BaseEntities/annotation/annotation.controller';
 import { AnnotationPageController } from '../src/BaseEntities/annotation-page/annotation-page.controller';
 import { AnnotationPageService } from '../src/BaseEntities/annotation-page/annotation-page.service';
@@ -154,6 +155,15 @@ describeDb('project duplication (e2e, real DB)', () => {
         ProjectService,
         MetadataService,
         AnnotationService,
+        // Realtime broadcasting is covered by realtime.e2e-spec.ts.
+        {
+          provide: RealtimeEventService,
+          useValue: {
+            record: async () => null,
+            recordStandalone: async () => null,
+            broadcast: () => undefined,
+          },
+        },
         AnnotationPageService,
         ...[
           PublishPolicyService,

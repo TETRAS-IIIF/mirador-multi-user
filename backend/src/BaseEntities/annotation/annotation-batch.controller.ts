@@ -111,7 +111,11 @@ export class AnnotationBatchController {
     @Req() request,
   ) {
     await this.assertBatchWrite(request, Number(id));
-    return this.annotationService.updateBatch(Number(id), dto);
+    return this.annotationService.updateBatch(
+      Number(id),
+      dto,
+      callerFrom(request),
+    );
   }
 
   @ApiOperation({ summary: 'Accept every draft of a batch' })
