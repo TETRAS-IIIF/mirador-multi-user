@@ -20,6 +20,8 @@ export interface UserUsage {
   limits: UsageLimits;
   /** Null: no plans here. Absent: older backend. */
   plan?: Plan | 'unknown' | null;
+  /** Where to change plan. */
+  subscriptionUrl?: string | null;
   computedAt: string;
 }
 

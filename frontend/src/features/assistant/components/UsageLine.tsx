@@ -14,6 +14,13 @@ export function UsageLine({ usage }: { usage: UsageStatus }) {
   const { t, i18n } = useTranslation();
   const number = (n: number) => n.toLocaleString(i18n.language);
   const { credit } = usage;
+  const ownKey =
+    usage.ownKey && usage.ownKey.tokensThisMonth > 0
+      ? t('assistant.usageOwnKey', {
+          tokens: number(usage.ownKey.tokensThisMonth),
+          cost: usage.ownKey.costThisMonthUsd.toFixed(2),
+        })
+      : null;
   if (credit) {
     // With a plan, only the credit matters: what is left, and until when.
     const used = credit.monthUsd > 0 ? credit.usedUsd / credit.monthUsd : 1;
@@ -45,6 +52,7 @@ export function UsageLine({ usage }: { usage: UsageStatus }) {
                 : 'assistant.creditLeft',
               values,
             )}
+        {ownKey && ` · ${ownKey}`}
         {used >= CREDIT_WARNING && (
           <>
             {' '}
@@ -77,14 +85,7 @@ export function UsageLine({ usage }: { usage: UsageStatus }) {
       }),
     );
   }
-  if (usage.ownKey && usage.ownKey.tokensThisMonth > 0) {
-    parts.push(
-      t('assistant.usageOwnKey', {
-        tokens: number(usage.ownKey.tokensThisMonth),
-        cost: usage.ownKey.costThisMonthUsd.toFixed(2),
-      }),
-    );
-  }
+  if (ownKey) parts.push(ownKey);
   return (
     <Typography
       variant="caption"

@@ -811,7 +811,7 @@
     "answerFailed": "Votre réponse n'a pas été envoyée : choisissez à nouveau.",
     "creditLeft": "Crédit d'IA : {{left}} $ restants sur {{month}} $, jusqu'au {{date}}",
     "creditLow": "Crédit d'IA presque épuisé : {{left}} $ restants sur {{month}} $, jusqu'au {{date}}.",
-    "creditUsed": "Le crédit d'IA de votre offre ({{month}} $) est épuisé. L'assistant sera de nouveau disponible le {{date}}.",
+    "creditUsed": "Le crédit d'IA de votre offre ({{month}} $) est épuisé jusqu'au {{date}}.",
     "yourKey": "votre clé",
     "usageOwnKey": "avec vos propres clés : {{tokens}} tokens, environ {{cost}} $"
   },
@@ -1590,7 +1590,8 @@
     "saveKey": "Enregistrer",
     "removeKey": "Retirer",
     "removeKeyOf": "Retirer la clé {{provider}}",
-    "removeKeyFailed": "La clé n'a pas pu être retirée"
+    "removeKeyFailed": "La clé n'a pas pu être retirée",
+    "changePlan": "Changer d'offre"
   },
   "Audio": "Audio",
   "list": {

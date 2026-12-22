@@ -231,10 +231,15 @@ describe('UserSettings', () => {
         storageBytes: 500_000_000,
       },
       plan: 'free',
+      subscriptionUrl: 'https://pay.example.org/account',
       computedAt: '2026-12-15T10:00:00Z',
     });
     renderAt('/app/settings/plan');
     expect(await screen.findByTestId('plan-name')).toHaveTextContent('Free');
+    expect(screen.getByRole('link', { name: 'Change plan' })).toHaveAttribute(
+      'href',
+      'https://pay.example.org/account',
+    );
   });
 
   it('lists the recent logins on the security tab', async () => {

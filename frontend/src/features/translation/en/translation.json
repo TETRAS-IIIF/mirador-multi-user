@@ -812,7 +812,7 @@
     "answerFailed": "Your answer was not sent: choose again.",
     "creditLeft": "AI credit: ${{left}} left of ${{month}}, until {{date}}",
     "creditLow": "AI credit almost used up: ${{left}} left of ${{month}}, until {{date}}.",
-    "creditUsed": "The AI credit of your plan (${{month}}) is used up. The assistant is back on {{date}}.",
+    "creditUsed": "The AI credit of your plan (${{month}}) is used up until {{date}}.",
     "yourKey": "your key",
     "usageOwnKey": "with your own keys: {{tokens}} tokens, about ${{cost}}"
   },
@@ -1590,7 +1590,8 @@
     "saveKey": "Save",
     "removeKey": "Remove",
     "removeKeyOf": "Remove the {{provider}} key",
-    "removeKeyFailed": "The key could not be removed"
+    "removeKeyFailed": "The key could not be removed",
+    "changePlan": "Change plan"
   },
   "Audio": "Audio",
   "list": {

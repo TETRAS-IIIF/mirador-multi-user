@@ -165,7 +165,12 @@ export const AllProjects = ({
         HandleOpenModal(response.id);
         toggleModalProjectCreation();
       } catch (error) {
-        toastError(t, { what: t('projectCreateFailed'), error });
+        toastError(t, {
+          what: t('projectCreateFailed'),
+          error,
+          inputKept: true,
+        });
+        throw error;
       }
     },
     [HandleOpenModal, t, toggleModalProjectCreation, user],

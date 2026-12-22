@@ -45,7 +45,7 @@ describe('AI credit line', () => {
   it('says when it is used up, and until when', () => {
     show(0);
     expect(screen.getByTestId('assistant-usage')).toHaveTextContent(
-      /is used up. The assistant is back on 1\/1\/2027/,
+      /is used up until 1\/1\/2027/,
     );
   });
 });
