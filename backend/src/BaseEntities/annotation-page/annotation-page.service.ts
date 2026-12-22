@@ -44,10 +44,15 @@ export class AnnotationPageService {
     );
   }
 
-  async deleteAnnotationPage(annotationPageId: string, projectId: number) {
+  async deleteAnnotationPage(
+    annotationPageId: string,
+    projectId: number,
+    caller: Caller,
+  ) {
     return this.annotationService.deletePage(
       Number(projectId),
       annotationPageId,
+      caller,
     );
   }
 }

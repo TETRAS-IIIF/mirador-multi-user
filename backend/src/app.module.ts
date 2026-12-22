@@ -43,6 +43,7 @@ import { IiifImageAuthModule } from './iiif-image-auth/iiif-image-auth.module';
 import { ExploreModule } from './explore/explore.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { LinkCheckModule } from './link-check/link-check.module';
+import { RealtimeModule } from './realtime/realtime.module';
 
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { LinkCheckModule } from './link-check/link-check.module';
     ExploreModule,
     ModerationModule,
     LinkCheckModule,
+    RealtimeModule,
   ],
   controllers: [AppController],
   providers: [

@@ -96,6 +96,7 @@ describe('AnnotationPageController', () => {
       expect(service.deleteAnnotationPage).toHaveBeenCalledWith(
         'http://example.com/anno/2',
         PROJECT_ID,
+        { id: USER_ID, name: undefined },
       );
       expect(result).toBe(expected);
     });
