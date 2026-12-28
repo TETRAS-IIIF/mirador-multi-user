@@ -244,7 +244,6 @@ export const SnapshotFactory = <
       <SnapshotCards
         snapshots={snapshots}
         publishAllowed={publishAllowed}
-        exploreEnabled={exploreEnabled}
         onCreate={handleCreateSnapshot}
         onOpen={(snapshot, focus) => setOpened({ id: snapshot.id, focus })}
         onCopyLink={(snapshot) =>

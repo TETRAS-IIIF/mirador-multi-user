@@ -1676,7 +1676,6 @@
   "explore_empty": "Aucun projet n'a encore été publié dans Explorer.",
   "explore_count_one": "{{count}} projet publié",
   "explore_count_other": "{{count}} projets publiés",
-  "explore_column": "Explorer",
   "explore_listed": "Visible dans Explorer",
   "explore_linkOnly": "Lien seulement",
   "explore_cardTitle": "Fiche Explorer",
@@ -1775,6 +1774,13 @@
   "explore_check_terms": "Droit de publier",
   "explore_checkDone": "{{item}} : fait. Aller au champ",
   "explore_checkMissing": "{{item}} : manquant. Aller au champ",
+  "exploreTab": {
+    "tab": "Explorer",
+    "tabDescription": "Faire figurer ce projet dans la page publique Explorer, et choisir ce qu'elle en montre.",
+    "snapshot": "Aperçu",
+    "emptyText": "Explorer présente des aperçus de vos projets. Publiez d'abord un aperçu de ce projet, puis revenez ici pour l'y faire figurer.",
+    "goToSnapshots": "Aller aux aperçus"
+  },
   "snapshotTab": {
     "publish": "Publier un aperçu",
     "intro": "Un aperçu est une copie en lecture seule du projet tel qu'il est maintenant, avec son propre lien. Modifier le projet ensuite ne le change pas.",

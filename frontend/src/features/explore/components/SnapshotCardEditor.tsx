@@ -122,6 +122,10 @@ interface SnapshotCardEditorProps {
   snapshotId: number;
   /** Taken down by an admin: the owner can't list it. */
   listingLocked?: boolean;
+  /** Called once the snapshot was listed in Explore, or unlisted. */
+  onListingChange?: () => void;
+  /** Tells whether the fields hold edits that are not saved yet. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -133,6 +137,8 @@ interface SnapshotCardEditorProps {
 export const SnapshotCardEditor = ({
   snapshotId,
   listingLocked = false,
+  onListingChange,
+  onDirtyChange,
 }: SnapshotCardEditorProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -160,13 +166,22 @@ export const SnapshotCardEditor = ({
     if (savedCard) setForm(toForm(savedCard));
   }, [savedCard]);
 
+  const edited = !!savedCard && !!form && !sameForm(form, toForm(savedCard));
+  const reportDirty = useRef(onDirtyChange);
+  useEffect(() => {
+    reportDirty.current = onDirtyChange;
+  });
+  useEffect(() => {
+    reportDirty.current?.(edited);
+  }, [edited]);
+  useEffect(() => () => reportDirty.current?.(false), []);
+
   if (isLoading || (data && !form)) return null;
   if (isError || !data || !form) {
     return <Alert severity="error">{t('explore_cardLoadFailed')}</Alert>;
   }
 
-  const saved = toForm(data.card);
-  const dirty = !sameForm(form, saved) || data.defaulted.length > 0;
+  const dirty = edited || data.defaulted.length > 0;
   const termsOk = !!data.termsAcceptedAt || terms;
   const requirements: ListingRequirement[] = [];
   if (!form.description.trim()) requirements.push('description');
@@ -209,12 +224,13 @@ export const SnapshotCardEditor = ({
 
   const setListed = async (listed: boolean) => {
     if (listed && dirty && !(await save())) return;
-    await run(t('explore_listingFailed'), () =>
+    const changed = await run(t('explore_listingFailed'), () =>
       setSnapshotListing(snapshotId, {
         listed,
         ...(listed ? { termsAccepted: termsOk } : {}),
       }),
     );
+    if (changed) onListingChange?.();
   };
 
   const onUpload = async (event: ChangeEvent<HTMLInputElement>) => {
