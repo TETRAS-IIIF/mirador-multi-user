@@ -281,7 +281,10 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
         {
           provide: DatabaseService,
           useValue: {
-            getLastMigrationDate: async () => new Date('2026-01-01'),
+            getMigrationStatus: async () => ({
+              last: { name: 'A1', date: new Date('2026-01-01') },
+              pending: ['B2'],
+            }),
             getDatabaseSizeMB: async () => 12.5,
           },
         },
@@ -334,6 +337,8 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
       'DB_SIZE',
       'UPLOAD_FOLDER_SIZE',
       'LAST_MIGRATION',
+      'LAST_MIGRATION_NAME',
+      'PENDING_MIGRATIONS',
       'BACKEND_LOG_LVL',
       'SWAGGER_URL',
     ]) {
@@ -362,6 +367,8 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
       'DB_SIZE',
       'UPLOAD_FOLDER_SIZE',
       'LAST_MIGRATION',
+      'LAST_MIGRATION_NAME',
+      'PENDING_MIGRATIONS',
       'BACKEND_LOG_LVL',
       'SWAGGER_URL',
       'BUSINESS_ALERT_ACTIVATED',

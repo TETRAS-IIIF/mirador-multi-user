@@ -96,11 +96,14 @@ export class SettingsService implements OnModuleInit {
     try {
       const settings = await this.settingsRepository.find();
       const privateSettings = [...unMutableSettings];
-      const lastMigration = await this.databaseService.getLastMigrationDate();
+      const migrations = await this.databaseService.getMigrationStatus();
       const uploadFileSize = await this.getUploadFolderSize();
       const dbSize = await this.databaseService.getDatabaseSizeMB();
       privateSettings.push(
-        ['LAST_MIGRATION', lastMigration?.toISOString() ?? null],
+        ['LAST_MIGRATION_NAME', migrations.last?.name ?? null],
+        ['LAST_MIGRATION', migrations.last?.date.toISOString() ?? null],
+        // Empty when the database is up to date.
+        ['PENDING_MIGRATIONS', migrations.pending.join(', ')],
         ['UPLOAD_FOLDER_SIZE', uploadFileSize],
         ['DB_SIZE', dbSize],
         ['LAST_STARTING_TIME', this.appStartedAt],

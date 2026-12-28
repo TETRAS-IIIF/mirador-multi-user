@@ -4,19 +4,21 @@ import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 import { User } from '../../auth/types/types.ts';
 
 /** Columns the server sorts the admin users list by. */
-export type AdminUserSort =
-  | 'id'
-  | 'mail'
-  | 'name'
-  | 'isAdmin'
-  | 'isEmailConfirmed'
-  | 'termsValidatedAt'
-  | 'createdAt'
-  | 'lastConnectedAt'
-  | 'loginCounter'
-  | 'projectCount'
-  | 'manifestCount'
-  | 'mediaCount';
+export const ADMIN_USER_SORTS = [
+  'id',
+  'mail',
+  'name',
+  'isAdmin',
+  'isEmailConfirmed',
+  'termsValidatedAt',
+  'createdAt',
+  'lastConnectedAt',
+  'loginCounter',
+  'projectCount',
+  'manifestCount',
+  'mediaCount',
+] as const;
+export type AdminUserSort = (typeof ADMIN_USER_SORTS)[number];
 
 export const ADMIN_USER_FILTERS = [
   'all',
@@ -24,6 +26,7 @@ export const ADMIN_USER_FILTERS = [
   'toValidate',
   'neverLoggedIn',
   'inactive',
+  'suspended',
 ] as const;
 export type AdminUserFilter = (typeof ADMIN_USER_FILTERS)[number];
 
@@ -96,4 +99,54 @@ export const downloadAdminUsersCsv = async (params: AdminUsersParams) => {
   link.click();
   link.remove();
   window.URL.revokeObjectURL(url);
+};
+
+export interface AdminUserDetailItem {
+  id: number;
+  title: string;
+  createdAt: string;
+}
+
+/** One user for the admin detail page. */
+export interface AdminUserDetail {
+  user: User;
+  latestProjects: AdminUserDetailItem[];
+  latestManifests: AdminUserDetailItem[];
+  latestMedia: AdminUserDetailItem[];
+}
+
+export const ADMIN_USER_QUERY_KEY = 'admin-user';
+
+export const fetchAdminUser = async (
+  userId: number,
+): Promise<AdminUserDetail> => {
+  const response = await get(`user-management/users/${userId}`);
+  throwIfNotOk(response, 'User');
+  return response.json();
+};
+
+export const useAdminUser = (userId: number) =>
+  useQuery({
+    queryKey: [ADMIN_USER_QUERY_KEY, userId],
+    queryFn: () => fetchAdminUser(userId),
+    // A missing user stays missing: don't ask three more times.
+    retry: false,
+  });
+
+/** An admin action on one user (`POST /user-management/users/:id/<action>`). */
+export const adminUserAction = async (
+  userId: number,
+  action: 'suspend' | 'reactivate' | 'resend-confirmation' | 'password-reset',
+) => {
+  const response = await fetch(
+    `${import.meta.env.VITE_BACKEND_URL}/user-management/users/${userId}/${action}`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${storage.getToken()}` },
+    },
+  );
+  if (response.status === 401) {
+    window.location.assign(`${window.location.origin}/disconnect`);
+  }
+  throwIfNotOk(response, `User ${action}`);
 };

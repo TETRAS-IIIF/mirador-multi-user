@@ -14,6 +14,7 @@ import { Project } from '../src/BaseEntities/project/entities/project.entity';
 import { Manifest } from '../src/BaseEntities/manifest/entities/manifest.entity';
 import { Media } from '../src/BaseEntities/media/entities/media.entity';
 import { EmailServerService } from '../src/utils/email/email.service';
+import { AuthService } from '../src/auth/auth.service';
 import { SettingsService } from '../src/BaseEntities/setting/setting.service';
 import { TokenVersionService } from '../src/token-version/token-version.service';
 import { manifestOrigin, mediaOrigin } from '../src/enum/origins';
@@ -128,6 +129,7 @@ describeDb('admin users list (e2e, real DB)', () => {
         UsersService,
         { provide: UserManagementService, useValue: {} },
         { provide: EmailServerService, useValue: {} },
+        { provide: AuthService, useValue: {} },
         {
           provide: SettingsService,
           useValue: {
