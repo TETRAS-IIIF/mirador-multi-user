@@ -297,6 +297,18 @@ describeDb('API tokens (e2e, real DB)', () => {
     await as(token, http().get('/content')).expect(403);
   });
 
+  it('is refused while the owner is suspended, and works again after', async () => {
+    const { user, session } = await newUser();
+    const { token } = await createToken(session);
+    await users.update({ id: user.id }, { suspendedAt: new Date() });
+    for (const req of [http().get('/content'), http().post('/content')]) {
+      const res = await as(token, req).expect(403);
+      expect(res.body.code).toBe('ACCOUNT_SUSPENDED');
+    }
+    await users.update({ id: user.id }, { suspendedAt: null });
+    await as(token, http().get('/content')).expect(200);
+  });
+
   it('cannot be created while impersonating', async () => {
     const { user } = await newUser();
     const impersonation = await jwt.signAsync({

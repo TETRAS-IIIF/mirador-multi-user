@@ -309,7 +309,7 @@
   "admin_user_send_reset": "Send password reset link",
   "admin_user_suspend": "Suspend",
   "admin_user_suspend_done": "Account suspended",
-  "admin_user_suspend_explain": "They will be logged out at once and won't be able to log in until the account is reactivated. Their data is kept.",
+  "admin_user_suspend_explain": "They will be logged out at once and won't be able to log in or use their API tokens until the account is reactivated. Their data is kept.",
   "admin_user_suspend_failed": "The account could not be suspended",
   "admin_user_suspend_title": "Suspend {{mail}}?",
   "admin_user_suspended": "Suspended",

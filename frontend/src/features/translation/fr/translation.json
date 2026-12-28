@@ -309,7 +309,7 @@
   "admin_user_send_reset": "Envoyer un lien de réinitialisation du mot de passe",
   "admin_user_suspend": "Suspendre",
   "admin_user_suspend_done": "Compte suspendu",
-  "admin_user_suspend_explain": "L'utilisateur sera déconnecté immédiatement et ne pourra plus se connecter tant que le compte n'est pas réactivé. Ses données sont conservées.",
+  "admin_user_suspend_explain": "L'utilisateur sera déconnecté immédiatement et ne pourra plus se connecter ni utiliser ses jetons d'API tant que le compte n'est pas réactivé. Ses données sont conservées.",
   "admin_user_suspend_failed": "Le compte n'a pas pu être suspendu",
   "admin_user_suspend_title": "Suspendre {{mail}} ?",
   "admin_user_suspended": "Suspendu",

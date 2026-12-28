@@ -24,7 +24,13 @@ const hashToken = (token: string) =>
 /** What the guard needs about the owner of a valid token. */
 export type ApiTokenOwner = Pick<
   User,
-  'id' | 'name' | 'mail' | 'isEmailConfirmed' | 'termsValidatedAt' | '_isAdmin'
+  | 'id'
+  | 'name'
+  | 'mail'
+  | 'isEmailConfirmed'
+  | 'termsValidatedAt'
+  | 'suspendedAt'
+  | '_isAdmin'
 >;
 
 @Injectable()
@@ -113,6 +119,7 @@ export class ApiTokenService {
         mail: true,
         isEmailConfirmed: true,
         termsValidatedAt: true,
+        suspendedAt: true,
         _isAdmin: true,
       },
     });
