@@ -6,13 +6,12 @@ import {
 } from '@nestjs/common';
 import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { ErrorCode } from '../utils/error.code';
-import type { Plan } from '../plans/plans';
+import { plansEnabled } from '../plans/plans';
 
 /** JWT claims added to the tokens of users whose subscription is checked. */
 export type SubscriptionClaims = { email: string; subscriptionCheck: true };
 
-type Answer = { active: boolean; plan: Plan };
-type CacheEntry = Answer & { checkedAt: number };
+type CacheEntry = { active: boolean; checkedAt: number };
 
 const DEFAULT_CACHE_SECONDS = 300;
 const REQUEST_TIMEOUT_MS = 5000;
@@ -33,14 +32,14 @@ const SUBSCRIPTION_ERROR = Symbol('subscriptionCheckError');
  * `subscriptionCheck: true`, and the AuthGuard checks them again with a short
  * cache, so a subscription that ends is enforced within the cache lifetime.
  *
- * With PLANS_ENABLED=true nobody is refused: without a subscription a user has
- * the Free plan, and PlansService applies the limits of the plan.
+ * Off too with PLANS_ENABLED=true: nobody is refused then, a user without a
+ * subscription has the Free plan.
  */
 @Injectable()
 export class SubscriptionCheckService {
   private readonly logger = new CustomLogger();
   private readonly cache = new Map<string, CacheEntry>();
-  private readonly inFlight = new Map<string, Promise<Answer | null>>();
+  private readonly inFlight = new Map<string, Promise<boolean | null>>();
 
   static isSubscriptionError(error: unknown): error is HttpException {
     return (
@@ -50,23 +49,7 @@ export class SubscriptionCheckService {
   }
 
   isEnabled(): boolean {
-    return Boolean(process.env.SUBSCRIPTION_CHECK_URL);
-  }
-
-  /** Users without a subscription get the Free plan instead of a refusal. */
-  plansEnabled(): boolean {
-    return this.isEnabled() && process.env.PLANS_ENABLED === 'true';
-  }
-
-  /**
-   * The user's plan. When it cannot be known: null if
-   * SUBSCRIPTION_CHECK_FAIL_OPEN=true, else a 503.
-   */
-  async planFor(email: string): Promise<Plan | null> {
-    const answer = await this.lookup(email, false);
-    if (answer) return answer.plan;
-    if (this.failOpen()) return null;
-    throw this.unavailable();
+    return Boolean(process.env.SUBSCRIPTION_CHECK_URL) && !plansEnabled();
   }
 
   /**
@@ -84,11 +67,6 @@ export class SubscriptionCheckService {
     if (typeof email !== 'string' || !email) {
       throw this.refused();
     }
-    if (this.plansEnabled()) {
-      // Nobody is refused; asked now so that a new subscription counts at once.
-      await this.lookup(email, true);
-      return { email, subscriptionCheck: true };
-    }
     // Always ask at login: someone who just subscribed must get in at once.
     await this.assertActive(email, true);
     return { email, subscriptionCheck: true };
@@ -99,11 +77,7 @@ export class SubscriptionCheckService {
     email?: string;
     subscriptionCheck?: boolean;
   }): Promise<void> {
-    if (
-      !this.isEnabled() ||
-      this.plansEnabled() ||
-      payload?.subscriptionCheck !== true
-    ) {
+    if (!this.isEnabled() || payload?.subscriptionCheck !== true) {
       return;
     }
     if (typeof payload.email !== 'string' || !payload.email) {
@@ -113,45 +87,37 @@ export class SubscriptionCheckService {
   }
 
   private async assertActive(email: string, fresh: boolean): Promise<void> {
-    const answer = await this.lookup(email, fresh);
-    if (answer) {
-      if (!answer.active) throw this.refused();
-      return;
-    }
-    if (this.failOpen()) {
-      this.logger.warn(
-        'Subscription check unavailable, letting the user in (SUBSCRIPTION_CHECK_FAIL_OPEN=true)',
-      );
-      return;
-    }
-    throw this.unavailable();
-  }
-
-  /**
-   * What the authorization app says about the user, from the cache unless
-   * `fresh`. When it is unreachable or answers an error: the last answer if it
-   * is recent enough, else null.
-   */
-  private async lookup(email: string, fresh: boolean): Promise<Answer | null> {
     const key = email.trim().toLowerCase();
     const cached = this.cache.get(key);
     if (!fresh && cached && Date.now() - cached.checkedAt < this.ttlMs()) {
-      return cached;
+      if (!cached.active) throw this.refused();
+      return;
     }
-    const answer = await this.fetchDeduplicated(key, email);
-    if (answer) {
-      this.store(key, answer);
-      return answer;
+
+    const active = await this.fetchDeduplicated(key, email);
+    if (active === null) {
+      // Authorization app unreachable or answering an error.
+      if (cached && Date.now() - cached.checkedAt < STALE_LIMIT_MS) {
+        if (!cached.active) throw this.refused();
+        return;
+      }
+      if (this.failOpen()) {
+        this.logger.warn(
+          'Subscription check unavailable, letting the user in (SUBSCRIPTION_CHECK_FAIL_OPEN=true)',
+        );
+        return;
+      }
+      throw this.unavailable();
     }
-    return cached && Date.now() - cached.checkedAt < STALE_LIMIT_MS
-      ? cached
-      : null;
+
+    this.store(key, active);
+    if (!active) throw this.refused();
   }
 
   private fetchDeduplicated(
     key: string,
     email: string,
-  ): Promise<Answer | null> {
+  ): Promise<boolean | null> {
     const pending = this.inFlight.get(key);
     if (pending) return pending;
     const request = this.fetchStatus(email).finally(() =>
@@ -161,8 +127,8 @@ export class SubscriptionCheckService {
     return request;
   }
 
-  /** The authorization app's answer, `null` when it can't tell. */
-  private async fetchStatus(email: string): Promise<Answer | null> {
+  /** `true`/`false` from the authorization app, `null` when it can't tell. */
+  private async fetchStatus(email: string): Promise<boolean | null> {
     const base = String(process.env.SUBSCRIPTION_CHECK_URL).replace(/\/+$/, '');
     const url = `${base}/internal/subscription-status?email=${encodeURIComponent(email)}`;
     try {
@@ -185,9 +151,7 @@ export class SubscriptionCheckService {
         this.logger.error('Subscription check answered without `active`', '');
         return null;
       }
-      // An app that knows no plan yet: its subscribers have Pro.
-      const paid: Plan = body.plan === 'max' ? 'max' : 'pro';
-      return { active: body.active, plan: body.active ? paid : 'free' };
+      return body.active;
     } catch (error) {
       const failure = error as Error | undefined;
       this.logger.error(
@@ -198,7 +162,7 @@ export class SubscriptionCheckService {
     }
   }
 
-  private store(email: string, answer: Answer) {
+  private store(email: string, active: boolean) {
     if (this.cache.size >= MAX_CACHE_ENTRIES) {
       const limit = Date.now() - STALE_LIMIT_MS;
       for (const [key, entry] of this.cache) {
@@ -206,7 +170,7 @@ export class SubscriptionCheckService {
       }
       if (this.cache.size >= MAX_CACHE_ENTRIES) this.cache.clear();
     }
-    this.cache.set(email, { ...answer, checkedAt: Date.now() });
+    this.cache.set(email, { active, checkedAt: Date.now() });
   }
 
   private ttlMs(): number {

@@ -6,7 +6,6 @@ import { PlansService } from './plans.service';
 export const noPlans = {
   isEnabled: () => false,
   planOf: async () => null,
-  planForProfile: async () => null,
   limitsOf: async () => NO_LIMITS,
   uploadLimit: async (_userId: number, bytes: number) => ({ bytes }),
   assertCanCreateProject: async () => undefined,

@@ -21,6 +21,7 @@ import { SettingsService } from '../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../BaseEntities/setting/utils.setting';
 import { EmailServerService } from '../utils/email/email.service';
 import { adminUserNotification } from '../utils/email/templates/adminNotification';
+import { PaymentsService } from '../billing/payments.service';
 
 @Injectable()
 export class UserManagementService {
@@ -39,11 +40,14 @@ export class UserManagementService {
     private readonly groupService: UserGroupService,
     private readonly settingService: SettingsService,
     private readonly emailService: EmailServerService,
+    private readonly payments: PaymentsService,
   ) {}
 
   async deleteUserProcess(userId: number) {
     try {
       const user = await this.userService.findOne(userId);
+      // First: if Stripe doesn't answer, nothing is deleted yet.
+      await this.payments.cancelBeforeDeletion(userId);
       const projectsOwned = await this.projectService.findProjectOwned(userId);
       for (const project of projectsOwned) {
         const linkedGroups =

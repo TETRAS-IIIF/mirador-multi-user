@@ -27,15 +27,13 @@ export type UserUsage = {
   /** Disk used by the files of those media (trash included) and manifests. */
   storageBytes: number;
   limits: UsageLimits;
-  /** Null: no plans here. `unknown`: it could not be read just now. */
-  plan: Plan | 'unknown' | null;
-  /** Where to change plan; null without plans or without such a page. */
-  subscriptionUrl: string | null;
+  /** Null: no plans here. */
+  plan: Plan | null;
   /** When the figures were computed (they are cached a few minutes). */
   computedAt: string;
 };
 
-type UsageFigures = Omit<UserUsage, 'limits' | 'plan' | 'subscriptionUrl'>;
+type UsageFigures = Omit<UserUsage, 'limits' | 'plan'>;
 
 const CACHE_MS = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 5000;
@@ -60,19 +58,16 @@ export class UserUsageService {
   async getUsage(userId: number): Promise<UserUsage> {
     const [figures, limits, plan] = await Promise.all([
       this.figures(userId),
-      this.plans.limitsOf(userId).catch(() => null),
-      this.plans.planOf(userId).catch(() => 'unknown' as const),
+      this.plans.limitsOf(userId),
+      this.plans.planOf(userId),
     ]);
     return {
       ...figures,
-      plan: plan ?? (this.plans.isEnabled() ? 'unknown' : null),
-      subscriptionUrl: this.plans.isEnabled()
-        ? process.env.SUBSCRIPTION_PORTAL_URL || null
-        : null,
+      plan,
       limits: {
         ...NO_LIMITS,
-        projects: limits?.projects ?? null,
-        storageBytes: limits?.storageBytes ?? null,
+        projects: limits.projects,
+        storageBytes: limits.storageBytes,
       },
     };
   }

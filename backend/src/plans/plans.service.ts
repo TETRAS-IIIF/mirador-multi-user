@@ -11,12 +11,19 @@ import { LinkGroupProject } from '../LinkModules/link-group-project/entities/lin
 import { LinkManifestGroup } from '../LinkModules/link-manifest-group/entities/link-manifest-group.entity';
 import { LinkMediaGroup } from '../LinkModules/link-media-group/entities/link-media-group.entity';
 import { LinkUserGroup } from '../LinkModules/link-user-group/entities/link-user-group.entity';
-import { SubscriptionCheckService } from '../subscription-check/subscription-check.service';
+import { planOfBilling } from '../billing/billing.rules';
+import { Billing } from '../billing/entities/billing.entity';
 import { ErrorCode } from '../utils/error.code';
-import { NO_LIMITS, Plan, PLAN_LIMITS, PlanLimits } from './plans';
+import {
+  NO_LIMITS,
+  Plan,
+  PLAN_LIMITS,
+  PlanLimits,
+  plansEnabled,
+} from './plans';
 import { storageUsed } from './storage-used';
 
-type PlanUser = Pick<User, 'mail' | '_isAdmin'>;
+type PlanUser = Pick<User, 'id' | '_isAdmin'>;
 
 /** What is shared: the person whose plan counts is the one who owns it. */
 export type Shared = 'project' | 'media' | 'manifest' | 'group';
@@ -32,44 +39,31 @@ const LIMIT_MESSAGES: Record<keyof PlanLimits, string> = {
 
 /**
  * The user's plan and what it allows. Off (no limit, plan null) unless
- * PLANS_ENABLED=true and SUBSCRIPTION_CHECK_URL is set.
+ * PLANS_ENABLED=true.
  *
  * A limit only stops something new: after a downgrade, what exists stays, and
  * can be used, edited and deleted.
  */
 @Injectable()
 export class PlansService {
-  constructor(
-    @InjectDataSource() private readonly db: DataSource,
-    private readonly subscriptions: SubscriptionCheckService,
-  ) {}
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
 
   isEnabled(): boolean {
-    return this.subscriptions.plansEnabled();
+    return plansEnabled();
   }
 
-  /**
-   * The user's plan. Null when plans are off, or unknown and
-   * SUBSCRIPTION_CHECK_FAIL_OPEN=true; throws a 503 when it is unknown.
-   */
+  /** The user's plan; null when plans are off. */
   async planOf(userId: number): Promise<Plan | null> {
     if (!this.isEnabled()) return null;
     const user = await this.user(userId);
     return user ? this.planOfUser(user) : null;
   }
 
-  private async planOfUser(user: PlanUser): Promise<Plan | null> {
-    return user._isAdmin ? 'max' : this.subscriptions.planFor(user.mail);
-  }
-
-  /** For the profile: never throws, `unknown` when it cannot be read. */
-  async planForProfile(user: PlanUser): Promise<Plan | 'unknown' | null> {
-    if (!this.isEnabled()) return null;
-    try {
-      return (await this.planOfUser(user)) ?? 'unknown';
-    } catch {
-      return 'unknown';
-    }
+  private async planOfUser(user: PlanUser): Promise<Plan> {
+    if (user._isAdmin) return 'max';
+    return planOfBilling(
+      await this.db.getRepository(Billing).findOneBy({ userId: user.id }),
+    );
   }
 
   async limitsOf(userId: number): Promise<PlanLimits> {
@@ -80,8 +74,7 @@ export class PlansService {
 
   private async limitsOfUser(user: PlanUser): Promise<PlanLimits> {
     if (user._isAdmin) return NO_LIMITS;
-    const plan = await this.planOfUser(user);
-    return plan ? PLAN_LIMITS[plan] : NO_LIMITS;
+    return PLAN_LIMITS[await this.planOfUser(user)];
   }
 
   async assertCanCreateProject(userId: number): Promise<void> {
@@ -198,7 +191,7 @@ export class PlansService {
   private user(userId: number) {
     return this.db.getRepository(User).findOne({
       where: { id: userId },
-      select: { id: true, mail: true, _isAdmin: true },
+      select: { id: true, _isAdmin: true },
     });
   }
 
@@ -266,7 +259,6 @@ export class PlansService {
       code: ErrorCode.PLAN_LIMIT,
       limit,
       max: max ?? null,
-      subscriptionUrl: process.env.SUBSCRIPTION_PORTAL_URL || null,
     };
     return new HttpException(body, statusCode);
   }

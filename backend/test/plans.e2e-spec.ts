@@ -16,11 +16,7 @@ jest.mock('../src/utils/Custom_pipes/htmlFileTreatment', () => ({
 }));
 
 import { Test } from '@nestjs/testing';
-import {
-  INestApplication,
-  ValidationPipe,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -65,11 +61,11 @@ import * as fs from 'fs';
 import { UPLOAD_FOLDER } from '../src/utils/constants';
 import { Snapshot } from '../src/BaseEntities/snapshot/entities/snapshot.entity';
 import { SettingKeys } from '../src/BaseEntities/setting/utils.setting';
-import { PLAN_LIMITS } from '../src/plans/plans';
+import { Billing } from '../src/billing/entities/billing.entity';
+import { Plan, PLAN_LIMITS } from '../src/plans/plans';
 import { PlansModule } from '../src/plans/plans.module';
 import { PlansService } from '../src/plans/plans.service';
 import { SubscriptionCheckModule } from '../src/subscription-check/subscription-check.module';
-import { SubscriptionCheckService } from '../src/subscription-check/subscription-check.service';
 
 jest.mock('../src/utils/Custom_pipes/htmlFileTreatment', () => ({
   isHtmlFile: () => false,
@@ -78,7 +74,7 @@ jest.mock('../src/utils/Custom_pipes/htmlFileTreatment', () => ({
 
 /**
  * Limits of the plans (src/plans) through the real routes, against a real
- * MariaDB; only the subscription app's answers are faked:
+ * MariaDB. How users get a plan is tested in billing.e2e-spec.ts:
  *
  *   E2E_DB_DATABASE=mmu_e2e npm run test:e2e -- plans
  *
@@ -100,8 +96,12 @@ describeDb('plan limits (e2e, real DB)', () => {
   let project: Project;
   let team: UserGroup;
 
-  /** What the subscription app answers; no entry: it is down. */
-  const plans: Record<string, 'free' | 'pro' | 'max'> = {};
+  const setPlan = (name: string, plan: Plan) =>
+    db.getRepository(Billing).save({
+      userId: users[name].id,
+      plan: plan === 'free' ? null : plan,
+      status: plan === 'free' ? null : 'active',
+    });
 
   const NAMES = ['admin', 'editor', 'reader', 'outsider', 'target'];
   const http = () => request(app.getHttpServer());
@@ -110,6 +110,7 @@ describeDb('plan limits (e2e, real DB)', () => {
 
   beforeAll(async () => {
     process.env.JWT_SECRET = SECRET;
+    process.env.PLANS_ENABLED = 'true';
     const stub = { provide: undefined, useValue: {} };
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -181,19 +182,7 @@ describeDb('plan limits (e2e, real DB)', () => {
           MetadataService,
         ].map((provide) => ({ ...stub, provide })),
       ],
-    })
-      .overrideProvider(SubscriptionCheckService)
-      .useValue({
-        plansEnabled: () => true,
-        isEnabled: () => true,
-        checkToken: async () => undefined,
-        planFor: async (mail: string) => {
-          const plan = plans[mail.split('@')[0]];
-          if (!plan) throw new ServiceUnavailableException();
-          return plan;
-        },
-      })
-      .compile();
+    }).compile();
 
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe());
@@ -278,13 +267,9 @@ describeDb('plan limits (e2e, real DB)', () => {
     });
 
   beforeEach(async () => {
-    Object.assign(plans, {
-      admin: 'free',
-      editor: 'free',
-      reader: 'free',
-      outsider: 'pro',
-      target: 'max',
-    });
+    for (const name of NAMES) await setPlan(name, 'free');
+    await setPlan('outsider', 'pro');
+    await setPlan('target', 'max');
   });
 
   it('projects: 3 on Free, no limit on Pro', async () => {
@@ -351,10 +336,10 @@ describeDb('plan limits (e2e, real DB)', () => {
     // Someone already reached can still get more.
     expect((await share(team.id)).status).toBe(201);
 
-    plans.admin = 'pro';
+    await setPlan('admin', 'pro');
     expect((await share(personal.outsider.id)).status).toBe(201);
     // Back to Free: what was shared stays, nobody new.
-    plans.admin = 'free';
+    await setPlan('admin', 'free');
     expect(
       await db
         .getRepository(LinkGroupProject)
@@ -380,7 +365,7 @@ describeDb('plan limits (e2e, real DB)', () => {
     await expect(service.assertCanPublish(second.id)).rejects.toMatchObject({
       response: { code: 'PLAN_LIMIT', limit: 'publishedProjects', max: 1 },
     });
-    plans.editor = 'max';
+    await setPlan('editor', 'max');
     await service.assertCanPublish(second.id);
   });
 
@@ -423,21 +408,11 @@ describeDb('plan limits (e2e, real DB)', () => {
     });
   });
 
-  it('subscription app down: new content waits, administrators are not limited', async () => {
-    delete plans.reader;
-    const create = () =>
-      post('reader', '/link-group-project/project', {
-        title: 't',
-        metadata: {},
-      });
-    expect((await create()).status).toBe(503);
+  it('administrators are not limited', async () => {
     const service = app.get(PlansService);
-    expect(await service.planForProfile(users.reader)).toBe('unknown');
+    expect(await service.planOf(users.reader.id)).toBe('free');
     await db.getRepository(User).update(users.reader.id, { _isAdmin: true });
-    expect((await create()).status).toBe(201);
-    expect(
-      await service.planForProfile({ ...users.reader, _isAdmin: true }),
-    ).toBe('max');
+    expect(await service.planOf(users.reader.id)).toBe('max');
   });
 
   it('API access: Pro and Max only', async () => {

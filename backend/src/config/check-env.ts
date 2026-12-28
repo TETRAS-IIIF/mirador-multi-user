@@ -62,6 +62,11 @@ export function checkEnv(env: Env): { errors: string[]; warnings: string[] } {
       `MANIFEST_VALIDATION is not valid (off, warn or reject): ${DEFAULT_MANIFEST_VALIDATION_MODE} is used`,
     );
   }
+  if (isSet(env, 'STRIPE_SECRET_KEY') && !isSet(env, 'STRIPE_WEBHOOK_SECRET')) {
+    warnings.push(
+      'STRIPE_WEBHOOK_SECRET is not set although STRIPE_SECRET_KEY is: renewals and cancellations are seen a day late',
+    );
+  }
   if (!isSet(env, 'SMTP_DOMAIN')) {
     warnings.push('SMTP_DOMAIN is not set: no e-mail will be sent');
   }

@@ -72,6 +72,7 @@ describe('routes open without a login', () => {
       'POST /auth/login',
       'POST /auth/openid-exchange',
       'POST /auth/reset-password',
+      'POST /billing/webhook',
       'POST /email-confirmation/confirm',
       'POST /link-user-group/resend-confirmation-link',
       'POST /link-user-group/user',
