@@ -412,7 +412,7 @@ const MMUCard = <
           </CardActions>
 
           <MMUModal
-            width={1000}
+            width={1280}
             openModal={openModal}
             setOpenModal={HandleOpenModal}
             fullScreenOnMobile
