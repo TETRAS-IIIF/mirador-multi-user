@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import toast, { Toaster } from 'react-hot-toast';
-import { AdminExpandableContent } from './AdminExpandableContent';
+import { AdminUserActions } from './AdminUserActions';
 import { Impersonate } from './Impersonate';
 
 const navigate = vi.fn();
@@ -38,11 +38,19 @@ describe('impersonation errors', () => {
     render(
       <>
         <Toaster />
-        <AdminExpandableContent
-          id={3}
-          canValidate
-          setConfirmDeleteUserModal={vi.fn()}
-          onUserChanged={vi.fn()}
+        <AdminUserActions
+          user={
+            {
+              id: 3,
+              mail: 'u@example.org',
+              isEmailConfirmed: false,
+              termsValidatedAt: null,
+              _isAdmin: false,
+            } as never
+          }
+          isSelf={false}
+          onChanged={vi.fn()}
+          onDeleted={vi.fn()}
         />
       </>,
     );
@@ -60,11 +68,19 @@ describe('impersonation errors', () => {
     render(
       <>
         <Toaster />
-        <AdminExpandableContent
-          id={3}
-          canValidate
-          setConfirmDeleteUserModal={vi.fn()}
-          onUserChanged={onUserChanged}
+        <AdminUserActions
+          user={
+            {
+              id: 3,
+              mail: 'u@example.org',
+              isEmailConfirmed: false,
+              termsValidatedAt: null,
+              _isAdmin: false,
+            } as never
+          }
+          isSelf={false}
+          onChanged={onUserChanged}
+          onDeleted={vi.fn()}
         />
       </>,
     );
@@ -76,11 +92,19 @@ describe('impersonation errors', () => {
 
   it('cannot validate a user already validated', () => {
     render(
-      <AdminExpandableContent
-        id={3}
-        canValidate={false}
-        setConfirmDeleteUserModal={vi.fn()}
-        onUserChanged={vi.fn()}
+      <AdminUserActions
+        user={
+          {
+            id: 3,
+            mail: 'u@example.org',
+            isEmailConfirmed: true,
+            termsValidatedAt: '2026-01-01',
+            _isAdmin: false,
+          } as never
+        }
+        isSelf={false}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
       />,
     );
     expect(

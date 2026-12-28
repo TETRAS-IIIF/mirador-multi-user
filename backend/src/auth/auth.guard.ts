@@ -112,6 +112,14 @@ export class AuthGuard implements CanActivate {
     if (!found) {
       throw new UnauthorizedException();
     }
+    // Suspending revokes the login tokens, not these: refused here instead,
+    // and usable again once the account is reactivated.
+    if (found.owner.suspendedAt) {
+      throw new ForbiddenException({
+        message: 'This account is suspended',
+        code: ErrorCode.ACCOUNT_SUSPENDED,
+      });
+    }
     const allowed = this.reflector.getAllAndOverride<boolean | undefined>(
       API_TOKEN_ACCESS,
       [context.getHandler(), context.getClass()],

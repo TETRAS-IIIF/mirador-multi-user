@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   Injectable,
@@ -60,6 +61,9 @@ export class ImpersonationService {
       const user = await this.userService.findOne(targetId);
       if (!user) {
         throw new NotFoundException('User not found');
+      }
+      if (user.suspendedAt) {
+        throw new ConflictException('This account is suspended');
       }
 
       const token = uuidv4();

@@ -11,7 +11,11 @@ import { CustomLogger } from '../utils/Logger/CustomLogger.service';
 import { ErrorCode } from '../utils/error.code';
 
 /** What the guard needs to know about the user behind a token. */
-type TokenUser = { tokenVersion: number; isEmailConfirmed: boolean };
+type TokenUser = {
+  tokenVersion: number;
+  isEmailConfirmed: boolean;
+  suspended: boolean;
+};
 type CacheEntry = { user: TokenUser | null; loadedAt: number };
 
 const DEFAULT_CACHE_SECONDS = 30;
@@ -40,7 +44,10 @@ export class TokenVersionService {
     @InjectRepository(User) private readonly userRepository: Repository<User>,
   ) {}
 
-  /** Throws when the token's user is gone, unconfirmed, or the token revoked. */
+  /**
+   * Throws when the token's user is gone, suspended, unconfirmed, or the
+   * token revoked.
+   */
   async checkToken(payload: { sub?: unknown; tv?: unknown }): Promise<void> {
     const userId = Number(payload?.sub);
     if (!Number.isInteger(userId)) {
@@ -52,6 +59,10 @@ export class TokenVersionService {
     }
     const version = payload.tv === undefined ? 0 : payload.tv;
     if (version !== user.tokenVersion) {
+      throw new UnauthorizedException();
+    }
+    // Suspending also revokes the tokens; this covers any issued meanwhile.
+    if (user.suspended) {
       throw new UnauthorizedException();
     }
     if (!user.isEmailConfirmed) {
@@ -87,7 +98,12 @@ export class TokenVersionService {
     try {
       row = await this.userRepository.findOne({
         where: { id: userId },
-        select: { id: true, tokenVersion: true, isEmailConfirmed: true },
+        select: {
+          id: true,
+          tokenVersion: true,
+          isEmailConfirmed: true,
+          suspendedAt: true,
+        },
       });
     } catch (error) {
       this.logger.error(
@@ -100,6 +116,7 @@ export class TokenVersionService {
       ? {
           tokenVersion: row.tokenVersion ?? 0,
           isEmailConfirmed: Boolean(row.isEmailConfirmed),
+          suspended: Boolean(row.suspendedAt),
         }
       : null;
     this.store(userId, user);

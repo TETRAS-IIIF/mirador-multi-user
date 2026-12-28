@@ -26,6 +26,7 @@ export const ADMIN_USER_FILTERS = [
   'neverLoggedIn',
   /** Logged in before, but not for INACTIVE_DAYS days. */
   'inactive',
+  'suspended',
 ] as const;
 export type AdminUserFilter = (typeof ADMIN_USER_FILTERS)[number];
 
