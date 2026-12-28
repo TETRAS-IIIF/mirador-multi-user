@@ -17,19 +17,16 @@ import EditIcon from '@mui/icons-material/Edit';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Snapshot } from '../../types/types.ts';
-import { SnapshotCardEditor } from '../../../explore/components/SnapshotCardEditor.tsx';
 import { SnapshotStatusChip } from './SnapshotStatusChip.tsx';
 import {
   copyText,
   embedCode,
   snapshotDate,
-  snapshotStatus,
   snapshotUrl,
 } from './snapshotUtils.ts';
 
 interface SnapshotDetailsHeaderProps {
   snapshot: Snapshot;
-  exploreEnabled: boolean;
   onBack: () => void;
   onRename: () => void;
   /**
@@ -41,10 +38,9 @@ interface SnapshotDetailsHeaderProps {
   backRef?: Ref<HTMLButtonElement>;
 }
 
-/** "← Snapshots", then the title, its status and the header actions. */
+/** "← Snapshots", then the title and the header actions. */
 export const SnapshotDetailsHeader = ({
   snapshot,
-  exploreEnabled,
   onBack,
   onRename,
   actions,
@@ -99,9 +95,9 @@ export const SnapshotDetailsHeader = ({
             <Typography variant="body2" color="text.secondary">
               {meta}
             </Typography>
-            <SnapshotStatusChip
-              status={snapshotStatus(snapshot, exploreEnabled)}
-            />
+            {snapshot.moderation === 'taken_down' && (
+              <SnapshotStatusChip status="takenDown" />
+            )}
           </Stack>
         </Box>
         <Stack
@@ -129,6 +125,7 @@ const SectionTitle = ({ children }: { children: ReactNode }) => (
 
 interface SnapshotDetailsProps {
   snapshot: Snapshot;
+  /** Explore is on: deleting also removes the snapshot from it. */
   exploreEnabled: boolean;
   /** Scrolls to this section when the details open. */
   focus?: 'embed';
@@ -140,8 +137,8 @@ interface SnapshotDetailsProps {
 }
 
 /**
- * One snapshot, in place of the list: its link and embed code, its Explore
- * card, and Delete.
+ * One snapshot, in place of the list: its link and embed code, and Delete.
+ * Its Explore card is in the Explore tab.
  */
 export const SnapshotDetails = ({
   snapshot,
@@ -182,7 +179,6 @@ export const SnapshotDetails = ({
     >
       <SnapshotDetailsHeader
         snapshot={snapshot}
-        exploreEnabled={exploreEnabled}
         onBack={onBack}
         onRename={onRename}
         actions={headerActions}
@@ -259,27 +255,6 @@ export const SnapshotDetails = ({
             </IconButton>
           </Tooltip>
         </Stack>
-      </Stack>
-      <Divider />
-
-      <Stack
-        spacing={1.5}
-        component="section"
-        aria-labelledby="snapshot-explore"
-      >
-        <SectionTitle>
-          <span id="snapshot-explore">{t('explore_column')}</span>
-        </SectionTitle>
-        {exploreEnabled ? (
-          <SnapshotCardEditor
-            snapshotId={snapshot.id}
-            listingLocked={takenDown}
-          />
-        ) : (
-          <Typography variant="body2" color="text.secondary">
-            {t('explore_offForInstance')}
-          </Typography>
-        )}
       </Stack>
       <Divider />
 

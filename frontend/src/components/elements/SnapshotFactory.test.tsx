@@ -37,20 +37,6 @@ vi.mock('../../features/projects/api/snapshot/republishSnapshot.ts', () => ({
 vi.mock('../../utils/customHooks/usePublishSettings.ts', () => ({
   usePublishSettings: vi.fn(),
 }));
-// The Explore card has its own tests.
-vi.mock('../../features/explore/components/SnapshotCardEditor.tsx', () => ({
-  SnapshotCardEditor: ({
-    snapshotId,
-    listingLocked,
-  }: {
-    snapshotId: number;
-    listingLocked?: boolean;
-  }) => (
-    <div data-testid="card-editor">
-      {snapshotId}:{String(!!listingLocked)}
-    </div>
-  ),
-}));
 
 const snap = (id: number, extra: Partial<Snapshot> = {}) =>
   ({
@@ -128,7 +114,7 @@ describe('Snapshots tab', () => {
       await waitFor(() => expect(fetchItems).toHaveBeenCalled());
     });
 
-    it('shows one card per snapshot, newest first, with its status', () => {
+    it('shows one card per snapshot, newest first, and says which are taken down', () => {
       renderTab([
         snap(1),
         snap(3, { listed: true }),
@@ -142,14 +128,11 @@ describe('Snapshots tab', () => {
         'Snapshot 1',
       ]);
       const status = cards().map(
-        (card) => within(card).getByTestId('snapshot-status').textContent,
+        (card) =>
+          within(card).queryByTestId('snapshot-status')?.textContent ?? null,
       );
-      expect(status).toEqual([
-        'Link only',
-        'Listed in Explore',
-        'Taken down by an admin',
-        'Link only',
-      ]);
+      // Listed in Explore or not: the Explore tab says it, not this one.
+      expect(status).toEqual([null, null, 'Taken down by an admin', null]);
       // A taken-down link answers 404: nothing to copy or open.
       expect(
         within(cards()[2]).queryByRole('button', { name: /copy link/i }),
@@ -162,13 +145,6 @@ describe('Snapshots tab', () => {
           .getByRole('link', { name: /open/i })
           .getAttribute('href'),
       ).toMatch(/\/mirador\/hash4\/workspace\.json$/);
-    });
-
-    it('shows every snapshot as "Link only" when Explore is off', () => {
-      renderTab([snap(1, { listed: true })], { exploreEnabled: false });
-      expect(screen.getByTestId('snapshot-status').textContent).toBe(
-        'Link only',
-      );
     });
 
     it('copies the link of a card', async () => {
@@ -212,7 +188,7 @@ describe('Snapshots tab', () => {
   });
 
   describe('details', () => {
-    it('replaces the list with the link, the embed code and the Explore card', () => {
+    it('replaces the list with the link and the embed code, without Explore', () => {
       renderTab([snap(1), snap(2)]);
       fireEvent.click(
         screen.getByRole('button', { name: 'Details of Snapshot 1' }),
@@ -227,7 +203,8 @@ describe('Snapshots tab', () => {
       expect(
         (screen.getByLabelText('Embed code') as HTMLTextAreaElement).value,
       ).toMatch(/^<iframe src=".*\/mirador\/hash1\/workspace\.json"/);
-      expect(screen.getByTestId('card-editor').textContent).toBe('1:false');
+      expect(screen.queryByText('Explore')).toBeNull();
+      expect(screen.queryByTestId('snapshot-card-editor')).toBeNull();
       // The header keeps room for more actions, before Rename.
       expect(
         within(screen.getByTestId('snapshot-details-actions')).getByRole(
@@ -260,20 +237,18 @@ describe('Snapshots tab', () => {
       expect(document.activeElement).toBe(screen.getByLabelText('Embed code'));
     });
 
-    it('says in one line that Explore is off', () => {
-      renderTab([snap(1)], { exploreEnabled: false });
+    it.each([
+      [true, 'The link stops working and the snapshot leaves Explore.'],
+      [false, 'The link and the embed code stop working.'],
+    ])('says what deleting does (Explore on: %s)', (exploreEnabled, text) => {
+      renderTab([snap(1)], { exploreEnabled });
       fireEvent.click(
         screen.getByRole('button', { name: 'Details of Snapshot 1' }),
       );
-      expect(screen.queryByTestId('card-editor')).toBeNull();
-      expect(
-        screen.getByText(
-          'Explore is turned off on this instance: this snapshot is shared by its link only.',
-        ),
-      ).toBeTruthy();
+      expect(screen.getByText(text)).toBeTruthy();
     });
 
-    it('says a snapshot was taken down, and locks its listing', () => {
+    it('says a snapshot was taken down', () => {
       renderTab([snap(1, { moderation: 'taken_down' })]);
       fireEvent.click(
         screen.getByRole('button', { name: 'Details of Snapshot 1' }),
@@ -281,7 +256,6 @@ describe('Snapshots tab', () => {
       expect(
         screen.getByText('Taken down by an admin: the link answers 404.'),
       ).toBeTruthy();
-      expect(screen.getByTestId('card-editor').textContent).toBe('1:true');
     });
 
     it('renames from the header, and keeps the dialog open when it fails', async () => {

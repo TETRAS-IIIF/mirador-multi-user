@@ -6,7 +6,8 @@ import { BACKEND_URL, mockSettings } from '../helpers/settings';
 
 /**
  * The Snapshots tab of the project dialog: cards, details in place of the
- * list, delete confirmation. The backend is mocked.
+ * list, delete confirmation. And the Explore tab: pick a snapshot, edit its
+ * card, list it. The backend is mocked.
  */
 const long =
   'Codex of Texcoco, first pass on the whole manuscript with every gloss';
@@ -92,7 +93,7 @@ async function openSnapshotsTab(page: Page, width = 1280) {
 const outsideDialog = (page: Page) =>
   page.evaluate(() => {
     const selector =
-      '[data-testid="snapshot-card"], [data-testid="snapshot-details"]';
+      '[data-testid="snapshot-card"], [data-testid="snapshot-details"], [data-testid="explore-tab"]';
     // The dialog: the first box around both the tabs and the tab's content.
     let dialog = document.querySelector('[role="tablist"]')?.parentElement;
     while (dialog && !dialog.querySelector(selector)) {
@@ -165,16 +166,11 @@ for (const width of [1280, 360]) {
 
     await openSnapshotsTab(page, width);
 
-    // Cards, newest first, with their status.
+    // Cards, newest first. Their Explore status is in the Explore tab.
     const cards = page.getByTestId('snapshot-card');
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText(long);
-    await expect(cards.first().getByTestId('snapshot-status')).toHaveText(
-      'Listed in Explore',
-    );
-    await expect(cards.nth(1).getByTestId('snapshot-status')).toHaveText(
-      'Link only',
-    );
+    await expect(page.getByTestId('snapshot-status')).toHaveCount(0);
     await expect.poll(() => horizontalScrollers(page)).toEqual([]);
     await expect.poll(() => outsideDialog(page)).toEqual([]);
 
@@ -187,10 +183,7 @@ for (const width of [1280, 360]) {
     await expect(page.getByRole('textbox', { name: 'Embed code' })).toHaveValue(
       /^<iframe /,
     );
-    await expect(page.getByTestId('snapshot-card-editor')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Listed in Explore' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('snapshot-card-editor')).toHaveCount(0);
     await expect.poll(() => horizontalScrollers(page)).toEqual([]);
     await expect.poll(() => outsideDialog(page)).toEqual([]);
     await page.getByRole('button', { name: 'Snapshots', exact: true }).click();
@@ -204,7 +197,6 @@ for (const width of [1280, 360]) {
     await expect(
       page.getByRole('textbox', { name: 'Embed code' }),
     ).toBeFocused();
-    await expect(page.getByTestId('listing-requirements')).toBeVisible();
 
     // Delete asks first.
     await page.getByRole('button', { name: 'Delete snapshot' }).click();
@@ -224,6 +216,121 @@ for (const width of [1280, 360]) {
     backend.expectNone();
   });
 }
+
+for (const width of [1280, 360]) {
+  test(`Explore tab: pick a snapshot and list it (${width}px)`, async ({
+    page,
+    context,
+  }) => {
+    const backend = await mockLogin(context, page, {
+      withTermsValidated: true,
+    });
+    await mockAppRoutes(context);
+    await mockSettings(context, {
+      ALLOW_PUBLISH: 'true',
+      EXPLORE_ENABLED: 'true',
+    });
+    await mockProjectDialog(context);
+    // The project's snapshots, as the backend answers them after a listing.
+    const listed = new Set([2]);
+    await context.route(
+      `${BACKEND_URL}/link-group-project/user/projects/${mockUser.id}`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          json: [
+            {
+              ...project,
+              rights: 'admin',
+              snapshots: snapshots.map((s) => ({
+                ...s,
+                listed: listed.has(s.id),
+              })),
+            },
+          ],
+        }),
+    );
+    const view = (id: number) => ({
+      ...card(id),
+      listed: listed.has(id),
+      hasThumbnail: true,
+      termsAcceptedAt: '2026-12-15T10:00:00.000Z',
+    });
+    await context.route(`${BACKEND_URL}/explore/snapshots/*/card`, (route) =>
+      route.fulfill({
+        status: 200,
+        json: view(Number(route.request().url().split('/').at(-2))),
+      }),
+    );
+    const sent: unknown[] = [];
+    await context.route(
+      `${BACKEND_URL}/explore/snapshots/1/listing`,
+      (route) => {
+        sent.push(route.request().postDataJSON());
+        listed.add(1);
+        return route.fulfill({ status: 200, json: view(1) });
+      },
+    );
+
+    await openSnapshotsTab(page, width);
+    await page.getByRole('tab', { name: /explore/i }).click();
+
+    // Starts on the listed snapshot.
+    const picker = page.getByRole('combobox', { name: 'Snapshot' });
+    const listedButton = page.getByRole('button', {
+      name: 'Listed in Explore',
+    });
+    await expect(picker).toHaveValue(long);
+    await expect(listedButton).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => horizontalScrollers(page)).toEqual([]);
+    await expect.poll(() => outsideDialog(page)).toEqual([]);
+
+    // An unsaved edit: switching to another snapshot asks first.
+    const description = page.getByRole('textbox', { name: 'Description' });
+    await description.fill('Edited');
+    await picker.click();
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await page.getByRole('option', { name: /New snapshot/ }).click();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(picker).toHaveValue(long);
+    await expect(description).toHaveValue('Edited');
+    await picker.click();
+    await page.getByRole('option', { name: /New snapshot/ }).click();
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(picker).toHaveValue('New snapshot');
+    await expect(description).toHaveValue('A codex');
+
+    // Listing it keeps it selected, and the list shows its new status.
+    await expect(listedButton).toHaveAttribute('aria-pressed', 'false');
+    await listedButton.click();
+    await expect(listedButton).toHaveAttribute('aria-pressed', 'true');
+    expect(sent).toEqual([{ listed: true, termsAccepted: true }]);
+    await expect(picker).toHaveValue('New snapshot');
+    await picker.click();
+    await expect(
+      page
+        .getByRole('option', { name: /New snapshot/ })
+        .getByTestId('snapshot-status'),
+    ).toHaveText('Listed in Explore');
+
+    backend.expectNone();
+  });
+}
+
+test('No Explore tab when Explore is off', async ({ page, context }) => {
+  const backend = await mockLogin(context, page, { withTermsValidated: true });
+  await mockAppRoutes(context);
+  await mockSettings(context, {
+    ALLOW_PUBLISH: 'true',
+    EXPLORE_ENABLED: 'false',
+  });
+  await mockProjectDialog(context);
+  await openSnapshotsTab(page);
+  await expect(page.getByTestId('snapshot-card')).toHaveCount(2);
+  await expect(page.getByRole('tab', { name: /explore/i })).toHaveCount(0);
+
+  backend.expectNone();
+});
 
 test('Snapshots tab with publishing off: delete only', async ({
   page,

@@ -219,6 +219,29 @@ describe('SnapshotCardEditor', () => {
     );
   });
 
+  it('keeps what is typed when the thumbnail changes', async () => {
+    const initial = view({
+      thumbnailCandidates: ['https://example.org/a.jpg'],
+    });
+    vi.mocked(setSnapshotThumbnailFromUrl).mockResolvedValue({
+      ...view({ thumbnailCandidates: ['https://example.org/a.jpg'] }),
+      hasThumbnail: true,
+    });
+    await renderEditor(initial);
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Typed, not saved' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use image 1 as thumbnail' }),
+    );
+    await waitFor(() =>
+      expect(checklistItem(/^Thumbnail: done/)).toBeTruthy(),
+    );
+    expect(
+      (screen.getByLabelText('Description') as HTMLTextAreaElement).value,
+    ).toBe('Typed, not saved');
+  });
+
   it('says in one line that Explore is off on the instance', async () => {
     vi.mocked(getSnapshotCard).mockResolvedValue(
       view({ exploreEnabled: false }),
@@ -261,5 +284,48 @@ describe('SnapshotCardEditor', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  it('tells its parent about edits and listing changes', async () => {
+    const ready = view({
+      card: { ...view().card, description: 'Saved' },
+      hasThumbnail: true,
+      termsAcceptedAt: '2026-12-01T00:00:00.000Z',
+    });
+    const onDirtyChange = vi.fn();
+    const onListingChange = vi.fn();
+    vi.mocked(getSnapshotCard).mockResolvedValue(ready);
+    const { unmount } = renderWithProviders(
+      <SnapshotCardEditor
+        snapshotId={ready.id}
+        onDirtyChange={onDirtyChange}
+        onListingChange={onListingChange}
+      />,
+    );
+    await screen.findByTestId('snapshot-card-editor');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    const description = screen.getByLabelText('Description');
+    fireEvent.change(description, { target: { value: 'Edited' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    fireEvent.change(description, { target: { value: 'Saved' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // A refused listing changes nothing.
+    vi.mocked(setSnapshotListing).mockRejectedValueOnce(
+      new ExploreApiError(400, 'needs', { missing: ['thumbnail'] }),
+    );
+    fireEvent.click(listButton());
+    await screen.findByText(/it needs: a thumbnail/);
+    expect(onListingChange).not.toHaveBeenCalled();
+
+    vi.mocked(setSnapshotListing).mockResolvedValue({ ...ready, listed: true });
+    fireEvent.click(listButton());
+    await waitFor(() => expect(onListingChange).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(description, { target: { value: 'Edited' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 });

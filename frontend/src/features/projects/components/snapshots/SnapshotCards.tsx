@@ -34,7 +34,6 @@ import {
   newestFirst,
   PAGE_SIZE,
   snapshotDate,
-  snapshotStatus,
   snapshotUrl,
 } from './snapshotUtils.ts';
 
@@ -42,7 +41,6 @@ interface SnapshotCardsProps {
   snapshots: Snapshot[];
   /** Off: no creation, no link, and the ⋯ menu keeps only Delete. */
   publishAllowed: boolean;
-  exploreEnabled: boolean;
   onCreate: () => void;
   /** Opens the details; `embed` scrolls to the embed code. */
   onOpen: (snapshot: Snapshot, focus?: 'embed') => void;
@@ -69,7 +67,6 @@ export const PublishSnapshotButton = ({
 export const SnapshotCards = ({
   snapshots,
   publishAllowed,
-  exploreEnabled,
   onCreate,
   onOpen,
   onCopyLink,
@@ -152,7 +149,6 @@ export const SnapshotCards = ({
               <SnapshotCard
                 snapshot={snapshot}
                 publishAllowed={publishAllowed}
-                exploreEnabled={exploreEnabled}
                 onOpen={onOpen}
                 onCopyLink={onCopyLink}
                 onRename={onRename}
@@ -192,7 +188,6 @@ type SnapshotCardProps = Omit<SnapshotCardsProps, 'snapshots' | 'onCreate'> & {
 const SnapshotCard = ({
   snapshot,
   publishAllowed,
-  exploreEnabled,
   onOpen,
   onCopyLink,
   onRename,
@@ -202,7 +197,7 @@ const SnapshotCard = ({
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const status = snapshotStatus(snapshot, exploreEnabled);
+  const takenDown = snapshot.moderation === 'taken_down';
   const date = snapshotDate(snapshot);
   const meta = [
     date ? dayjs(date).locale(i18n.language).format('LL') : null,
@@ -232,9 +227,11 @@ const SnapshotCard = ({
         >
           {snapshot.title}
         </Typography>
-        <Box sx={{ flexShrink: 0 }}>
-          <SnapshotStatusChip status={status} />
-        </Box>
+        {takenDown && (
+          <Box sx={{ flexShrink: 0 }}>
+            <SnapshotStatusChip status="takenDown" />
+          </Box>
+        )}
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={oneLine}>
         {meta}
@@ -255,7 +252,7 @@ const SnapshotCard = ({
         summary
       )}
       <CardActions sx={{ justifyContent: 'flex-end', pt: 0, flexWrap: 'wrap' }}>
-        {publishAllowed && status !== 'takenDown' && (
+        {publishAllowed && !takenDown && (
           <>
             <Button
               size="small"
@@ -293,7 +290,7 @@ const SnapshotCard = ({
           open={!!menuAnchor}
           onClose={() => setMenuAnchor(null)}
         >
-          {publishAllowed && phone && status !== 'takenDown' && (
+          {publishAllowed && phone && !takenDown && (
             <MenuItem
               component="a"
               href={snapshotUrl(snapshot.hash)}
@@ -307,7 +304,7 @@ const SnapshotCard = ({
               <ListItemText>{t('snapshotTab.open')}</ListItemText>
             </MenuItem>
           )}
-          {publishAllowed && status !== 'takenDown' && (
+          {publishAllowed && !takenDown && (
             <MenuItem onClick={closeThen(() => onOpen(snapshot, 'embed'))}>
               <ListItemIcon>
                 <CodeIcon fontSize="small" />

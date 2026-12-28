@@ -1,5 +1,6 @@
 import {
   Badge,
+  Box,
   Button,
   Checkbox,
   FormControlLabel,
@@ -79,7 +80,12 @@ import {
   withAssistantSettings,
 } from '../../features/assistant/projectSettings.ts';
 import { hostedFileUrl } from '../../utils/mediaUrls.ts';
-import { useUnsavedChangesGuard } from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
+import {
+  useDiscardConfirm,
+  useUnsavedChangesGuard,
+} from '../../utils/customHooks/useUnsavedChangesGuard.tsx';
+import { usePublishSettings } from '../../utils/customHooks/usePublishSettings.ts';
+import { ExploreTab } from '../../features/explore/components/ExploreTab.tsx';
 import { ManifestJsonChecks } from '../../features/manifest/validation/ManifestJsonChecks.tsx';
 import { toastManifestSaveError } from '../../features/manifest/validation/toastManifestSaveError.tsx';
 import { ManifestPreviewDialog } from '../../features/manifest/component/ManifestPreviewDialog.tsx';
@@ -87,6 +93,10 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 
 /** Value of the "Canvases" tab (manifests). */
 const CANVASES_TAB = 8;
+/** Value of the "Snapshots" tab (projects). */
+const SNAPSHOTS_TAB = 6;
+/** Value of the "Explore" tab (projects, while Explore is on). */
+const EXPLORE_TAB = 9;
 
 interface ModalItemProps<T> {
   HandleOpenModalEdit: () => void;
@@ -241,6 +251,17 @@ export const MMUModalEdit = <
   // Assistant settings live in the project's metadata (read by the assistant).
   const showAssistantTab =
     objectTypes === OBJECT_TYPES.PROJECT && isAssistantEnabled();
+  const { exploreEnabled } = usePublishSettings();
+  // Editing an Explore card needs write rights on the project.
+  const showExploreTab =
+    objectTypes === OBJECT_TYPES.PROJECT &&
+    exploreEnabled &&
+    (rights === ITEM_RIGHTS.ADMIN || rights === ITEM_RIGHTS.EDITOR);
+  const [exploreCardDirty, setExploreCardDirty] = useState(false);
+  const {
+    requestClose: requestLeaveExploreCard,
+    confirmDialog: exploreCardDialog,
+  } = useDiscardConfirm(exploreCardDirty);
   const itemMetadata = (item as { metadata?: Record<string, unknown> })
     .metadata;
   const [initialAssistantSettings] = useState(() =>
@@ -306,6 +327,7 @@ export const MMUModalEdit = <
     newItemDescription !== description ||
     (newItemThumbnailUrl ?? '') !== (thumbnailUrl ?? '') ||
     metadataEdited ||
+    exploreCardDirty ||
     assistantSettings !== initialAssistantSettings;
   useUnsavedChangesGuard(isDirty);
 
@@ -548,7 +570,8 @@ export const MMUModalEdit = <
   };
 
   const handleChangeTab = (_event: SyntheticEvent, newValue: number) => {
-    setTabValue(newValue);
+    // Leaving the Explore tab drops a card that is not saved.
+    requestLeaveExploreCard(() => setTabValue(newValue));
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -851,8 +874,20 @@ export const MMUModalEdit = <
                 <span>{t('snapshots')}</span>
               </Tooltip>
             }
-            value={6}
-            {...a11yProps(6)}
+            value={SNAPSHOTS_TAB}
+            {...a11yProps(SNAPSHOTS_TAB)}
+          />
+        )}
+
+        {showExploreTab && (
+          <Tab
+            label={
+              <Tooltip title={t('exploreTab.tabDescription')}>
+                <span>{t('exploreTab.tab')}</span>
+              </Tooltip>
+            }
+            value={EXPLORE_TAB}
+            {...a11yProps(EXPLORE_TAB)}
           />
         )}
 
@@ -1215,7 +1250,7 @@ export const MMUModalEdit = <
             </Grid>
           </Grid>
         </CustomTabPanel>
-        <CustomTabPanel index={6} value={tabValue}>
+        <CustomTabPanel index={SNAPSHOTS_TAB} value={tabValue}>
           <Grid
             container
             sx={{
@@ -1237,6 +1272,23 @@ export const MMUModalEdit = <
             </Grid>
           </Grid>
         </CustomTabPanel>
+        {showExploreTab && (
+          <CustomTabPanel
+            index={EXPLORE_TAB}
+            value={tabValue}
+            // No Save and Cancel below (20px stay for their empty row).
+            sx={{ height: 'calc(100% - 20px)' }}
+          >
+            <Box sx={{ height: '100%', overflowY: 'auto', pt: 2 }}>
+              <ExploreTab
+                snapshots={item.snapshots ?? []}
+                onListingChange={() => fetchItems?.()}
+                onDirtyChange={setExploreCardDirty}
+                onGoToSnapshots={() => setTabValue(SNAPSHOTS_TAB)}
+              />
+            </Box>
+          </CustomTabPanel>
+        )}
         {showAssistantTab && (
           <CustomTabPanel index={7} value={tabValue}>
             <AssistantSettingsTab
@@ -1325,7 +1377,8 @@ export const MMUModalEdit = <
                   )}
               </Grid>
             </Grid>
-            {tabValue !== 3 && tabValue !== CANVASES_TAB && (
+            {/* These tabs save on their own. */}
+            {![3, CANVASES_TAB, EXPLORE_TAB].includes(tabValue) && (
               <Grid
                 container
                 sx={{
@@ -1369,6 +1422,7 @@ export const MMUModalEdit = <
           t={t}
         />
       )}
+      {exploreCardDialog}
       {openDeleteModal && (
         <MMUModal
           width={400}
