@@ -1,5 +1,9 @@
-/** Plans of a user (root_repo_claude#36). No subscription: Free. */
-export type Plan = 'free' | 'pro' | 'max';
+/** Plans of a user (root_repo_claude#36). See src/billing for who has which. */
+export type PaidPlan = 'pro' | 'max';
+export type Plan = 'free' | PaidPlan;
+
+/** Off by default: nobody has a plan, and nothing is limited. */
+export const plansEnabled = (): boolean => process.env.PLANS_ENABLED === 'true';
 
 /** What a plan allows; null: no limit. The assistant has its own (AI credit). */
 export type PlanLimits = {

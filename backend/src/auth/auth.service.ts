@@ -318,7 +318,7 @@ export class AuthService {
         isEmailConfirmed: Boolean(user.isEmailConfirmed),
         createdAt: user.createdAt,
         // Null: this instance has no plans. The assistant reads it too.
-        plan: await this.plans.planForProfile(user),
+        plan: await this.plans.planOf(user.id),
       };
     } catch (error) {
       if (error instanceof UnauthorizedException) {

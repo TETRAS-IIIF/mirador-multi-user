@@ -14,11 +14,10 @@ import { getSettingValue, SettingKeys } from '../../utils/utils.ts';
 import { isAssistantEnabled } from '../assistant/api.ts';
 import { useMyUsage } from '../assistant/useMyUsage.ts';
 import { UsageLine } from '../assistant/components/UsageLine.tsx';
+import { MyPlan } from './MyPlan.tsx';
 import { SettingsCard } from './SettingsCard.tsx';
 import { getMyUsage } from './api/usage.ts';
 import { formatBytes } from './formatBytes.ts';
-
-const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
 
 /** One figure, with a bar when the plan sets a limit. */
 const UsageRow = ({
@@ -69,8 +68,8 @@ const AssistantUsage = () => {
   );
 };
 
-/** The plan (subscription later) and what the user's content takes. */
-export const PlanSection = () => {
+/** The plan and what the user's content takes. */
+export const PlanSection = ({ isAdmin }: { isAdmin: boolean }) => {
   const { t, i18n } = useTranslation();
   const { data: settings } = useAdminSettings();
   const oidc =
@@ -81,49 +80,41 @@ export const PlanSection = () => {
     queryFn: getMyUsage,
   });
   const number = (n: number) => n.toLocaleString(i18n.language);
-  const limited =
-    usage && Object.values(usage.limits).some((limit) => limit !== null);
 
   return (
     <Stack spacing={3}>
-      <SettingsCard title={t('userSettings.planTitle')}>
-        {usage?.plan && usage.plan !== 'unknown' && (
-          <Typography variant="h6" component="p" data-testid="plan-name">
-            {t(`plans.${usage.plan}`)}
+      {usage?.plan ? (
+        <MyPlan isAdmin={isAdmin} />
+      ) : (
+        <SettingsCard title={t('userSettings.planTitle')}>
+          <Typography variant="body2">
+            {usage ? (
+              t('userSettings.planUnlimited')
+            ) : error ? (
+              t('plans.failed')
+            ) : (
+              <Skeleton />
+            )}
           </Typography>
-        )}
-        <Typography variant="body2">
-          {usage?.plan === 'unknown'
-            ? t('userSettings.planUnknown')
-            : limited
-              ? t('userSettings.planLimited')
-              : t('userSettings.planUnlimited')}
-        </Typography>
-        {usage?.subscriptionUrl && isWebUrl(usage.subscriptionUrl) && (
-          <Box>
-            <Button variant="contained" href={usage.subscriptionUrl}>
-              {t('userSettings.changePlan')}
-            </Button>
-          </Box>
-        )}
-        {oidc && dashboardUrl && (
-          <>
-            <Typography variant="body2" color="text.secondary">
-              {t('userSettings.subscriptionDescription')}
-            </Typography>
-            <Stack direction="row">
-              <Button
-                variant="contained"
-                href={dashboardUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t('subscription_dashboard')}
-              </Button>
-            </Stack>
-          </>
-        )}
-      </SettingsCard>
+          {oidc && dashboardUrl && (
+            <>
+              <Typography variant="body2" color="text.secondary">
+                {t('userSettings.subscriptionDescription')}
+              </Typography>
+              <Stack direction="row">
+                <Button
+                  variant="contained"
+                  href={dashboardUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('subscription_dashboard')}
+                </Button>
+              </Stack>
+            </>
+          )}
+        </SettingsCard>
+      )}
 
       <SettingsCard
         title={t('userSettings.usageTitle')}

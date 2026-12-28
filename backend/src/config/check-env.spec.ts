@@ -71,6 +71,16 @@ describe('checkEnv', () => {
     ]);
   });
 
+  it('warns about Stripe payments without their webhook', () => {
+    const stripe = { ...complete, STRIPE_SECRET_KEY: 'sk_test_1' };
+    expect(checkEnv(stripe).warnings).toEqual([
+      expect.stringContaining('STRIPE_WEBHOOK_SECRET is not set'),
+    ]);
+    expect(
+      checkEnv({ ...stripe, STRIPE_WEBHOOK_SECRET: 'whsec_1' }).warnings,
+    ).toEqual([]);
+  });
+
   it('never reports a value', () => {
     const { errors, warnings } = checkEnv({
       ...complete,

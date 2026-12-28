@@ -281,16 +281,18 @@ How it works:
 - **At login** the service is always asked (no cache), so a user who just subscribed gets in at once. Refused logins answer `403` with `code: "SUBSCRIPTION_REQUIRED"` and `subscriptionUrl`; the login page and the OpenID Connect callback show the message and the link. No MMU account is created for a refused first OpenID Connect login.
 - **During a session**: login tokens last 24 h, so tokens issued while the check is on carry a `subscriptionCheck` claim and each authenticated API request checks it again, using the cached answer. A subscription that ends is therefore enforced within `SUBSCRIPTION_CHECK_CACHE_SECONDS`. The cache is in memory (per backend process, emptied on restart).
 - **Service down**: the last answer known for the user (less than 24 h old) is reused. Only users without one fall under `SUBSCRIPTION_CHECK_FAIL_OPEN`. Trade-off: `false` (default) never lets an unpaid user in but blocks logins and new sessions while the service is down; `true` keeps MMU usable during an outage at the cost of free access for that time.
-- **Plans**: with `PLANS_ENABLED=true` nobody is refused, see [Plans](#plans-optional).
+- **Plans**: with `PLANS_ENABLED=true` this check is off and nobody is refused, see [Plans](#plans-optional).
 - Turning the check on does not affect tokens issued before (they expire within 24 h); turning it off lifts it at once.
 
 ### Plans (optional)
 
-Off by default: no limit for anybody. Needs the subscription check above.
+Off by default: no limit for anybody. When on, every user has the Free plan until they pay for another one or an administrator gives them one.
 
 | Key | Description | Default |
 |---|---:|---|
-| `PLANS_ENABLED` | `true`: users without an active subscription can log in and have the Free plan; the plan of the others (`pro` or `max`) comes from the `plan` field of the subscription service (missing: `pro`). Ignored without `SUBSCRIPTION_CHECK_URL` | `false` |
+| `PLANS_ENABLED` | `true`: users have a plan, which sets the limits below. Replaces the subscription check above | `false` |
+| `STRIPE_SECRET_KEY` | Secret key of the Stripe account that sells Pro and Max (secret — do NOT commit), see [Payments](#payments-optional). Empty: nothing is sold, only administrators give plans | empty |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook, given by the setup below (secret — do NOT commit) | empty |
 
 | | Free | Pro | Max |
 |---|---|---|---|
@@ -304,9 +306,30 @@ Off by default: no limit for anybody. Needs the subscription check above.
 - The limits are in `backend/src/plans/plans.ts`. **Raise `MAX_UPLOAD_SIZE`** (and the proxy's own limit) to 2000 for the largest files of Max.
 - **A limit only stops something new.** After a downgrade nothing is deleted or hidden: what exists can be used, edited and deleted. API tokens stop working, and work again with a paid plan.
 - **Whose plan**: the owner's. Sharing or publishing a project counts for its owner, also when someone else does it. People are counted once: everyone in the user's groups, or in a group that can open one of their projects, manifests or media.
-- Administrators have no limit. A refused action answers `402` with `code: "PLAN_LIMIT"`, `limit`, `max` and `subscriptionUrl`.
-- **Service down**: the last known plan is used for 24 h. Without one, actions that depend on a limit answer `503`, or are allowed with `SUBSCRIPTION_CHECK_FAIL_OPEN=true`. Logins and everything else keep working.
-- The assistant reads the plan from `GET /auth/profile` (`plan`: `free`, `pro`, `max`, `unknown`, or `null` when plans are off) for its own limits.
+- Administrators have no limit. A refused action answers `402` with `code: "PLAN_LIMIT"`, `limit` and `max`.
+- **Given by an administrator**: in the admin panel, on the page of a user, until a date. If the user also pays for a plan, the higher of the two counts.
+- The assistant reads the plan from `GET /auth/profile` (`plan`: `free`, `pro`, `max`, or `null` when plans are off) for its own limits.
+
+### Payments (optional)
+
+Users pay on Stripe's own pages, opened from **Settings > Plan & usage**; MMU never sees a card. MMU keeps a copy of each subscription in its database (table `billing`), so limits never wait for Stripe.
+
+**Set up a Stripe account**, first with a test key, then with the live one:
+
+1. Set `STRIPE_SECRET_KEY` and `PLANS_ENABLED=true` in `.env`, then `just up -d`.
+2. Run the setup in the backend container (`just backend_bash`): `npm run billing:setup`, or `npm run billing:setup -- --live` with a live key. It creates the products, prices, customer portal and webhook. It can be run again at any time, and must be after a change of the prices in `backend/src/billing/stripe-catalog.ts`; current subscribers keep their old price.
+3. Copy the `STRIPE_WEBHOOK_SECRET` it prints to `.env` (it is shown only once), then `just up -d`.
+4. In the Stripe Dashboard, **Billing > Revenue recovery > Retries**: when all retries of a payment fail, **cancel the subscription**. This has no API.
+
+On a developer machine Stripe cannot reach the webhook: run `stripe listen --forward-to localhost:3000/billing/webhook` ([Stripe CLI](https://docs.stripe.com/stripe-cli)) and use the secret it prints.
+
+How it works:
+
+- **One subscription per user.** Someone who already has one changes or cancels it in Stripe's customer portal. A change of plan applies at once: the difference is paid, or kept as credit for the next invoices. A cancellation applies at the end of the period.
+- **Payment refused**: the plan stays while Stripe tries again (status `past_due`), then the subscription is cancelled and the user is back to Free.
+- **Webhook**: `POST <BACKEND_URL>/billing/webhook`, open to the internet and checked by signature. If it is missed, the subscription is read again when the user comes back from Stripe, and every night for those past their period.
+- **Account deleted**: its subscription is cancelled first, without refund. If Stripe does not answer, the account is not deleted and the user is asked to try later. The Stripe customer and its invoices are kept.
+- **Prices** in € include VAT, prices in $ do not. MMU does not compute taxes.
 
 ---
 

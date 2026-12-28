@@ -1,7 +1,13 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import storage from '../../../utils/storage.ts';
 import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 import { User } from '../../auth/types/types.ts';
+import type { PaidPlan, PlanStatus } from '../../user-setting/api/billing.ts';
 
 /** Columns the server sorts the admin users list by. */
 export const ADMIN_USER_SORTS = [
@@ -149,4 +155,42 @@ export const adminUserAction = async (
     window.location.assign(`${window.location.origin}/disconnect`);
   }
   throwIfNotOk(response, `User ${action}`);
+};
+
+const ADMIN_USER_PLAN_QUERY_KEY = 'admin-user-plan';
+
+/** The plan of a user; `plan` is null when the instance has no plans. */
+export const useAdminUserPlan = (userId: number) =>
+  useQuery({
+    queryKey: [ADMIN_USER_PLAN_QUERY_KEY, userId],
+    queryFn: async (): Promise<PlanStatus> => {
+      const response = await get(`user-management/users/${userId}/plan`);
+      return throwIfNotOk(response, 'User plan').json();
+    },
+    retry: false,
+  });
+
+/** Gives a plan until a day included (YYYY-MM-DD), or takes it back (null). */
+export const useGrantPlan = (userId: number) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      granted: { plan: PaidPlan; until: string } | null,
+    ): Promise<PlanStatus> => {
+      const response = await fetch(
+        `${import.meta.env.VITE_BACKEND_URL}/user-management/users/${userId}/plan`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${storage.getToken()}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(granted ?? { plan: null }),
+        },
+      );
+      return throwIfNotOk(response, 'Giving a plan').json();
+    },
+    onSuccess: (status) =>
+      queryClient.setQueryData([ADMIN_USER_PLAN_QUERY_KEY, userId], status),
+  });
 };

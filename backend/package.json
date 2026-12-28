@@ -28,6 +28,7 @@
     "typeorm:create-migration": "npm run typeorm -- migration:create ./src/migrations/$npm_config_name",
     "typeorm:check-migrations": "npm run typeorm -- -d ./src/config/dataSource.ts migration:generate ./src/migrations/check --dryrun --check",
     "typeorm:revert-migration": "npm run typeorm -- -d ./src/config/dataSource.ts migration:revert",
+    "billing:setup": "node dist/billing/setup-stripe.cli.js",
     "manifests:add-image-services": "node dist/manifest-image-services/cli.js",
     "manifests:write-metadata": "node dist/manifest-metadata/cli.js",
     "snapshots:move-to-db": "node dist/snapshot-storage/cli.js",
@@ -62,6 +63,7 @@
     "rxjs": "^7.8.1",
     "sharp": "^0.35.6",
     "socket.io": "^4.8.4",
+    "stripe": "^23.4.0",
     "typeorm": "^1.1.4",
     "uuid": "^14.0.3",
     "yazl": "^3.3.1"
