@@ -142,7 +142,10 @@ export const SnapshotCardEditor = ({
     queryFn: () => getSnapshotCard(snapshotId),
     retry: false,
   });
-  const [form, setForm] = useState<Form | null>(null);
+  // Filled at once when the card is already in the cache.
+  const [form, setForm] = useState<Form | null>(() =>
+    data ? toForm(data.card) : null,
+  );
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<ListingRequirement[]>([]);
@@ -150,11 +153,14 @@ export const SnapshotCardEditor = ({
   const thumbnailRef = useRef<HTMLDivElement | null>(null);
   const termsRef = useRef<HTMLInputElement | null>(null);
 
+  // Only when the saved fields change: a new thumbnail or listing keeps what
+  // is typed (React Query keeps the same `card` object while it is equal).
+  const savedCard = data?.card;
   useEffect(() => {
-    if (data) setForm(toForm(data.card));
-  }, [data]);
+    if (savedCard) setForm(toForm(savedCard));
+  }, [savedCard]);
 
-  if (isLoading) return null;
+  if (isLoading || (data && !form)) return null;
   if (isError || !data || !form) {
     return <Alert severity="error">{t('explore_cardLoadFailed')}</Alert>;
   }

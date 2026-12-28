@@ -219,6 +219,29 @@ describe('SnapshotCardEditor', () => {
     );
   });
 
+  it('keeps what is typed when the thumbnail changes', async () => {
+    const initial = view({
+      thumbnailCandidates: ['https://example.org/a.jpg'],
+    });
+    vi.mocked(setSnapshotThumbnailFromUrl).mockResolvedValue({
+      ...view({ thumbnailCandidates: ['https://example.org/a.jpg'] }),
+      hasThumbnail: true,
+    });
+    await renderEditor(initial);
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Typed, not saved' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use image 1 as thumbnail' }),
+    );
+    await waitFor(() =>
+      expect(checklistItem(/^Thumbnail: done/)).toBeTruthy(),
+    );
+    expect(
+      (screen.getByLabelText('Description') as HTMLTextAreaElement).value,
+    ).toBe('Typed, not saved');
+  });
+
   it('says in one line that Explore is off on the instance', async () => {
     vi.mocked(getSnapshotCard).mockResolvedValue(
       view({ exploreEnabled: false }),
