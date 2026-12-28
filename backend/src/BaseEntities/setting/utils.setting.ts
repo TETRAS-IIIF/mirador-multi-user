@@ -45,6 +45,7 @@ export const unMutableSettings = new Map<string, string | undefined>([
   ],
   ['BACKEND_LOG_LVL', process.env.LOG_LEVEL],
   ['INSTANCE_NAME', process.env.INSTANCE_NAME],
+  ['ADMIN_MAIL', process.env.ADMIN_MAIL],
   // Read by the sign-up, profile and reset-password forms.
   ['PASSWORD_MIN_LENGTH', String(passwordMinLength())],
 ]);

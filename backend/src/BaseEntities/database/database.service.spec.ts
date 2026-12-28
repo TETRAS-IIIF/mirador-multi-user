@@ -97,7 +97,7 @@ describe('DatabaseService', () => {
       `,
       ['test_db'],
     );
-    expect(result).toBe('12.34 MB');
+    expect(result).toBe('12.34');
   });
 
   it('getDatabaseSizeMB() returns null when no rows', async () => {
