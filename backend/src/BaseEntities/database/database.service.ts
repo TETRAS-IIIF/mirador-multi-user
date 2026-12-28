@@ -1,5 +1,15 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, MigrationExecutor } from 'typeorm';
+
+export interface MigrationStatus {
+  /**
+   * The migration that ran last. `date` comes from the timestamp in its name:
+   * when it was written, not when it ran (TypeORM doesn't record that).
+   */
+  last: { name: string; date: Date } | null;
+  /** Names of the committed migrations not applied yet, in running order. */
+  pending: string[];
+}
 
 @Injectable()
 export class DatabaseService implements OnApplicationBootstrap {
@@ -33,12 +43,16 @@ export class DatabaseService implements OnApplicationBootstrap {
     return sql.upQueries.map((q) => q.query);
   }
 
-  async getLastMigrationDate(): Promise<Date | null> {
-    const result = await this.dataSource.query(
-      'SELECT * FROM `migrations` ORDER BY `timestamp` DESC LIMIT 1',
-    );
-    const timestamp = result[0]?.timestamp;
-    return timestamp ? new Date(Number(timestamp)) : null;
+  /** Read-only: same rule as TypeORM when it applies the migrations. */
+  async getMigrationStatus(): Promise<MigrationStatus> {
+    const executor = new MigrationExecutor(this.dataSource);
+    // Most recent run first.
+    const [last] = await executor.getExecutedMigrations();
+    const pending = await executor.getPendingMigrations();
+    return {
+      last: last ? { name: last.name, date: new Date(last.timestamp) } : null,
+      pending: pending.map(({ name }) => name),
+    };
   }
 
   async getDatabaseSizeMB(): Promise<string | null> {
