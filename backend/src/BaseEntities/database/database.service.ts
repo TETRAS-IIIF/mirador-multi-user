@@ -68,6 +68,7 @@ export class DatabaseService implements OnApplicationBootstrap {
       [dbName],
     );
 
-    return result[0]?.size_mb ? `${result[0].size_mb} MB` : null;
+    // Without the unit: the admin page adds it, translated.
+    return result[0]?.size_mb ? String(result[0].size_mb) : null;
   }
 }

@@ -24,7 +24,7 @@ vi.mock('../../utils/customHooks/useAdminSettings', () => ({
         ['INSTANCE_NAME', 'Mirador Multi User'],
         ['LAST_MIGRATION', '2025-12-01T14:36:09.513Z'],
         ['UPLOAD_FOLDER_SIZE', '12492.80'],
-        ['DB_SIZE', '3.59 MB'],
+        ['DB_SIZE', '3.59'],
         ['LAST_STARTING_TIME', '2025-12-09T14:01:17.409Z'],
       ],
     },

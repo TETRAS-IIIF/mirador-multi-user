@@ -338,6 +338,7 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
       'PENDING_MIGRATIONS',
       'BACKEND_LOG_LVL',
       'SWAGGER_URL',
+      'ADMIN_MAIL',
     ]) {
       expect(keys(res.body)).not.toContain(hidden);
     }
@@ -368,6 +369,7 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
       'PENDING_MIGRATIONS',
       'BACKEND_LOG_LVL',
       'SWAGGER_URL',
+      'ADMIN_MAIL',
       'BUSINESS_ALERT_ACTIVATED',
       'ALLOW_NEW_USER',
     ]) {
