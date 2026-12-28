@@ -27,7 +27,7 @@ describe('SettingsService', () => {
     usersService = { findOne: jest.fn() };
 
     const dbServiceMock: Partial<jest.Mocked<DatabaseService>> = {
-      getLastMigrationDate: jest.fn(),
+      getMigrationStatus: jest.fn(),
       getDatabaseSizeMB: jest.fn(),
     };
     dbService = dbServiceMock;
@@ -98,6 +98,29 @@ describe('SettingsService', () => {
     ]);
     // No instance information is computed for an anonymous caller.
     expect(dbService.getDatabaseSizeMB).not.toHaveBeenCalled();
-    expect(dbService.getLastMigrationDate).not.toHaveBeenCalled();
+    expect(dbService.getMigrationStatus).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { pending: [], expected: '' },
+    { pending: ['B2', 'C3'], expected: 'B2, C3' },
+  ])(
+    'getAll() gives the last migration and the pending ones: "$expected"',
+    async ({ pending, expected }) => {
+      repo.find.mockResolvedValue([]);
+      jest.spyOn(service, 'getUploadFolderSize').mockResolvedValue('1.00');
+      dbService.getMigrationStatus.mockResolvedValue({
+        last: { name: 'A1', date: new Date('2026-12-23T04:26:40.000Z') },
+        pending,
+      });
+
+      const { unMutableSettings } = await service.getAll();
+
+      expect(Object.fromEntries(unMutableSettings)).toMatchObject({
+        LAST_MIGRATION_NAME: 'A1',
+        LAST_MIGRATION: '2026-12-23T04:26:40.000Z',
+        PENDING_MIGRATIONS: expected,
+      });
+    },
+  );
 });

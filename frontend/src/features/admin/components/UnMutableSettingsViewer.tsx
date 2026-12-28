@@ -1,4 +1,5 @@
 import {
+  Chip,
   Grid,
   Paper,
   Table,
@@ -9,8 +10,40 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import ErrorIcon from '@mui/icons-material/Error';
 import { useTranslation } from 'react-i18next';
 import { SettingKeys } from '../../../utils/utils.ts';
+
+/** Green when the database is up to date, else red with what is missing. */
+const PendingMigrations = ({ names }: { names: string[] }) => {
+  const { t } = useTranslation();
+  if (names.length === 0) {
+    return (
+      <Chip
+        size="small"
+        color="success"
+        icon={<CheckCircleIcon />}
+        label={t('pending_migrations_none')}
+      />
+    );
+  }
+  return (
+    <>
+      <Chip
+        size="small"
+        color="error"
+        icon={<ErrorIcon />}
+        label={t('pending_migrations_some', { count: names.length })}
+      />
+      {names.map((name) => (
+        <Typography key={name} variant="body2" sx={{ mt: 0.5 }}>
+          {name}
+        </Typography>
+      ))}
+    </>
+  );
+};
 
 interface IUnMutableSettingsProps {
   settings: [string, string][];
@@ -32,6 +65,8 @@ export const UnMutableSettingsViewer = ({
         return value === 'on'
           ? t('iiif_image_auth_on')
           : t('iiif_image_auth_off');
+      case SettingKeys.PENDING_MIGRATIONS:
+        return <PendingMigrations names={value ? value.split(', ') : []} />;
       default:
         return value;
     }

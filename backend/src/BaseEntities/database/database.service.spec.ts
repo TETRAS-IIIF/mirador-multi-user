@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
+import { DataSource, Migration, MigrationExecutor } from 'typeorm';
 import { DatabaseService } from './database.service';
 
 describe('DatabaseService', () => {
@@ -32,25 +32,55 @@ describe('DatabaseService', () => {
     expect(service).toBeDefined();
   });
 
-  it('getLastMigrationDate() returns last migration date when row exists', async () => {
-    (dataSource.query as jest.Mock).mockResolvedValue([
-      { timestamp: '1731580800000' }, // 2024-11-14T00:00:00.000Z for example
-    ]);
+  describe('getMigrationStatus()', () => {
+    const migrationsAre = (executed: Migration[], pending: Migration[]) => {
+      // All that TypeORM's MigrationExecutor reads when it is created.
+      (dataSource as any).driver = {
+        options: {},
+        buildTableName: (name: string) => name,
+      };
+      jest
+        .spyOn(MigrationExecutor.prototype, 'getExecutedMigrations')
+        .mockResolvedValue(executed);
+      jest
+        .spyOn(MigrationExecutor.prototype, 'getPendingMigrations')
+        .mockResolvedValue(pending);
+    };
+    afterEach(() => jest.restoreAllMocks());
 
-    const result = await service.getLastMigrationDate();
+    it('gives the last migration run, with the date in its name', async () => {
+      // Run last although written first: merged late.
+      migrationsAre(
+        [
+          new Migration(2, 1731580800000, 'Late1731580800000'),
+          new Migration(1, 1798000000000, 'Early1798000000000'),
+        ],
+        [],
+      );
 
-    expect(dataSource.query).toHaveBeenCalledWith(
-      'SELECT * FROM `migrations` ORDER BY `timestamp` DESC LIMIT 1',
-    );
-    expect(result).toBeInstanceOf(Date);
-  });
+      await expect(service.getMigrationStatus()).resolves.toEqual({
+        last: {
+          name: 'Late1731580800000',
+          date: new Date('2024-11-14T10:40:00.000Z'),
+        },
+        pending: [],
+      });
+    });
 
-  it('getLastMigrationDate() returns null when no rows', async () => {
-    (dataSource.query as jest.Mock).mockResolvedValue([]);
+    it('names the pending migrations, also when none ran yet', async () => {
+      migrationsAre(
+        [],
+        [
+          new Migration(undefined, 1797000000000, 'A1797000000000'),
+          new Migration(undefined, 1798000000000, 'B1798000000000'),
+        ],
+      );
 
-    const result = await service.getLastMigrationDate();
-
-    expect(result).toBeNull();
+      await expect(service.getMigrationStatus()).resolves.toEqual({
+        last: null,
+        pending: ['A1797000000000', 'B1798000000000'],
+      });
+    });
   });
 
   it('getDatabaseSizeMB() returns size when row exists', async () => {

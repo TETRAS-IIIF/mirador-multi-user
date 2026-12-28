@@ -41,3 +41,39 @@ describe('UnMutableSettingsViewer: image server', () => {
     );
   });
 });
+
+describe('UnMutableSettingsViewer: migrations', () => {
+  const chipOf = (label: string) =>
+    screen.getByText(label).closest('.MuiChip-root');
+
+  it('is green when no migration is pending', () => {
+    renderWithProviders(
+      <UnMutableSettingsViewer
+        settings={[
+          ['LAST_MIGRATION_NAME', 'UserSuspendedAt1798000000000'],
+          ['PENDING_MIGRATIONS', ''],
+        ]}
+      />,
+    );
+    expect(rowOf('Last Migration Run')).toContain(
+      'UserSuspendedAt1798000000000',
+    );
+    expect(chipOf('None')).toHaveClass('MuiChip-colorSuccess');
+  });
+
+  it('is red and names every pending migration', () => {
+    renderWithProviders(
+      <UnMutableSettingsViewer
+        settings={[
+          [
+            'PENDING_MIGRATIONS',
+            'RealtimeEventLog1797900000000, UserSuspendedAt1798000000000',
+          ],
+        ]}
+      />,
+    );
+    expect(chipOf('2 pending')).toHaveClass('MuiChip-colorError');
+    screen.getByText('RealtimeEventLog1797900000000');
+    screen.getByText('UserSuspendedAt1798000000000');
+  });
+});
