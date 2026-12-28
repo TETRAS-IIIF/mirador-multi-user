@@ -23,8 +23,10 @@ import {
   ADMIN_USERS_QUERY_KEY,
   AdminUserDetailItem,
   useAdminUser,
+  useAdminUserPlan,
 } from '../api/adminUsers.ts';
 import { AdminUserActions } from './AdminUserActions.tsx';
+import { AdminUserPlan } from './AdminUserPlan.tsx';
 
 const Section = ({
   title,
@@ -48,6 +50,7 @@ export const AdminUserDetail = ({ userId }: { userId: number }) => {
   const queryClient = useQueryClient();
   const currentUser = useUser();
   const { data, isPending, isError } = useAdminUser(userId);
+  const { data: plan } = useAdminUserPlan(userId);
 
   // Back to the list as it was (search, filter, page), when we came from it.
   const listSearch = (useLocation().state as { listSearch?: string } | null)
@@ -174,6 +177,11 @@ export const AdminUserDetail = ({ userId }: { userId: number }) => {
           ))}
         </Box>
       </Section>
+      {plan?.plan && (
+        <Section title={t('admin_user_plan')}>
+          <AdminUserPlan user={user} status={plan} />
+        </Section>
+      )}
       <Section title={t('admin_user_content')}>
         <Stack direction="row" spacing={3} useFlexGap sx={{ flexWrap: 'wrap' }}>
           {latest(

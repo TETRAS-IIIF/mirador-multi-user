@@ -19,9 +19,7 @@ export interface UserUsage {
   storageBytes: number;
   limits: UsageLimits;
   /** Null: no plans here. Absent: older backend. */
-  plan?: Plan | 'unknown' | null;
-  /** Where to change plan. */
-  subscriptionUrl?: string | null;
+  plan?: Plan | null;
   computedAt: string;
 }
 

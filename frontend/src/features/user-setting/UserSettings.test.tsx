@@ -33,6 +33,9 @@ vi.mock('./api/apiTokens', () => apiTokens);
 const usage = vi.hoisted(() => ({ getMyUsage: vi.fn() }));
 vi.mock('./api/usage', () => usage);
 
+const billing = vi.hoisted(() => ({ getPlanPage: vi.fn() }));
+vi.mock('./api/billing', () => billing);
+
 const logins = vi.hoisted(() => ({ getMyLogins: vi.fn() }));
 vi.mock('./api/logins', () => logins);
 
@@ -231,15 +234,12 @@ describe('UserSettings', () => {
         storageBytes: 500_000_000,
       },
       plan: 'free',
-      subscriptionUrl: 'https://pay.example.org/account',
       computedAt: '2026-12-15T10:00:00Z',
     });
+    // The plans themselves are tested in MyPlan.test.tsx.
+    billing.getPlanPage.mockResolvedValue({ plan: 'free', payments: false });
     renderAt('/app/settings/plan');
     expect(await screen.findByTestId('plan-name')).toHaveTextContent('Free');
-    expect(screen.getByRole('link', { name: 'Change plan' })).toHaveAttribute(
-      'href',
-      'https://pay.example.org/account',
-    );
   });
 
   it('lists the recent logins on the security tab', async () => {

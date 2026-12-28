@@ -22,6 +22,9 @@ const alice = {
   suspendedAt: null as string | null,
 };
 
+/** The plan given to alice, null: none. */
+let granted: { plan: string; until: string } | null;
+
 /** Every action posted, as `<userId>/<action>`. */
 let actions: string[];
 
@@ -52,6 +55,17 @@ const mockAdmin = async (page: Page) => {
     (route) => {
       const [, id, action] =
         /users\/(\d+)(?:\/([a-z-]+))?$/.exec(route.request().url()) ?? [];
+      if (action === 'plan') {
+        const request = route.request();
+        if (request.method() === 'PUT') {
+          const { plan, until } = request.postDataJSON();
+          granted = plan && { plan, until: `${until}T12:00:00Z` };
+        }
+        return route.fulfill({
+          status: 200,
+          json: { plan: granted?.plan ?? 'free', subscription: null, granted },
+        });
+      }
       if (action) {
         actions.push(`${id}/${action}`);
         if (action === 'suspend') alice.suspendedAt = '2026-12-10T08:00:00Z';
@@ -80,6 +94,7 @@ const mockAdmin = async (page: Page) => {
 
 test.beforeEach(async ({ page }) => {
   actions = [];
+  granted = null;
   alice.suspendedAt = null;
   await mockAdmin(page);
 });
@@ -159,4 +174,18 @@ test('an unknown user says so, with a way back', async ({ page }) => {
   await page.goto('/app/admin/users/999');
   await expect(page.getByText(/could not be loaded/i)).toBeVisible();
   await expect(page.getByRole('button', { name: /all users/i })).toBeVisible();
+});
+
+test('gives a plan until a date, then takes it back', async ({ page }) => {
+  await page.goto('/app/admin/users/7');
+  await expect(page.getByText('Current plan: Free')).toBeVisible();
+  await page.getByLabel('Plan to give').click();
+  await page.getByRole('option', { name: 'Max' }).click();
+  await page.getByLabel(/until/i).fill('2099-12-31');
+  await page.getByRole('button', { name: /give a plan/i }).click();
+
+  await expect(page.getByText('Current plan: Max')).toBeVisible();
+  await expect(page.getByText(/until December 31, 2099/)).toBeVisible();
+  await page.getByRole('button', { name: /take back/i }).click();
+  await expect(page.getByText('Current plan: Free')).toBeVisible();
 });

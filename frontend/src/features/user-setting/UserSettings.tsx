@@ -74,7 +74,7 @@ export const UserSettings = ({ user }: IUserSettingsProps) => {
         {tab === 'profile' && <ProfileSection user={user} />}
         {tab === 'security' && <SecuritySection user={user} />}
         {tab === 'notifications' && <NotificationsSection />}
-        {tab === 'plan' && <PlanSection />}
+        {tab === 'plan' && <PlanSection isAdmin={user._isAdmin} />}
         {tab === 'ai-providers' && <AiProvidersSection />}
         {tab === 'api' && <ApiTokenSection />}
         {tab === 'account' && <AccountSection user={user} />}
