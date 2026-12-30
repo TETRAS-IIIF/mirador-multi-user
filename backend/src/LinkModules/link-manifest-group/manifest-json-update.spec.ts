@@ -1,3 +1,4 @@
+import { noPlans } from '../../plans/no-plans.testing';
 import {
   BadRequestException,
   ForbiddenException,
@@ -102,7 +103,7 @@ describe('LinkManifestGroupController manifest JSON', () => {
     updateManifestJson: jest.fn(async () => ({ message: 'ok' })),
     getAllManifestsGroup: jest.fn(async () => []),
   };
-  const controller = new LinkManifestGroupController(service as any);
+  const controller = new LinkManifestGroupController(service as any, noPlans);
   const request = (headers: Record<string, string> = {}) => ({
     user: { sub: 3 },
     headers,

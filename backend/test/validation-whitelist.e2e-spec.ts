@@ -6,6 +6,7 @@ jest.mock('../src/utils/Custom_pipes/htmlFileTreatment', () => ({
   addScriptTagInHtmlDocument: (content: string) => content,
 }));
 
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import {
   CallHandler,
@@ -188,6 +189,7 @@ describe('global validation whitelist (e2e)', () => {
     process.chdir(tmp);
 
     const moduleRef = await Test.createTestingModule({
+      imports: [noPlansModule],
       controllers: [
         LinkGroupProjectController,
         LinkUserGroupController,

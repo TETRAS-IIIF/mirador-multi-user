@@ -405,14 +405,23 @@ export function AssistantPanel({
                   </IconButton>
                 </span>
               </Tooltip>
-              <Tooltip title={t('assistantJob.open')}>
-                <IconButton
-                  aria-label={t('assistantJob.open')}
-                  data-assistant-target="assistant.jobs"
-                  onClick={() => setJobDialogOpen(true)}
-                >
-                  <PlaylistPlayIcon />
-                </IconButton>
+              <Tooltip
+                title={t(
+                  usage?.batchAllowed === false
+                    ? 'assistantJob.notInPlan'
+                    : 'assistantJob.open',
+                )}
+              >
+                <span>
+                  <IconButton
+                    aria-label={t('assistantJob.open')}
+                    data-assistant-target="assistant.jobs"
+                    disabled={usage?.batchAllowed === false}
+                    onClick={() => setJobDialogOpen(true)}
+                  >
+                    <PlaylistPlayIcon />
+                  </IconButton>
+                </span>
               </Tooltip>
               <Tooltip title={t('reviewQueue.open')}>
                 <IconButton

@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
@@ -101,6 +102,7 @@ describeDb('login (e2e, real DB)', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({ global: true, secret: 'e2e-login-secret' }),
         TypeOrmModule.forRoot({
           type: 'mariadb',

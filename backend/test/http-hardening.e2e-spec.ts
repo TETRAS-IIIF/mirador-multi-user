@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
@@ -42,6 +43,7 @@ type Env = Record<string, string | undefined>;
 async function authApp(env: Env) {
   const moduleRef = await Test.createTestingModule({
     imports: [
+      noPlansModule,
       JwtModule.register({}),
       ThrottlerModule.forRoot(throttlerOptions(env)),
     ],
@@ -243,6 +245,7 @@ describeDb('settings: public vs admin (e2e, real DB)', () => {
     jest.spyOn(SettingsService.prototype, 'onModuleInit').mockResolvedValue();
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({}),
         TypeOrmModule.forRoot({
           type: 'mariadb',

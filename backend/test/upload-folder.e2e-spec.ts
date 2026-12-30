@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -90,6 +91,7 @@ describeDb('upload folder (e2e, real DB)', () => {
     process.env.JWT_SECRET = SECRET;
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({}),
         TypeOrmModule.forRoot({
           type: 'mariadb',

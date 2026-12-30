@@ -51,6 +51,7 @@ jest.mock('fs', () => {
   };
 });
 
+import { noPlansModule } from '../../plans/no-plans.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { MediaGroupRights } from '../../enum/rights';
@@ -100,6 +101,7 @@ describe('LinkMediaGroupController', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
+      imports: [noPlansModule],
       controllers: [LinkMediaGroupController],
       providers: [
         {

@@ -49,6 +49,7 @@ export const isNetworkError = (error: unknown) =>
 
 export type ErrorKind =
   | 'signedOut'
+  | 'planLimit'
   | 'forbidden'
   | 'notFound'
   | 'conflict'
@@ -64,6 +65,8 @@ export const errorKind = (error: unknown): ErrorKind => {
   const status = errorStatus(error);
   if (status === undefined) return 'unknown';
   if (status === 401) return 'signedOut';
+  // The backend's PLAN_LIMIT: allowed, but not in the owner's plan.
+  if (status === 402) return 'planLimit';
   if (status === 403) return 'forbidden';
   if (status === 404 || status === 410) return 'notFound';
   if (status === 409) return 'conflict';

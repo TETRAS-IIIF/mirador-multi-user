@@ -1,4 +1,5 @@
 import storage from "../../../../utils/storage.ts";
+import { throwIfNotOk } from "../../../../utils/errorMessage.ts";
 import { CreateProjectDto, Project, ProjectUser } from "../../types/types.ts";
 
 export const createProject = async (
@@ -16,6 +17,7 @@ export const createProject = async (
       body: JSON.stringify({ ...project }),
     },
   );
+  throwIfNotOk(response, "Project creation");
   const projectUser: ProjectUser = await response.json();
   return projectUser.project;
 };

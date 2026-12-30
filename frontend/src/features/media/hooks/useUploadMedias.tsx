@@ -66,6 +66,8 @@ export const useUploadMedias = ({
           return t('uploadReasonImageTooLarge');
         case 'unreadableImage':
           return t('uploadReasonUnreadableImage');
+        case 'plan':
+          return t('uploadReasonPlan');
         default:
           return t('uploadReasonServer');
       }

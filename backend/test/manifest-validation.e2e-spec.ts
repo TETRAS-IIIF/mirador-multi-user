@@ -21,6 +21,7 @@ jest.mock('../src/utils/Custom_pipes/utils', () => ({
   isImage: jest.fn(async () => true),
 }));
 
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Test } from '@nestjs/testing';
@@ -122,7 +123,7 @@ describe('manifest validation (e2e)', () => {
   beforeAll(async () => {
     process.env.JWT_SECRET = SECRET;
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({})],
+      imports: [noPlansModule, JwtModule.register({})],
       controllers: [LinkManifestGroupController],
       providers: [
         // Token revocation is covered by token-revocation.e2e-spec.ts.

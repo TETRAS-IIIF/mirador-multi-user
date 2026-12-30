@@ -1,3 +1,4 @@
+import { noPlansModule } from '../plans/no-plans.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -60,6 +61,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [noPlansModule],
       providers: [
         AuthService,
         { provide: UsersService, useValue: usersServiceMock },

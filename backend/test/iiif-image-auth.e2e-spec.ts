@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -52,6 +53,7 @@ describeDb('IIIF image access control (e2e, real DB)', () => {
     process.env.JWT_SECRET = JWT_SECRET;
     const moduleRef = await Test.createTestingModule({
       imports: [
+        noPlansModule,
         JwtModule.register({ global: true }),
         TypeOrmModule.forRoot({
           type: 'mariadb',

@@ -43,9 +43,11 @@ export const DrawerCreateProject = ({
     setIsLoading(true);
     try {
       await InitializeProject(projectName);
+      setProjectName('');
+    } catch {
+      // Already told by InitializeProject; the title stays for another try.
     } finally {
       setIsLoading(false);
-      setProjectName('');
     }
   };
 

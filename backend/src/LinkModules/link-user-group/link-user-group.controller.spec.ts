@@ -1,3 +1,4 @@
+import { noPlansModule } from '../../plans/no-plans.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import { LinkUserGroupController } from './link-user-group.controller';
 import { LinkUserGroupService } from './link-user-group.service';
@@ -47,6 +48,7 @@ describe('LinkUserGroupController', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
+      imports: [noPlansModule],
       controllers: [LinkUserGroupController],
       providers: [
         {

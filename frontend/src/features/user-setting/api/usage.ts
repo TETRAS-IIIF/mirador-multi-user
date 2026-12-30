@@ -1,6 +1,8 @@
 import storage from '../../../utils/storage.ts';
 import { throwIfNotOk } from '../../../utils/errorMessage.ts';
 
+export type Plan = 'free' | 'pro' | 'max';
+
 /** Null: no limit. */
 export interface UsageLimits {
   projects: number | null;
@@ -16,6 +18,10 @@ export interface UserUsage {
   mediaInTrash: number;
   storageBytes: number;
   limits: UsageLimits;
+  /** Null: no plans here. Absent: older backend. */
+  plan?: Plan | 'unknown' | null;
+  /** Where to change plan. */
+  subscriptionUrl?: string | null;
   computedAt: string;
 }
 

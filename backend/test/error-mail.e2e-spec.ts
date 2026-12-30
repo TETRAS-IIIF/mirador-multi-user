@@ -1,3 +1,4 @@
+import { noPlansModule } from '../src/plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import {
   Body,
@@ -65,7 +66,7 @@ describe('error notification mails (e2e)', () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
 
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({})],
+      imports: [noPlansModule, JwtModule.register({})],
       controllers: [AuthController, BoomController],
       providers: [
         // Token revocation is covered by token-revocation.e2e-spec.ts.

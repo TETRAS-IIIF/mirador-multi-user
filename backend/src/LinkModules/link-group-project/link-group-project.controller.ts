@@ -47,6 +47,7 @@ import { CreateSnapshotDto } from '../../BaseEntities/snapshot/dto/create-snapsh
 import { RepublishSnapshotDto } from '../../BaseEntities/snapshot/dto/republish-snapshot.dto';
 import { Snapshot } from '../../BaseEntities/snapshot/entities/snapshot.entity';
 import { ApiTokenAccess } from '../../api-token/api-token.decorators';
+import { PlansService } from '../../plans/plans.service';
 import { PublishPolicyService } from '../../publish-policy/publish-policy.service';
 
 import { ListQueryDto } from '../../utils/paged-list/list-query.dto';
@@ -60,6 +61,7 @@ export class LinkGroupProjectController {
     private readonly linkGroupProjectService: LinkGroupProjectService,
     private readonly linkUserGroupService: LinkUserGroupService,
     private readonly publishPolicy: PublishPolicyService,
+    private readonly plans: PlansService,
   ) {}
 
   @ApiOperation({
@@ -164,6 +166,9 @@ export class LinkGroupProjectController {
       addProjectToGroupDto.rights,
       GroupProjectRights.READER,
     );
+    await this.plans.assertCanShare('project', addProjectToGroupDto.projectId, {
+      groupId: addProjectToGroupDto.groupId,
+    });
     return this.linkGroupProjectService.addProjectToGroup({
       ...addProjectToGroupDto,
       rights,
@@ -269,7 +274,11 @@ export class LinkGroupProjectController {
   @ApiBody({ type: CreateProjectDto })
   @UseGuards(AuthGuard)
   @Post('/project/')
-  createProject(@Body() createProjectDto: CreateProjectDto, @Req() request) {
+  async createProject(
+    @Body() createProjectDto: CreateProjectDto,
+    @Req() request,
+  ) {
+    await this.plans.assertCanCreateProject(request.user.sub);
     // The owner is the caller, whatever the body says. Fields are picked so
     // that an `id` (or a lock, tags...) in the body cannot overwrite a row.
     const { title, description, thumbnailUrl, userWorkspace, metadata } =
@@ -340,6 +349,7 @@ export class LinkGroupProjectController {
       request.user.sub,
       projectId,
       async () => {
+        await this.plans.assertCanCreateProject(request.user.sub);
         return this.linkGroupProjectService.duplicateProject(
           projectId,
           request.user.sub,

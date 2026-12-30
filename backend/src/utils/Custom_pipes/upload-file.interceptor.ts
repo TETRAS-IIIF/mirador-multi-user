@@ -12,7 +12,9 @@ import { transformException } from '@nestjs/platform-express/multer/multer/multe
 import { Observable } from 'rxjs';
 import { SettingsService } from '../../BaseEntities/setting/setting.service';
 import { SettingKeys } from '../../BaseEntities/setting/utils.setting';
+import { PlansService } from '../../plans/plans.service';
 import { UPLOAD_FOLDER } from '../constants';
+import { removeUploadedFile } from '../removeUploadedFile';
 
 /** Default MAX_UPLOAD_SIZE, in MB, when neither the setting nor the env var is set. */
 const DEFAULT_MAX_UPLOAD_SIZE_MB = 1000;
@@ -49,7 +51,8 @@ function removeEmptyUploadFolder(hash: string | undefined) {
  * Like Nest's FileInterceptor(fieldName, options), but with
  * `limits.fileSize` taken from the MAX_UPLOAD_SIZE setting at request time:
  * multer stops reading a file as soon as it is over the limit (413) instead
- * of writing it to disk first.
+ * of writing it to disk first. The user's plan may set a lower limit, and a
+ * storage limit. Needs the AuthGuard on the route.
  */
 export function UploadFileInterceptor(
   fieldName: string,
@@ -59,6 +62,8 @@ export function UploadFileInterceptor(
     constructor(
       @Inject(SettingsService)
       private readonly settingsService: SettingsService,
+      @Inject(PlansService)
+      private readonly plans: PlansService,
     ) {}
 
     async intercept(
@@ -67,21 +72,40 @@ export function UploadFileInterceptor(
     ): Promise<Observable<unknown>> {
       const ctx = context.switchToHttp();
       const req = ctx.getRequest();
-      const maxBytes = await getMaxUploadSizeBytes(this.settingsService);
+      const userId = Number(req.user.sub);
+      const max = await this.plans.uploadLimit(
+        userId,
+        await getMaxUploadSizeBytes(this.settingsService),
+      );
       const upload = multer({
         ...options,
         // Multer (2.5+) refuses a file over `fileSize` and keeps one of
         // exactly MAX_UPLOAD_SIZE, as before.
-        limits: { fileSize: maxBytes, files: 1 },
+        limits: { fileSize: max.bytes, files: 1 },
       }).single(fieldName);
 
       await new Promise<void>((resolve, reject) =>
         upload(req, ctx.getResponse(), (err: unknown) => {
           if (!err) return resolve();
           removeEmptyUploadFolder(req.generatedHash);
-          reject(transformException(err as Error));
+          const tooLarge = (err as any).code === 'LIMIT_FILE_SIZE';
+          reject(
+            tooLarge && max.error
+              ? max.error
+              : transformException(err as Error),
+          );
         }),
       );
+      // The storage of the plan: the file is on disk, not in the database yet.
+      if (req.file) {
+        try {
+          await this.plans.assertCanStore(userId, req.file.size);
+        } catch (error) {
+          await removeUploadedFile(req.file.path);
+          removeEmptyUploadFolder(req.generatedHash);
+          throw error;
+        }
+      }
       return next.handle();
     }
   }

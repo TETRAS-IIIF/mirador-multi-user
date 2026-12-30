@@ -1,3 +1,4 @@
+import { noPlansModule } from '../plans/no-plans.testing';
 import { Test } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -75,6 +76,7 @@ describe('AuthService (OIDC login)', () => {
       .mockResolvedValue(undefined);
 
     const moduleRef = await Test.createTestingModule({
+      imports: [noPlansModule],
       providers: [
         AuthService,
         { provide: UsersService, useValue: users },
